@@ -1,0 +1,89 @@
+{
+  "algorithm": "final adaptive polar kernel (radial discovery bins=4, angular ratio=256, analytic fold-residual correction)",
+  "input_rows": 7216,
+  "candidate_rows": 14432,
+  "candidate_campaign": "tests/diagnostics/results/recal2026/polar-speed-20261014/fold-footprint-final-full",
+  "candidate_timing_summary": [
+    {
+      "profile": "uniform",
+      "target": 0.001,
+      "conditions": 3608,
+      "median_baseline_over_candidate": 1.2912522366776145,
+      "geometric_baseline_over_candidate": 1.2734588182446043,
+      "median_candidate_ms": 0.734356,
+      "baseline_reference_disagreements": 0,
+      "candidate_reference_disagreements": 0,
+      "candidate_rejected": 0,
+      "median_column_ratio": 1.4365229175741736
+    },
+    {
+      "profile": "uniform",
+      "target": 0.0001,
+      "conditions": 3608,
+      "median_baseline_over_candidate": 1.4240295303104997,
+      "geometric_baseline_over_candidate": 1.3717735185480482,
+      "median_candidate_ms": 0.8884625,
+      "baseline_reference_disagreements": 1,
+      "candidate_reference_disagreements": 1,
+      "candidate_rejected": 0,
+      "median_column_ratio": 1.551590123958545
+    },
+    {
+      "profile": "linear",
+      "target": 0.001,
+      "conditions": 3608,
+      "median_baseline_over_candidate": 1.2441697157518194,
+      "geometric_baseline_over_candidate": 1.238727766346822,
+      "median_candidate_ms": 0.8259055,
+      "baseline_reference_disagreements": 0,
+      "candidate_reference_disagreements": 0,
+      "candidate_rejected": 0,
+      "median_column_ratio": 1.375476711687525
+    },
+    {
+      "profile": "linear",
+      "target": 0.0001,
+      "conditions": 3608,
+      "median_baseline_over_candidate": 1.3788031119454889,
+      "geometric_baseline_over_candidate": 1.3396655340319779,
+      "median_candidate_ms": 0.990692,
+      "baseline_reference_disagreements": 2,
+      "candidate_reference_disagreements": 2,
+      "candidate_rejected": 0,
+      "median_column_ratio": 1.5018116179849033
+    }
+  ],
+  "candidate_sources": {
+    "src/lcbinint/magnification/adaptive_polar_impl.inc": "d877bf9e410974dd9bd82b22947ad4d4bf996d7a22a70c9f892ffdc24750c554",
+    "src/lcbinint/magnification/adaptive_polar_polynomial.hpp": "ffce88cfda98a4b215b5b124ca7e31d5e7777452724c4952e4d5c2a0a2cc05de",
+    "src/lcbinint/magnification/adaptive_polar_roots.hpp": "119989bddb117ab558b0d70e991b08b5c76f5d79aac64e5b07a2e506cf46e6cb",
+    "src/lcbinint/magnification/finite_source_magnifier.cpp": "9e68c089f14e76d9f209b9f3bcbeb4099c1ce96525864b0fc77c38ee9a3197f2",
+    "src/lcbinint/magnification/probe_diagnostics.hpp": "4f93a35e3f9a3b5d83d011ae66bbcaea55a58eafa10f46d2f813140dedd0b191",
+    "python/bind_lc.cpp": "a53ee8c82bfecdee1d02cc595493a78a10a652d9d4b19f1ba9dc1bbe6f9aa41f",
+    "tests/diagnostics/recal2026/polar_adaptive_six_panel_runner.cpp": "9c2e03d9b2049a8043b50b762dabfef17069c0fb0e196d27e9e1829aafc2611e"
+  },
+  "comparison": "saved direct VBM timings and saved RelTol=1e-6 magnifications; VBM timing was not retimed in the final paired polar campaign",
+  "certified": false,
+  "complete_error_model": false,
+  "sha256": {
+    "figures/recal2026/adaptive-vbm-six-panel-20261014/inputs.tsv": "e79599e1365020aa4911f079bbafd4951bb2056dc21730b049fec2a6c241ec09",
+    "tests/diagnostics/results/recal2026/polar-speed-20261014/fold-footprint-final-full/candidate.tsv": "9ecd2f5e320fcaa6c3df82a6cdaacceea2293a7a9922b13de3bc52be2ddc176b",
+    "tests/diagnostics/results/recal2026/polar-speed-20261014/fold-footprint-final-full/baseline.tsv": "78ff9374524117a248599cc4a09d5f83ef0a2ae3bb95560d8de07bbed91382ee",
+    "tests/diagnostics/results/recal2026/polar-speed-20261014/fold-footprint-final-full/manifest.json": "5521f17ba586d6f4105cd3dc14b8fdae8b7b91b392f35c9d9468630bc5544302",
+    "tests/diagnostics/results/recal2026/polar-speed-20261014/fold-footprint-final-full/summary.json": "a16d98684982d7bbdcf9474894d57e3629ce4e7f0896d0ecdf88771110802256",
+    "tests/diagnostics/recal2026/make_adaptive_vbm_six_panel_20261014.py": "015f637d84a600292f04bc9a45674e912eedfb07ee9d4d6db2e57fc166b83f02",
+    "tests/diagnostics/recal2026/paper_six_panel_style.py": "9d9d7ae4371629e206d6ef263215e00163ddcf7378f02d9a65c1017d37793f0c",
+    "tests/diagnostics/recal2026/render_polar_final_six_panel_20261014.py": "ab8766c07770a1b5bb4b29bf4a5deaf2d46ba9224472271e9d2b7a8b769ae4db",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/joined.tsv": "a67367c06fab8ee9f9cb77fc7c06da0f3ddb2ef9236c5342d7313ef8dc8691ae",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/summary.json": "4e35c969462464619d3b0b7ee01f0846fbe0ddbde45c53651b58dd70dc82a02e",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/REPORT.md": "1b8c684680f402ffd73de9dc32f54dedef919b5d7e782a2f54a0a75e214f3a5a",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/uniform_1e-3.png": "a359830e320b535ab2804bdd8bc6155294ac05f03e9dafc1ac0e92336c49ae82",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/uniform_1e-4.png": "127f2d56fc435ba63469a599a5135781ae4af0714c94a8f546c712d25caaba68",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/uniform_1e-3.pdf": "bf4870da6e65f17ae96c8ba34a7a9e050f112fa9d16d16520829ad3b40fe3040",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/uniform_1e-4.pdf": "5104a517e31476482619709408127017547a31d2dcbca0202273e296344cd870",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/linear_1e-3.png": "9f8b0996886ae4cec8a64454184b64a2512972992aea02af1cccc4332cd735a4",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/linear_1e-4.png": "5d69c2bdcb2b500108d1382146319d992a186a1e751b3cc63a2a25c5cab530ae",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/linear_1e-3.pdf": "ec5d21817ce9c973005543f623ad1ae50ffe24181c9be82fedb5bd2d801404b9",
+    "figures/recal2026/polar-final-vbm-six-panel-20261014/linear_1e-4.pdf": "60362e4e2583011ff24e8a32875b09fa6ecd0a23514dea8a0fd091c4bc4c6578"
+  }
+}

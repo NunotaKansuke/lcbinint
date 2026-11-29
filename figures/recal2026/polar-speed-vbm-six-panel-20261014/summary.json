@@ -1,0 +1,255 @@
+{
+  "groups": [
+    {
+      "profile": "uniform",
+      "target": 0.001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3607,
+      "actual_pass": 3607,
+      "false_accept": 0,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.07463410522770662,
+      "median_accurate_accepted_ratio": 0.0746370437805322,
+      "adaptive_faster_fraction": 0.0,
+      "p95_actual_relative_error": 1.8408401852232358e-05,
+      "max_actual_relative_error": 0.12309358701633633,
+      "median_adaptive_ms": 0.9151145,
+      "median_vbm_ms": 0.061368540627881885,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 73,
+          "a_rho_p95": 73,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3607,
+        "map_budget": 1
+      }
+    },
+    {
+      "profile": "uniform",
+      "target": 0.0001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3607,
+      "actual_pass": 3606,
+      "false_accept": 1,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.09840249213059463,
+      "median_accurate_accepted_ratio": 0.09842969169044813,
+      "adaptive_faster_fraction": 0.0,
+      "p95_actual_relative_error": 1.292867689217658e-06,
+      "max_actual_relative_error": 0.12309358701633633,
+      "median_adaptive_ms": 1.195134,
+      "median_vbm_ms": 0.10750297224149108,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 73,
+          "a_rho_p95": 73,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3607,
+        "map_budget": 1
+      }
+    },
+    {
+      "profile": "linear",
+      "target": 0.001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3607,
+      "actual_pass": 3607,
+      "false_accept": 0,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.35034486255973785,
+      "median_accurate_accepted_ratio": 0.35065970460056284,
+      "adaptive_faster_fraction": 0.1233370288248337,
+      "p95_actual_relative_error": 1.9555308946284088e-05,
+      "max_actual_relative_error": 0.10905679530586643,
+      "median_adaptive_ms": 0.98637,
+      "median_vbm_ms": 0.31445600325241685,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 74,
+          "a_rho_p95": 74,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3607,
+        "map_budget": 1
+      }
+    },
+    {
+      "profile": "linear",
+      "target": 0.0001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3606,
+      "actual_pass": 3604,
+      "false_accept": 2,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.9320759619236733,
+      "median_accurate_accepted_ratio": 0.9309710559749644,
+      "adaptive_faster_fraction": 0.47671840354767187,
+      "p95_actual_relative_error": 7.85668754324508e-06,
+      "max_actual_relative_error": 0.10905679530586643,
+      "median_adaptive_ms": 1.4920675,
+      "median_vbm_ms": 1.3053735019639134,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 74,
+          "a_rho_p95": 74,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3606,
+        "map_budget": 2
+      }
+    }
+  ],
+  "rows": 14432,
+  "minimum_per_cell": 8,
+  "speed_ratio": "saved VBM direct-kernel time / current native adaptive integration time; values above1 favor lcbinint",
+  "accuracy": "absolute relative difference from saved independent VBM RelTol=1e-6 reference; p95 by cell in figures",
+  "timing": "single-call relative target, optimized adaptive polar kernel (radial bins=4, angular panel ratio=64); centre roots and caustic construction outside the timed region",
+  "certified": false,
+  "complete_error_model": false,
+  "algorithm": "optimized adaptive polar kernel (radial bins=4, angular panel ratio=64)",
+  "controller": {
+    "initial_radial_bins": 4,
+    "initial_angular_panel_ratio": 64,
+    "adaptive_radial_and_angular_refinement": true,
+    "boundary_correction": "solved physical limb roots; root uncertainty contributes to radial error estimate",
+    "error_estimator": "empirical angular/radial quadrature defects plus root-location uncertainty; not a certificate"
+  },
+  "timing_boundary": "same preplanned entry, one warmup per target, median of three; alternating executable order by 32-input shard; centre images and caustic construction outside timing; adaptive polar support, corrected limb roots, integration, error estimation and refinement inside timing",
+  "error_estimator_audit": {
+    "indicator_units": "absolute magnification difference",
+    "relative_indicator_definition": "abs(indicator) / abs(adaptive_polar_magnification)",
+    "comparison": "observed relative difference from saved VBM RelTol=1e-6; empirical audit only",
+    "groups": [
+      {
+        "profile": "uniform",
+        "target": 0.001,
+        "accepted": 3607,
+        "accepted_with_finite_reference_and_estimate": 3607,
+        "reference_difference_within_estimated_relative_error": 3605,
+        "empirical_estimator_coverage_fraction": 0.9994455225949542,
+        "median_reference_error_over_estimated_relative_error": 0.006038227146740266,
+        "p95_reference_error_over_estimated_relative_error": 0.0210705894210525,
+        "max_reference_error_over_estimated_relative_error": 1.7705299433014896,
+        "false_accepts_against_saved_vbm_reference": [],
+        "rejected": 1,
+        "rejected_stop_reasons": {
+          "map_budget": 1
+        },
+        "maximum_reference_difference_on_rejected_rows": 0.12309358701633633
+      },
+      {
+        "profile": "uniform",
+        "target": 0.0001,
+        "accepted": 3607,
+        "accepted_with_finite_reference_and_estimate": 3607,
+        "reference_difference_within_estimated_relative_error": 3605,
+        "empirical_estimator_coverage_fraction": 0.9994455225949542,
+        "median_reference_error_over_estimated_relative_error": 0.004358056013074605,
+        "p95_reference_error_over_estimated_relative_error": 0.014186856889365603,
+        "max_reference_error_over_estimated_relative_error": 3.8684845004703203,
+        "false_accepts_against_saved_vbm_reference": [
+          {
+            "geom_id": 1361,
+            "relative_difference": 0.00027063236861446516,
+            "estimated_relative_error": 6.995824038627074e-05,
+            "maps": 899497
+          }
+        ],
+        "rejected": 1,
+        "rejected_stop_reasons": {
+          "map_budget": 1
+        },
+        "maximum_reference_difference_on_rejected_rows": 0.12309358701633633
+      },
+      {
+        "profile": "linear",
+        "target": 0.001,
+        "accepted": 3607,
+        "accepted_with_finite_reference_and_estimate": 3607,
+        "reference_difference_within_estimated_relative_error": 3605,
+        "empirical_estimator_coverage_fraction": 0.9994455225949542,
+        "median_reference_error_over_estimated_relative_error": 0.006498402829854059,
+        "p95_reference_error_over_estimated_relative_error": 0.022926018603895267,
+        "max_reference_error_over_estimated_relative_error": 3.3042043391577196,
+        "false_accepts_against_saved_vbm_reference": [],
+        "rejected": 1,
+        "rejected_stop_reasons": {
+          "map_budget": 1
+        },
+        "maximum_reference_difference_on_rejected_rows": 0.10905679530586643
+      },
+      {
+        "profile": "linear",
+        "target": 0.0001,
+        "accepted": 3606,
+        "accepted_with_finite_reference_and_estimate": 3606,
+        "reference_difference_within_estimated_relative_error": 3599,
+        "empirical_estimator_coverage_fraction": 0.9980587909040488,
+        "median_reference_error_over_estimated_relative_error": 0.012694204094026483,
+        "p95_reference_error_over_estimated_relative_error": 0.09358544190638649,
+        "max_reference_error_over_estimated_relative_error": 3.7547324834759497,
+        "false_accepts_against_saved_vbm_reference": [
+          {
+            "geom_id": 1366,
+            "relative_difference": 0.00018210298685417126,
+            "estimated_relative_error": 5.43638921002492e-05,
+            "maps": 920514
+          },
+          {
+            "geom_id": 3486,
+            "relative_difference": 0.000219596253498211,
+            "estimated_relative_error": 9.951958238794267e-05,
+            "maps": 157728
+          }
+        ],
+        "rejected": 2,
+        "rejected_stop_reasons": {
+          "map_budget": 2
+        },
+        "maximum_reference_difference_on_rejected_rows": 0.10905679530586643
+      }
+    ]
+  }
+}

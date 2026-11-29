@@ -1,0 +1,22 @@
+{
+  "angle_conversion": {
+    "gulls_alpha_deg": 62.0,
+    "gulls_u0": 0.03,
+    "lcbinint_alpha_deg": 118.00000000000001,
+    "lcbinint_u0": -0.03
+  },
+  "lcbinint_minus_gulls_truth_magnification_max_abs": 0.0022533508910456135,
+  "lcbinint_minus_gulls_truth_magnification_p99_abs": 0.00013603005287048846,
+  "lcbinint_minus_gulls_truth_magnification_rmse": 3.0920175257156215e-05,
+  "points": 23104,
+  "profiled_flux_logdet": 21.117285019168538,
+  "reltol": 0.001,
+  "tol": 0.001,
+  "truth_curve_seconds": 1.0437286699961987,
+  "truth_fit_Fbase": 1.0062773432789127,
+  "truth_fit_Fs": 0.9971521196800565,
+  "truth_fit_chi2": 22781.916125933523,
+  "truth_fit_chi2_per_dof": 0.9861447548235445,
+  "truth_fit_dof": 23102,
+  "truth_fit_f_err_mle": 0.9930482137457096
+}

@@ -1,0 +1,299 @@
+{
+  "artifacts": {
+    "chain_hdf5": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_vbm/chain.h5",
+    "chain_npz": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_vbm/chain.npz",
+    "corner_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_vbm/corner.png",
+    "lightcurve_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_vbm/lightcurve.png",
+    "trace_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_vbm/trace.png"
+  },
+  "best_retained_sample": {
+    "Fbase": 1.0613090375185201,
+    "Fs": 1.325790150240552,
+    "chi2": 22873.19461114179,
+    "chi2_per_dof": 0.9900958623124314,
+    "log_probability": -67674.9096463951,
+    "parameters": {
+      "alpha_lcbinint_deg": -155.234216489723,
+      "q": 0.0001288228142335976,
+      "rho": 0.00014762602578098565,
+      "s": 1.051145901186788,
+      "t0_day": 53.751038878212526,
+      "tE_days": 12.069617288842695,
+      "u0_lcbinint": -0.007985692562614484
+    }
+  },
+  "chi_square_comparison": {
+    "best_retained_posterior_sample_chi2": 22873.19461114179,
+    "best_sample_chi2_per_dof": 0.9900958623124314,
+    "positive_delta_means_best_sample_has_lower_chi2": true,
+    "truth_geometry_chi2": 22878.33389076036,
+    "truth_geometry_chi2_per_dof": 0.9903183226889604,
+    "truth_minus_best_chi2": 5.139279618571891
+  },
+  "input": {
+    "filter": "Roman WFI F146",
+    "path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/9910005.dat",
+    "points": 23104,
+    "raw_gulls_path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/9910005.all.lc",
+    "raw_gulls_sha256": "b0d8e6486034f5663161957274b7d42acdbd5ed94950bd1d7b994341a6ff8f92",
+    "sha256": "2409d8e778b5170cdb2de564fe562cbb42fe39608fc436c61001a546676057e2",
+    "source_checkouts": {
+      "gulls": {
+        "branch": "local/roman-subaru-v1",
+        "commit": "0dcbef3727fc0ef75c6cd897cfcc4883003dbaa2",
+        "dirty": true,
+        "root": "/rogue1_8/nunota/gulls",
+        "status_short_line_count": 19
+      },
+      "hammlet": {
+        "branch": "main",
+        "commit": "2ba7c3e30754961b4e24cba9134ae32f6b82b6b1",
+        "dirty": true,
+        "root": "/rogue1_8/nunota/hammlet",
+        "status_short_line_count": 13
+      },
+      "lcbinint": {
+        "branch": "master",
+        "commit": "75686e87951f342660c45c83753876495ca861e1",
+        "dirty": true,
+        "root": "/rogue1_8/nunota/lcbinint",
+        "status_short_line_count": 18
+      }
+    },
+    "time_max": 436.49809715,
+    "time_min": 0.75924965278,
+    "time_unit": "GULLS simulation days relative to simulation_zero_jd",
+    "truth": {
+      "alpha_deg": 336.0,
+      "event_id": 9910005,
+      "n_points": 23104,
+      "planet_q": 0.0001,
+      "planet_s": 1.05,
+      "rho": 0.00011890493804166856,
+      "t0_day": 53.75,
+      "tE_days": 15.61343359860521,
+      "u0": 0.006
+    }
+  },
+  "interpretation": "Local injection-recovery result. A truth-centered start tests parameter recovery in this solution basin; it is not a global blind search.",
+  "model": {
+    "alpha_u0_conversion": "u0_lcbinint=-u0_GULLS; alpha_lcbinint=(180 deg-alpha_GULLS) wrapped to [-180,180); derived from x-mirrored VBM BinaryMag2Dark frame",
+    "best_alpha_gulls_equivalent_deg": 335.234216489723,
+    "best_u0_lcbinint": -0.007985692562614484,
+    "coordinates": "vbm",
+    "engine": "VBMicrolensing.BinaryLightCurve",
+    "flux_error_scale": 1.0,
+    "flux_error_scale_policy": "fixed; supplied per-point errors used as-is",
+    "flux_model": "(A - 1) * Fs + Fbase",
+    "flux_parameters": "profiled/marginalized analytically with flat priors",
+    "geometry_prior": "uniform in t0, log(tE), u0, log(q), log(s), alpha, and log(rho), within the bounds recorded in run_config.json",
+    "inverse_ray_grid": "auto",
+    "lens": "binary",
+    "lens_orbital_motion": false,
+    "parallax": false,
+    "reltol": 0.001,
+    "source_bins": null,
+    "source_profile": "uniform; GULLS LimbDarkeningU=0",
+    "tol": 0.001,
+    "truth_alpha_gulls_deg": 336.0,
+    "truth_alpha_lcbinint_deg": -156.0,
+    "truth_u0_gulls": 0.006,
+    "truth_u0_lcbinint": -0.006,
+    "warmup": null
+  },
+  "posterior_quantiles": {
+    "alpha_lcbinint_deg": {
+      "median": -155.20839727356446,
+      "minus": 0.38179720762025227,
+      "plus": 0.3932340327926056,
+      "q16": -155.5901944811847,
+      "q84": -154.81516324077185
+    },
+    "log10_q": {
+      "median": -3.964802814071739,
+      "minus": 0.07775066270167619,
+      "plus": 0.08944992632998439,
+      "q16": -4.042553476773415,
+      "q84": -3.8753528877417547
+    },
+    "log10_rho": {
+      "median": -3.7393151677474856,
+      "minus": 0.1599472686417851,
+      "plus": 0.09505404060016787,
+      "q16": -3.8992624363892707,
+      "q84": -3.6442611271473178
+    },
+    "s": {
+      "median": 1.0476857540622022,
+      "minus": 0.0034650742137289914,
+      "plus": 0.004821919634108829,
+      "q16": 1.0442206798484732,
+      "q84": 1.052507673696311
+    },
+    "t0_day": {
+      "median": 53.750958406512304,
+      "minus": 0.0014096966752248363,
+      "plus": 0.00150309465433196,
+      "q16": 53.74954870983708,
+      "q84": 53.752461501166636
+    },
+    "tE_days": {
+      "median": 12.54745533098158,
+      "minus": 1.4609205666366023,
+      "plus": 1.7818358744019331,
+      "q16": 11.086534764344977,
+      "q84": 14.329291205383512
+    },
+    "u0_lcbinint": {
+      "median": -0.007683741599433167,
+      "minus": 0.0010820649547397393,
+      "plus": 0.001006480522746581,
+      "q16": -0.008765806554172906,
+      "q84": -0.006677261076686586
+    }
+  },
+  "repository": {
+    "branch": "master",
+    "commit": "94bdbb92123f4b52ef952297e09c8fe084db497e",
+    "engine": "VBMicrolensing",
+    "native_extension": "/rogue1_8/nunota/lcbinint/build/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so",
+    "native_extension_sha256": "32f5ee460007c01f689f763ee474737ce14c55b936560d29bb936afa86116c74",
+    "root": "/rogue1_8/nunota/lcbinint",
+    "vbm_module": "/home/nunota/.miniconda3/envs/myenv/lib/python3.10/site-packages/VBMicrolensing/__init__.py"
+  },
+  "sampler": {
+    "acceptance_fraction_by_walker": [
+      0.11143333333333333,
+      0.10826666666666666,
+      0.09973333333333333,
+      0.11076666666666667,
+      0.11496666666666666,
+      0.11073333333333334,
+      0.11663333333333334,
+      0.10846666666666667,
+      0.09633333333333334,
+      0.1158,
+      0.113,
+      0.11106666666666666,
+      0.12263333333333333,
+      0.11566666666666667,
+      0.1068,
+      0.10376666666666666,
+      0.10726666666666666,
+      0.11223333333333334,
+      0.11426666666666667,
+      0.0967,
+      0.11353333333333333,
+      0.10643333333333334,
+      0.11496666666666666,
+      0.1197,
+      0.1212,
+      0.11916666666666667,
+      0.11066666666666666,
+      0.11536666666666667,
+      0.12123333333333333,
+      0.10963333333333333,
+      0.10566666666666667,
+      0.11933333333333333
+    ],
+    "autocorrelation_error": null,
+    "autocorrelation_time_steps": {
+      "alpha_lcbinint_rad": 311.9339233329885,
+      "log_q": 642.5367516252433,
+      "log_rho": 889.8134324000231,
+      "log_s": 610.3033912062205,
+      "log_tE": 691.9686890075735,
+      "t0_day": 279.49484225956115,
+      "u0_lcbinint": 691.599628999672
+    },
+    "backend_iteration": 30000,
+    "burn_in_discarded": 128,
+    "converged_by_50_tau_rule": false,
+    "initial_spread_in_scaled_coordinates": 0.1,
+    "initial_walker_sigma_in_model_coordinates": {
+      "alpha_lcbinint_rad": 0.0035000000000000005,
+      "log_q": 0.010000000000000002,
+      "log_rho": 0.015,
+      "log_s": 0.002,
+      "log_tE": 0.006,
+      "t0_day": 0.002,
+      "u0_lcbinint": 0.00030000000000000003
+    },
+    "initialization": "walkers initialized around injected truth for local recovery",
+    "mean_acceptance_fraction": 0.11166979166666666,
+    "move": "70% DEMove + 30% StretchMove(a=2)",
+    "name": "emcee",
+    "parameter_names": [
+      "t0_day",
+      "log_tE",
+      "u0_lcbinint",
+      "log_q",
+      "log_s",
+      "alpha_lcbinint_rad",
+      "log_rho"
+    ],
+    "processes": 8,
+    "retained_steps": 29872,
+    "retained_steps_over_max_tau": 33.57108233287581,
+    "sampling_elapsed_seconds_this_invocation": 5757.085131904998,
+    "seed": 20260915,
+    "steps": 30000,
+    "version": "3.1.6",
+    "walkers": 32
+  },
+  "truth_curve_validation": {
+    "angle_conversion": {
+      "gulls_alpha_deg": 336.0,
+      "gulls_u0": 0.006,
+      "lcbinint_alpha_deg": -156.0,
+      "lcbinint_u0": -0.006
+    },
+    "automatic_mode_lcbinint_minus_gulls_truth_magnification_rmse": 0.00010551680532102454,
+    "automatic_mode_profiled_flux_logdet": 17.58969282612005,
+    "automatic_mode_truth_fit_Fbase": 1.0392566925716087,
+    "automatic_mode_truth_fit_Fs": 1.0028587232322013,
+    "automatic_mode_truth_fit_chi2": 22878.33389076036,
+    "automatic_truth_curve_seconds": 0.09161186400160659,
+    "diagnostic_status_counts": {
+      "VBMicrolensing": 23104
+    },
+    "finite_source_nonconverged_indices_first_50": [],
+    "finite_source_nonconverged_point_count": 0,
+    "inverse_ray_grid": "auto",
+    "lcbinint_minus_gulls_truth_magnification_max_abs": 0.00893414455501329,
+    "lcbinint_minus_gulls_truth_magnification_p99_abs": 9.156210097748079e-05,
+    "lcbinint_minus_gulls_truth_magnification_rmse": 0.00010551680532102454,
+    "points": 23104,
+    "profiled_flux_logdet": 17.58969282612005,
+    "reltol": 0.001,
+    "source_bins": null,
+    "tol": 0.001,
+    "truth_curve_mode": "VBMicrolensing BinaryLightCurve",
+    "truth_curve_seconds": 0.09161186400160659,
+    "truth_fit_Fbase": 1.0392566925716087,
+    "truth_fit_Fs": 1.0028587232322013,
+    "truth_fit_chi2": 22878.33389076036,
+    "truth_fit_chi2_per_dof": 0.9903183226889604,
+    "truth_fit_dof": 23102,
+    "warmup": null,
+    "warmup_magnification_seconds": 0.0,
+    "warmup_plan_max_abs_allowed_by_reference_budget": 0.0,
+    "warmup_plan_max_abs_from_reference": 0.0,
+    "warmup_plan_sha256": null,
+    "warmup_reference_lcbinint_minus_gulls_truth_magnification_max_abs": 0.00893414455501329,
+    "warmup_reference_lcbinint_minus_gulls_truth_magnification_rmse": 0.00010551680532102454,
+    "warmup_reference_profiled_flux_logdet": 17.58969282612005,
+    "warmup_reference_truth_fit_Fbase": 1.0392566925716087,
+    "warmup_reference_truth_fit_Fs": 1.0028587232322013,
+    "warmup_reference_truth_fit_chi2": 22878.33389076036
+  },
+  "truth_inside_marginal_68_percent_interval": {
+    "alpha_lcbinint_deg": false,
+    "log10_q": true,
+    "log10_rho": false,
+    "s": true,
+    "t0_day": true,
+    "tE_days": false,
+    "u0_lcbinint": false
+  }
+}

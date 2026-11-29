@@ -1,0 +1,337 @@
+{
+  "accuracy": "Polar relative difference to adjudicated saved RelTol=1e-6 reference; cell p95 in figures; empirical comparison, not a formal truth certificate",
+  "algorithm": "final adaptive Polar flood-fill (radial bins=4, angular ratio=256, independent angular checks and limb-boundary correction)",
+  "certified": false,
+  "complete_error_model": false,
+  "groups": [
+    {
+      "accepted": 3608,
+      "actual_pass": 3608,
+      "adaptive_faster_fraction": 0.0,
+      "exceptions": 0,
+      "false_accept": 0,
+      "finite": 3608,
+      "max_actual_relative_error": 0.0002036794472686232,
+      "median_accurate_accepted_ratio": 0.12886046790120737,
+      "median_adaptive_ms": 0.5726905,
+      "median_vbm_ms": 0.061524999999999996,
+      "median_vbm_over_adaptive": 0.12886046790120737,
+      "p95_actual_relative_error": 2.0775709848763716e-05,
+      "profile": "uniform",
+      "q_rho_grid": {
+        "derived_projection_cells": {
+          "a_q_p95": 87,
+          "a_q_speed": 87,
+          "a_rho_p95": 73,
+          "a_rho_speed": 73
+        },
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "p95_cells_over_target": 0,
+        "plotted_p95_cells": 144,
+        "plotted_speed_cells": 144,
+        "underfilled_cells": []
+      },
+      "rows": 3608,
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      },
+      "target": 0.001
+    },
+    {
+      "accepted": 3608,
+      "actual_pass": 3608,
+      "adaptive_faster_fraction": 0.0,
+      "exceptions": 0,
+      "false_accept": 0,
+      "finite": 3608,
+      "max_actual_relative_error": 9.135548610506028e-05,
+      "median_accurate_accepted_ratio": 0.19359313808860362,
+      "median_adaptive_ms": 0.678871,
+      "median_vbm_ms": 0.1078655,
+      "median_vbm_over_adaptive": 0.19359313808860362,
+      "p95_actual_relative_error": 1.4126083727250506e-06,
+      "profile": "uniform",
+      "q_rho_grid": {
+        "derived_projection_cells": {
+          "a_q_p95": 87,
+          "a_q_speed": 87,
+          "a_rho_p95": 73,
+          "a_rho_speed": 73
+        },
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "p95_cells_over_target": 0,
+        "plotted_p95_cells": 144,
+        "plotted_speed_cells": 144,
+        "underfilled_cells": []
+      },
+      "rows": 3608,
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      },
+      "target": 0.0001
+    },
+    {
+      "accepted": 3608,
+      "actual_pass": 3608,
+      "adaptive_faster_fraction": 0.276330376940133,
+      "exceptions": 0,
+      "false_accept": 0,
+      "finite": 3608,
+      "max_actual_relative_error": 0.00019636749148266297,
+      "median_accurate_accepted_ratio": 0.5812470491305926,
+      "median_adaptive_ms": 0.6599355,
+      "median_vbm_ms": 0.3081425,
+      "median_vbm_over_adaptive": 0.5812470491305926,
+      "p95_actual_relative_error": 2.213057340862411e-05,
+      "profile": "linear",
+      "q_rho_grid": {
+        "derived_projection_cells": {
+          "a_q_p95": 87,
+          "a_q_speed": 87,
+          "a_rho_p95": 74,
+          "a_rho_speed": 74
+        },
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "p95_cells_over_target": 0,
+        "plotted_p95_cells": 144,
+        "plotted_speed_cells": 144,
+        "underfilled_cells": []
+      },
+      "rows": 3608,
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      },
+      "target": 0.001
+    },
+    {
+      "accepted": 3608,
+      "actual_pass": 3608,
+      "adaptive_faster_fraction": 0.7638580931263859,
+      "exceptions": 0,
+      "false_accept": 0,
+      "finite": 3608,
+      "max_actual_relative_error": 8.060031909362664e-05,
+      "median_accurate_accepted_ratio": 2.020324309412409,
+      "median_adaptive_ms": 0.7702359999999999,
+      "median_vbm_ms": 1.328217,
+      "median_vbm_over_adaptive": 2.020324309412409,
+      "p95_actual_relative_error": 7.73219549197179e-06,
+      "profile": "linear",
+      "q_rho_grid": {
+        "derived_projection_cells": {
+          "a_q_p95": 87,
+          "a_q_speed": 87,
+          "a_rho_p95": 74,
+          "a_rho_speed": 74
+        },
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "p95_cells_over_target": 0,
+        "plotted_p95_cells": 144,
+        "plotted_speed_cells": 144,
+        "underfilled_cells": []
+      },
+      "rows": 3608,
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      },
+      "target": 0.0001
+    }
+  ],
+  "minimum_per_cell": 8,
+  "provenance": {
+    "certified": false,
+    "complete_error_model": false,
+    "conditions": 14432,
+    "cpu_affinity": 0,
+    "host": "rogue1",
+    "input_sha256": "e79599e1365020aa4911f079bbafd4951bb2056dc21730b049fec2a6c241ec09",
+    "manifest": {
+      "algorithm": "final adaptive Polar flood-fill (radial bins=4, angular ratio=256, independent angular checks and limb-boundary correction)",
+      "cpu": 0,
+      "initial_angular_ratio": 256,
+      "initial_radial_bins": 4,
+      "input_sha256": "e79599e1365020aa4911f079bbafd4951bb2056dc21730b049fec2a6c241ec09",
+      "map_budget": 1000000,
+      "native_command": [
+        "/usr/bin/c++",
+        "-O3",
+        "-DNDEBUG",
+        "-std=gnu++17",
+        "-fopenmp",
+        "-I/rogue1_8/nunota/lcbinint/include",
+        "-I/rogue1_8/nunota/lcbinint/src",
+        "/rogue1_8/nunota/lcbinint/tests/diagnostics/recal2026/polar_adaptive_six_panel_runner.cpp",
+        "-o",
+        "/rogue1_8/nunota/lcbinint/tests/diagnostics/results/recal2026/polar-relative-matched-six-panel-20261015/polar-runner",
+        "-Wl,--start-group",
+        "/rogue1_8/nunota/lcbinint/build-adaptive-production/liblcbinint_lightcurve.a",
+        "/rogue1_8/nunota/lcbinint/build-adaptive-production/liblcbinint_magnification.a",
+        "-Wl,--end-group",
+        "-Wl,-rpath,/home/nunota/.miniconda3/envs/myenv/lib",
+        "/home/nunota/.miniconda3/envs/myenv/lib/libgsl.so",
+        "/home/nunota/.miniconda3/envs/myenv/lib/libgslcblas.so",
+        "-lquadmath",
+        "-lm"
+      ],
+      "runner_sha256": "8cbff00de0e07d191c9619bf7070ea68144e0d606f6e37e87fd9f5716f5df000",
+      "runner_source_sha256": "9c2e03d9b2049a8043b50b762dabfef17069c0fb0e196d27e9e1829aafc2611e",
+      "selected_rows_sha256": "8309e34f77398089362e56eab2aa5ec1813c0ab6f75e890fbe386c02bc376bcd",
+      "source_sha256": {
+        "build-adaptive-production/liblcbinint_lightcurve.a": "3dd5a6548073c58bb5e6e8d111798078599443f84b4e223573382aae5f348b50",
+        "build-adaptive-production/liblcbinint_magnification.a": "c3fde1855c2654f15a3d27e09fc63ad75e9a86bec479a4724fddf00dbc9a91a5",
+        "src/lcbinint/magnification/adaptive_polar_impl.inc": "389425c17f05f34102367feb18f6c54871693d32ed733b2ba34519d027df5b7c",
+        "src/lcbinint/magnification/adaptive_polar_polynomial.hpp": "ffce88cfda98a4b215b5b124ca7e31d5e7777452724c4952e4d5c2a0a2cc05de",
+        "src/lcbinint/magnification/adaptive_polar_roots.hpp": "810a93cca14b07bbad06317cd547b51487de1d3cbcab90ab83bda01a987dc067",
+        "src/lcbinint/magnification/finite_source_magnifier.cpp": "7e15845a0c4779acd338feae3e184bd2fde2375e6b38fbf96beaf48dc1fa8072",
+        "src/lcbinint/magnification/probe_diagnostics.cpp": "5b9984655c86f7ab053e6ae911d48957495c605a34b3b1b7937e87a59ba6d821",
+        "src/lcbinint/magnification/probe_diagnostics.hpp": "96d9112aca56b3ac6c88f71c3e6b04f3edeaa4a80a42cd578dc504d13894c318",
+        "tests/diagnostics/recal2026/make_adaptive_vbm_six_panel_20261014.py": "015f637d84a600292f04bc9a45674e912eedfb07ee9d4d6db2e57fc166b83f02",
+        "tests/diagnostics/recal2026/paper_six_panel_style.py": "9d9d7ae4371629e206d6ef263215e00163ddcf7378f02d9a65c1017d37793f0c",
+        "tests/diagnostics/recal2026/polar_adaptive_six_panel_runner.cpp": "9c2e03d9b2049a8043b50b762dabfef17069c0fb0e196d27e9e1829aafc2611e",
+        "tests/diagnostics/recal2026/polar_matched_six_panel_20261015.py": "99ef9190cc0efd463f7e4ed8800420e02339aa80013a3150b12071f1030a541f"
+      },
+      "targets": [
+        0.001,
+        0.0001
+      ],
+      "threads": 1,
+      "vbm": {
+        "RelTol": "target",
+        "Tol": 1e-12,
+        "binding_binary": "/home/nunota/.miniconda3/envs/myenv/lib/python3.10/site-packages/VBMicrolensing/VBMicrolensing.so",
+        "binding_binary_sha256": "2da21fc58898c511e036d1576dfbc5dee8e33e694830d91b9e5dad34a8a80dae",
+        "call": "BinaryMag2 for uniform; BinaryMagDark for linear LD",
+        "calls": "one warm plus three timed; median",
+        "coordinates": "(-time, y)",
+        "package_version": "5.5"
+      }
+    },
+    "python": "3.10.19 (main, Oct 21 2025, 16:43:05) [GCC 11.2.0]",
+    "runner_sha256": "8cbff00de0e07d191c9619bf7070ea68144e0d606f6e37e87fd9f5716f5df000",
+    "selected_rows_sha256": "8309e34f77398089362e56eab2aa5ec1813c0ab6f75e890fbe386c02bc376bcd",
+    "source_sha256": {
+      "build-adaptive-production/liblcbinint_lightcurve.a": "3dd5a6548073c58bb5e6e8d111798078599443f84b4e223573382aae5f348b50",
+      "build-adaptive-production/liblcbinint_magnification.a": "c3fde1855c2654f15a3d27e09fc63ad75e9a86bec479a4724fddf00dbc9a91a5",
+      "src/lcbinint/magnification/adaptive_polar_impl.inc": "389425c17f05f34102367feb18f6c54871693d32ed733b2ba34519d027df5b7c",
+      "src/lcbinint/magnification/adaptive_polar_polynomial.hpp": "ffce88cfda98a4b215b5b124ca7e31d5e7777452724c4952e4d5c2a0a2cc05de",
+      "src/lcbinint/magnification/adaptive_polar_roots.hpp": "810a93cca14b07bbad06317cd547b51487de1d3cbcab90ab83bda01a987dc067",
+      "src/lcbinint/magnification/finite_source_magnifier.cpp": "7e15845a0c4779acd338feae3e184bd2fde2375e6b38fbf96beaf48dc1fa8072",
+      "src/lcbinint/magnification/probe_diagnostics.cpp": "5b9984655c86f7ab053e6ae911d48957495c605a34b3b1b7937e87a59ba6d821",
+      "src/lcbinint/magnification/probe_diagnostics.hpp": "96d9112aca56b3ac6c88f71c3e6b04f3edeaa4a80a42cd578dc504d13894c318",
+      "tests/diagnostics/recal2026/make_adaptive_vbm_six_panel_20261014.py": "015f637d84a600292f04bc9a45674e912eedfb07ee9d4d6db2e57fc166b83f02",
+      "tests/diagnostics/recal2026/paper_six_panel_style.py": "9d9d7ae4371629e206d6ef263215e00163ddcf7378f02d9a65c1017d37793f0c",
+      "tests/diagnostics/recal2026/polar_adaptive_six_panel_runner.cpp": "9c2e03d9b2049a8043b50b762dabfef17069c0fb0e196d27e9e1829aafc2611e",
+      "tests/diagnostics/recal2026/polar_matched_six_panel_20261015.py": "99ef9190cc0efd463f7e4ed8800420e02339aa80013a3150b12071f1030a541f"
+    },
+    "thread_count": 1,
+    "vbm": {
+      "RelTol": "target",
+      "Tol": 1e-12,
+      "binding_binary": "/home/nunota/.miniconda3/envs/myenv/lib/python3.10/site-packages/VBMicrolensing/VBMicrolensing.so",
+      "binding_binary_sha256": "2da21fc58898c511e036d1576dfbc5dee8e33e694830d91b9e5dad34a8a80dae",
+      "call": "BinaryMag2 for uniform; BinaryMagDark for linear LD",
+      "calls": "one warm plus three timed; median",
+      "coordinates": "(-time, y)",
+      "package_version": "5.5"
+    }
+  },
+  "reference": {
+    "base": "saved independent VBM RelTol=1e-6 reference in the original input corpus",
+    "certified": false,
+    "interpretation": "agreement diagnostic, not a certified error bound",
+    "overrides": "three independently adjudicated VBM biases, listed in reference-adjudications.tsv"
+  },
+  "rows": 14432,
+  "speed_ratio": "saved VBM direct-kernel time / current native adaptive integration time; values above1 favor lcbinint",
+  "timing": "single-call relative target, final adaptive Polar flood-fill (radial bins=4, angular ratio=256, independent angular checks and limb-boundary correction); centre roots and caustic construction outside the timed region",
+  "timing_pairing": {
+    "calls_per_engine_target": "one warm call plus three measured; median reported",
+    "polar_boundary": "native kernel; initial center-image roots and caustic construction excluded",
+    "same_inputs_and_tolerances": true,
+    "shard_order": "alternated Polar-first and VBM-first across 32-input shards",
+    "thread_budget": "one pinned CPU; native OpenMP and BLAS thread counts set to one",
+    "vbm_boundary": "direct Python binding call; BinaryMag2/BinaryMagDark call included",
+    "vbm_retimed": true
+  },
+  "paired_accuracy_audit": {
+    "groups": [
+      {
+        "profile": "uniform",
+        "target": 0.001,
+        "conditions": 3608,
+        "polar_accepted": 3608,
+        "polar_reference_difference_pass": 3608,
+        "polar_false_accepts_vs_reference": 0,
+        "polar_p95_reference_difference": 2.0813733993430006e-05,
+        "polar_max_reference_difference": 0.0002036794472686232,
+        "vbm_reference_difference_pass": 3607,
+        "vbm_reference_difference_fail": 1,
+        "vbm_p95_reference_difference": 0.0001872372419393642,
+        "vbm_max_reference_difference": 0.0013319104893493305,
+        "median_vbm_over_polar_all": 0.12886046790120737,
+        "both_reference_pass_conditions": 3607,
+        "median_vbm_over_polar_both_pass": 0.12886340128103316
+      },
+      {
+        "profile": "uniform",
+        "target": 0.0001,
+        "conditions": 3608,
+        "polar_accepted": 3608,
+        "polar_reference_difference_pass": 3608,
+        "polar_false_accepts_vs_reference": 0,
+        "polar_p95_reference_difference": 1.416744417670479e-06,
+        "polar_max_reference_difference": 9.135548610506028e-05,
+        "vbm_reference_difference_pass": 3605,
+        "vbm_reference_difference_fail": 3,
+        "vbm_p95_reference_difference": 1.8231299290349945e-05,
+        "vbm_max_reference_difference": 0.000374064677446162,
+        "median_vbm_over_polar_all": 0.19359313808860362,
+        "both_reference_pass_conditions": 3605,
+        "median_vbm_over_polar_both_pass": 0.1936271112246015
+      },
+      {
+        "profile": "linear",
+        "target": 0.001,
+        "conditions": 3608,
+        "polar_accepted": 3608,
+        "polar_reference_difference_pass": 3608,
+        "polar_false_accepts_vs_reference": 0,
+        "polar_p95_reference_difference": 2.21409487315416e-05,
+        "polar_max_reference_difference": 0.00019636749148266297,
+        "vbm_reference_difference_pass": 3586,
+        "vbm_reference_difference_fail": 22,
+        "vbm_p95_reference_difference": 0.00041564889229794844,
+        "vbm_max_reference_difference": 0.045569327841017415,
+        "median_vbm_over_polar_all": 0.5812470491305926,
+        "both_reference_pass_conditions": 3586,
+        "median_vbm_over_polar_both_pass": 0.586141008261946
+      },
+      {
+        "profile": "linear",
+        "target": 0.0001,
+        "conditions": 3608,
+        "polar_accepted": 3608,
+        "polar_reference_difference_pass": 3608,
+        "polar_false_accepts_vs_reference": 0,
+        "polar_p95_reference_difference": 7.735996316649008e-06,
+        "polar_max_reference_difference": 8.060031909362664e-05,
+        "vbm_reference_difference_pass": 3594,
+        "vbm_reference_difference_fail": 14,
+        "vbm_p95_reference_difference": 5.384395508922779e-05,
+        "vbm_max_reference_difference": 0.03157119584455681,
+        "median_vbm_over_polar_all": 2.020324309412409,
+        "both_reference_pass_conditions": 3594,
+        "median_vbm_over_polar_both_pass": 2.025417205737208
+      }
+    ],
+    "reference_definition": "saved VBM RelTol=1e-6 values with three independent adjudications",
+    "interpretation": "empirical disagreement to reference; not a formal truth certificate",
+    "same_configured_relative_tolerance": true,
+    "speed_ratio_all_rows": "median of per-input VBM ms / Polar ms",
+    "speed_ratio_both_reference_pass": "median ratio for rows where both engines differ from reference by no more than the requested tolerance"
+  }
+}

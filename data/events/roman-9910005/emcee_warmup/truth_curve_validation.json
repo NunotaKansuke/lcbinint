@@ -1,0 +1,66 @@
+{
+  "angle_conversion": {
+    "gulls_alpha_deg": 336.0,
+    "gulls_u0": 0.006,
+    "lcbinint_alpha_deg": -156.0,
+    "lcbinint_u0": -0.006
+  },
+  "automatic_mode_lcbinint_minus_gulls_truth_magnification_rmse": 1.9147161883193016e-05,
+  "automatic_mode_profiled_flux_logdet": 17.589679939150866,
+  "automatic_mode_truth_fit_Fbase": 1.039257648510004,
+  "automatic_mode_truth_fit_Fs": 1.0028651562229942,
+  "automatic_mode_truth_fit_chi2": 22878.336154712335,
+  "automatic_truth_curve_seconds": 1.787663313007215,
+  "diagnostic_status_counts": {
+    "ok": 23104
+  },
+  "finite_source_nonconverged_indices_first_50": [],
+  "finite_source_nonconverged_point_count": 0,
+  "inverse_ray_grid": "auto",
+  "lcbinint_minus_gulls_truth_magnification_max_abs": 0.017838148652614905,
+  "lcbinint_minus_gulls_truth_magnification_p99_abs": 7.596353283027661e-05,
+  "lcbinint_minus_gulls_truth_magnification_rmse": 0.0001427625374977977,
+  "points": 23104,
+  "profiled_flux_logdet": 17.58966894281398,
+  "reltol": 0.001,
+  "source_bins": null,
+  "tol": 0.001,
+  "truth_curve_mode": "native warm-up plan",
+  "truth_curve_seconds": 11.621618423014297,
+  "truth_fit_Fbase": 1.0392555812844522,
+  "truth_fit_Fs": 1.0028707714820926,
+  "truth_fit_chi2": 22878.328226954,
+  "truth_fit_chi2_per_dof": 0.9903180775237641,
+  "truth_fit_dof": 23102,
+  "warmup": {
+    "all_calibrated": true,
+    "elapsed_seconds": 9.746752053004457,
+    "epochs": 23104,
+    "geometry_drift_monitor": "root-free source/lens/rho checks; uses the plan inside its calibrated neighbourhood and falls back to automatic routing outside it",
+    "maximum_resolution_by_method": {
+      "hexadecapole": 0,
+      "inverse_ray_cartesian": 13,
+      "inverse_ray_polar": 27,
+      "point_source": 0
+    },
+    "method_counts": {
+      "hexadecapole": 158,
+      "inverse_ray_cartesian": 6,
+      "inverse_ray_polar": 9,
+      "point_source": 22931
+    },
+    "status_counts": {
+      "calibrated": 23104
+    }
+  },
+  "warmup_magnification_seconds": 0.08720305700262543,
+  "warmup_plan_max_abs_allowed_by_reference_budget": 0.16482364962743468,
+  "warmup_plan_max_abs_from_reference": 0.01756604701002118,
+  "warmup_plan_sha256": "0ca31ca1f1df008ea312909a4efe44d50a75c0a50480d87e52631d714eb1cbc6",
+  "warmup_reference_lcbinint_minus_gulls_truth_magnification_max_abs": 0.000287136422024048,
+  "warmup_reference_lcbinint_minus_gulls_truth_magnification_rmse": 1.8431537401340473e-05,
+  "warmup_reference_profiled_flux_logdet": 17.589680201716035,
+  "warmup_reference_truth_fit_Fbase": 1.0392576910060622,
+  "warmup_reference_truth_fit_Fs": 1.0028650222759121,
+  "warmup_reference_truth_fit_chi2": 22878.336333761403
+}

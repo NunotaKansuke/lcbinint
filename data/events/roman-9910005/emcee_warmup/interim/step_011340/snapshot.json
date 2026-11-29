@@ -1,0 +1,22 @@
+{
+  "autocorrelation_time_steps": {
+    "alpha_lcbinint_rad": 282.45878518277635,
+    "log_q": 432.57142972588986,
+    "log_rho": 433.3064567509727,
+    "log_s": 401.70644922203945,
+    "log_tE": 478.39844823442655,
+    "t0_day": 228.59230911050616,
+    "u0_lcbinint": 486.4663444174499
+  },
+  "backend_iteration": 11340,
+  "backend_path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_warmup/chain.h5",
+  "burn_discarded": 128,
+  "corner_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_warmup/interim/step_011340/corner.png",
+  "data_sha256": "2409d8e778b5170cdb2de564fe562cbb42fe39608fc436c61001a546676057e2",
+  "event_id": 9910005,
+  "mean_acceptance_fraction": 0.10717868165784833,
+  "retained_steps": 11212,
+  "retained_steps_over_max_tau": 23.047843142009185,
+  "trace_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_warmup/interim/step_011340/trace.png",
+  "walkers": 32
+}

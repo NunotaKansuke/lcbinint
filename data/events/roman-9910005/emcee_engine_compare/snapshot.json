@@ -1,0 +1,36 @@
+{
+  "VBM": {
+    "burn": 128,
+    "chain_dir": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_vbm",
+    "corner_samples": 20000,
+    "engine": "VBMicrolensing.BinaryLightCurve",
+    "iteration": 30000,
+    "trace_steps": 6000,
+    "walkers": 32
+  },
+  "colors": {
+    "VBM": "#1f77b4",
+    "native": "#d62728",
+    "truth": "black"
+  },
+  "corner_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_engine_compare/corner_overlay.png",
+  "native": {
+    "burn": 128,
+    "chain_dir": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_warmup",
+    "corner_samples": 20000,
+    "engine": "lcbinint",
+    "iteration": 30000,
+    "trace_steps": 6000,
+    "walkers": 32
+  },
+  "trace_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/emcee_engine_compare/trace_overlay.png",
+  "truth": [
+    53.75,
+    15.61343359860521,
+    -0.006,
+    -4.0,
+    1.05,
+    -156.0,
+    -3.9248001090506417
+  ]
+}

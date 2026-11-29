@@ -1,0 +1,8 @@
+{
+  "burn_in_boundary": 128,
+  "generated_at_utc": "2026-09-14T18:24:37.860007+00:00",
+  "interpretation": "interim walker trace; not a converged posterior diagnostic",
+  "mean_acceptance_fraction": 0.28629429133858264,
+  "snapshot_steps": 254,
+  "target_steps": 512
+}

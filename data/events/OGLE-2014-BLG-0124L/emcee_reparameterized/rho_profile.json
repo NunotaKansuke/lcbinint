@@ -1,0 +1,229 @@
+{
+  "chain_dir": "/rogue1_8/nunota/lcbinint/data/events/OGLE-2014-BLG-0124L/emcee_reparameterized",
+  "input_sha256": "cc8cc930862ebbba10b6dab5c2b85a5a88a72b601e893d25102b304bc66694d3",
+  "chain_source_best_sample_step_zero_based": 501,
+  "chain_source_best_sample_walker_zero_based": 2,
+  "best_sample_rho": 0.001420900649369163,
+  "fixed_non_rho_parameters": {
+    "t0": 6836.420977470508,
+    "tE": 150.30825112342575,
+    "u0": 0.17655707567737708,
+    "q": 0.0006162296801569043,
+    "s": 0.9423136828619395,
+    "alpha": -1.3738125837860993,
+    "rho": 0.001420900649369163,
+    "piEN": 0.009292011603130526,
+    "piEE": 0.15355071692811614
+  },
+  "method": "Conditional one-dimensional profile: hold all non-rho nonlinear parameters at the best retained sample; refit linear source and baseline fluxes at each rho; analytically marginalize the log-flat f_err likelihood term. This is not a marginalized rho posterior.",
+  "rows": [
+    {
+      "rho": 9.999999999999999e-06,
+      "log10_rho": -5.0,
+      "chi2_per_dof": 2.567940442096931,
+      "f_err_conditional_rms": 1.602479466981381,
+      "log_marginal_likelihood": -41747.73771948828,
+      "delta_log_marginal_likelihood": -25.892928226945514
+    },
+    {
+      "rho": 1.2469049049711741e-05,
+      "log10_rho": -4.904166666666667,
+      "chi2_per_dof": 2.5679395094999506,
+      "f_err_conditional_rms": 1.602479175995729,
+      "log_marginal_likelihood": -41747.73620014379,
+      "delta_log_marginal_likelihood": -25.891408882453106
+    },
+    {
+      "rho": 1.5547718420411728e-05,
+      "log10_rho": -4.808333333333334,
+      "chi2_per_dof": 2.5679380595632706,
+      "f_err_conditional_rms": 1.6024787235914462,
+      "log_marginal_likelihood": -41747.733837971944,
+      "delta_log_marginal_likelihood": -25.889046710610273
+    },
+    {
+      "rho": 1.9386526359522056e-05,
+      "log10_rho": -4.7125,
+      "chi2_per_dof": 2.5679358054963135,
+      "f_err_conditional_rms": 1.6024780202849316,
+      "log_marginal_likelihood": -41747.73016574445,
+      "delta_log_marginal_likelihood": -25.885374483113992
+    },
+    {
+      "rho": 2.4173154808041014e-05,
+      "log10_rho": -4.616666666666667,
+      "chi2_per_dof": 2.5679323011365502,
+      "f_err_conditional_rms": 1.602476926865579,
+      "log_marginal_likelihood": -41747.724456588076,
+      "delta_log_marginal_likelihood": -25.879665326741815
+    },
+    {
+      "rho": 3.014162529877392e-05,
+      "log10_rho": -4.520833333333333,
+      "chi2_per_dof": 2.567926853571316,
+      "f_err_conditional_rms": 1.602475227131863,
+      "log_marginal_likelihood": -41747.71558162713,
+      "delta_log_marginal_likelihood": -25.87079036579962
+    },
+    {
+      "rho": 3.758374042884443e-05,
+      "log10_rho": -4.425,
+      "chi2_per_dof": 2.5679183857800583,
+      "f_err_conditional_rms": 1.6024725850322863,
+      "log_marginal_likelihood": -41747.70178619425,
+      "delta_log_marginal_likelihood": -25.856994932917587
+    },
+    {
+      "rho": 4.686335028788954e-05,
+      "log10_rho": -4.329166666666667,
+      "chi2_per_dof": 2.567905226955114,
+      "f_err_conditional_rms": 1.6024684792391748,
+      "log_marginal_likelihood": -41747.68034820097,
+      "delta_log_marginal_likelihood": -25.835556939637172
+    },
+    {
+      "rho": 5.843414133735175e-05,
+      "log10_rho": -4.233333333333333,
+      "chi2_per_dof": 2.567884780193637,
+      "f_err_conditional_rms": 1.6024620994562202,
+      "log_marginal_likelihood": -41747.64703668503,
+      "delta_log_marginal_likelihood": -25.802245423699787
+    },
+    {
+      "rho": 7.286181745132274e-05,
+      "log10_rho": -4.1375,
+      "chi2_per_dof": 2.5678530208194763,
+      "f_err_conditional_rms": 1.6024521898700992,
+      "log_marginal_likelihood": -41747.59529432624,
+      "delta_log_marginal_likelihood": -25.75050306490448
+    },
+    {
+      "rho": 9.085175756516861e-05,
+      "log10_rho": -4.041666666666667,
+      "chi2_per_dof": 2.5678037172276307,
+      "f_err_conditional_rms": 1.6024368060012946,
+      "log_marginal_likelihood": -41747.51496766579,
+      "delta_log_marginal_likelihood": -25.67017640445556
+    },
+    {
+      "rho": 0.00011328350213326084,
+      "log10_rho": -3.9458333333333333,
+      "chi2_per_dof": 2.567727237249236,
+      "f_err_conditional_rms": 1.6024129421747804,
+      "log_marginal_likelihood": -41747.39036149337,
+      "delta_log_marginal_likelihood": -25.54557023203961
+    },
+    {
+      "rho": 0.0001412537544622754,
+      "log10_rho": -3.85,
+      "chi2_per_dof": 2.5676087378870998,
+      "f_err_conditional_rms": 1.6023759664595258,
+      "log_marginal_likelihood": -41747.197287259005,
+      "delta_log_marginal_likelihood": -25.352495997671213
+    },
+    {
+      "rho": 0.00017612999928460506,
+      "log10_rho": -3.754166666666667,
+      "chi2_per_dof": 2.5674255863701285,
+      "f_err_conditional_rms": 1.602318815457813,
+      "log_marginal_likelihood": -41746.898855951884,
+      "delta_log_marginal_likelihood": -25.05406469055015
+    },
+    {
+      "rho": 0.00021961736002054367,
+      "log10_rho": -3.658333333333333,
+      "chi2_per_dof": 2.56714333635716,
+      "f_err_conditional_rms": 1.6022307375522291,
+      "log_marginal_likelihood": -41746.43890952505,
+      "delta_log_marginal_likelihood": -24.594118263717974
+    },
+    {
+      "rho": 0.0002738419634264361,
+      "log10_rho": -3.5625,
+      "chi2_per_dof": 2.56671045198457,
+      "f_err_conditional_rms": 1.6020956438317189,
+      "log_marginal_likelihood": -41745.73339532282,
+      "delta_log_marginal_likelihood": -23.888604061488877
+    },
+    {
+      "rho": 0.0003414548873833601,
+      "log10_rho": -3.466666666666667,
+      "chi2_per_dof": 2.566052281739898,
+      "f_err_conditional_rms": 1.601890221500805,
+      "log_marginal_likelihood": -41744.66048219208,
+      "delta_log_marginal_likelihood": -22.815690930743585
+    },
+    {
+      "rho": 0.00042576177390469156,
+      "log10_rho": -3.3708333333333336,
+      "chi2_per_dof": 2.5650644590292497,
+      "f_err_conditional_rms": 1.6015818614823438,
+      "log_marginal_likelihood": -41743.04967019772,
+      "delta_log_marginal_likelihood": -21.204878936383466
+    },
+    {
+      "rho": 0.000530884444230988,
+      "log10_rho": -3.2750000000000004,
+      "chi2_per_dof": 2.563611198349276,
+      "f_err_conditional_rms": 1.601128101792382,
+      "log_marginal_likelihood": -41740.6787527445,
+      "delta_log_marginal_likelihood": -18.833961483163876
+    },
+    {
+      "rho": 0.0006619624174845153,
+      "log10_rho": -3.1791666666666667,
+      "chi2_per_dof": 2.5615479663314287,
+      "f_err_conditional_rms": 1.6004836663744584,
+      "log_marginal_likelihood": -41737.31038449632,
+      "delta_log_marginal_likelihood": -15.465593234985135
+    },
+    {
+      "rho": 0.0008254041852680181,
+      "log10_rho": -3.0833333333333335,
+      "chi2_per_dof": 2.558787540850947,
+      "f_err_conditional_rms": 1.599621061642709,
+      "log_marginal_likelihood": -41732.799540755914,
+      "delta_log_marginal_likelihood": -10.954749494580028
+    },
+    {
+      "rho": 0.0010292005271944275,
+      "log10_rho": -2.9875000000000003,
+      "chi2_per_dof": 2.555514293586963,
+      "f_err_conditional_rms": 1.5985976021460069,
+      "log_marginal_likelihood": -41727.44434246515,
+      "delta_log_marginal_likelihood": -5.599551203813462
+    },
+    {
+      "rho": 0.0012833151855576512,
+      "log10_rho": -2.8916666666666666,
+      "chi2_per_dof": 2.5526544820234194,
+      "f_err_conditional_rms": 1.5977028766399024,
+      "log_marginal_likelihood": -41722.75982614655,
+      "delta_log_marginal_likelihood": -0.9150348852126626
+    },
+    {
+      "rho": 0.001420900649369163,
+      "log10_rho": -2.847436287265468,
+      "chi2_per_dof": 2.5520963062018676,
+      "f_err_conditional_rms": 1.5975281863559927,
+      "log_marginal_likelihood": -41721.844791261334,
+      "delta_log_marginal_likelihood": 0.0
+    },
+    {
+      "rho": 0.0016001719994958277,
+      "log10_rho": -2.7958333333333334,
+      "chi2_per_dof": 2.5528329736986075,
+      "f_err_conditional_rms": 1.5977587345086264,
+      "log_marginal_likelihood": -41723.05198037405,
+      "delta_log_marginal_likelihood": -1.2071891127197887
+    },
+    {
+      "rho": 0.001995262314968879,
+      "log10_rho": -2.7,
+      "chi2_per_dof": 2.5621704184372267,
+      "f_err_conditional_rms": 1.6006781120628928,
+      "log_marginal_likelihood": -41738.32544499117,
+      "delta_log_marginal_likelihood": -16.480653729835467
+    }
+  ]
+}

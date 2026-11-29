@@ -1,0 +1,73 @@
+{
+  "data_source": "/rogue1_8/nunota/gulls/runs/examples/roman_static_bound_planet_hammlet_batch100",
+  "dataset_export_contract": {
+    "columns": [
+      "time",
+      "flux",
+      "flux_error"
+    ],
+    "error_definition": "GULLS flux/magnification uncertainty (.all.lc column 2)",
+    "flux_definition": "GULLS observed normalized magnification (.all.lc column 1)",
+    "time_unit": "GULLS simulation days relative to simulation_zero_jd",
+    "truth_magnification": "raw .all.lc column 3; not present in Hammlet three-column input"
+  },
+  "event_id": 9910005,
+  "generation_recipe": "configs/examples/roman_static_bound_planet_hammlet_batch100.json",
+  "gulls_run_artifacts": {
+    "gulls_config": {
+      "bytes": 2070,
+      "path": "/rogue1_8/nunota/gulls/runs/examples/roman_static_bound_planet_hammlet_batch100/config.json",
+      "sha256": "feb902aab43c8f22aafdeb982f8be97782beaf57f255ba3e7c8d8f15c1cf0b16"
+    },
+    "gulls_manifest": {
+      "bytes": 51842,
+      "path": "/rogue1_8/nunota/gulls/runs/examples/roman_static_bound_planet_hammlet_batch100/manifest.csv",
+      "sha256": "934ac2bce712f457b19bdcd4b3c19b63bb10ff3fc64e94a66787dcc78429911f"
+    },
+    "hammlet_source_lightcurve": {
+      "bytes": 1270969,
+      "path": "/rogue1_8/nunota/gulls/runs/examples/roman_static_bound_planet_hammlet_batch100/hammlet_input/lightcurves/9910005.dat",
+      "sha256": "2409d8e778b5170cdb2de564fe562cbb42fe39608fc436c61001a546676057e2"
+    },
+    "hammlet_truth_export": {
+      "bytes": 67359,
+      "path": "/rogue1_8/nunota/gulls/runs/examples/roman_static_bound_planet_hammlet_batch100/hammlet_input/truth.csv",
+      "sha256": "afdad5a9fda4c5233c63cda8a74f9420b973bccff25c875e3df2c148c6f75417"
+    },
+    "prepared_lightcurve": {
+      "bytes": 1270969,
+      "path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/9910005.dat",
+      "sha256": "2409d8e778b5170cdb2de564fe562cbb42fe39608fc436c61001a546676057e2"
+    },
+    "raw_gulls_lightcurve": {
+      "bytes": 3424271,
+      "path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910005/9910005.all.lc",
+      "sha256": "b0d8e6486034f5663161957274b7d42acdbd5ed94950bd1d7b994341a6ff8f92"
+    }
+  },
+  "provenance_note": "The GULLS/Hammlet checkouts were dirty when this artifact was inspected; the generated run files are preserved by path and SHA-256 because they do not embed a source commit.",
+  "recorded_at_utc": "2026-09-14T19:00:39.159382+00:00",
+  "repositories": {
+    "gulls": {
+      "branch": "local/roman-subaru-v1",
+      "commit": "0dcbef3727fc0ef75c6cd897cfcc4883003dbaa2",
+      "dirty": true,
+      "root": "/rogue1_8/nunota/gulls",
+      "status_short_line_count": 19
+    },
+    "hammlet": {
+      "branch": "main",
+      "commit": "2ba7c3e30754961b4e24cba9134ae32f6b82b6b1",
+      "dirty": true,
+      "root": "/rogue1_8/nunota/hammlet",
+      "status_short_line_count": 13
+    },
+    "lcbinint": {
+      "branch": "master",
+      "commit": "75686e87951f342660c45c83753876495ca861e1",
+      "dirty": true,
+      "root": "/rogue1_8/nunota/lcbinint",
+      "status_short_line_count": 18
+    }
+  }
+}

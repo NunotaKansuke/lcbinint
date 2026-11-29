@@ -1,0 +1,29 @@
+{
+  "files": {
+    "plotter": {
+      "path": "/rogue1_8/nunota/lcbinint/tests/diagnostics/plot_roman_9910003_emcee.py",
+      "sha256": "a433afbd8edea09996812779ef43de5105aec24044bc9414b2d27cb6827b38e7"
+    },
+    "run_config": {
+      "path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/emcee_fixed_errors/run_config.json",
+      "sha256": "9f46eaf6f324dc5da0c7bef9477b0104f469324dd63bdebee1577a4540850df8"
+    },
+    "runner": {
+      "path": "/rogue1_8/nunota/lcbinint/tests/diagnostics/roman_9910003_emcee.py",
+      "sha256": "0f2decc08670247c5fe5615b9bc55c66c365d3aa3abc3c417933c68461a4ad36"
+    }
+  },
+  "invocations": [
+    {
+      "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 taskset -c 0-7 python3 -S tests/diagnostics/roman_9910003_emcee.py --steps 512 --burn 128 --walkers 32 --processes 8",
+      "outcome": "intentionally stopped after interrupt; 27 HDF steps preserved before resuming with automatic plotting"
+    },
+    {
+      "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 taskset -c 0-7 python3 -S tests/diagnostics/roman_9910003_emcee.py --steps 512 --burn 128 --walkers 32 --processes 8 --resume && python3 -S tests/diagnostics/plot_roman_9910003_emcee.py",
+      "outcome": "running; plotting runs after successful chain completion"
+    }
+  ],
+  "python": "3.10.19",
+  "recorded_at_utc": "2026-09-14T18:07:37.562030+00:00",
+  "updated_at_utc": "2026-09-14T18:09:09.356660+00:00"
+}

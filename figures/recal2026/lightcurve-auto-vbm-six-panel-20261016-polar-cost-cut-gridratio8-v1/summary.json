@@ -1,0 +1,117 @@
+{
+  "accuracy": "absolute relative difference from saved RelTol=1e-6 reference with three adjudications; empirical, not a formal error bound",
+  "certified": false,
+  "complete_error_model": false,
+  "groups": [
+    {
+      "accepted": 3607,
+      "conditions": 3608,
+      "false_accepts": 8,
+      "false_accepts_by_method": {
+        "inverse_ray_cartesian": 8
+      },
+      "faster_than_vbm": 1,
+      "finite_conditions": 3608,
+      "max_relative_reference_error": 0.0016235147484345847,
+      "median_auto_ms_per_epoch": 0.24895224999999999,
+      "median_vbm_ms": 0.061524999999999996,
+      "median_vbm_over_auto": 0.27745307428799365,
+      "methods": {
+        "inverse_ray_cartesian": 1756,
+        "inverse_ray_polar": 1849,
+        "point_source": 3
+      },
+      "p95_relative_reference_error": 0.00032623908412732217,
+      "profile": "uniform",
+      "reference_failures_by_method": {
+        "inverse_ray_cartesian": 9
+      },
+      "reference_pass": 3599,
+      "target": 0.001
+    },
+    {
+      "accepted": 3597,
+      "conditions": 3608,
+      "false_accepts": 8,
+      "false_accepts_by_method": {
+        "inverse_ray_cartesian": 6,
+        "inverse_ray_polar": 2
+      },
+      "faster_than_vbm": 187,
+      "finite_conditions": 3608,
+      "max_relative_reference_error": 0.0016235147484345847,
+      "median_auto_ms_per_epoch": 0.326147375,
+      "median_vbm_ms": 0.1078655,
+      "median_vbm_over_auto": 0.3816415137166834,
+      "methods": {
+        "inverse_ray_cartesian": 1674,
+        "inverse_ray_polar": 1934
+      },
+      "p95_relative_reference_error": 3.334411732236475e-05,
+      "profile": "uniform",
+      "reference_failures_by_method": {
+        "inverse_ray_cartesian": 7,
+        "inverse_ray_polar": 2
+      },
+      "reference_pass": 3599,
+      "target": 0.0001
+    },
+    {
+      "accepted": 3607,
+      "conditions": 3608,
+      "false_accepts": 4,
+      "false_accepts_by_method": {
+        "inverse_ray_cartesian": 3,
+        "inverse_ray_polar": 1
+      },
+      "faster_than_vbm": 1978,
+      "finite_conditions": 3608,
+      "max_relative_reference_error": 0.0018157941726333338,
+      "median_auto_ms_per_epoch": 0.274579,
+      "median_vbm_ms": 0.3081425,
+      "median_vbm_over_auto": 1.126923003358439,
+      "methods": {
+        "inverse_ray_cartesian": 1655,
+        "inverse_ray_polar": 1950,
+        "point_source": 3
+      },
+      "p95_relative_reference_error": 0.0002745729784421336,
+      "profile": "linear",
+      "reference_failures_by_method": {
+        "inverse_ray_cartesian": 4,
+        "inverse_ray_polar": 1
+      },
+      "reference_pass": 3603,
+      "target": 0.001
+    },
+    {
+      "accepted": 3598,
+      "conditions": 3608,
+      "false_accepts": 5,
+      "false_accepts_by_method": {
+        "inverse_ray_cartesian": 5
+      },
+      "faster_than_vbm": 3174,
+      "finite_conditions": 3608,
+      "max_relative_reference_error": 0.0011042908501200932,
+      "median_auto_ms_per_epoch": 0.3627015,
+      "median_vbm_ms": 1.328217,
+      "median_vbm_over_auto": 3.939580106019383,
+      "methods": {
+        "inverse_ray_cartesian": 1577,
+        "inverse_ray_polar": 2031
+      },
+      "p95_relative_reference_error": 3.157471106407517e-05,
+      "profile": "linear",
+      "reference_failures_by_method": {
+        "inverse_ray_cartesian": 6
+      },
+      "reference_pass": 3602,
+      "target": 0.0001
+    }
+  ],
+  "input_geometries": 7216,
+  "reference_certified": false,
+  "rows": 14432,
+  "speed_ratio": "retimed matched direct VBM binding time / amortized public LightCurve.info batch time per epoch; values above 1 favor LightCurve auto"
+}

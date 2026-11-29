@@ -1,0 +1,159 @@
+{
+  "groups": [
+    {
+      "profile": "uniform",
+      "target": 0.001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3608,
+      "actual_pass": 3608,
+      "false_accept": 0,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.09807537036708813,
+      "median_accurate_accepted_ratio": 0.09807537036708813,
+      "adaptive_faster_fraction": 0.0,
+      "p95_actual_relative_error": 1.95596766800199e-05,
+      "max_actual_relative_error": 0.00025776783322295493,
+      "median_adaptive_ms": 0.734356,
+      "median_vbm_ms": 0.061368540627881885,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 73,
+          "a_rho_p95": 73,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      }
+    },
+    {
+      "profile": "uniform",
+      "target": 0.0001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3608,
+      "actual_pass": 3607,
+      "false_accept": 1,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.1407023449165294,
+      "median_accurate_accepted_ratio": 0.14070955773005323,
+      "adaptive_faster_fraction": 0.0,
+      "p95_actual_relative_error": 1.264042558235533e-06,
+      "max_actual_relative_error": 0.0002718355119114557,
+      "median_adaptive_ms": 0.8884625,
+      "median_vbm_ms": 0.10750297224149108,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 73,
+          "a_rho_p95": 73,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      }
+    },
+    {
+      "profile": "linear",
+      "target": 0.001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3608,
+      "actual_pass": 3608,
+      "false_accept": 0,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 0.4454985231196501,
+      "median_accurate_accepted_ratio": 0.4454985231196501,
+      "adaptive_faster_fraction": 0.17904656319290466,
+      "p95_actual_relative_error": 2.0944634226932513e-05,
+      "max_actual_relative_error": 0.00021905761094243026,
+      "median_adaptive_ms": 0.8259055,
+      "median_vbm_ms": 0.31445600325241685,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 74,
+          "a_rho_p95": 74,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      }
+    },
+    {
+      "profile": "linear",
+      "target": 0.0001,
+      "rows": 3608,
+      "finite": 3608,
+      "accepted": 3608,
+      "actual_pass": 3606,
+      "false_accept": 2,
+      "exceptions": 0,
+      "median_vbm_over_adaptive": 1.4768083571477233,
+      "median_accurate_accepted_ratio": 1.4760738662583264,
+      "adaptive_faster_fraction": 0.6682372505543237,
+      "p95_actual_relative_error": 7.809044661855051e-06,
+      "max_actual_relative_error": 0.00021734544580664927,
+      "median_adaptive_ms": 0.990692,
+      "median_vbm_ms": 1.3053735019639134,
+      "q_rho_grid": {
+        "input_cells_meeting_minimum": 144,
+        "input_minimum_count": 8,
+        "plotted_speed_cells": 144,
+        "plotted_p95_cells": 144,
+        "p95_cells_over_target": 0,
+        "derived_projection_cells": {
+          "a_rho_speed": 74,
+          "a_rho_p95": 74,
+          "a_q_speed": 87,
+          "a_q_p95": 87
+        },
+        "underfilled_cells": []
+      },
+      "stop_reasons": {
+        "estimated_target_met": 3608
+      }
+    }
+  ],
+  "rows": 14432,
+  "minimum_per_cell": 8,
+  "speed_ratio": "saved VBM direct-kernel time / current native adaptive integration time; values above1 favor lcbinint",
+  "accuracy": "absolute relative difference from saved independent VBM RelTol=1e-6 reference; p95 by cell in figures",
+  "timing": "single-call relative target, final adaptive polar kernel (radial discovery bins=4, angular ratio=256, analytic fold-residual correction); centre roots and caustic construction outside the timed region",
+  "certified": false,
+  "complete_error_model": false,
+  "lower_panel_error_color_scale": {
+    "shared_across_all_four_figures": true,
+    "relative_difference_boundaries": [
+      1e-05,
+      2e-05,
+      5e-05,
+      0.0001,
+      0.0002,
+      0.0005,
+      0.001
+    ]
+  }
+}

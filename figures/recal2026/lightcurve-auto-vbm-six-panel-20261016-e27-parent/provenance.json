@@ -1,0 +1,59 @@
+{
+  "adjudications_sha256": "15edcc514d0583be54c275c55b260f2485bcd95d749854730b61c620e3185df7",
+  "artifact_sha256": {
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/REPORT.md": "0d2d741c99ff9ce8af9ddf19fd19800a1e5e35504df6c04c33399a60f1884516",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/joined.tsv": "2f7b7eed33e4951de7202eb081268ab7145651c728f63d40f3d5c2f1b5943737",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/linear_1e-3.md": "9cc72048056005c3bc708bb0e24f6e35b500de60daa12c07627b7ddacdae2454",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/linear_1e-3.pdf": "ee285175ae0d2ea124e2274d09c974a4ad0d02c699ad018621665b9d56bfb862",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/linear_1e-3.png": "16c604a0b80d5980377b00cedc6ec7c5561b5aae846202869b0c60cfeb0a777b",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/linear_1e-4.md": "b5e4268219bba0b0e4d241aa8dc78f909ed2e43ed62c6908a4c3236c4dcdbb6a",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/linear_1e-4.pdf": "e265a26458773b6395091b24b6139cc9f6b47fac565b136d785f0cfd845e44f7",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/linear_1e-4.png": "3cc88e5f06d1e25f32cf32b23979482f191c63bfdf1bf0ff3ade0db5f28f95b0",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/summary.json": "8761dbae6f80ceadc0e8ebd40b3f7a8d56ff23ba0554d4adcbc0014606745efa",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/uniform_1e-3.md": "d7bf86b65d52f3b22ce2ce903ed739d1a26cf6c5c4a9e9659d0ada8b4c0ee4b4",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/uniform_1e-3.pdf": "8406cf90e0b5b62b82985af8423cc1cb4b62bab98a00e9c59c951a5368493aca",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/uniform_1e-3.png": "e4f05159cd4f7a9a0543dd9f17fd051b8bb03eca8d8855f2654bc0e865976808",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/uniform_1e-4.md": "c026f93475d739e2418b6681013bc3a5d27e1fc2a005e759b231971063d925a2",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/uniform_1e-4.pdf": "88f164ccdfddf8849e39f023dd93da7fb49df5296b6ddbd1f0be0d5cede70671",
+    "figures/recal2026/lightcurve-auto-vbm-six-panel-20261016-e27-parent/uniform_1e-4.png": "775a405c8b340c081ec623693995dbb119bd5137e85f3c72cdd67bfb27e02085"
+  },
+  "complete_error_model": false,
+  "cpu_affinity": [
+    0
+  ],
+  "default_options": {
+    "adaptive_hex_threshold": 0.001,
+    "hexadecapole_threshold": 3.0,
+    "inverse_ray_grid": "auto",
+    "max_source_bins": 512,
+    "mode": 4,
+    "nbin": "auto",
+    "point_source_threshold": 20.0
+  },
+  "git_head": "e27f2663b3f2cebc3f3a6bf1196f7b2268f7e197",
+  "host": "rogue1",
+  "input_sha256": "e79599e1365020aa4911f079bbafd4951bb2056dc21730b049fec2a6c241ec09",
+  "joined_sha256": "2f7b7eed33e4951de7202eb081268ab7145651c728f63d40f3d5c2f1b5943737",
+  "native_module": "/rogue1_8/nunota/lcbinint/build-adaptive-production/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so",
+  "native_sha256": "fc313060fdd9c95d8bfdd5f7f0e09b6a84238b6b18ec02290747c8650c8fb1d3",
+  "options_overrides": {
+    "coordinates": "center_of_mass",
+    "finite_source_reltol": [
+      0.001,
+      0.0001
+    ],
+    "finite_source_tol": 0.0
+  },
+  "python": "3.10.19",
+  "reference_certified": false,
+  "script_sha256": "491fdf73c80d6b44d2c27a9c67adc4ea17e0619f5fe9bc7b906d91ef51142f19",
+  "targets": [
+    0.001,
+    0.0001
+  ],
+  "threads": 1,
+  "timing": "public LightCurve.info vector call; one warm batch and three timed batches; median batch wall time divided by epoch count; LightCurve object and NumPy epoch array prepared outside timer",
+  "vbm_measurement_sha256": "b6a2d4c10f8665127ca3d1a90f0b830b83038d229c1d433203f7758f4f436a16",
+  "vbm_results_sha256": "7e20631b43bcc8084a3c09cca184744dcea44d718e3673c860d9a71e07e109af",
+  "vbm_timing": "reused matched direct Python binding timings; same cohort and targets; one warm plus three timed calls per epoch; median; VBM solver setup excluded"
+}

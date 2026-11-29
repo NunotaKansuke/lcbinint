@@ -1,0 +1,259 @@
+{
+  "artifacts": {
+    "chain_hdf5": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/emcee_fixed_errors/chain.h5",
+    "chain_npz": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/emcee_fixed_errors/chain.npz",
+    "corner_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/emcee_fixed_errors/corner.png",
+    "lightcurve_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/emcee_fixed_errors/lightcurve.png",
+    "trace_png": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/emcee_fixed_errors/trace.png"
+  },
+  "best_retained_sample": {
+    "Fbase": 1.012814748137529,
+    "Fs": 1.1296813716019454,
+    "chi2": 22766.013981843447,
+    "chi2_per_dof": 0.9854564099144424,
+    "log_probability": -39055.620846379956,
+    "parameters": {
+      "alpha_lcbinint_deg": 117.88050840328071,
+      "q": 0.00032669668663801355,
+      "rho": 0.0010968581900234818,
+      "s": 0.997602932695851,
+      "t0_day": 18.756538274993265,
+      "tE_days": 18.938061662323793,
+      "u0_lcbinint": -0.034166743444536775
+    }
+  },
+  "input": {
+    "filter": "Roman WFI F146",
+    "path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/9910003.dat",
+    "points": 23104,
+    "raw_gulls_path": "/rogue1_8/nunota/lcbinint/data/events/roman-9910003/9910003.all.lc",
+    "raw_gulls_sha256": "74a041deb2c1e80b65d4abb175d8a7db6b611153dfe43264f8cb862d8249ae05",
+    "sha256": "b162ce1aaaf9f74a0b115be29d7e5af949c27e3ee67849ac733472afd50655be",
+    "source_checkouts": {
+      "gulls": {
+        "branch": "local/roman-subaru-v1",
+        "commit": "0dcbef3727fc0ef75c6cd897cfcc4883003dbaa2",
+        "dirty": true,
+        "root": "/rogue1_8/nunota/gulls",
+        "status_short_line_count": 19
+      },
+      "hammlet": {
+        "branch": "main",
+        "commit": "2ba7c3e30754961b4e24cba9134ae32f6b82b6b1",
+        "dirty": true,
+        "root": "/rogue1_8/nunota/hammlet",
+        "status_short_line_count": 13
+      },
+      "lcbinint": {
+        "branch": "master",
+        "commit": "75686e87951f342660c45c83753876495ca861e1",
+        "dirty": true,
+        "root": "/rogue1_8/nunota/lcbinint",
+        "status_short_line_count": 15
+      }
+    },
+    "time_max": 436.49809715,
+    "time_min": 0.75924965278,
+    "time_unit": "GULLS simulation days relative to simulation_zero_jd",
+    "truth": {
+      "alpha_deg": 62.0,
+      "event_id": 9910003,
+      "n_points": 23104,
+      "planet_q": 0.0003,
+      "planet_s": 1.0,
+      "rho": 0.0010244840146176203,
+      "t0_day": 18.75,
+      "tE_days": 20.993092798873928,
+      "u0": 0.03
+    }
+  },
+  "interpretation": "Local injection-recovery result. A truth-centered start tests parameter recovery in this solution basin; it is not a global blind search.",
+  "model": {
+    "alpha_u0_conversion": "u0_lcbinint=-u0_GULLS; alpha_lcbinint=(180 deg-alpha_GULLS) wrapped to [-180,180); derived from x-mirrored VBM BinaryMag2Dark frame",
+    "best_alpha_gulls_equivalent_deg": 62.119491596719286,
+    "best_u0_lcbinint": -0.034166743444536775,
+    "coordinates": "vbm",
+    "flux_error_scale": 1.0,
+    "flux_error_scale_policy": "fixed; supplied per-point errors used as-is",
+    "flux_model": "(A - 1) * Fs + Fbase",
+    "flux_parameters": "profiled/marginalized analytically with flat priors",
+    "geometry_prior": "uniform in t0, log(tE), u0, log(q), log(s), alpha, and log(rho), within the bounds recorded in run_config.json",
+    "lens": "binary",
+    "lens_orbital_motion": false,
+    "parallax": false,
+    "reltol": 0.001,
+    "source_profile": "uniform; GULLS LimbDarkeningU=0",
+    "tol": 0.001,
+    "truth_alpha_gulls_deg": 62.0,
+    "truth_alpha_lcbinint_deg": 118.00000000000001,
+    "truth_u0_gulls": 0.03,
+    "truth_u0_lcbinint": -0.03
+  },
+  "posterior_quantiles": {
+    "alpha_lcbinint_deg": {
+      "median": 117.94029022747128,
+      "minus": 0.45295969742444697,
+      "plus": 0.44303759442030355,
+      "q16": 117.48733053004683,
+      "q84": 118.38332782189158
+    },
+    "log10_q": {
+      "median": -3.4885125490917672,
+      "minus": 0.020772439607021465,
+      "plus": 0.020180143617615443,
+      "q16": -3.5092849886987887,
+      "q84": -3.468332405474152
+    },
+    "log10_rho": {
+      "median": -2.956717070616661,
+      "minus": 0.025771416909262435,
+      "plus": 0.025417747841760097,
+      "q16": -2.982488487525923,
+      "q84": -2.9312993227749007
+    },
+    "s": {
+      "median": 0.9977808316793508,
+      "minus": 0.0014076594957410649,
+      "plus": 0.0012995604313866815,
+      "q16": 0.9963731721836098,
+      "q84": 0.9990803921107375
+    },
+    "t0_day": {
+      "median": 18.75676739475699,
+      "minus": 0.004765687086358383,
+      "plus": 0.0052088514770005645,
+      "q16": 18.752001707670633,
+      "q84": 18.761976246233992
+    },
+    "tE_days": {
+      "median": 19.038145891288707,
+      "minus": 0.9284066924226266,
+      "plus": 0.9663046671420048,
+      "q16": 18.10973919886608,
+      "q84": 20.00445055843071
+    },
+    "u0_lcbinint": {
+      "median": -0.03389396580644378,
+      "minus": 0.0020936111260723422,
+      "plus": 0.001822325425195663,
+      "q16": -0.03598757693251612,
+      "q84": -0.032071640381248115
+    }
+  },
+  "repository": {
+    "branch": "master",
+    "commit": "75686e87951f342660c45c83753876495ca861e1",
+    "native_extension": "/rogue1_8/nunota/lcbinint/build/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so",
+    "root": "/rogue1_8/nunota/lcbinint"
+  },
+  "sampler": {
+    "acceptance_fraction_by_walker": [
+      0.26171875,
+      0.3046875,
+      0.2578125,
+      0.28515625,
+      0.244140625,
+      0.244140625,
+      0.24609375,
+      0.25,
+      0.287109375,
+      0.19921875,
+      0.2421875,
+      0.205078125,
+      0.26171875,
+      0.244140625,
+      0.271484375,
+      0.267578125,
+      0.25390625,
+      0.2578125,
+      0.236328125,
+      0.2421875,
+      0.251953125,
+      0.275390625,
+      0.28125,
+      0.25390625,
+      0.2578125,
+      0.232421875,
+      0.224609375,
+      0.263671875,
+      0.25390625,
+      0.25,
+      0.267578125,
+      0.263671875
+    ],
+    "autocorrelation_error": null,
+    "autocorrelation_time_steps": {
+      "alpha_lcbinint_rad": 27.39163602635853,
+      "log_q": 48.761379570672204,
+      "log_rho": 47.0326974068087,
+      "log_s": 49.029865260848766,
+      "log_tE": 51.158209412813854,
+      "t0_day": 25.414370902800147,
+      "u0_lcbinint": 51.677848772359376
+    },
+    "backend_iteration": 512,
+    "burn_in_discarded": 128,
+    "converged_by_50_tau_rule": false,
+    "initial_spread_in_scaled_coordinates": 0.1,
+    "initial_walker_sigma_in_model_coordinates": {
+      "alpha_lcbinint_rad": 0.0035000000000000005,
+      "log_q": 0.010000000000000002,
+      "log_rho": 0.015,
+      "log_s": 0.002,
+      "log_tE": 0.006,
+      "t0_day": 0.002,
+      "u0_lcbinint": 0.00030000000000000003
+    },
+    "initialization": "walkers initialized around injected truth for local recovery",
+    "mean_acceptance_fraction": 0.25433349609375,
+    "move": "70% DEMove + 30% StretchMove(a=2)",
+    "name": "emcee",
+    "parameter_names": [
+      "t0_day",
+      "log_tE",
+      "u0_lcbinint",
+      "log_q",
+      "log_s",
+      "alpha_lcbinint_rad",
+      "log_rho"
+    ],
+    "processes": 8,
+    "retained_steps": 384,
+    "retained_steps_over_max_tau": 7.43064986492603,
+    "sampling_elapsed_seconds_this_invocation": 1926.925681093002,
+    "seed": 20260915,
+    "steps": 512,
+    "version": "3.1.6",
+    "walkers": 32
+  },
+  "truth_curve_validation": {
+    "angle_conversion": {
+      "gulls_alpha_deg": 62.0,
+      "gulls_u0": 0.03,
+      "lcbinint_alpha_deg": 118.00000000000001,
+      "lcbinint_u0": -0.03
+    },
+    "lcbinint_minus_gulls_truth_magnification_max_abs": 0.0022533508910456135,
+    "lcbinint_minus_gulls_truth_magnification_p99_abs": 0.00013603005287048846,
+    "lcbinint_minus_gulls_truth_magnification_rmse": 3.0920175257156215e-05,
+    "points": 23104,
+    "profiled_flux_logdet": 21.117285019168538,
+    "reltol": 0.001,
+    "tol": 0.001,
+    "truth_curve_seconds": 1.0456744769981015,
+    "truth_fit_Fbase": 1.0062773432789127,
+    "truth_fit_Fs": 0.9971521196800565,
+    "truth_fit_chi2": 22781.916125933523,
+    "truth_fit_chi2_per_dof": 0.9861447548235445,
+    "truth_fit_dof": 23102
+  },
+  "truth_inside_marginal_68_percent_interval": {
+    "alpha_lcbinint_deg": true,
+    "log10_q": false,
+    "log10_rho": false,
+    "s": false,
+    "t0_day": false,
+    "tE_days": false,
+    "u0_lcbinint": false
+  }
+}

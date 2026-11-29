@@ -1,0 +1,199 @@
+{
+  "repository": {
+    "root": "/rogue1_8/nunota/lcbinint",
+    "branch": "master",
+    "commit": "75686e87951f342660c45c83753876495ca861e1",
+    "native_extension": "/rogue1_8/nunota/lcbinint/build/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so"
+  },
+  "input": {
+    "path": "/rogue1_8/nunota/lcbinint/data/events/OGLE-2014-BLG-0124L/UID_0302567_PLC_001.tbl",
+    "sha256": "cc8cc930862ebbba10b6dab5c2b85a5a88a72b601e893d25102b304bc66694d3",
+    "points": 8369,
+    "filter": "OGLE-IV I (Generic)",
+    "time": "HJD - 2450000 (days)",
+    "HJD_prime_min": 5260.879759999923,
+    "HJD_prime_max": 6959.529310000129
+  },
+  "model": {
+    "lens": "binary",
+    "parallax": "annual Earth parallax",
+    "lens_orbital_motion": false,
+    "u0_branch": "positive",
+    "coordinates": "vbm",
+    "alpha_conversion": "alpha_lcbinint = -alpha_Udalski",
+    "t_ref_HJD_prime": 6842.0,
+    "sky_ra": "18:02:29.21",
+    "sky_dec": "-28:23:46.5",
+    "limb_darkening": {
+      "law": "linear",
+      "u_I": 0.53,
+      "reference": "Udalski et al. 2015, OGLE I-band"
+    },
+    "tol": 0.0001,
+    "reltol": 0.0001,
+    "flux_model": "(A - 1) * Fs + Fbase",
+    "flux_magnitude_zero_point": 18.0,
+    "flux_error_conversion": "0.4 * ln(10) * flux * sigma_mag",
+    "flux_parameters": "analytically marginalized with flat priors",
+    "f_err_prior": "uniform in log(f_err), bounded 0.5 to 5",
+    "geometry_priors": "uniform in sampled coordinates within PHI_BOUNDS"
+  },
+  "sampler": {
+    "name": "emcee",
+    "version": "3.1.6",
+    "move": "StretchMove(a=2)",
+    "walkers": 24,
+    "steps": 256,
+    "burn_in_discarded": 64,
+    "retained_steps": 192,
+    "seed": 20260915,
+    "processes": 8,
+    "mean_acceptance_fraction": 0.4215494791666667,
+    "acceptance_fraction_by_walker": [
+      0.41796875,
+      0.44140625,
+      0.4296875,
+      0.41015625,
+      0.421875,
+      0.4375,
+      0.390625,
+      0.421875,
+      0.4296875,
+      0.38671875,
+      0.43359375,
+      0.5,
+      0.3984375,
+      0.4140625,
+      0.40234375,
+      0.3671875,
+      0.41796875,
+      0.453125,
+      0.4453125,
+      0.328125,
+      0.43359375,
+      0.42578125,
+      0.4375,
+      0.47265625
+    ],
+    "autocorrelation_time_steps": {
+      "t0": 18.821191614096765,
+      "log_tE": 19.510367860030254,
+      "u0": 18.172443613161477,
+      "log_q": 22.47121436893559,
+      "log_s": 20.090762782559985,
+      "alpha_Udalski_rad": 19.626600637712368,
+      "log_rho": 34.208718222033525,
+      "piEN": 18.791793791458,
+      "piEE": 23.021392668676754,
+      "log_f_err": 33.50629382481158
+    },
+    "retained_steps_over_max_tau": 5.6126043295107895,
+    "autocorrelation_error": null,
+    "converged": false,
+    "interpretation": "pilot run; convergence requires independent diagnostics"
+  },
+  "initial_reference_fit": {
+    "chi2_per_dof": 3.215904576100435,
+    "f_err_mle": 1.7932943361591356,
+    "source_flux": 0.7088796361807018,
+    "baseline_flux": 1.7909844048924042,
+    "native_marginal_likelihood": -42688.839862180015,
+    "custom_native_likelihood_difference": 7.275957614183426e-12
+  },
+  "posterior_quantiles": {
+    "t0_HJD_prime_days": {
+      "q16": 6836.149365571419,
+      "median": 6836.172509138078,
+      "q84": 6836.201641205327,
+      "minus": 0.023143566658291093,
+      "plus": 0.029132067249520333
+    },
+    "tE_days": {
+      "q16": 128.41192694237122,
+      "median": 130.46774957074203,
+      "q84": 133.38808567219266,
+      "minus": 2.055822628370805,
+      "plus": 2.92033610145063
+    },
+    "u0_positive": {
+      "q16": 0.20272195780521574,
+      "median": 0.20773007005035324,
+      "q84": 0.21172798572458945,
+      "minus": 0.005008112245137503,
+      "plus": 0.003997915674236213
+    },
+    "q_planet_host": {
+      "q16": 0.0006664625631212115,
+      "median": 0.0006801459528149768,
+      "q84": 0.0006911895742980799,
+      "minus": 1.3683389693765332e-05,
+      "plus": 1.1043621483103122e-05
+    },
+    "s_Einstein_radii": {
+      "q16": 0.9247159178353264,
+      "median": 0.9267050546753404,
+      "q84": 0.9292295834582195,
+      "minus": 0.0019891368400140053,
+      "plus": 0.0025245287828791207
+    },
+    "alpha_Udalski_deg": {
+      "q16": 78.44693507912713,
+      "median": 78.48912144759304,
+      "q84": 78.54382658529745,
+      "minus": 0.042186368465905844,
+      "plus": 0.054705137704416984
+    },
+    "alpha_lcbinint_deg": {
+      "q16": -78.54382658529745,
+      "median": -78.48912144759304,
+      "q84": -78.44693507912713,
+      "minus": 0.054705137704416984,
+      "plus": 0.042186368465905844
+    },
+    "rho": {
+      "q16": 0.00011444985915286733,
+      "median": 0.00044762618087071664,
+      "q84": 0.0014018699409466602,
+      "minus": 0.0003331763217178493,
+      "plus": 0.0009542437600759436
+    },
+    "piEN": {
+      "q16": 0.0037506631579858427,
+      "median": 0.011097044284962445,
+      "q84": 0.017964247137696437,
+      "minus": 0.007346381126976602,
+      "plus": 0.006867202852733992
+    },
+    "piEE": {
+      "q16": 0.1016710409563803,
+      "median": 0.10831384919840495,
+      "q84": 0.11749019236996097,
+      "minus": 0.00664280824202465,
+      "plus": 0.009176343171556023
+    },
+    "f_err": {
+      "q16": 1.7278654229987578,
+      "median": 1.759913312415319,
+      "q84": 1.7969657409734443,
+      "minus": 0.032047889416561226,
+      "plus": 0.037052428558125294
+    }
+  },
+  "best_retained_sample": {
+    "t0": 6836.281841890121,
+    "tE": 136.62718583225026,
+    "u0": 0.19830818245071333,
+    "q": 0.00065313011399976,
+    "s": 0.9312057702329448,
+    "alpha_Udalski_deg": 78.66481471221977,
+    "alpha_lcbinint_deg": -78.66481471221977,
+    "rho": 2.0019133116343438e-05,
+    "piEN": 0.024243059956524076,
+    "piEE": 0.11822670545828434,
+    "f_err": 1.691334941275708,
+    "chi2_per_dof_at_best_geometry": 2.5771514778096054,
+    "source_flux": 0.6633503662638144,
+    "baseline_flux": 1.7913135468806072
+  },
+  "wall_seconds": 256.14855193499534
+}
