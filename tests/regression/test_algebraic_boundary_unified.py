@@ -785,3 +785,21 @@ def test_missing_integral_candidate_never_returns_initialized_zero(with_gradient
     if with_gradient:
         assert np.all(np.isfinite(result.gradients))
         assert np.any(result.gradients != 0.)
+
+
+def test_triple_contact_gradient_after_support_continuation():
+    # Sampled caustic contact 1089. Independent VBM values at tol=1e-8,
+    # differenced in sep2 and extrapolated to zero step, give -65670.71.
+    params = dict(t0=-.19831871021235856, u0=-.058276424199490556, tE=1.,
+                  alpha=.8676124891755457, s=1.069260594334073,
+                  q=.0031095254424007655, q2=.01937108018185108,
+                  sep2=1.0337726985181008, ang=-1.4588327189644557, rho=.001)
+    curve = lc.LightCurve(lens="triple", ld_c=0.,
+                          options=lc.Options(coordinates="vbm", tol=1e-4, reltol=1e-4))
+    derivatives = []
+    for _ in range(3):
+        result = curve([0.], params, with_gradient=True)
+        assert result.gradient_valid[0] and result.support_certified[0]
+        derivatives.append(result.gradients[0, result.gradient_parameters.index("sep2")])
+    np.testing.assert_allclose(derivatives, -65670.71, atol=.05, rtol=0.)
+    np.testing.assert_allclose(derivatives, derivatives[0], atol=.01, rtol=0.)

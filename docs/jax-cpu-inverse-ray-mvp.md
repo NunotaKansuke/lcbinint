@@ -424,7 +424,7 @@ lens-centred radial representation is unsuitable.  Twelve support-valid
 automatic results missed the common budget, eight of them polar.  Increasing
 polar band capacity did not improve accuracy.
 
-The calibrated hybrid policy is now fail-closed:
+The calibrated hybrid keeps conservative acceptance diagnostics:
 
 - the hexadecapole guard remains the first choice and had no false accept in
   the pilot;
@@ -433,8 +433,9 @@ The calibrated hybrid policy is now fail-closed:
   and high-magnification checks;
 - Cartesian overflow no longer triggers an unconditional polar fallback in
   the production hybrid API;
-- an unsupported hybrid result has `support_valid=False` and `NaN`
-  magnification rather than returning a plausible partial integral;
+- an unsupported hybrid result has `support_valid=False`; its computed
+  magnification candidate remains available without claiming complete support
+  or an accepted integral (see [computed candidates](computed_candidates.md));
 - an extreme-planetary companion-matrix root fallback repairs physical limb
   roots missed by the bounded Ehrlich--Aberth solve.
 
@@ -494,7 +495,7 @@ native selector where the algorithms overlap:
 2. calibrated Cartesian or narrowly allowed polar inverse rays;
 3. converged source-plane chord quadrature after image-support failure;
 4. optional coarse/fine expanded Cartesian retry;
-5. explicit `NaN` and `support_valid=False`.
+5. retain the computed candidate with `support_valid=False` when uncertified.
 
 Native `lcbinint` can cheaply reuse sampled caustic branches along a light
 curve and uses refined caustic distance, local ghost diagnostics, and a

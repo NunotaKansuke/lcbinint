@@ -22,6 +22,28 @@ PARAMETERS = {
 }
 
 
+@pytest.mark.parametrize("grid", ["auto", "cartesian", "polar"])
+def test_uncertified_computed_candidate_and_gradient_are_not_nan_masked(monkeypatch, grid):
+    def candidate(source_x, *args, **kwargs):
+        return SimpleNamespace(magnification=source_x**2 + 2.,
+                               support_valid=jnp.asarray(False),
+                               value_converged=jnp.asarray(False))
+
+    for name in ("binary_magnification_calibrated", "binary_inverse_ray",
+                 "binary_inverse_ray_polar"):
+        monkeypatch.setattr(lcbinint_jax, name, candidate)
+    options = lcbinint.Options(nbin="auto" if grid == "auto" else 32,
+                              inverse_ray_grid=grid)
+
+    def evaluate(source_x):
+        return lcbinint.binary_ray_shooting(
+            source_x, .4, s=1.4, q=1e-3, rho=.01, options=options, jax=True)
+
+    value, gradient = jax.jit(jax.value_and_grad(evaluate))(.3)
+    np.testing.assert_allclose(value, 2.09)
+    np.testing.assert_allclose(gradient, .6)
+
+
 def test_jax_warmup_compiles_public_path_without_memoizing_values():
     curve = lcbinint.LightCurve(
         options=lcbinint.Options(finite_source_backend="default", jax=True, nbin=16)

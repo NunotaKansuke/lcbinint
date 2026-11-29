@@ -79,7 +79,9 @@ still expose their embedded area-error estimates for diagnostics, but those
 estimates do not veto the empirical prediction and do not increase `nbin`.
 Image-component support certification remains mandatory because it detects a
 different failure mode: a component omitted before integration. A support or
-numerical failure is therefore still reported fail-closed.
+numerical failure therefore retains explicit failure diagnostics. An available
+numerical candidate is not erased solely because its certificate failed; see
+[computed candidates](computed_candidates.md).
 
 A fixed integer `nbin` is also one-shot. When combined with an explicit
 tolerance, its compatibility diagnostics may compare the selected grid with a

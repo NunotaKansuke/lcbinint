@@ -698,11 +698,7 @@ def binary_ray_shooting(
             maximum_source_bins=_jax_resolution_bucket(options.max_source_bins),
             moment_mode=mode,
         )
-        value = jnp.where(
-            result.support_valid & result.value_converged,
-            result.magnification,
-            jnp.nan,
-        )
+        value = result.magnification
         valid_input = (
             jnp.isfinite(x)
             & jnp.isfinite(y)
@@ -749,7 +745,7 @@ def binary_ray_shooting(
             tile_capacity=_fixed_cartesian_capacity(resolution),
             limb_samples=32,
         )
-    value = jnp.where(result.support_valid, result.magnification, jnp.nan)
+    value = result.magnification
     valid_input = (
         jnp.isfinite(x)
         & jnp.isfinite(y)
@@ -864,11 +860,7 @@ def _magnification_from_geometry(
         moment_mode=moment_mode,
         **polar_options,
     )
-    return jnp.where(
-        result.support_valid & result.value_converged,
-        result.magnification,
-        jnp.nan,
-    )
+    return result.magnification
 
 
 def _source_magnification(
@@ -1203,7 +1195,7 @@ def make_preplanned_magnification(
             limb_c,
             limb_d,
         )
-        value = jnp.where(result.support_valid, result.magnification, jnp.nan)
+        value = result.magnification
         value = jnp.where(
             _time_limit_mask(native_curve, options, time), value, jnp.nan
         )
@@ -1697,7 +1689,7 @@ def info(native_curve, options, time, parameters):
     ]
     valid_time = _time_limit_mask(native_curve, options, times)
     value_valid = result.support_valid & result.value_converged
-    magnification = jnp.where(valid_time & value_valid, result.magnification, jnp.nan)
+    magnification = jnp.where(valid_time, result.magnification, jnp.nan)
     source_x = jnp.where(valid_time, source_x, jnp.nan)
     source_y = jnp.where(valid_time, source_y, jnp.nan)
     caustic_distance = jnp.where(valid_time, caustic_distance, jnp.nan)
@@ -1718,10 +1710,8 @@ def info(native_curve, options, time, parameters):
         separations=separation_vector,
         mass_ratios=jnp.full_like(source_x, mass_ratio),
         magnifications=magnification,
-        # Keep the unaccepted last iterate available only in the explicitly
-        # diagnostic field; the ordinary magnification fails closed.
         finite_source_magnifications=jnp.where(
-            valid_time & result.support_valid, result.magnification, jnp.nan
+            valid_time, result.magnification, jnp.nan
         ),
         finite_source_methods=native_method_codes,
         finite_source_error_estimates=result.estimated_error,

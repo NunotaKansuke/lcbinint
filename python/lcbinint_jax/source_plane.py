@@ -386,7 +386,7 @@ def binary_source_plane_quadrature(
         ~root_failure & jnp.isfinite(estimated_error) & (estimated_error <= budget)
     )
     return SourcePlaneQuadratureResult(
-        magnification=jnp.where(root_failure, jnp.nan, fine),
+        magnification=fine,
         coarse_magnification=coarse,
         estimated_error=estimated_error,
         sample_count=jnp.asarray(sample_count, dtype=jnp.int32),
@@ -524,7 +524,7 @@ def triple_source_plane_quadrature(
         & (estimated_error <= budget)
     )
     return SourcePlaneQuadratureResult(
-        magnification=jnp.where(root_failure, jnp.nan, fine),
+        magnification=fine,
         coarse_magnification=coarse,
         estimated_error=estimated_error,
         sample_count=jnp.asarray(sample_count, dtype=jnp.int32),

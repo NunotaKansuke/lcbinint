@@ -712,7 +712,7 @@ def binary_magnification_auto(
                 & (error <= retry_budget)
             )
             return HybridMagnificationResult(
-                magnification=jnp.where(retry_valid, fine.magnification, jnp.nan),
+                magnification=fine.magnification,
                 method=jnp.asarray(1, dtype=jnp.int32),
                 estimated_error=error,
                 support_valid=retry_valid,
@@ -724,7 +724,7 @@ def binary_magnification_auto(
 
         def invalid_image_plane_result(_):
             return HybridMagnificationResult(
-                magnification=jnp.asarray(jnp.nan),
+                magnification=result.magnification,
                 method=jnp.where(result.used_polar, 2, 1).astype(jnp.int32),
                 estimated_error=jnp.asarray(jnp.nan),
                 support_valid=jnp.asarray(False),

@@ -10,6 +10,7 @@ root = Path(__file__).resolve().parents[2]
 sys.meta_path[:] = [f for f in sys.meta_path if "editable" not in getattr(f, "__module__", "")]
 build = root / os.environ.get("LCBININT_AUDIT_BUILD", "build-route-unified")
 sys.path.insert(0, str(build))
+os.environ["LCBININT_PROBE_BUILD"] = str(build)
 import lcbinint
 import lcbinint_jax
 assert Path(lcbinint.__file__).is_relative_to(build)

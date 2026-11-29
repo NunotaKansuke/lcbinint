@@ -69,6 +69,19 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
             // A tangent needs a geometrically accurate fold location before
             // the primal panel map is built. Flux-only event boxes can be
             // wider: refining them after quadrature would move its boundary.
+            // Projected contact folds outside regular image components can
+            // arrive from different continuation seeds. An ulp in their cut
+            // can change the accepted mesh for a steep material derivative.
+            if constexpr(Gradient)if(out.support.resultant_nodes>0 &&
+                    !event_detail::inside_component({event.radius_lo,event.radius_hi,
+                        event.coordinate_lo,event.coordinate_hi,event.reciprocal},out.support.component_images)) {
+                auto polished=event;
+                if(refine_event_center(polished,p)) {
+                    event=polished;
+                    ++out.support.quad_refinements;
+                    continue;
+                }
+            }
             const double floor=128*std::numeric_limits<double>::epsilon();
             if(event.radius_hi-event.radius_lo<=floor*(1+std::abs(event.radius)) &&
                event.coordinate_hi-event.coordinate_lo<=floor*(1+std::abs(event.coordinate)))continue;
