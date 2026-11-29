@@ -22,3 +22,8 @@ venv/
 
 # JAX persistent compilation cache used by the recalibration harness.
 /.jax-cache-recal2026/
+
+# Nested experimental checkout and local plotting caches.
+/experiments/algebraic_boundary/
+/experiments/seeded-boundary-events/build-seeded-events/
+matplotlib-cache/
