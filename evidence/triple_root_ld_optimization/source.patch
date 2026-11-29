@@ -1,0 +1,326 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/physical_jet.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/physical_jet.hpp
+@@ -69,11 +69,17 @@
+     }
+     return J(p.rho)*J(p.rho)-square_jet(g.re)-square_jet(g.im);
+ }
++// Real scaling has no cross terms. In interval arithmetic, evaluating a
++// generic complex product also evaluates identically zero cross terms.
++template<class T> coefficient_detail::C<T> real_scale(coefficient_detail::C<T> z,T scale) {
++    return {z.re*scale,z.im*scale};
++}
+ template<class T> struct AngularEvaluation {T v,t;};
+ // A radial quadrature node uses the same primary term and source/lenses
+ // for every Newton iterate and every endpoint proof. Prepare them once.
+ template<class T> class Ray {
+     using C=coefficient_detail::C<T>;
++    static T orient(T value,bool chart){return chart?-value:value;}
+     T radius_,radial_{};
+     C source_;
+     std::array<C,2> lenses_;
+@@ -85,70 +91,70 @@
+         if(valid_)radial_=radius-(T(1)-T(p.m1)-T(p.m2))*reciprocal_value(radius);
+     }
+     std::optional<AngularEvaluation<T>> angular(T coordinate,bool chart) const {
+-        const T one(1),sign(chart?-1:1),den=one+square_value(coordinate);
++        const T one(1),t2=square_value(coordinate),den=one+t2;
+         if(!valid_ || !positive_value(den))return std::nullopt;
+         const T inv=reciprocal_value(den),inv2=inv*inv;
+-        const C unit{sign*(one-square_value(coordinate))*inv,sign*T(2)*coordinate*inv};
+-        const C z=C{radius_}*unit;
+-        const C tangent{sign*T(-4)*coordinate*inv2,sign*T(2)*(one-square_value(coordinate))*inv2};
+-        C g=C{radial_}*unit-source_,shear{};
++        const C unit{orient((one-t2)*inv,chart),orient(T(2)*coordinate*inv,chart)};
++        const C z=real_scale(unit,radius_);
++        const C tangent{orient(T(-4)*coordinate*inv2,chart),orient(T(2)*(one-t2)*inv2,chart)};
++        C g=real_scale(unit,radial_)-source_,shear{};
+         for(int j=0;j<2;++j) {
+             const C d=coefficient_detail::conj(z-lenses_[j]);const T norm=square_value(d.re)+square_value(d.im);
+             if(!positive_value(norm))return std::nullopt;
+-            const C inverse=coefficient_detail::conj(d)*C{reciprocal_value(norm)};
+-            g=g-C{masses_[j]}*inverse;shear=shear+C{masses_[j]}*inverse*inverse;
++            const C inverse=real_scale(coefficient_detail::conj(d),reciprocal_value(norm));
++            g=g-real_scale(inverse,masses_[j]);shear=shear+real_scale(inverse*inverse,masses_[j]);
+         }
+-        const C dg=tangent*C{radial_}+coefficient_detail::conj(tangent*C{radius_})*shear;
++        const C dg=real_scale(tangent,radial_)+coefficient_detail::conj(real_scale(tangent,radius_))*shear;
+         return AngularEvaluation<T>{rho_squared_-square_value(g.re)-square_value(g.im),T(-2)*(g.re*dg.re+g.im*dg.im)};
+     }
+     // Spatial event derivatives use the lens-map inverse powers already
+     // needed for F and F_t. Build higher derivatives only if exclusion fails.
+     std::optional<Jet<T>> event_jet(T coordinate,bool chart,bool exclude_first=false) const {
+-        const T one(1),sign(chart?-1:1),t2=square_value(coordinate),den=one+t2;
++        const T one(1),t2=square_value(coordinate),den=one+t2;
+         if(!valid_ || !positive_value(den))return std::nullopt;
+         const T inv=reciprocal_value(den),inv2=inv*inv;
+-        const C unit{sign*(one-t2)*inv,sign*T(2)*coordinate*inv};
+-        const C tangent{sign*T(-4)*coordinate*inv2,sign*T(2)*(one-t2)*inv2};
+-        const C z=C{radius_}*unit;
+-        C g=C{radial_}*unit-source_,shear{};
++        const C unit{orient((one-t2)*inv,chart),orient(T(2)*coordinate*inv,chart)};
++        const C tangent{orient(T(-4)*coordinate*inv2,chart),orient(T(2)*(one-t2)*inv2,chart)};
++        const C z=real_scale(unit,radius_);
++        C g=real_scale(unit,radial_)-source_,shear{};
+         std::array<C,2> inverses;
+         for(int j=0;j<2;++j) {
+             const C d=coefficient_detail::conj(z-lenses_[j]);const T norm=square_value(d.re)+square_value(d.im);
+             if(!positive_value(norm))return std::nullopt;
+-            const C v=coefficient_detail::conj(d)*C{reciprocal_value(norm)};
+-            inverses[j]=v;g=g-C{masses_[j]}*v;shear=shear+C{masses_[j]}*v*v;
++            const C v=real_scale(coefficient_detail::conj(d),reciprocal_value(norm));
++            inverses[j]=v;g=g-real_scale(v,masses_[j]);shear=shear+real_scale(v*v,masses_[j]);
+         }
+-        const C gt=tangent*C{radial_}+coefficient_detail::conj(tangent*C{radius_})*shear;
++        const C gt=real_scale(tangent,radial_)+coefficient_detail::conj(real_scale(tangent,radius_))*shear;
+         Jet<T> out;out.v=rho_squared_-square_value(g.re)-square_value(g.im);
+         out.t=T(-2)*(g.re*gt.re+g.im*gt.im);
+         if constexpr(std::is_same_v<T,interval_detail::Interval<double>>) {
+             if(exclude_first && (std::abs(out.v.sign())==1 || std::abs(out.t.sign())==1))return out;
+         }
+-        C third{};for(int j=0;j<2;++j)third=third+C{masses_[j]}*inverses[j]*inverses[j]*inverses[j];
++        C third{};for(int j=0;j<2;++j)third=third+real_scale(inverses[j]*inverses[j]*inverses[j],masses_[j]);
+         const T inv3=inv2*inv;
+-        const C second{sign*T(-4)*(one-T(3)*t2)*inv3,sign*T(-4)*coordinate*(T(3)-t2)*inv3};
++        const C second{orient(T(-4)*(one-T(3)*t2)*inv3,chart),orient(T(-4)*coordinate*(T(3)-t2)*inv3,chart)};
+         const T radial_r=one+(one-masses_[0]-masses_[1])*reciprocal_value(square_value(radius_));
+-        const C gr=unit*C{radial_r}+coefficient_detail::conj(unit)*shear;
+-        const C grt=tangent*C{radial_r}+coefficient_detail::conj(tangent)*shear-
+-            C{T(2)*radius_}*coefficient_detail::conj(unit)*coefficient_detail::conj(tangent)*third;
+-        const C gtt=second*C{radial_}+coefficient_detail::conj(second*C{radius_})*shear-
+-            C{T(2)*radius_*radius_}*coefficient_detail::conj(tangent)*coefficient_detail::conj(tangent)*third;
++        const C gr=real_scale(unit,radial_r)+coefficient_detail::conj(unit)*shear;
++        const C grt=real_scale(tangent,radial_r)+coefficient_detail::conj(tangent)*shear-
++            real_scale(coefficient_detail::conj(unit)*coefficient_detail::conj(tangent)*third,T(2)*radius_);
++        const C gtt=real_scale(second,radial_)+coefficient_detail::conj(real_scale(second,radius_))*shear-
++            real_scale(coefficient_detail::conj(tangent)*coefficient_detail::conj(tangent)*third,T(2)*radius_*radius_);
+         out.r=T(-2)*(g.re*gr.re+g.im*gr.im);
+         out.rt=T(-2)*(gr.re*gt.re+gr.im*gt.im+g.re*grt.re+g.im*grt.im);
+         out.tt=T(-2)*(square_value(gt.re)+square_value(gt.im)+g.re*gtt.re+g.im*gtt.im);
+         return out;
+     }
+     std::optional<T> value(T coordinate,bool chart) const {
+-        const T one(1),sign(chart?-1:1),den=one+square_value(coordinate);
++        const T one(1),t2=square_value(coordinate),den=one+t2;
+         if(!valid_ || !positive_value(den))return std::nullopt;
+         const T inv=reciprocal_value(den);
+-        const C unit{sign*(one-square_value(coordinate))*inv,sign*T(2)*coordinate*inv};
+-        const C z=C{radius_}*unit;
+-        C g=C{radial_}*unit-source_;
++        const C unit{orient((one-t2)*inv,chart),orient(T(2)*coordinate*inv,chart)};
++        const C z=real_scale(unit,radius_);
++        C g=real_scale(unit,radial_)-source_;
+         for(int j=0;j<2;++j) {
+             const C d=coefficient_detail::conj(z-lenses_[j]);const T norm=square_value(d.re)+square_value(d.im);
+             if(!positive_value(norm))return std::nullopt;
+-            g=g-C{masses_[j]*reciprocal_value(norm)}*coefficient_detail::conj(d);
++            g=g-real_scale(coefficient_detail::conj(d),masses_[j]*reciprocal_value(norm));
+         }
+         return rho_squared_-square_value(g.re)-square_value(g.im);
+     }
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/local_precision.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/local_precision.hpp
+@@ -28,21 +28,64 @@
+         derivative(C{0,mass[2]}*inv[2]*inv[2])};
+     return out;
+ }
+-inline bool endpoint(double R,double theta,const Geometry& p,Q& refined) {
++// Value-only high-precision fallback. A radius owns many endpoint Newton
++// iterations and samples: retain the exact promoted geometry and primary term.
++// The general evaluator above remains the derivative and reference route.
++class ValueRay {
++    Q radius_,radial_,rho2_;
++    C source_;
++    std::array<C,2> lenses_;
++    std::array<Q,2> masses_;
++public:
++    ValueRay(double radius,const Geometry& p):radius_(radius),
++        radial_(Q(radius)-(Q(1)-Q(p.m1)-Q(p.m2))/Q(radius)),
++        rho2_(Q(p.rho)*Q(p.rho)),source_{Q(p.X),Q(p.Y)},
++        lenses_{C{Q(p.a)},C{Q(p.bx),Q(p.by)}},masses_{Q(p.m1),Q(p.m2)} {}
++    template<bool NeedTheta=false> Value evaluate(Q theta) const {
++        Q sn,cs;sincosq(theta,&sn,&cs);
++        const C z{radius_*cs,radius_*sn};
++        C g{radial_*cs-source_.re,radial_*sn-source_.im},shear{};
++        for(int j=0;j<2;++j) {
++            const C inv=inverse(coefficient_detail::conj(z-lenses_[j]));
++            // Avoid software-quad multiplications by the identically zero
++            // imaginary part of a real mass.
++            g.re-=masses_[j]*inv.re;g.im-=masses_[j]*inv.im;
++            if constexpr(NeedTheta) {
++                shear.re+=masses_[j]*(inv.re*inv.re-inv.im*inv.im);
++                shear.im+=masses_[j]*(Q(2)*inv.re*inv.im);
++            }
++        }
++        Value out;out.phi=1-norm(g)/rho2_;
++        if constexpr(NeedTheta) {
++            // The primary contribution is already in radial_.
++            const C h{radial_*cs-(z.re*shear.re+z.im*shear.im),
++                      radial_*sn-(z.re*shear.im-z.im*shear.re)};
++            // Multiplication by i is exactly a component swap and negation.
++            out.dtheta=-Q(2)*(-g.re*h.im+g.im*h.re)/rho2_;
++        }
++        return out;
++    }
++};
++template<class Evaluate> bool refine_endpoint(double theta,const Geometry& p,Q& refined,Evaluate eval) {
+     refined=theta;
+     for(int j=0;j<20;++j) {
+-        const auto v=evaluate<false,true>(Q(R),refined,p);
++        const auto v=eval(refined);
+         if(v.dtheta==0 || !finiteq(v.phi) || !finiteq(v.dtheta))return false;
+         const Q step=v.phi/v.dtheta;refined-=step;
+-        // A fixed 1e-29 step is below the attainable forward accuracy near
+-        // a fold. Permit the quad arithmetic floor only while it remains
+-        // smaller than the binary64 angular enclosure already accounted for.
++        // Keep the incumbent quad arithmetic floor below the binary64
++        // angular enclosure already accounted for by the caller.
+         const Q floor=128*ldexpq(Q(1),-112)*(1+fabsq(refined))/
+             (Q(p.rho)*Q(p.rho)*fabsq(v.dtheta));
+         if(fabsq(step)<Q(1e-29) || (floor<Q(1e-18) && fabsq(step)<floor))return true;
+         if(fabsq(step)>Q(.1))return false;
+     }
+     return false;
++}
++inline bool endpoint(const ValueRay& ray,double theta,const Geometry& p,Q& refined) {
++    return refine_endpoint(theta,p,refined,[&](Q t){return ray.evaluate<true>(t);});
++}
++inline bool endpoint(double R,double theta,const Geometry& p,Q& refined) {
++    return refine_endpoint(theta,p,refined,[&](Q t){return evaluate<false,true>(Q(R),t,p);});
+ }
+ template<bool Gradient> struct Arc;
+ template<> struct Arc<false> {Q lo=0,hi=0;bool ready=false;};
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
+@@ -59,6 +59,11 @@
+     RadiusIntegral<Gradient> accepted_{};
+     std::vector<std::array<RadiusSample<Gradient>,2>> endpoints_;
+     std::vector<local_precision::Arc<Gradient>> precise_arcs_;
++    std::shared_ptr<const local_precision::ValueRay> precise_ray_;
++    const local_precision::ValueRay& precise_ray() {
++        if(!precise_ray_)precise_ray_=std::make_shared<const local_precision::ValueRay>(radius_,geometry_);
++        return *precise_ray_;
++    }
+     struct RepairCell {std::size_t arc;double lo,hi;int level=3;RadiusIntegral<Gradient> result;};
+     std::vector<RepairCell> repair_cells_;
+     std::map<std::pair<std::size_t,double>,RadiusSample<Gradient>> repair_samples_;
+@@ -116,8 +121,11 @@
+             return true;
+         }
+         const auto arc=topology.arcs[a];
+-        if(!local_precision::endpoint(radius_,arc.lo,geometry_,q.lo) ||
+-           !local_precision::endpoint(radius_,arc.hi,geometry_,q.hi) || !(q.hi>q.lo)) {
++        const auto endpoint=[&](double theta,local_precision::Q& result) {
++            if constexpr(Gradient)return local_precision::endpoint(radius_,theta,geometry_,result);
++            else return local_precision::endpoint(precise_ray(),theta,geometry_,result);
++        };
++        if(!endpoint(arc.lo,q.lo) || !endpoint(arc.hi,q.hi) || !(q.hi>q.lo)) {
+             reason="precise_endpoint_unresolved";return false;
+         }
+         if constexpr(Gradient) {
+@@ -151,7 +159,10 @@
+                             using Q=local_precision::Q;
+                             const Q halfq=(arcq.hi-arcq.lo)/2,xq=Q(x);
+                             const Q thetaq=arcq.lo+halfq*(1+xq),shapeq=(1-xq)*(1+xq);
+-                            const auto q=local_precision::evaluate<Gradient>(Q(radius_),thetaq,geometry_);
++                            const auto q=[&] {
++                                if constexpr(Gradient)return local_precision::evaluate<true>(Q(radius_),thetaq,geometry_);
++                                else return precise_ray().evaluate(thetaq);
++                            }();
+                             ++quad_samples;
+                             if(!(q.phi>0) || !finiteq(q.phi)) {
+                                 reason="precise_angular_sample_outside";return false;
+@@ -169,7 +180,7 @@
+         if(uniform_source_)return true;
+         if(!initialized_ || !(tolerance>0)){reason="invalid_repair";return false;}
+         const bool full=topology.roots.empty();
+-        if(!full)for(std::size_t a=0;a<topology.arcs.size();++a)
++        if constexpr(Gradient)if(!full)for(std::size_t a=0;a<topology.arcs.size();++a)
+             if(!prepare_precise_arc(a))return false;
+         if(repair_cells_.empty())for(std::size_t a=0;a<topology.arcs.size();++a)
+             repair_cells_.push_back({a,-1,1,3,{}});
+@@ -188,12 +199,17 @@
+                     ++value_evaluations;if constexpr(Gradient)++gradient_evaluations;
+                     const bool precise=jet.phi<1e-7 || half<.01;
+                     if(precise) {
++                        if(!full && !prepare_precise_arc(cell.arc))return false;
+                         using Q=local_precision::Q;
+                         const Q lo=full?Q(arc.lo):precise_arcs_[cell.arc].lo;
+                         const Q hi=full?Q(arc.hi):precise_arcs_[cell.arc].hi;
+-                        const Q h=(hi-lo)/2,pq=acosq(Q(-1)),sn=sinq(pq*Q(.5)*Q(x));
+-                        const Q cs=cosq(pq*Q(.5)*Q(x)),th=lo+h*(1+sn),jacq=h*pq*Q(.5)*cs;
+-                        const auto q=local_precision::evaluate<Gradient>(Q(radius_),th,geometry_);++quad_samples;
++                        const Q h=(hi-lo)/2;static const Q pq=acosq(Q(-1));
++                        Q sn,cs;sincosq(pq*Q(.5)*Q(x),&sn,&cs);
++                        const Q th=lo+h*(1+sn),jacq=h*pq*Q(.5)*cs;
++                        const auto q=[&] {
++                            if constexpr(Gradient)return local_precision::evaluate<true>(Q(radius_),th,geometry_);
++                            else return precise_ray().evaluate(th);
++                        }();++quad_samples;
+                         if(!(q.phi>0) || !finiteq(q.phi)){reason="precise_repair_outside";return false;}
+                         const Q root=sqrtq(q.phi);sample.value=double(Q(radius_)*root*jacq);
+                         if constexpr(Gradient)for(int j=0;j<8;++j) {
+--- a/tests/triple_algebraic/test_radius.cpp
++++ b/tests/triple_algebraic/test_radius.cpp
+@@ -6,6 +6,18 @@
+     Geometry p{.1,.15,.15,.2,.08,1.,-.4,.6};
+     double Geometry::* members[]={&Geometry::X,&Geometry::Y,&Geometry::rho,
+         &Geometry::m1,&Geometry::m2,&Geometry::a,&Geometry::bx,&Geometry::by};
++    // Compare the cached value-only quad ray against the original three-lens
++    // evaluator; retain the latter as an independent promoted expression.
++    for(double R:{.2,.82,.93,1.04,1.19,2.3}) {
++        const local_precision::ValueRay ray(R,p);
++        for(int k=0;k<40;++k) {
++            const local_precision::Q theta=local_precision::Q(-1.5)+local_precision::Q(k)*local_precision::Q(.153);
++            const auto a=ray.evaluate<true>(theta);
++            const auto b=local_precision::evaluate<false,true>(local_precision::Q(R),theta,p);
++            check(fabsq(a.phi-b.phi)<local_precision::Q(1e-27)*(1+fabsq(b.phi)),"cached quad value parity");
++            check(fabsq(a.dtheta-b.dtheta)<local_precision::Q(1e-26)*(1+fabsq(b.dtheta)),"cached quad tangent parity");
++        }
++    }
+     int occupied=0;
+     for(double R:{.82,.89,.93,1.04,1.115,1.19}) {
+         RadiusWorkspace<> value;
+@@ -64,6 +76,20 @@
+         const auto retained=local.value_evaluations;
+         check(local.refine_local(4,5e-6,0) && local.value_evaluations==retained,"local lower ceiling reuse");
+     }
++    // Repair keeps a separate nested sample ledger. Repeating a repair must
++    // reuse samples and must not add the previous roundoff ledger twice.
++    for(double R:{.82,.89,.93,1.04,1.115,1.19}) {
++        RadiusWorkspace<> local,reference;
++        check(local.initialize(R,p,{},false,1e-6) && local.refine(4),"repair initial radius");
++        check(reference.initialize(R,p) && reference.refine(10),"repair reference radius");
++        check(local.repair(1e-8),"budgeted repair");
++        const auto first=local.result();const auto work=local.value_evaluations;
++        check(local.repair(1e-8),"repeated repair");
++        check(local.value_evaluations==work && local.gradient_evaluations==0,"repair sample reuse");
++        check(local.result().endpoint_error==first.endpoint_error,"repair ledger counted once");
++        const auto ref=reference.result();
++        check(std::abs(first.fh-ref.fh)<=4*(first.angular_error+first.endpoint_error+ref.angular_error)+1e-10,"repaired independent arc rule parity");
++    }
+     check(occupied>=2,"occupied cases");
+     // Full-circle geometry: fixed artificial endpoints have zero derivative.
+     Geometry full{.01,.02,5.,.2,.08,1.,-.4,.6};
+--- a/tests/triple_algebraic/test_physical.cpp
++++ b/tests/triple_algebraic/test_physical.cpp
+@@ -55,6 +55,10 @@
+    auto q=physical_detail::physical_reference((__float128)R,(__float128)t,p,chart);
+    auto fast=physical_detail::Ray<I>(I(R-1e-6,R+1e-6),p).event_jet(I(t-1e-6,t+1e-6),chart);
+    if(!fast)throw std::runtime_error("direct event enclosure failed");
++   const physical_detail::Ray<I> ray(I(R-1e-6,R+1e-6),p);
++   const auto angular_box=ray.angular(I(t-1e-6,t+1e-6),chart);
++   const auto value_box=ray.value(I(t-1e-6,t+1e-6),chart);
++   if(!angular_box || !value_box)throw std::runtime_error("angular enclosure failed");
+ 
+    if(!box || !q)throw std::runtime_error("physical enclosure failed");
+    auto encloses=[](I x,__float128 y){return (__float128)x.lo<=y && y<=(__float128)x.hi;};
+@@ -62,6 +66,9 @@
+     throw std::runtime_error("physical interval jet lost promoted point");
+    for(double rr:{R-1e-6,R+1e-6})for(double tt:{t-1e-6,t+1e-6}) {
+     auto corner=physical_detail::physical_reference((__float128)rr,(__float128)tt,p,chart);
++    if(!corner || !encloses(*value_box,corner->v) ||
++       !encloses(angular_box->v,corner->v) || !encloses(angular_box->t,corner->t))
++     throw std::runtime_error("real-scaled angular enclosure lost independent promoted corner");
+     if(!corner || !encloses(fast->v,corner->v)||!encloses(fast->r,corner->r)||!encloses(fast->t,corner->t)||
+        !encloses(fast->rt,corner->rt)||!encloses(fast->tt,corner->tt))
+      throw std::runtime_error("direct event jet lost independent promoted corner");

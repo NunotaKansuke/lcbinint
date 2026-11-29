@@ -1,0 +1,6 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/fused_radius.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp"
+#include <iostream>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){Geometry p{.08,.18,.25,.2,.08,1.,-.4,.6};std::array<double,8> v{},s{};for(int j=0;j<8;++j){v[j]=.01*(j+1);s[j]=.002*(j+1);}for(int k=1;k<90;++k){double R=.3+.015*k,h=1e-6;fused_detail::Result q[3];bool ok=true;for(int i=-1;i<=1;++i){double r=R+i*h;auto t=angular_topology(r,p);if(!t.completed||t.arcs.empty()){ok=false;break;}auto vv=v;for(int j=0;j<8;++j)vv[j]+=i*h*s[j];fused_detail::Radius f(r,p,vv,s);if(!f.initialize(t)||!f.evaluate(8,false,q[i+1])){ok=false;break;}}if(!ok)continue;RadiusWorkspace<false> ref;if(ref.initialize(R,p)&&ref.refine(8)){double delta=std::abs(q[1].fh-ref.result().fh)/(1+std::abs(ref.result().fh));if(delta>1e-7)std::cout<<"VALUE "<<R<<" "<<delta<<" "<<q[1].fh<<" "<<ref.result().fh<<"\n";}double error=std::abs(q[1].rh-(q[2].fh-q[0].fh)/(2*h))/(1+std::abs(q[1].rh));for(int j=0;j<8;++j)error=std::max(error,std::abs(q[1].rph[j]-(q[2].ph[j]-q[0].ph[j])/(2*h))/(1+std::abs(q[1].rph[j])));if(error>1e-4)std::cout<<R<<" "<<error<<" "<<q[1].fh<<" "<<q[1].rh<<" "<<(q[2].fh-q[0].fh)/(2*h)<<"\n";}}

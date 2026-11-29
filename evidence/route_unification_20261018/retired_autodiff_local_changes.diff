@@ -1,0 +1,201 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp b/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
+index 2dc5cc09..874c5cf8 100644
+--- a/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
++++ b/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
+@@ -138,7 +138,8 @@ MomentsJet<5> radial_integrand_jet(
+     double c,
+     double d,
+     const AlgebraicBoundarySettings& settings,
+-    bool* reliable)
++    bool* reliable,
++    bool* candidate_available)
+ {
+     MomentsJet<5> out;
+     const double R = radius_j.value;
+@@ -146,6 +147,7 @@ MomentsJet<5> radial_integrand_jet(
+         lens_d, source_d, rho_d, R, settings, nullptr);
+     if (!iv.success) {
+         *reliable = false;
++        *candidate_available = false;
+         return out;
+     }
+     if (iv.inside_intervals.empty()) {
+@@ -196,12 +198,22 @@ MomentsJet<5> radial_integrand_jet(
+             const auto physical = physical_angular_boundary(lens_d, source_d, rho_d, R, angles[k]);
+             const double phi_theta = static_cast<double>(-physical.derivative /
+                 (static_cast<long double>(rho_d) * rho_d));
+-            if (!std::isfinite(phi_theta) || phi_theta == 0.0) *reliable = false;
+-            for (std::size_t p = 0; p < 5; ++p)
+-                tj.derivative[p] = -phi.derivative[p] / phi_theta;
++            if (!std::isfinite(phi_theta) || phi_theta == 0.0) {
++                *reliable = false;
++                *candidate_available = false;
++            } else {
++                for (std::size_t p = 0; p < 5; ++p)
++                    tj.derivative[p] = -phi.derivative[p] / phi_theta;
++            }
+         } else {
+-            const double inv = (Fp != 0.0) ? 1.0 / Fp : 0.0;
+-            for (std::size_t p = 0; p < 5; ++p) tj.derivative[p] = -F.derivative[p] * inv;
++            if (!std::isfinite(Fp) || Fp == 0.0) {
++                *reliable = false;
++                *candidate_available = false;
++            } else {
++                const double inv = 1.0 / Fp;
++                for (std::size_t p = 0; p < 5; ++p)
++                    tj.derivative[p] = -F.derivative[p] * inv;
++            }
+         }
+         theta_j[k] = tj;
+     }
+@@ -245,6 +257,7 @@ Jet endpoint_derivative(
+     double band_hi,
+     const AlgebraicBoundarySettings& settings,
+     bool* reliable,
++    bool* candidate_available,
+     const double* certified_theta = nullptr)
+ {
+     Jet result(r_star);
+@@ -269,6 +282,7 @@ Jet endpoint_derivative(
+     }
+     if (!iv.success || iv.inside_intervals.empty()) {
+         *reliable = false;
++        *candidate_available = false;
+         return result;
+     }
+     double best_w = std::numeric_limits<double>::infinity();
+@@ -299,11 +313,14 @@ Jet endpoint_derivative(
+         const double a = dF_dR*s0, b = Fp_v*s0;
+         const double c = dFp_dR*s1, d = Fpp_v*s1;
+         const double scaled_det = a*d-b*c;
+-        if (!std::isfinite(scaled_det) || std::abs(scaled_det) <=
+-            1e-8*std::max(1.0,std::abs(a*d)+std::abs(b*c))) {
++        if (!std::isfinite(scaled_det) || scaled_det == 0.0) {
+             *reliable = false;
++            *candidate_available = false;
+             return result;
+         }
++        if (std::abs(scaled_det) <=
++            1e-8 * std::max(1.0, std::abs(a*d) + std::abs(b*c)))
++            *reliable = false;
+         for (std::size_t p = 0; p < 5; ++p)
+             result.derivative[p] = (-F.derivative[p]*s0*d + b*Fp.derivative[p]*s1)/scaled_det;
+         return result;
+@@ -311,6 +328,9 @@ Jet endpoint_derivative(
+     if (std::fabs(Fpp_v) <= 1.0e-9 * scale ||
+         std::fabs(det) <= 1.0e-8 * std::max(det_terms, scale)) {
+         *reliable = false;
++    }
++    if (!std::isfinite(det) || det == 0.0) {
++        *candidate_available = false;
+         return result;
+     }
+     for (std::size_t p = 0; p < 5; ++p) {
+@@ -389,6 +409,7 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+     }
+ 
+     bool reliable = true;
++    bool candidate_available = true;
+     bool refinement_certificate_lost = false;
+ 
+     Jet flux_k(0.0);
+@@ -396,14 +417,16 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+ 
+     for (std::size_t band_index = 0; band_index < bands.bands.size(); ++band_index) {
+         const auto& band = bands.bands[band_index];
+-        if (!reliable) break;  // an unreliable row is discarded; do not refine it.
++        if (!candidate_available) break;
+         const double R_lo = band.first;
+         const double R_hi = band.second;
+         const Jet Rlo_j = endpoint_derivative(
+             geom_r, lens_d, source_d, rho_d, R_lo, R_lo, R_hi, settings, &reliable,
++            &candidate_available,
+             settings.critical_events ? &bands.endpoint_angles[band_index].first : nullptr);
+         const Jet Rhi_j = endpoint_derivative(
+             geom_r, lens_d, source_d, rho_d, R_hi, R_lo, R_hi, settings, &reliable,
++            &candidate_available,
+             settings.critical_events ? &bands.endpoint_angles[band_index].second : nullptr);
+         const Jet dR_j = Rhi_j - Rlo_j;
+ 
+@@ -413,7 +436,7 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+         MomentsJet<5> acc_g;
+         const int max_subdivisions = settings.critical_events ? 256 : 64;
+         for (int nsub = 1; nsub <= max_subdivisions; nsub *= 2) {
+-            if (!reliable) break;
++            if (!candidate_available) break;
+             MomentsJet<5> tk;
+             MomentsJet<5> tg;
+             for (int s = 0; s < nsub; ++s) {
+@@ -441,7 +464,8 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+                     const Jet wR_j = settings.critical_events ? dR_j * weight
+                         : (dR_j * hw_t) * smap15().jac[i];
+                     const auto integ = radial_integrand_jet(
+-                        geom_j, lens_d, source_d, rho_d, Ri_j, c, d, settings, &reliable);
++                        geom_j, lens_d, source_d, rho_d, Ri_j, c, d, settings,
++                        &reliable, &candidate_available);
+                     const Jet wk = wR_j * gk15().kw[i];
+                     const Jet wg = wR_j * gk15().gw[i];
+                     tk.m0 = tk.m0 + wk * integ.m0;
+@@ -452,13 +476,13 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+                     tg.mquarter = tg.mquarter + wg * integ.mquarter;
+                 }
+             }
+-            if (!reliable && settings.critical_events) {
++            if (!candidate_available && settings.critical_events) {
+                 if (have_prev) {
+                     // A failed finer pass must not overwrite a complete
+                     // earlier estimate with partial cell flux. Keep both K/G
+                     // estimates, finish the other bands, and report that this
+                     // row could not complete its certification refinement.
+-                    reliable = true;
++                    candidate_available = true;
+                     refinement_certificate_lost = true;
+                 }
+                 break;
+@@ -503,9 +527,10 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+     out.grad_error = absolute_error;
+ 
+     // `primal` certified the discrete plan and its adaptive integral, whereas
+-    // `mag_j` is the smooth ForwardJet reconstruction returned to JAX when it
+-    // is structurally sound.  Its absolute error must cover both estimates:
+-    // the integral error and the observed reconstruction displacement.
++    // `mag_j` is the ForwardJet reconstruction candidate. Return its Jacobian
++    // whenever it is finite; `grad_reliable` separately records whether the
++    // structural and accuracy checks passed. Its absolute error must cover
++    // both the integral error and the observed reconstruction displacement.
+     const bool finite_reconstruction =
+         std::isfinite(mag_j.value) && mag_j.value > 0.0;
+     bool finite_derivatives = true;
+@@ -513,23 +538,27 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+         finite_derivatives = finite_derivatives && std::isfinite(derivative);
+     }
+     const bool structurally_reliable = reliable && finite_reconstruction && finite_derivatives;
+-    out.success = true;
++    const bool finite_candidate = candidate_available &&
++        finite_reconstruction && finite_derivatives;
++    out.success = finite_candidate;
++    if (finite_candidate) {
++        for (std::size_t p = 0; p < 5; ++p) out.jacobian[p] = mag_j.derivative[p];
++    }
+     if (structurally_reliable) {
+         // Value/derivative consistency: this is the ForwardJet's own value,
+         // so its row is d(returned value)/dp even when certification is later
+-        // declined by a caller's grad_tol.  The ABI boundary, not this driver,
+-        // performs strict masking of that structurally valid best-effort row.
++        // declined by a caller's grad_tol.
+         out.magnification = mag_j.value;
+         out.value_error = primal.error_estimate +
+             std::fabs(mag_j.value - primal.magnification);
+-        for (std::size_t p = 0; p < 5; ++p) out.jacobian[p] = mag_j.derivative[p];
+         if (refinement_certificate_lost)
+             out.unsafe_reason = "finer radial pass failed; retained complete earlier estimates";
+     } else {
+         // Keep the primal value/error as a valid value result, but do not leak
+         // a partial or non-finite reconstruction as a Jacobian.
+         out.unsafe_reason = "structurally unreliable ForwardJet reconstruction";
+-        out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
++        if (!finite_candidate)
++            out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
+         if (settings.critical_events)
+             out.grad_error = std::numeric_limits<double>::quiet_NaN();
+     }

@@ -1,0 +1,26 @@
+import pathlib,sys,json,hashlib
+P=pathlib.Path(__file__).resolve().parent
+root=P.parents[1];build=root/'build-triple-native'
+sys.meta_path=[f for f in sys.meta_path if '_lcbinint_editable' not in str(f)]
+sys.path.insert(0,str(build));import lcbinint
+assert pathlib.Path(lcbinint._native.__file__).resolve().is_relative_to(build)
+cases=json.loads((P/'final67-matrix/manifest.json').read_text())['inputs']
+report=dict(extension=lcbinint._native.__file__,extension_sha256=hashlib.sha256(pathlib.Path(lcbinint._native.__file__).read_bytes()).hexdigest(),rows=[])
+def save():(P/'public-values-final67.json').write_text(json.dumps(report,indent=2)+'\n')
+for name,c in cases.items():
+ args=([complex(*z) for z in c['lenses']],c['masses'],complex(*c['source']),c['rho'])
+ for limb in (0.,.5):
+  ref_raw=json.loads((P/'strict-reference64'/f'{name}-u{limb}.jsonl').read_text())
+  assert ref_raw['converged'],(name,limb,ref_raw)
+  ref=dict(mu=ref_raw['mu'],error_estimate=ref_raw['error_estimate'],rtol=1e-8,atol=0,maximum_refinements=1024,backend='full_support_cpp')
+  for tol in (1e-3,1e-4):
+   value=lcbinint.triple_algebraic(*args,limb=limb,atol=0,rtol=tol)
+   raw=json.loads((P/'final67-matrix'/f'{name}-r{tol}-u{limb}-algebraic.json').read_text())['samples'][-1]
+   row=dict(case=name,limb=limb,rtol=tol,reference=ref,value=value,relative_difference=abs(value['mu']-ref['mu'])/ref['mu'],cpp_difference=abs(value['mu']-raw['mu']))
+   report['rows'].append(row);save();print(name,limb,tol,row['relative_difference'],value['support_route'],flush=True)
+   assert value['parameter_derivative_evaluations']==0,row
+   assert value['value_converged'] and value['support_complete'],row
+   assert row['relative_difference']<=tol,row
+   assert abs(value['mu']-ref['mu'])<=value['error_estimate']+ref['error_estimate'],row
+   assert row['cpp_difference']<=1e-10,row
+report['status']='PASS';save()

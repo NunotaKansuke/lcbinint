@@ -1,0 +1,129 @@
+--- before/gradient_replay.hpp
++++ after/gradient_replay.hpp
+@@ -38,6 +38,33 @@
+     double R,primary,radial,rho2,source_size;
+     Ray(const Geometry& geometry,double radius):p(geometry),R(radius),
+         primary((1-p.m1-p.m2)/R),radial(R-primary),rho2(p.rho*p.rho),source_size(std::hypot(p.X,p.Y)){}
++    // A concave phi has no positive interior minimum, hence no complex-pair
++    // angular chart is needed. Bound g' and g'' on the whole arc using each
++    // pole's minimum distance, rather than inferring this from a few samples.
++    bool strictly_concave(double lo,double hi) const {
++        const double half=(hi-lo)*.5,mid=lo+half,pad=1e-12;
++        if(!(half>0 && half<1))return false;
++        const Complex w(std::cos(mid),std::sin(mid)),z=R*w;
++        Complex g=radial*w-Complex(p.X,p.Y),shear{};
++        double first=std::abs(radial),second=first;
++        const std::array<Complex,2> lenses{Complex(p.a,0),Complex(p.bx,p.by)};
++        const std::array<double,2> masses{p.m1,p.m2};
++        for(int k=0;k<2;++k) {
++            if(masses[k]==0)continue;
++            const Complex delta=z-lenses[k];
++            const double distance=std::abs(delta)-R*half-pad*(1+R+std::abs(lenses[k]));
++            if(!(distance>0))return false;
++            const Complex inverse=inverse_conjugate(delta);
++            g-=masses[k]*inverse;shear+=masses[k]*inverse*inverse;
++            const double bound=masses[k]*R/(distance*distance);
++            first+=bound;second+=bound*(1+2*R/distance);
++        }
++        const Complex gt=Complex(0,1)*(radial*w-std::conj(z)*shear);
++        first*=1+pad;second*=1+pad;
++        const double lower=(1-pad)*std::abs(gt)-half*second-pad;
++        const double upper=(1+pad)*std::abs(g)+half*first+pad;
++        return lower>0 && lower*lower>(1+pad)*upper*second;
++    }
+     template<bool Parameters=true> Evaluation<true> sample(double theta,double& phi_error,double* curvature=nullptr)const {
+         const Complex w(std::cos(theta),std::sin(theta)),z=R*w;
+         const Complex i0=w/R,i1=inverse_conjugate(z-Complex(p.a,0)),
+@@ -97,16 +124,36 @@
+     }
+     return std::all_of(out.motion.begin(),out.motion.end(),[](double x){return std::isfinite(x);});
+ }
++struct RadiusAnchor {
++    double radius=0;
++    std::size_t count=0;
++    struct Arc {double lo,hi,dlo,dhi;};
++    std::array<Arc,3> arcs{};
++};
+ struct RadiusResult {std::array<double,8> uniform{},limb{};double f0=0,fh=0;};
+ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
+-                   bool with_limb,int level,const std::array<double,8>& motion,RadiusResult& out,ShapeGradientResult& work,double seed_radius) {
++                   bool with_limb,int level,const std::array<double,8>& motion,RadiusResult& out,ShapeGradientResult& work,double seed_radius,RadiusAnchor* anchor=nullptr) {
+     const bool full=topology.roots.empty();Ray ray(p,R);
++    RadiusAnchor next_anchor;next_anchor.radius=R;
++    const bool nearby=anchor && anchor->count==topology.arcs.size() &&
++        std::abs(R-anchor->radius)<std::abs(R-seed_radius);
+     std::array<AngularArc,3> resolved_arcs{};std::size_t resolved_count=0;
+     for(const auto& arc:topology.arcs) {
+         Endpoint lo,hi;lo.theta=arc.lo;hi.theta=arc.hi;
+         if(!full) {
+             const double width=arc.hi-arc.lo;double l=arc.lo,h=arc.hi;
+-            if(seed_radius!=R) {
++            bool predicted=false;
++            if(nearby) {
++                double best=width*.25;
++                for(std::size_t i=0;i<anchor->count;++i) {
++                    const auto& a=anchor->arcs[i];
++                    const double shift=2*std::acos(-1.)*std::round((arc.lo-a.lo)/(2*std::acos(-1.)));
++                    const double dl=a.lo+shift+a.dlo*(R-anchor->radius),dh=a.hi+shift+a.dhi*(R-anchor->radius);
++                    const double distance=std::max(std::abs(dl-arc.lo),std::abs(dh-arc.hi));
++                    if(distance<best){best=distance;l=dl;h=dh;predicted=true;}
++                }
++            }
++            if(!predicted && seed_radius!=R) {
+                 Ray seed_ray(p,seed_radius);double unused=0;
+                 const auto jl=seed_ray.sample<false>(l,unused),jh=seed_ray.sample<false>(h,unused);
+                 const double dl=-(R-seed_radius)*jl.dR/jl.dtheta,dh=-(R-seed_radius)*jh.dR/jh.dtheta;
+@@ -128,6 +175,7 @@
+             for(int j=0;j<8;++j)out.uniform[j]+=R*(hi.motion[j]-lo.motion[j]+
+                 (hi.radial_motion-lo.radial_motion)*motion[j]);
+         }
++        if(next_anchor.count<next_anchor.arcs.size())next_anchor.arcs[next_anchor.count++]={lo.theta,hi.theta,lo.radial_motion,hi.radial_motion};
+         const double f0=R*(hi.theta-lo.theta);out.f0+=f0;
+         for(int j=0;j<8;++j)out.uniform[j]+=motion[j]*f0/R;
+         if(!with_limb)continue;
+@@ -183,6 +231,7 @@
+             for(int j=0;j<8;++j)out.limb[j]+=weight*tangent[j];
+         }
+     }
++    if(anchor)*anchor=next_anchor;
+     return true;
+ }
+ } // namespace shape_gradient_detail
+@@ -230,7 +279,7 @@
+         const auto left=velocity(map.a),right=velocity(map.b);
+         std::array<double,8>slope;for(int j=0;j<8;++j)slope[j]=(right[j]-left[j])/(map.b-map.a);
+         const int level=std::max(panel.level(),minimum_radial);
+-        const auto& rule=shape_gradient_detail::gauss_rule(std::max(12,1<<(level-1)));
++        const auto& rule=shape_gradient_detail::gauss_rule(level==6?24:std::max(12,1<<(level-1)));
+         // A second real fold just outside a band produces the same close-pair
+         // boundary layer as in binary Gaussian replay. A sine map resolves
+         // one fold, but not that pair: use its known geometric separation.
+@@ -301,6 +350,10 @@
+                 }
+             }
+         }
++        // Carry a successful endpoint and its radial velocity into the next
++        // quadrature sample. The primal anchors remain available for every
++        // local repair; a failed attempt never advances this moving anchor.
++        shape_gradient_detail::RadiusAnchor anchor;
+         for(const auto& node:nodes) {
+             double R=node[0];
+             // Hyperbolic nodes can round into an endpoint's certified box.
+@@ -320,7 +373,7 @@
+             const bool retained_band=panel.band_topology() && R>panel.safe_lo() && R<panel.safe_hi();
+             bool completed=false;
+             if(distance==0 || retained_band)
+-                completed=shape_gradient_detail::radius(R,p,seed->topology,limb>0,angular_level,motion,value,out,seed->radius());
++                completed=shape_gradient_detail::radius(R,p,seed->topology,limb>0,angular_level,motion,value,out,seed->radius(),&anchor);
+             if(!completed) {
+                 auto topology=continued_topology(R,p,seed->topology,ptr.angular_options(),-1,panel.coefficient_cache());
+                 // Match RadiusWorkspace's local repair: an inherited root
+@@ -332,7 +385,7 @@
+                 } else ++out.continued_radii;
+                 if(!topology.completed){out.reason="gradient_replay_topology";return out;}
+                 value={};
+-                if(!shape_gradient_detail::radius(R,p,topology,limb>0,angular_level,motion,value,out,R)) {
++                if(!shape_gradient_detail::radius(R,p,topology,limb>0,angular_level,motion,value,out,R,&anchor)) {
+                     return out;
+                 }
+             }

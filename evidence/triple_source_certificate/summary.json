@@ -1,0 +1,11 @@
+{
+  "status": "EXPERIMENT_REJECTED",
+  "production_changes": false,
+  "cases": 9,
+  "global_source_box_rows": 72,
+  "local_source_box_rows": 36,
+  "physical_source_box_rows": 27,
+  "zero_width_coefficient_parity": 261,
+  "sampled_coefficient_centre_enclosures": 18792,
+  "end_to_end_flux_benchmark": false
+}

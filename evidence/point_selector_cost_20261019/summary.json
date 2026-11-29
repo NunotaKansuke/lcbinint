@@ -1,0 +1,288 @@
+{
+  "conditions": 36,
+  "epochs_per_profile": 77843,
+  "max_relative_value_change": 4.666028362467889e-15,
+  "all_flags_identical": true,
+  "rows": [
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "before_ms": 114.56133,
+      "after_ms": 65.975421,
+      "speedup": 1.7364243875003087
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "before_ms": 114.514511,
+      "after_ms": 65.925339,
+      "speedup": 1.7370333279590722
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "before_ms": 3.294121,
+      "after_ms": 2.542392,
+      "speedup": 1.2956778498359025
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "before_ms": 3.302952,
+      "after_ms": 2.539727,
+      "speedup": 1.3005145828665836
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "before_ms": 9.03683,
+      "after_ms": 7.049684,
+      "speedup": 1.2818773153520073
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "before_ms": 9.081307,
+      "after_ms": 7.090438,
+      "speedup": 1.2807822309425738
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "before_ms": 9.117482,
+      "after_ms": 7.101534,
+      "speedup": 1.2838750050341237
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "before_ms": 9.168722,
+      "after_ms": 7.150797,
+      "speedup": 1.2821958167739904
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "before_ms": 9.250563,
+      "after_ms": 7.227284,
+      "speedup": 1.2799501168073648
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "before_ms": 9.294426,
+      "after_ms": 7.266903,
+      "speedup": 1.279007852451037
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "before_ms": 9.110412,
+      "after_ms": 7.07571,
+      "speedup": 1.2875615309276385
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "before_ms": 9.155288,
+      "after_ms": 7.12344,
+      "speedup": 1.2852341003784689
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "before_ms": 9.858681,
+      "after_ms": 8.223841,
+      "speedup": 1.1987927538968715
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "before_ms": 10.029008,
+      "after_ms": 8.398251,
+      "speedup": 1.1941781687639486
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "before_ms": 2.32396,
+      "after_ms": 2.153909,
+      "speedup": 1.078949946353351
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "before_ms": 2.329621,
+      "after_ms": 2.175706,
+      "speedup": 1.070742554370857
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "before_ms": 10.059288,
+      "after_ms": 8.40778,
+      "speedup": 1.1964261671927667
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "before_ms": 10.253816,
+      "after_ms": 8.612611,
+      "speedup": 1.190558356809567
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "before_ms": 2.320099,
+      "after_ms": 2.179607,
+      "speedup": 1.064457491648724
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "before_ms": 2.356435,
+      "after_ms": 2.189576,
+      "speedup": 1.0762060782544198
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "before_ms": 10.006228,
+      "after_ms": 8.42492,
+      "speedup": 1.1876941264724175
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "before_ms": 10.056897,
+      "after_ms": 8.479705,
+      "speedup": 1.1859960930244626
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "before_ms": 2.271675,
+      "after_ms": 2.12438,
+      "speedup": 1.0693355237763489
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "before_ms": 2.297929,
+      "after_ms": 2.156486,
+      "speedup": 1.065589574891745
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "before_ms": 9.710324,
+      "after_ms": 8.188259,
+      "speedup": 1.1858838368449263
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "before_ms": 9.854752,
+      "after_ms": 8.331174,
+      "speedup": 1.1828767470226884
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "before_ms": 2.295207,
+      "after_ms": 2.137699,
+      "speedup": 1.0736810935496532
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "before_ms": 2.31937,
+      "after_ms": 2.167345,
+      "speedup": 1.070143424327922
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "before_ms": 7.724658,
+      "after_ms": 6.245339,
+      "speedup": 1.2368676864458437
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "before_ms": 7.718553,
+      "after_ms": 6.218038,
+      "speedup": 1.2413164731383115
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "before_ms": 7.041574,
+      "after_ms": 5.66118,
+      "speedup": 1.2438350308592907
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "before_ms": 7.039563,
+      "after_ms": 5.662834,
+      "speedup": 1.2431166091042047
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "before_ms": 7.80895,
+      "after_ms": 6.28467,
+      "speedup": 1.24253938552064
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "before_ms": 7.807208,
+      "after_ms": 6.302796,
+      "speedup": 1.2386896228277102
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "before_ms": 7.323316,
+      "after_ms": 5.937474,
+      "speedup": 1.2334059904936006
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "before_ms": 7.319792,
+      "after_ms": 5.943977,
+      "speedup": 1.2314637152869197
+    }
+  ],
+  "speedup_by_profile": {
+    "uniform": {
+      "q25": 1.186336409251799,
+      "median": 1.235136838469722,
+      "q75": 1.2813955157158468
+    },
+    "paper_ld": {
+      "q25": 1.183656583523132,
+      "median": 1.235076669057315,
+      "q75": 1.2803386363196896
+    }
+  },
+  "after_time_over_ad_by_profile": {
+    "uniform": {
+      "q25": 0.8833125189682367,
+      "median": 0.9036407366652137,
+      "q75": 1.816501079189111
+    },
+    "paper_ld": {
+      "q25": 0.6397222635663296,
+      "median": 0.778558758670705,
+      "q75": 1.4240158695732135
+    }
+  },
+  "max_relative_difference_ad_over_after": {
+    "uniform": 0.00020053944255893594,
+    "paper_ld": 0.004716190779705251
+  }
+}

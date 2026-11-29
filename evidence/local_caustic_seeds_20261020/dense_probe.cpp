@@ -1,0 +1,4 @@
+#include <bits/stdc++.h>
+#include "lcbinint/magnification/finite_source_magnifier.hpp"
+using namespace lcbinint;
+int main(){std::vector<std::array<double,4>> data;std::ifstream in("evidence/local_caustic_seeds_20261020/static-0.0.txt");double s,q,x,y;while(in>>s>>q>>x>>y)data.push_back({s,q,x,y});magnification::FiniteSourceSettings opts;opts.caustic_bins=65536;magnification::FiniteSourceMagnifier f(opts);auto curves=f.binary_caustic_branches(data[0][0],data[0][1]);std::ifstream rows("evidence/local_caustic_seeds_20261020/route-before.csv");std::string line;std::getline(rows,line);while(std::getline(rows,line)){int i=std::stoi(line);auto g=data[i];double best=1e99;for(auto&curve:curves)for(auto pt:curve)best=std::min(best,std::hypot(pt.x-g[2],pt.y-g[3]));std::cout<<std::setprecision(17)<<i<<" dense_distance "<<best<<" rho_ratio "<<best/.0012494568390355699<<'\n';}}

@@ -1,0 +1,61 @@
+{
+  "reference": {
+    "scan_epochs": 89,
+    "scan_finite_gradients": 623,
+    "scan_invalid_epochs": [],
+    "timing": [
+      {
+        "case": "historical",
+        "ms": [
+          234.81922305654734,
+          234.31907501071692,
+          234.8205690504983
+        ],
+        "median_ms": 234.81922305654734,
+        "finite": 2807,
+        "value_converged": 401
+      },
+      {
+        "case": "current",
+        "ms": [
+          58.54047404136509,
+          58.46488999668509,
+          58.57175402343273
+        ],
+        "median_ms": 58.54047404136509,
+        "finite": 2807,
+        "value_converged": 401
+      }
+    ]
+  },
+  "candidate": {
+    "scan_epochs": 89,
+    "scan_finite_gradients": 623,
+    "scan_invalid_epochs": [],
+    "timing": [
+      {
+        "case": "historical",
+        "ms": [
+          375.10415993165225,
+          376.2492249952629,
+          377.22315301653
+        ],
+        "median_ms": 376.2492249952629,
+        "finite": 2807,
+        "value_converged": 401
+      },
+      {
+        "case": "current",
+        "ms": [
+          126.53303693514317,
+          125.24822005070746,
+          125.2182840835303
+        ],
+        "median_ms": 125.24822005070746,
+        "finite": 2807,
+        "value_converged": 401
+      }
+    ]
+  },
+  "current_401_gradients_bitwise_equal": true
+}

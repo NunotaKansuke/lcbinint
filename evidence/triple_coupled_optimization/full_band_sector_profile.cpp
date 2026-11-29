@@ -1,0 +1,6 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/angular_sector_certificate.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
+#include <iostream>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){for(auto p:{Geometry{.1,.15,.15,.2,.08,1.,-.4,.6},Geometry{.1258549239677236,.06379371886791989,.3,.2,.08,1.,-.4,.6}}){PreparedRegularSupport support;auto plan=support.plan(p,1e-4,200000,false);if(!plan.completed)return 1;point_polynomial_detail::Cache<double> tape(p);std::vector<double> radii{plan.rmin,plan.rmax};for(auto e:plan.events){refine_event_center(e,p,true);radii.push_back(e.radius);}std::sort(radii.begin(),radii.end());radii.erase(std::unique(radii.begin(),radii.end()),radii.end());int eligible=0,certified=0;
+for(std::size_t i=1;i<radii.size();++i){const double a=radii[i-1],b=radii[i];auto t=angular_topology(.5*(a+b),p);if(!t.completed||t.arcs.size()<2)continue;++eligible;auto proof=sector_certificate_detail::certify(p,t,a,b,tape),positive=sector_certificate_detail::certify(p,t,a,b,tape,true);certified+=bool(proof)||bool(positive);std::cout<<p.rho<<" "<<a<<" "<<b<<" arcs "<<t.arcs.size()<<" certificate "<<bool(proof)<<" positive "<<bool(positive)<<'\n';}std::cout<<"rho "<<p.rho<<" eligible "<<eligible<<" certified "<<certified<<'\n';}}

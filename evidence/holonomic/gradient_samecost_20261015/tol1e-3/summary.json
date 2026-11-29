@@ -1,0 +1,102 @@
+{
+  "historical": {
+    "tol": 0.001,
+    "reltol": 0.001,
+    "epochs": 401,
+    "baseline_median_ms": 232.79896297026426,
+    "selected_median_ms": 234.4753339421004,
+    "speed_ratio": 1.007200938313674,
+    "same_values": true,
+    "all_grad_finite": true,
+    "max_fd_abs_difference_on_reference_epochs": {
+      "t0": {
+        "baseline": 0.7772326886756566,
+        "selected": 0.15425198456128086
+      },
+      "u0": {
+        "baseline": 60.18637373496853,
+        "selected": 10.183460628932892
+      },
+      "tE": {
+        "baseline": 0.05440628820729643,
+        "selected": 0.010735938125465028
+      },
+      "alpha": {
+        "baseline": 4.212968438054586,
+        "selected": 0.7087534345752724
+      },
+      "rho": {
+        "baseline": 25.840601218052925,
+        "selected": 4.547161831744283
+      },
+      "q": {
+        "baseline": 4.765960568848282,
+        "selected": 0.7334398653514285
+      },
+      "s": {
+        "baseline": 0.8313908599930017,
+        "selected": 0.13375803497095215
+      }
+    },
+    "reference_spread_max": {
+      "t0": 0.30807913154499467,
+      "u0": 1.6484591472409882e-07,
+      "tE": 0.0030807913154499433,
+      "alpha": 3.080654891244672e-05,
+      "rho": 1.1076650707764202e-05,
+      "q": 7.579122514783654e-06,
+      "s": 1.136868377214805e-08
+    },
+    "reference_caveat": "Differences from VBM FD are not certified errors; retain step spread. Current central-transit FD is unstable at some epochs."
+  },
+  "current": {
+    "tol": 0.001,
+    "reltol": 0.001,
+    "epochs": 401,
+    "baseline_median_ms": 58.382024988532066,
+    "selected_median_ms": 58.604893973097205,
+    "speed_ratio": 1.0038174247057878,
+    "same_values": true,
+    "all_grad_finite": true,
+    "max_fd_abs_difference_on_reference_epochs": {
+      "t0": {
+        "baseline": 703.7349939636188,
+        "selected": 703.7349939636188
+      },
+      "u0": {
+        "baseline": 3290.729106952669,
+        "selected": 3290.729106952669
+      },
+      "tE": {
+        "baseline": 484.4356556936072,
+        "selected": 484.4356556936072
+      },
+      "alpha": {
+        "baseline": 4277.193652464813,
+        "selected": 4277.193652464813
+      },
+      "rho": {
+        "baseline": 21798.28858580807,
+        "selected": 21798.28858580807
+      },
+      "q": {
+        "baseline": 36056.002628213144,
+        "selected": 36056.002628213144
+      },
+      "s": {
+        "baseline": 13210.390126981412,
+        "selected": 13210.390126981412
+      }
+    },
+    "reference_spread_max": {
+      "t0": 188114.7740147253,
+      "u0": 97503.28775119976,
+      "tE": 646.1772763705842,
+      "alpha": 37794.063508397354,
+      "rho": 1138789.3985620167,
+      "q": 440973.12871303986,
+      "s": 43558.510294134416
+    },
+    "reference_caveat": "Differences from VBM FD are not certified errors; retain step spread. Current central-transit FD is unstable at some epochs."
+  }
+}

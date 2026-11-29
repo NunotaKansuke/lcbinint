@@ -1,0 +1,619 @@
+--- /dev/null
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/gradient_hermite.hpp
+@@ -0,0 +1,104 @@
++#pragma once
++#include "geometry.hpp"
++#include "gradient_quadrature.hpp"
++#include "../nested_fejer2.hpp"
++#include <vector>
++namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail {
++// Confluent quadrature: values and first derivatives at the primal cosine
++// nodes integrate polynomials through degree 2*n-1. Orthogonal moments keep
++// construction separate from geometry and from any gradient-error controller.
++struct HermiteRule {
++    std::vector<double> x,value,derivative;
++    struct Witness {double x;std::vector<double> value,derivative;};
++    std::vector<Witness> witnesses;
++    HermiteRule(int level,bool weighted) {
++        x=fejer_rule(level).x;const int n=int(x.size()),m=2*n;
++        std::vector<std::vector<long double>> a(m,std::vector<long double>(m+1));
++        a[0][m]=weighted?acosl(-1.L)/2:2;
++        for(int j=0;j<n;++j) {
++            long double previous=1,current=weighted?2*x[j]:x[j],dp=0,dc=weighted?2:1;
++            a[0][j]=1;a[1][j]=current;a[1][n+j]=dc;
++            for(int k=2;k<m;++k) {
++                const long double next=weighted?2*x[j]*current-previous:((2*k-1)*x[j]*current-(k-1)*previous)/k;
++                const long double dn=weighted?2*current+2*x[j]*dc-dp:((2*k-1)*(current+x[j]*dc)-(k-1)*dp)/k;
++                a[k][j]=next;a[k][n+j]=dn;previous=current;current=next;dp=dc;dc=dn;
++            }
++        }
++        for(int k=0;k<m;++k) {
++            int pivot=k;for(int i=k+1;i<m;++i)if(fabsl(a[i][k])>fabsl(a[pivot][k]))pivot=i;
++            std::swap(a[k],a[pivot]);if(!(fabsl(a[k][k])>1e-24L))throw std::logic_error("Hermite moment rank");
++            const auto d=a[k][k];for(int j=k;j<=m;++j)a[k][j]/=d;
++            for(int i=0;i<m;++i)if(i!=k) {const auto q=a[i][k];for(int j=k;j<=m;++j)a[i][j]-=q*a[k][j];}
++        }
++        value.resize(n);derivative.resize(n);
++        for(int j=0;j<n;++j){value[j]=double(a[j][m]);derivative[j]=double(a[n+j][m]);}
++        for(double q:gauss_rule(8).x) {
++            Witness w;w.x=q;w.value.resize(n);w.derivative.resize(n);
++            for(int j=0;j<n;++j) {
++                long double l=1,d=0;
++                for(int k=0;k<n;++k)if(k!=j){l*=((long double)q-x[k])/(x[j]-x[k]);d+=1.L/(x[j]-x[k]);}
++                w.value[j]=double((1-2*(q-x[j])*d)*l*l);w.derivative[j]=double((q-x[j])*l*l);
++            }
++            witnesses.push_back(std::move(w));
++        }
++    }
++};
++inline const HermiteRule& hermite_rule(int level,bool weighted) {
++    // Avoid order-dependent anonymous static symbols in diagnostic DSOs.
++    if(level==3){static const HermiteRule plain3(3,false),fold3(3,true);return weighted?fold3:plain3;}
++    if(level==4){static const HermiteRule plain4(4,false),fold4(4,true);return weighted?fold4:plain4;}
++    if(level==5){static const HermiteRule plain5(5,false),fold5(5,true);return weighted?fold5:plain5;}
++    throw std::invalid_argument("Hermite replay level");
++}
++struct PolarMixedJet {
++    double phi=0,r=0,t=0,rr=0,rt=0,tt=0,roundoff=0;
++    std::array<double,8> p{},rp{},tp{};
++};
++template<bool Curvature=true> inline PolarMixedJet polar_mixed(double R,double theta,const Geometry& p) {
++    const Complex w(std::cos(theta),std::sin(theta)),z=R*w,I(0,1);
++    const Complex i0=w/R,i1=inverse_conjugate(z-Complex(p.a)),i2=inverse_conjugate(z-Complex(p.bx,p.by));
++    const Complex q0=i0*i0,q1=i1*i1,q2=i2*i2,c0=q0*i0,c1=q1*i1,c2=q2*i2;
++    const double m0=1-p.m1-p.m2,rho2=p.rho*p.rho;
++    const Complex g=(R-m0/R)*w-Complex(p.X,p.Y)-p.m1*i1-p.m2*i2;
++    const Complex shear=m0*q0+p.m1*q1+p.m2*q2,cubic=m0*c0+p.m1*c1+p.m2*c2;
++    const Complex gr=w+std::conj(w)*shear,gt=I*(z-std::conj(z)*shear);
++    const Complex grr=-2.*std::conj(w)*std::conj(w)*cubic;
++    const Complex grt=I*(w-std::conj(w)*shear+2.*std::conj(z)*std::conj(w)*cubic);
++    const Complex gtt=-z-std::conj(z)*shear+2.*std::conj(z)*std::conj(z)*cubic;
++    const auto dot=[](Complex a,Complex b){return a.real()*b.real()+a.imag()*b.imag();};
++    PolarMixedJet out;
++    const double eps=std::numeric_limits<double>::epsilon(),norm=std::norm(g);
++    const double deflection=m0/R+p.m1*std::abs(i1)+p.m2*std::abs(i2);
++    const double bound=m0/(R*R)+p.m1*std::norm(i1)+p.m2*std::norm(i2);
++    const double delta=32*eps*(R+std::hypot(p.X,p.Y)+deflection+R*bound);
++    out.roundoff=((2*std::abs(g)*delta+delta*delta)/rho2+16*eps*(1+norm/rho2))*(1+1e-12);
++    out.phi=1-norm/rho2;out.r=-2*dot(g,gr)/rho2;out.t=-2*dot(g,gt)/rho2;
++    out.rr=-2*(std::norm(gr)+dot(g,grr))/rho2;out.rt=-2*(dot(gr,gt)+dot(g,grt))/rho2;if constexpr(Curvature)out.tt=-2*(std::norm(gt)+dot(g,gtt))/rho2;
++    const std::array<Complex,8> gp{-1.,-I,0.,i0-i1,i0-i2,-p.m1*q1,-p.m2*q2,I*p.m2*q2};
++    const std::array<Complex,8> grp{0.,0.,0.,-std::conj(w)*(q0-q1),-std::conj(w)*(q0-q2),2*p.m1*std::conj(w)*c1,2*p.m2*std::conj(w)*c2,-2.*I*p.m2*std::conj(w)*c2};
++    const std::array<Complex,8> gtp{0.,0.,0.,I*std::conj(z)*(q0-q1),I*std::conj(z)*(q0-q2),-2.*I*p.m1*std::conj(z)*c1,-2.*I*p.m2*std::conj(z)*c2,-2*p.m2*std::conj(z)*c2};
++    for(int j=0;j<8;++j){out.p[j]=-2*dot(g,gp[j])/rho2;out.rp[j]=-2*(dot(gr,gp[j])+dot(g,grp[j]))/rho2;out.tp[j]=-2*(dot(gt,gp[j])+dot(g,gtp[j]))/rho2;}
++    out.p[2]=2*std::norm(g)/(rho2*p.rho);out.rp[2]=-2*out.r/p.rho;out.tp[2]=-2*out.t/p.rho;
++    return out;
++}
++struct LimbMixedDensity {
++    double flux=0,radial_flux=0;
++    std::array<double,8> gradient{},radial_gradient{};
++};
++// Differentiate the fixed-angle shape density, transporting the angular
++// measure with B=dtheta/dR. The angular chart itself need not be differentiated.
++inline LimbMixedDensity limb_mixed_density(const PolarMixedJet& q,double R,double B,double Btheta,
++        const std::array<double,8>& velocity,const std::array<double,8>& slope) {
++    LimbMixedDensity out;
++    const double root=std::sqrt(q.phi),qr=q.r+q.t*B,root_r=qr/(2*root);
++    out.flux=R*root;out.radial_flux=root+R*root_r+out.flux*Btheta;
++    for(int k=0;k<8;++k) {
++        const double qp=q.p[k]+q.r*velocity[k];
++        const double qrp=q.rp[k]+q.tp[k]*B+(q.rr+q.rt*B)*velocity[k]+q.r*slope[k];
++        const double root_p=qp/(2*root),root_rp=qrp/(2*root)-qr*qp/(4*root*root*root);
++        out.gradient[k]=velocity[k]*root+R*root_p;
++        out.radial_gradient[k]=slope[k]*root+velocity[k]*root_r+root_p+R*root_rp+out.gradient[k]*Btheta;
++    }
++    return out;
++}
++} // namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail
+--- /dev/null
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/gradient_hermite_replay.hpp
+@@ -0,0 +1,154 @@
++#pragma once
++// Internal implementation included after Ray and endpoint in gradient_replay.hpp.
++namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail {
++// Validate the primal boundary interpolation against the original equation.
++// This uses spatial jets only; no parameter derivatives decide acceptance.
++inline bool hermite_boundary_resolved(const RadialPanel<false>& panel,const Geometry& p,bool with_limb) {
++    const bool weighted=panel.weighted_radial();const auto& map=panel.radial_map();
++    const auto& h=hermite_rule(panel.level(),weighted);const std::size_t n=h.x.size();
++    using Curves=std::array<std::array<double,4>,3>;std::vector<Curves> values(n);
++    const auto& first=panel.retained_radii()[1<<(8-panel.level())];if(!first)return false;
++    std::size_t count=0;bool full=first->topology.roots.empty();
++    using Intensity=std::array<std::array<double,2>,27>;
++    std::vector<Intensity> intensities(with_limb?n:0);
++    auto angles=fejer_rule(3).x;
++    if(full){angles.push_back(-1);angles.push_back(1);}
++    for(std::size_t k=0;k<n;++k) {
++        const auto& seed=panel.retained_radii()[int(k+1)<<(8-panel.level())];
++        if(!seed)return false;
++        const auto& topology=seed->topology;
++        if(k==0){count=topology.arcs.size();full=topology.roots.empty();}
++        if(count>3 || topology.arcs.size()!=count || full!=topology.roots.empty())return false;
++        if(full && !with_limb)continue;
++        const double x=h.x[k],shape=(1-x)*(1+x),scale=weighted?std::sqrt(shape):1;
++        const auto mapped=weighted?FoldRadialMap{map.a,map.b,false,false}(x):map(x);
++        Ray ray(p,seed->radius());
++        for(std::size_t j=0;j<count;++j) {
++            auto arc=topology.arcs[j];
++            // Canonical arc ordering can rotate across the angular seam.
++            // Use the first radius as a continuous anchor and match modulo 2pi.
++            if(k) {
++                const double target=values[0][j][0],mid=(arc.lo+arc.hi)*.5;
++                const double shift=2*std::acos(-1.)*std::round((target-mid)/(2*std::acos(-1.)));
++                arc.lo+=shift;arc.hi+=shift;
++            }
++            const double width=arc.hi-arc.lo;double lr=0,hr=0;
++            if(!full) {
++                double error=0;const auto lo=ray.sample<false>(arc.lo,error),hi=ray.sample<false>(arc.hi,error);
++                if(!(lo.dtheta>0 && hi.dtheta<0))return false;
++                lr=-lo.dR/lo.dtheta;hr=-hi.dR/hi.dtheta;
++            }
++            const double mean=(arc.lo+arc.hi)*.5,half=width*.5;
++            values[k][j]={mean,mapped[1]*(lr+hr)*.5,half/scale,
++                mapped[1]*(hr-lr)*.5/scale+(weighted?half*x/(shape*scale):0)};
++            if(with_limb)for(std::size_t a=0;a<angles.size();++a) {
++                const double t=angles[a],theta=mean+half*t;
++                double error=0;const auto field=ray.sample<false>(theta,error);
++                if(!(field.phi>0 && error<tangent_phi_roundoff*field.phi))return false;
++                const double theta_x=mapped[1]*((lr+hr)*.5+t*(hr-lr)*.5);
++                const double radial_shape=weighted?shape:1;
++                const double root=std::sqrt(field.phi/radial_shape);
++                intensities[k][j*angles.size()+a]={root,
++                    ((field.dR*mapped[1]+field.dtheta*theta_x)/radial_shape+(weighted?2*x*field.phi/(shape*shape):0))/(2*root)};
++            }
++        }
++    }
++    if(full && !with_limb)return true;
++    for(const auto& witness:h.witnesses) {
++        const auto mapped=weighted?FoldRadialMap{map.a,map.b,false,false}(witness.x):map(witness.x);
++        const double scale=weighted?std::sqrt((1-witness.x)*(1+witness.x)):1;Ray ray(p,mapped[0]);
++        for(std::size_t j=0;j<count;++j) {
++            double mean=0,half=0;
++            for(std::size_t k=0;k<n;++k){const auto& c=values[k][j];mean+=witness.value[k]*c[0]+witness.derivative[k]*c[1];half+=witness.value[k]*c[2]+witness.derivative[k]*c[3];}
++            half*=scale;if(!(half>0))return false;
++            double unused=0;if(!(ray.sample<false>(mean,unused).phi>0))return false;
++            if(with_limb)for(std::size_t a=0;a<angles.size();++a) {
++                double predicted=0;
++                for(std::size_t k=0;k<n;++k) {
++                    const auto& c=intensities[k][j*angles.size()+a];
++                    predicted+=witness.value[k]*c[0]+witness.derivative[k]*c[1];
++                }
++                const double radial_shape=weighted?(1-witness.x)*(1+witness.x):1;
++                double error=0;const auto field=ray.sample<false>(mean+half*angles[a],error);
++                if(!(field.phi>0 && std::abs(predicted*std::sqrt(radial_shape)-std::sqrt(field.phi))+error/std::sqrt(field.phi)<1e-6*std::sqrt(field.phi)))return false;
++            }
++            if(full)continue;
++            for(int sign:{-1,1}) {
++                double error=0;const auto jet=ray.sample<false>(mean+sign*half,error);
++                // Match the endpoint implementation's geometric meaning:
++                // residual / angular slope is an angular displacement.
++                if(!(std::abs(jet.phi)+error<1e-6*std::abs(jet.dtheta)*2*half))return false;
++            }
++        }
++    }
++    return true;
++}
++struct HermiteRadius {
++    double flux=0,radial_flux=0,limb_flux=0,radial_limb_flux=0;
++    std::array<double,8> gradient{},radial_gradient{},limb_gradient{},radial_limb_gradient{};
++};
++inline bool hermite_radius(double R,const Geometry& p,const AngularTopology& topology,
++        const std::array<double,8>& velocity,const std::array<double,8>& slope,
++        HermiteRadius& out,ShapeGradientResult& work,bool with_limb=false,int angular_level=4) {
++    const bool full=topology.roots.empty();
++    for(const auto& arc:topology.arcs) {
++        double width=arc.hi-arc.lo,width_r=0;
++        std::array<double,8> width_p{},width_rp{};
++        Endpoint ends[2];ends[0].theta=arc.lo;ends[1].theta=arc.hi;
++        if(!full) {
++            std::array<PolarMixedJet,2> jets;
++            if(!endpoint(R,p,arc.lo,width,ends[0],work,&jets[0]) || !endpoint(R,p,arc.hi,width,ends[1],work,&jets[1]))return false;
++            if(!(ends[0].slope>0 && ends[1].slope<0))return false;
++            width=ends[1].theta-ends[0].theta;
++            for(int side=0;side<2;++side) {
++                const auto& j=jets[side];
++                const double tr=-j.r/j.t,sign=side?1:-1;
++                width_r+=sign*tr;
++                for(int k=0;k<8;++k) {
++                    const double tp=-(j.p[k]+j.r*velocity[k])/j.t;
++                    const double tpr=-(j.rp[k]+j.tp[k]*tr+(j.rr+j.rt*tr)*velocity[k]+j.r*slope[k]+(j.rt+j.tt*tr)*tp)/j.t;
++                    width_p[k]+=sign*tp;width_rp[k]+=sign*tpr;
++                }
++            }
++        }
++        const double flux=R*width,fr=width+R*width_r;
++        out.flux+=flux;out.radial_flux+=fr;
++        for(int k=0;k<8;++k) {
++            out.gradient[k]+=velocity[k]*width+R*width_p[k]+slope[k]*flux;
++            out.radial_gradient[k]+=slope[k]*width+velocity[k]*width_r+width_p[k]+R*width_rp[k]+slope[k]*fr;
++        }
++        if(with_limb) {
++            const double lo=ends[0].theta,hi=ends[1].theta,half=(hi-lo)*.5;
++            const double br=width_r/width;Ray ray(p,R);
++            const auto accumulate=[&](double theta,double weight) {
++                const auto q=polar_mixed<false>(R,theta,p);++work.evaluations;
++                if(!(q.phi>0 && q.roundoff<tangent_phi_roundoff*q.phi))return false;
++                const double x=(theta-lo)/width;
++                const double B=ends[0].radial_motion*(1-x)+ends[1].radial_motion*x;
++                const auto density=limb_mixed_density(q,R,B,br,velocity,slope);
++                out.limb_flux+=weight*density.flux;out.radial_limb_flux+=weight*density.radial_flux;
++                for(int k=0;k<8;++k) {
++                    out.limb_gradient[k]+=weight*(density.gradient[k]+slope[k]*density.flux);
++                    out.radial_limb_gradient[k]+=weight*(density.radial_gradient[k]+slope[k]*density.radial_flux);
++                }
++                return true;
++            };
++            if(const auto chart=complex_arc_geometry(ray,R,p,lo,hi,!full,work)) {
++                if(!chart->valid)return false;
++                for(const auto& node:chart->nodes)if(!accumulate(node.theta,node.jac*node.weight))return false;
++            } else {
++                const int level=full?angular_level:std::max(angular_level,5),m=1<<level;
++                const auto& angular=angular_rule_extended(level);
++                for(int k=1;k<m;k+=(full?1:2)) {
++                    const double x=angular.x[k-1],shape=(1-x)*(1+x);
++                    const double weight=full?angular.w[k-1]:2*std::acos(-1.)/m*std::sqrt(shape);
++                    if(!accumulate(lo+half*(1+x),half*weight))return false;
++                }
++            }
++        }
++    }
++    const auto finite=[](const auto& values){return std::all_of(values.begin(),values.end(),[](double x){return std::isfinite(x);});};
++    return std::isfinite(out.flux) && std::isfinite(out.radial_flux) && std::isfinite(out.limb_flux) && std::isfinite(out.radial_limb_flux) &&
++        finite(out.gradient) && finite(out.radial_gradient) && finite(out.limb_gradient) && finite(out.radial_limb_gradient);
++}
++} // namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail
+--- before/src/lcbinint/magnification/algebraic_boundary/triple/gradient_replay.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/gradient_replay.hpp
+@@ -2,6 +2,7 @@
+ #include "radial_panel.hpp"
+ #include "gradient_angular_chart.hpp"
+ #include "gradient_radial_chart.hpp"
++#include "gradient_hermite.hpp"
+ 
+ namespace lcbinint::algebraic_boundary::triple {
+ // The primal frontier owns discovery, root-count proofs and its requested
+@@ -29,6 +30,7 @@
+     std::array<double,8> uniform{},limb{};
+     double uniform_flux=0,limb_flux=0;
+     std::size_t evaluations=0,quad_samples=0,continued_radii=0,global_radii=0;
++    std::size_t reused_gradient_panels=0,reused_gradient_radii=0,geometry_checked_panels=0;
+     bool completed=false;
+     const char* reason="gradient_replay_incomplete";
+ };
+@@ -94,9 +96,21 @@
+ };
+ struct Endpoint {double theta=0,radial_motion=0,slope=0;std::array<double,8> motion{};};
+ inline bool endpoint(double R,const Geometry& p,double theta,double width,
+-                     Endpoint& out,ShapeGradientResult& work) {
++                     Endpoint& out,ShapeGradientResult& work,PolarMixedJet* mixed=nullptr) {
+     const double initial=theta,eps=std::numeric_limits<double>::epsilon();
+     bool resolved=false;Evaluation<true> jet{};Ray ray(p,R);double roundoff=0;
++    if(mixed) {
++        // Retained primal endpoints usually already satisfy the Newton stop.
++        // Evaluate their tangent once instead of repeating a spatial polish.
++        *mixed=polar_mixed(R,theta,p);++work.evaluations;
++        const double step=mixed->phi/mixed->t;
++        if(std::isfinite(step) && std::abs(step)<32*eps*(1+std::abs(theta)) &&
++           mixed->roundoff<std::abs(mixed->t)*width*1e-7) {
++            out.theta=theta;out.radial_motion=-mixed->r/mixed->t;out.slope=mixed->t;
++            for(int j=0;j<8;++j)out.motion[j]=-mixed->p[j]/mixed->t;
++            return std::all_of(out.motion.begin(),out.motion.end(),[](double x){return std::isfinite(x);});
++        }
++    }
+     for(int k=0;k<10;++k) {
+         jet=ray.sample<false>(theta,roundoff);
+         const double step=jet.phi/jet.dtheta;
+@@ -105,13 +119,20 @@
+         if(std::abs(step)<32*eps*(1+std::abs(theta))) {resolved=true;break;}
+     }
+     if(resolved) {
+-        jet=ray.sample(theta,roundoff);++work.evaluations;
++        if(mixed) {
++            *mixed=polar_mixed(R,theta,p);roundoff=mixed->roundoff;
++            jet.phi=mixed->phi;jet.dR=mixed->r;jet.dtheta=mixed->t;jet.dp=mixed->p;
++        } else jet=ray.sample(theta,roundoff);
++        ++work.evaluations;
+         resolved=std::isfinite(jet.dtheta) && roundoff<std::abs(jet.dtheta)*width*1e-7;
+     }
+     if(resolved) {
+         out.theta=theta;out.radial_motion=-jet.dR/jet.dtheta;out.slope=jet.dtheta;
+         for(int j=0;j<8;++j)out.motion[j]=-jet.dp[j]/jet.dtheta;
+     } else {
++        // Hermite replay can retain its primal panel and use the incumbent
++        // local repair without computing a promoted mixed jet speculatively.
++        if(mixed)return false;
+         // Upgrade only the unresolved endpoint; the primal proof and every
+         // other radius stay retained. No broad small-arc quad threshold.
+         using Q=local_precision::Q;Q refined;
+@@ -235,6 +256,9 @@
+     return true;
+ }
+ } // namespace shape_gradient_detail
++} // namespace lcbinint::algebraic_boundary::triple
++#include "gradient_hermite_replay.hpp"
++namespace lcbinint::algebraic_boundary::triple {
+ inline ShapeGradientResult replay_shape_gradient(const Geometry& p,double limb,
+                                                  const ValueIntegralTrace& trace,const RadialEventPlan& support,int minimum_radial=6,int minimum_angular=4) {
+     ShapeGradientResult out;
+@@ -277,7 +301,45 @@
+             return v;
+         };
+         const auto left=velocity(map.a),right=velocity(map.b);
++        if(limb==0 && panel.full_annulus()) {
++            const double pi=std::acos(-1.);
++            out.uniform_flux+=pi*(map.b-map.a)*(map.a+map.b);
++            for(int j=0;j<8;++j)out.uniform[j]+=2*pi*(map.b*right[j]-map.a*left[j]);
++            continue;
++        }
+         std::array<double,8>slope;for(int j=0;j<8;++j)slope[j]=(right[j]-left[j])/(map.b-map.a);
++        const bool reusable=panel.level()>=3 && panel.level()<=5;
++        if(reusable)++out.geometry_checked_panels;
++        if(reusable && shape_gradient_detail::hermite_boundary_resolved(panel,p,limb>0)) {
++            const auto& h=shape_gradient_detail::hermite_rule(panel.level(),weighted);
++            ShapeGradientResult piece;bool valid=true;
++            for(std::size_t k=0;k<h.x.size();++k) {
++                const int slot=int(k+1)<<(8-panel.level());
++                const auto& seed=panel.retained_radii()[slot];
++                if(!seed){valid=false;break;}
++                const double x=h.x[k],R=seed->radius(),shape=(1-x)*(1+x);
++                const auto mapped=weighted?FoldRadialMap{map.a,map.b,false,false}(x):map(x);
++                std::array<double,8> velocity;for(int j=0;j<8;++j)velocity[j]=left[j]+slope[j]*(R-map.a);
++                shape_gradient_detail::HermiteRadius value;
++                if(!shape_gradient_detail::hermite_radius(R,p,seed->topology,velocity,slope,value,piece,limb>0,std::max(seed->level(),minimum_angular))){valid=false;break;}
++                const double jac=mapped[1];
++                double jac_prime=0;
++                if(!weighted) {
++                    const double pi=std::acos(-1.);
++                    if(map.left && map.right)jac_prime=pi*pi*(map.b-map.a)/8*std::cos(pi*(1+x)*.5);
++                    else if(map.left)jac_prime=(map.b-map.a)*.5;
++                    else if(map.right)jac_prime=-(map.b-map.a)*.5;
++                }
++                const double scale=weighted?1/std::sqrt(shape):1;
++                const double a=h.value[k]*jac*scale+h.derivative[k]*scale*(jac_prime+(weighted?jac*x/shape:0));
++                const double b=h.derivative[k]*jac*jac*scale;
++                piece.uniform_flux+=a*value.flux+b*value.radial_flux;
++                piece.limb_flux+=a*value.limb_flux+b*value.radial_limb_flux;
++                for(int j=0;j<8;++j){piece.uniform[j]+=a*value.gradient[j]+b*value.radial_gradient[j];piece.limb[j]+=a*value.limb_gradient[j]+b*value.radial_limb_gradient[j];}
++            }
++            out.evaluations+=piece.evaluations;out.quad_samples+=piece.quad_samples;
++            if(valid){++out.reused_gradient_panels;out.reused_gradient_radii+=h.x.size();out.uniform_flux+=piece.uniform_flux;out.limb_flux+=piece.limb_flux;for(int j=0;j<8;++j){out.uniform[j]+=piece.uniform[j];out.limb[j]+=piece.limb[j];}continue;}
++        }
+         const int level=std::max(panel.level(),minimum_radial);
+         const auto& rule=shape_gradient_detail::gauss_rule(level==6?24:std::max(12,1<<(level-1)));
+         // A second real fold just outside a band produces the same close-pair
+--- before/src/lcbinint/magnification/algebraic_boundary/triple/gradient_angular_chart.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/gradient_angular_chart.hpp
+@@ -7,14 +7,15 @@
+ // Tight endpoint roots are handled separately. Only a sample whose estimated
+ // phi roundoff exceeds this fraction needs promoted tangent arithmetic.
+ inline constexpr double tangent_phi_roundoff=1e-5;
++struct AngularChart {struct Node {double theta,jac,weight;};std::vector<Node> nodes;bool valid=true;};
+ struct ChartIntegral {double flux=0;std::array<double,8> gradient{};bool valid=true;};
+ // A small positive angular minimum is a nearby complex root pair. As in
+ // binary tangent replay, resolve that pair with a separate coordinate chart
+ // instead of demanding relative error convergence of eight final gradients.
+ // theta=c+s*sinh(t) removes the narrow 1/sqrt(phi) peak of the shape derivative.
+-template<class Ray,class Work> std::optional<ChartIntegral> complex_arc_chart(
++template<class Ray,class Work> std::optional<AngularChart> complex_arc_geometry(
+     const Ray& ray,double R,const Geometry& p,double lo,double hi,bool physical_ends,
+-    const std::array<double,8>& motion,Work& work) {
++    Work& work) {
+     
+     if(ray.strictly_concave(lo,hi))return std::nullopt;
+     struct Minimum {double center,scale;};std::vector<Minimum> minima;
+@@ -47,7 +48,7 @@
+         left=right;previous=current;
+     }
+     if(minima.empty())return std::nullopt;
+-    ChartIntegral out;
++    AngularChart out;
+     for(std::size_t index=0;index<minima.size();++index) {
+         const auto minimum=minima[index];
+         const double lower=index?(minima[index-1].center+minimum.center)*.5:lo;
+@@ -67,24 +68,35 @@
+                 const double x=rule.x[k];
+                 const auto mapped=map(x);const double t=mapped[0];
+                 const double theta=minimum.center+minimum.scale*std::sinh(t),jac=minimum.scale*std::cosh(t)*mapped[1];
+-                double error=0;const auto jet=ray.sample(theta,error);++work.evaluations;
+-                double root=0;std::array<double,8> dp{};
+-                if(jet.phi>0 && error<=tangent_phi_roundoff*jet.phi) {
+-                    root=std::sqrt(jet.phi);
+-                    for(int j=0;j<8;++j)dp[j]=jet.dp[j]+jet.dR*motion[j];
+-                } else {
+-                    using Q=local_precision::Q;
+-                    const auto q=local_precision::evaluate<true>(Q(R),Q(theta),p);++work.quad_samples;
+-                    if(!(q.phi>0)){out.valid=false;return out;}
+-                    root=double(sqrtq(q.phi));for(int j=0;j<8;++j)dp[j]=double(q.dp[j]+q.dR*Q(motion[j]));
+-                }
+-                const double value=R*root*jac;
+-                const double weight=rule.w[k];
+-                out.flux+=weight*value;
+-                for(int j=0;j<8;++j)out.gradient[j]+=weight*(motion[j]*root*jac+R*jac*dp[j]/(2*root));
++                out.nodes.push_back({theta,jac,rule.w[k]});
+             }
+         }
+     }
+     return out;
+ }
++template<class Ray,class Work> std::optional<ChartIntegral> complex_arc_chart(
++    const Ray& ray,double R,const Geometry& p,double lo,double hi,bool physical_ends,
++    const std::array<double,8>& motion,Work& work) {
++    const auto geometry=complex_arc_geometry(ray,R,p,lo,hi,physical_ends,work);
++    if(!geometry)return std::nullopt;
++    ChartIntegral out;out.valid=geometry->valid;if(!out.valid)return out;
++    for(const auto& node:geometry->nodes) {
++        const double theta=node.theta,jac=node.jac,weight=node.weight;
++        double error=0;const auto jet=ray.sample(theta,error);++work.evaluations;
++        double root=0;std::array<double,8> dp{};
++        if(jet.phi>0 && error<=tangent_phi_roundoff*jet.phi) {
++            root=std::sqrt(jet.phi);
++            for(int j=0;j<8;++j)dp[j]=jet.dp[j]+jet.dR*motion[j];
++        } else {
++            using Q=local_precision::Q;
++            const auto q=local_precision::evaluate<true>(Q(R),Q(theta),p);++work.quad_samples;
++            if(!(q.phi>0)){out.valid=false;return out;}
++            root=double(sqrtq(q.phi));for(int j=0;j<8;++j)dp[j]=double(q.dp[j]+q.dR*Q(motion[j]));
++        }
++        const double value=R*root*jac;
++        out.flux+=weight*value;
++        for(int j=0;j<8;++j)out.gradient[j]+=weight*(motion[j]*root*jac+R*jac*dp[j]/(2*root));
++    }
++    return out;
++}
+ } // namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail
+--- before/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+@@ -173,6 +173,10 @@
+         band_topology_=topology;safe_lo_=lo;safe_hi_=hi;
+     }
+     const std::optional<AngularTopology>& band_topology() const{return band_topology_;}
++    bool full_annulus() const {
++        return band_topology_ && band_topology_->roots.empty() && band_topology_->arcs.size()==1 &&
++            band_topology_->arcs.front().hi-band_topology_->arcs.front().lo==2*std::acos(-1.);
++    }
+     double safe_lo() const{return safe_lo_;}
+     double safe_hi() const{return safe_hi_;}
+     int level() const {return level_;}
+@@ -200,6 +204,14 @@
+         const int target=std::max(level_,radial_level);
+         const int angular_target=std::max(angular_level_,angular_level);
+         const bool angular_changed=angular_target>angular_level_;
++        if constexpr(!Gradient)if(uniform_source_ && full_annulus()) {
++            // A proved full angular circle has exactly 2*pi*R area density.
++            // Integrate that polynomial directly, retaining a rounding bound.
++            accepted_={};accepted_.f0=std::acos(-1.)*(map_.b-map_.a)*(map_.a+map_.b);
++            radial_error_=16*std::numeric_limits<double>::epsilon()*std::abs(accepted_.f0);
++            inner_error_=0;accepted_.angular_error=radial_error_;
++            level_=target;angular_level_=angular_target;reason="full_annulus_exact";return true;
++        }
+         // Rebuild the adjacent coarse estimate after an angular refinement;
+         // geometry and sample caches remain intact.
+         const int minimum=(weighted_ || !Gradient || moving_)?1:2;
+--- /dev/null
++++ after/tests/triple_algebraic/test_gradient_hermite.cpp
+@@ -0,0 +1,93 @@
++#include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
++#include <random>
++#include <iostream>
++using namespace lcbinint::algebraic_boundary::triple;
++int main(){
++ for(int level:{3,4,5})for(bool weighted:{false,true}){
++  const auto& q=shape_gradient_detail::hermite_rule(level,weighted);long double moment=weighted?acosl(-1.L)/2:2;double worst=0;
++  for(int power=0;power<2*int(q.x.size());++power){
++   long double sum=0;for(int i=0;i<int(q.x.size());++i){const long double x=q.x[i];sum+=q.value[i]*powl(x,power);if(power)sum+=q.derivative[i]*power*powl(x,power-1);}
++   if(power && power%2==0)moment*=weighted?(long double)(power-1)/(power+2):(long double)(power-1)/(power+1);
++   const long double exact=power%2?0:moment;worst=std::max(worst,double(fabsl(sum-exact)));
++   if(fabsl(sum-exact)>1e-11L)throw std::runtime_error("Hermite moment");
++   for(const auto& w:q.witnesses) {
++    long double prediction=0;
++    for(int i=0;i<int(q.x.size());++i){const long double x=q.x[i];prediction+=w.value[i]*powl(x,power);if(power)prediction+=w.derivative[i]*power*powl(x,power-1);}
++    if(fabsl(prediction-powl((long double)w.x,power))>1e-11L)throw std::runtime_error("Hermite interpolation witness");
++   }
++  }
++  std::cout<<level<<" "<<weighted<<" "<<worst<<"\n";
++ }
++ std::mt19937 random(1783);std::uniform_real_distribution<double> u(-1,1);
++ for(int i=0;i<200;++i){Geometry p{u(random),u(random),.1+.2*std::abs(u(random)),.2,.08,1.,-.4,.6};double R=.3+1.4*std::abs(u(random)),theta=3*u(random);const auto a=shape_gradient_detail::polar_mixed(R,theta,p);
++  for(double h:{1e-5,3e-6}){
++   const auto rp=evaluate<true>(R+h,theta,p),rm=evaluate<true>(R-h,theta,p),tp=evaluate<true>(R,theta+h,p),tm=evaluate<true>(R,theta-h,p);
++   auto close=[](double a,double b){if(std::abs(a-b)>2e-5*(1+std::abs(b)))throw std::runtime_error("mixed jet finite difference");};
++   close(a.rr,(rp.dR-rm.dR)/(2*h));close(a.rt,(tp.dR-tm.dR)/(2*h));close(a.tt,(tp.dtheta-tm.dtheta)/(2*h));
++   for(int j=0;j<8;++j){close(a.rp[j],(rp.dp[j]-rm.dp[j])/(2*h));close(a.tp[j],(tp.dp[j]-tm.dp[j])/(2*h));}
++  }
++ }
++ std::cout<<"PASS mixed spatial/parameter jets\n";
++ int checked=0,full_checked=0;
++ for(Geometry p:{Geometry{.1,.15,.3,.2,.08,1.,-.4,.6},Geometry{.12,.08,.25,.08,.02,1.25,-.6,.4}})
++ for(double R:{.3,.5,.7,.9,1.,1.03,1.1,1.3,1.5}) {
++  std::array<double,8> v{},s{};for(int k=0;k<8;++k){v[k]=.02*(k+1);s[k]=.005*(k+1);}
++  const auto topo=angular_topology(R,p);if(!topo.completed || topo.arcs.empty())continue;
++  // Isolate transport calculus from moving complex-chart quadrature errors.
++  // Charted caustic cases remain covered by the full-integrator FD campaign.
++  ShapeGradientResult probe;shape_gradient_detail::Ray ray(p,R);bool charted=false;
++  for(const auto& arc:topo.arcs)if(shape_gradient_detail::complex_arc_geometry(ray,R,p,arc.lo,arc.hi,!topo.roots.empty(),probe)){charted=true;break;}
++  if(charted)continue;
++  ShapeGradientResult work;shape_gradient_detail::HermiteRadius a;
++  if(!shape_gradient_detail::hermite_radius(R,p,topo,v,s,a,work,true,8))continue;
++  for(double h:{3e-6,1e-6}) {
++   const auto tp=angular_topology(R+h,p),tm=angular_topology(R-h,p);auto vp=v,vm=v;
++   for(int k=0;k<8;++k){vp[k]+=h*s[k];vm[k]-=h*s[k];}
++   shape_gradient_detail::HermiteRadius plus,minus;
++   if(!shape_gradient_detail::hermite_radius(R+h,p,tp,vp,s,plus,work,true,8) || !shape_gradient_detail::hermite_radius(R-h,p,tm,vm,s,minus,work,true,8))throw std::runtime_error("transport FD sample");
++   int where=0;auto close=[&](double a,double b){const int index=where++;if(std::abs(a-b)>2e-5*(1+std::abs(b))){std::cerr<<"m1="<<p.m1<<" R="<<R<<" h="<<h<<" check="<<index<<" "<<a<<" vs "<<b<<"\n";throw std::runtime_error("transport radial derivative");}};
++   close(a.radial_flux,(plus.flux-minus.flux)/(2*h));close(a.radial_limb_flux,(plus.limb_flux-minus.limb_flux)/(2*h));
++   for(int k=0;k<8;++k){close(a.radial_gradient[k],(plus.gradient[k]-minus.gradient[k])/(2*h));close(a.radial_limb_gradient[k],(plus.limb_gradient[k]-minus.limb_gradient[k])/(2*h));}
++  }
++  ++checked;if(topo.roots.empty())++full_checked;
++ }
++ if(checked<2)throw std::runtime_error("transport test coverage");
++ std::cout<<"PASS transport at "<<checked<<" radii, full="<<full_checked<<"\n";
++
++ // Pointwise mixed transport is checked against independently evaluated
++ // geometry before integration; no quadrature or chart motion enters this FD.
++ int density_checks=0;
++ for(int i=0;i<100;++i) {
++  Geometry p{.12,.08,.4,.08,.02,1.25,-.6,.4};const double R=1+.1*u(random),theta=3*u(random);
++  const auto q=shape_gradient_detail::polar_mixed(R,theta,p);if(q.phi<.05)continue;
++  std::array<double,8> v{},s{};for(int k=0;k<8;++k){v[k]=.02*(k+1);s[k]=.005*(k+1);}
++  const double B=.07,Bt=-.03;const auto actual=shape_gradient_detail::limb_mixed_density(q,R,B,Bt,v,s);
++  for(double h:{1e-5,3e-6}) {
++   const auto jp=evaluate<true>(R+h,theta+h*B,p),jm=evaluate<true>(R-h,theta-h*B,p);
++   const double rp=std::sqrt(jp.phi),rm=std::sqrt(jm.phi);
++   auto close=[](double a,double b){if(std::abs(a-b)>2e-5*(1+std::abs(b)))throw std::runtime_error("pointwise mixed transport");};
++   close(actual.radial_flux,((R+h)*rp*(1+h*Bt)-(R-h)*rm*(1-h*Bt))/(2*h));
++   for(int k=0;k<8;++k) {
++    const double vp=v[k]+h*s[k],vm=v[k]-h*s[k];
++    const double gp=(vp*rp+(R+h)*(jp.dp[k]+jp.dR*vp)/(2*rp))*(1+h*Bt);
++    const double gm=(vm*rm+(R-h)*(jm.dp[k]+jm.dR*vm)/(2*rm))*(1-h*Bt);
++    close(actual.radial_gradient[k],(gp-gm)/(2*h));
++   }
++  }
++  ++density_checks;
++ }
++ if(density_checks<10)throw std::runtime_error("pointwise transport coverage");
++ // A proved full angular circle integrates exactly without radius samples.
++ Geometry annulus{.12,.08,.25,0,0,1.25,-.6,.4};
++ AngularTopology circle;circle.completed=true;circle.arcs.push_back({0,2*std::acos(-1.)});
++ auto panel=std::make_unique<RadialPanel<false>>(annulus,.99,1.01,true,true,AngularOptions{},nullptr,0,1e-4,true);
++ panel->set_certified_band(circle,.99,1.01);
++ if(!panel->refine(3,3) || panel->radial_evaluations!=0 || panel->value_evaluations()!=0)throw std::runtime_error("exact annulus avoids samples");
++ const double exact=std::acos(-1.)*(1.01-.99)*(1.01+.99);
++ if(std::abs(panel->result().f0-exact)>panel->result().angular_error)throw std::runtime_error("exact annulus flux bound");
++ ValueIntegralTrace trace;trace.panels.emplace_back(std::move(panel));
++ const auto replay=replay_shape_gradient(annulus,0,trace,RadialEventPlan{});
++ if(!replay.completed || replay.evaluations || replay.uniform_flux!=exact)throw std::runtime_error("exact annulus replay");
++ for(double g:replay.uniform)if(g!=0)throw std::runtime_error("fixed annulus boundary derivative");
++
++}
+--- before/tests/triple_algebraic/CMakeLists.txt
++++ after/tests/triple_algebraic/CMakeLists.txt
+@@ -2,7 +2,7 @@
+ project(triple_algebraic_tests LANGUAGES CXX)
+ enable_testing()
+ find_package(Threads REQUIRED)
+-foreach(component interval weighted physical promotion geometry angular radius panel events integrator gradient_replay frame reference surface special resultant point_sign lens_coefficients magnitude)
++foreach(component interval weighted physical promotion geometry angular radius panel events integrator gradient_replay gradient_hermite frame reference surface special resultant point_sign lens_coefficients magnitude)
+     add_executable(triple_${component} test_${component}.cpp)
+     target_compile_features(triple_${component} PRIVATE cxx_std_17)
+     target_include_directories(triple_${component} PRIVATE ../../src)
+--- before/docs/python/triple-algebraic.md
++++ after/docs/python/triple-algebraic.md
+@@ -64,9 +64,15 @@
+ 
+ `gradient_policy="value_mesh"` is the default, matching the binary fused route.
+ Only the flux error controls the accepted primal panels. A separate tangent
+-replay retains those panels, roots, coefficient caches and support proofs. It
+-uses material fold motion and Gaussian rules, with local hyperbolic charts for
+-nearby real/complex radial events and small positive angular minima. Refinement
++replay retains those panels, roots, coefficient caches and support proofs.
++Where checks of the original boundary equation and the LD intensity interpolation
++permit reuse, Hermite quadrature integrates values and radial slopes at the
++retained radii. Its LD shape derivative uses first-kind angular weights for the
++differentiated square-root profile. An unresolved panel alone uses the incumbent
++Gaussian replay with local hyperbolic charts for nearby real/complex radial
++events and small positive angular minima. Neither check controls estimated
++parameter-derivative errors. Uniform bands proved to cover a full angular circle
++use analytic annular area in both the value and tangent paths. Refinement
+ of a fold location happens before constructing its primal panel; arithmetic-floor
+ certificates are reused. Failed continuation recounts roots only at that radius.
+ Binary64 is the ordinary route; unresolved endpoints or samples alone use quad.

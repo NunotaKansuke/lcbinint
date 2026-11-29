@@ -1,0 +1,4 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/factored_gradient.hpp"
+#include <iostream>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){Geometry p{.1,.15,.15,.2,.08,1,-.4,.6};using Q=__float128;using I=interval_detail::Interval<Q>;Q theta;local_precision::endpoint(.82,3.09,p,theta);Q t=tanq((theta-acosq(Q(-1)))/2);physical_detail::Ray<Q> pr(Q(.82),p);physical_detail::Ray<I> ir{I{Q(.82)},p};auto f=pr.angular(t,true);auto point=ir.angular(I(t),true);Q w=Q(1e-24);auto range=ir.angular(I(t-w,t+w),true);Q inv=1/f->t;I A(inv);I res=I(1)-A*range->t;I k=I(t)-A*point->v+res*(I(t-w,t+w)-I(t));std::cout<<double(theta)<<" t "<<double(t)<<" value "<<double(f->v)<<" deriv "<<double(f->t)<<" interval residual "<<double(point->v.lo)<<" "<<double(point->v.hi)<<" residual "<<double(res.lo)<<" "<<double(res.hi)<<" delta "<<double(k.lo-t)<<" "<<double(k.hi-t)<<" width "<<double(w)<<"\n";}

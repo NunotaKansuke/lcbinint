@@ -1,0 +1,672 @@
+{
+  "counts": {
+    "value": {
+      "ok": 1420,
+      "exception": 91,
+      "nonconverged": 17
+    },
+    "gradient": {
+      "ok": 1399,
+      "exception": 96,
+      "invalid_gradient": 33
+    },
+    "SinglePoly": {
+      "ok": 1351,
+      "worker_exit": 149,
+      "invalid_value": 28
+    },
+    "MultiPoly": {
+      "ok": 1515,
+      "worker_exit": 13
+    },
+    "NoPoly": {
+      "ok": 1513,
+      "worker_exit": 15
+    }
+  },
+  "families": {
+    "wide_random": {
+      "value": {
+        "ok": 345,
+        "exception": 40,
+        "nonconverged": 15
+      },
+      "gradient": {
+        "ok": 348,
+        "exception": 34,
+        "invalid_gradient": 18
+      },
+      "SinglePoly": {
+        "ok": 340,
+        "worker_exit": 58,
+        "invalid_value": 2
+      },
+      "MultiPoly": {
+        "ok": 397,
+        "worker_exit": 3
+      },
+      "NoPoly": {
+        "ok": 400
+      }
+    },
+    "near_collinear_or_clustered": {
+      "value": {
+        "exception": 51,
+        "nonconverged": 2,
+        "ok": 67
+      },
+      "gradient": {
+        "exception": 50,
+        "invalid_gradient": 4,
+        "ok": 66
+      },
+      "SinglePoly": {
+        "ok": 92,
+        "worker_exit": 25,
+        "invalid_value": 3
+      },
+      "MultiPoly": {
+        "ok": 115,
+        "worker_exit": 5
+      },
+      "NoPoly": {
+        "worker_exit": 15,
+        "ok": 105
+      }
+    },
+    "point_source": {
+      "value": {
+        "ok": 48
+      },
+      "gradient": {
+        "ok": 48
+      },
+      "SinglePoly": {
+        "ok": 48
+      },
+      "MultiPoly": {
+        "ok": 48
+      },
+      "NoPoly": {
+        "ok": 48
+      }
+    },
+    "sampled_caustic_contact": {
+      "value": {
+        "ok": 960
+      },
+      "gradient": {
+        "ok": 937,
+        "invalid_gradient": 11,
+        "exception": 12
+      },
+      "SinglePoly": {
+        "ok": 871,
+        "worker_exit": 66,
+        "invalid_value": 23
+      },
+      "MultiPoly": {
+        "ok": 955,
+        "worker_exit": 5
+      },
+      "NoPoly": {
+        "ok": 960
+      }
+    }
+  },
+  "tighter_comparisons": 2608,
+  "tighter_valid_comparisons": 2558,
+  "tighter_max_ratio": 3.7315823650718727,
+  "candidate_false_successes": [
+    {
+      "case": 855,
+      "engine": "value",
+      "index": 1,
+      "status": 0,
+      "error": 0.00037315823650718727,
+      "spread": 9.370282327836321e-14,
+      "rtol": 0.0001,
+      "ratio": 3.7315823650718727,
+      "mu": 15.406293038153912,
+      "MultiPoly": 15.412044169377127,
+      "NoPoly": 15.412044169375683
+    },
+    {
+      "case": 855,
+      "engine": "gradient",
+      "index": 1,
+      "status": 0,
+      "error": 0.00037274653564467464,
+      "spread": 9.370282327836321e-14,
+      "rtol": 0.0001,
+      "ratio": 3.7274653564467464,
+      "mu": 15.40629938330579,
+      "MultiPoly": 15.412044169377127,
+      "NoPoly": 15.412044169375683
+    },
+    {
+      "case": 955,
+      "engine": "value",
+      "index": 1,
+      "status": 0,
+      "error": 0.00023210164995934868,
+      "spread": 5.336239994324643e-06,
+      "rtol": 0.0001,
+      "ratio": 2.3210164995934868,
+      "mu": 2.245724501798382,
+      "MultiPoly": 2.2462458591685093,
+      "NoPoly": 2.246233872725481
+    },
+    {
+      "case": 955,
+      "engine": "gradient",
+      "index": 1,
+      "status": 0,
+      "error": 0.00022942308377948972,
+      "spread": 5.336239994324643e-06,
+      "rtol": 0.0001,
+      "ratio": 2.2942308377948972,
+      "mu": 2.245730518516572,
+      "MultiPoly": 2.2462458591685093,
+      "NoPoly": 2.246233872725481
+    }
+  ],
+  "reference_failures": [
+    [
+      416,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      416,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      451,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      451,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      476,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      476,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      479,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      479,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      480,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      480,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      503,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      580,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      580,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      580,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      580,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      590,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      590,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      590,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      590,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      595,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      595,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      642,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      642,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      700,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      700,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      710,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      710,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      715,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      715,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      748,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      748,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      769,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      769,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      771,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      771,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      799,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      799,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      850,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      850,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      850,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      850,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      858,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      858,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      861,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      861,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      862,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      862,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      888,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      888,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      889,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      889,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      891,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      891,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      920,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      920,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      920,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      920,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      921,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      921,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      950,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      950,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1008,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1008,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1010,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1010,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1010,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1010,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1011,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1011,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1012,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1012,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1015,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1015,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1030,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1030,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1030,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1030,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1035,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1035,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1049,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1049,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1049,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1049,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1060,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1060,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1070,
+      "MultiPoly",
+      "worker_exit"
+    ],
+    [
+      1130,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1130,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1135,
+      "NoPoly",
+      "worker_exit"
+    ],
+    [
+      1135,
+      "NoPoly",
+      "worker_exit"
+    ]
+  ],
+  "metamorphic": {
+    "coordinates": {
+      "conditions": 100,
+      "exceptions": 8,
+      "success": 92,
+      "max_relative": 2.958621265813921e-05
+    },
+    "invariants": {
+      "conditions": 120,
+      "exceptions": 0,
+      "max_value_relative": 1.462075467328905e-05,
+      "max_gradient_scaled": 0.011959729210532755
+    },
+    "permutation": {
+      "conditions": 80,
+      "exceptions": 15,
+      "max_relative": 6.782856548448457e-05,
+      "failures": []
+    }
+  },
+  "timing_raw_cpu_ratio": {
+    "SinglePoly": {
+      "n": 1278,
+      "median": 0.6334986417747779,
+      "p10": 0.055199504584277845,
+      "p90": 13.097996867871656
+    },
+    "MultiPoly": {
+      "n": 1414,
+      "median": 0.6268839310994088,
+      "p10": 0.05699233407082711,
+      "p90": 5.473345825152239
+    },
+    "NoPoly": {
+      "n": 1414,
+      "median": 1.2366656344320228,
+      "p10": 0.0964775514538939,
+      "p90": 13.968809379957293
+    },
+    "gradient": {
+      "n": 1392,
+      "median": 1.0551658576307115,
+      "p10": 0.9361481594454547,
+      "p90": 1.2903157008052168
+    }
+  }
+}

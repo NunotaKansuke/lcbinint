@@ -1,0 +1,14 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/ray_winding_labels.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp"
+#include <iostream>
+#include <cassert>
+using namespace lcbinint::algebraic_boundary::triple;
+static int mod(int x,int n){return (x%n+n)%n;}
+int main(){int bands=0,comparisons=0,declines=0;for(auto p:{Geometry{.1,.15,.15,.2,.08,1.,-.4,.6},Geometry{.1258549239677236,.06379371886791989,.3,.2,.08,1.,-.4,.6}}){PreparedRegularSupport support;auto plan=support.plan(p,1e-4,200000,false);assert(plan.completed);point_polynomial_detail::Cache<double> tape(p);double lo=INFINITY,hi=0;std::vector<double> cuts;for(auto& e:plan.events){assert(refine_event_center(e,p,true));lo=std::min(lo,e.radius_lo);hi=std::max(hi,e.radius_hi);cuts.push_back(e.radius);}std::sort(cuts.begin(),cuts.end());cuts.erase(std::unique(cuts.begin(),cuts.end()),cuts.end());winding_label_detail::Plan winding(p,tape,lo,hi);std::cout<<"rho "<<p.rho<<" tiles "<<winding.tile_count()<<'\n';for(std::size_t i=1;i<cuts.size();++i){const double a=cuts[i-1],b=cuts[i];auto top=angular_topology(.5*(a+b),p);const int n=int(top.arcs.size());if(!top.completed||n<2||!winding.covers(a,b)){++declines;continue;}++bands;
+std::array<double,3> previous_lo{},previous_hi{};std::array<int,3> previous_lower_labels{},previous_upper_labels{};bool first=true;
+for(int k=1;k<256;++k){const double R=a+(b-a)*k/256;auto t=angular_topology(R,p);assert(t.completed&&int(t.arcs.size())==n);auto index=winding.indices(R);assert(index);std::array<std::pair<double,int>,3> lows{},highs{};for(int j=0;j<n;++j){const auto arc=t.arcs[j];double l=arc.lo-winding.angle,h=arc.hi-winding.angle;l-=2*std::acos(-1.)*std::floor(l/(2*std::acos(-1.)));h-=2*std::acos(-1.)*std::floor(h/(2*std::acos(-1.)));lows[j]={l,j};highs[j]={h,j};}std::sort(lows.begin(),lows.begin()+n);std::sort(highs.begin(),highs.begin()+n);std::array<int,3> lower{},upper{};for(int j=0;j<n;++j){lower[lows[j].second]=mod(j-(*index)[0],n);upper[highs[j].second]=mod(j-(*index)[1],n);}
+if(!first){for(int j=0;j<n;++j){const auto check=[&](bool high){const double theta=high?t.arcs[j].hi:t.arcs[j].lo;int best=-1;double distance=INFINITY;for(int old=0;old<n;++old){const double d=std::abs(std::remainder(theta-(high?previous_hi[old]:previous_lo[old]),2*std::acos(-1.)));if(d<distance){distance=d;best=old;}}assert(best>=0);assert((high?upper[j]:lower[j])==(high?previous_upper_labels[best]:previous_lower_labels[best]));++comparisons;};check(false);check(true);}}
+for(int j=0;j<n;++j){previous_lo[j]=t.arcs[j].lo;previous_hi[j]=t.arcs[j].hi;}previous_lower_labels=lower;previous_upper_labels=upper;first=false;
+}}
+}std::cout<<bands<<" certified winding bands, "<<comparisons<<" independent continuation labels, declined "<<declines<<'\n';assert(bands>=5&&comparisons>4000);}

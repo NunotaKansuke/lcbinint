@@ -1,0 +1,1657 @@
+diff --git a/README.md b/README.md
+index 95ea20c5..690864c5 100644
+--- a/README.md
++++ b/README.md
+@@ -13,7 +13,7 @@ lightweight, reusable callables for repeated model evaluation.
+ 
+ ## Algebraic-boundary route
+ 
+-Static single-source binary curves use one
++Single-source binary curves, including circular and Kepler lens orbits, use one
+ shared C++ controller for values and optional gradients: the common point/hex
+ selector followed by caustic-aware seeded radial-frontier / nested-Fejer
+ integration. Gradient mode retains the normalized source-disk coordinate repair
+@@ -133,7 +133,7 @@ result = lc(times, params)
+ mag = result.magnifications
+ ```
+ 
+-On this branch, a static single-source binary `LightCurve` uses the
++A single-source binary `LightCurve` uses the
+ algebraic-boundary backend by default, with or without gradients. Models
+ outside that backend's supported scope keep the standard router. To request
+ the standard router explicitly for a supported binary, set
+diff --git a/docs/python/AccuracyControl.md b/docs/python/AccuracyControl.md
+index 1eeb63e6..c5a35893 100644
+--- a/docs/python/AccuracyControl.md
++++ b/docs/python/AccuracyControl.md
+@@ -4,7 +4,7 @@
+ 
+ > VBMicrolensing correspondence: [AccuracyControl.md](https://github.com/valboz/VBMicrolensing/blob/main/docs/python/AccuracyControl.md). The `s=0.8`, `q=0.1`, source-position, source-radius, and tolerance examples are retained.
+ 
+-On this branch, a static single-source binary `LightCurve` defaults to the
++A single-source binary `LightCurve` defaults to the
+ algebraic-boundary backend. The standard router examples below set
+ `finite_source_backend="default"` explicitly; this is required when testing
+ its point-source, hexadecapole, Cartesian, or polar choices. Low-level
+@@ -92,6 +92,38 @@ include those details. Both modes apply the same numerical settings and retain
+ the convergence and support fields above. No JAX setting or warmup is needed
+ for this default path.
+ 
++## Lens orbital motion
++
++The default single-source binary route accepts `orbital_motion="circular"`
++or `"kepler"`, with `t_ref` set on `LightCurve`. Pass `g1`, `g2`, `g3` and,
++for Kepler orbits, `lom_szs` and `lom_ar` in the parameter mapping.
++`t_ref=0` follows `t0`, matching the existing native reference-time convention. Annual,
++terrestrial and satellite parallax use the existing trajectory implementation.
++Xallarap and binary sources retain the standard router.
++
++The ordinary native call evaluates the orbit and lens-frame source at each
++input time within one C++ call. It retains the point/hex/integral selector,
++validated root continuation, analytic caustic strip, and continuous caustic
++cover. An analytic radial caustic bound can certify distant sources. A parameter-interval
++Rouché bound can reuse the continuous cover over a proved range of separations;
++failure retains the exact-separation fallback. Unsorted dynamic input is
++processed in an order that reuses geometry, then restored to input order. Nearby
++sources retain the existing geometry checks and topology guards.
++
++With `with_gradient=True`, the fused native pass computes the five local
++lens derivatives once. A cached JAX trajectory Jacobian maps them to model
++parameters without repeating lens integration. Static curves keep their fixed
++seven columns. Dynamic curves return those seven columns followed by additional
++supplied parameters; read `gradient_parameters` for their names. This mapping
++requires JAX with float64 enabled. Limb-darkening derivatives remain uncertified.
++
++For HMC, `jax.jit(jax.value_and_grad(loss))` can compose the same public call
++with the likelihood. The FFI accepts scalar separation or a vector matching
++the source epochs; its custom JVP propagates each epoch's separation tangent,
++and reverse mode accumulates the model-parameter gradient. Compilation is a
++one-time cost per shape. The native `with_gradient` call returns a full
++per-epoch Jacobian, whereas a scalar likelihood can use reverse mode directly.
++
+ ## Evaluation modes
+ 
+ A finite-source light curve can move between several methods from epoch to
+@@ -99,7 +131,7 @@ epoch:
+ 
+ | Reported method | Meaning |
+ | --- | --- |
+-| `algebraic_boundary` | Integrates the supported static binary finite-source curve over the image boundary. |
++| `algebraic_boundary` | Integrates the supported binary finite-source curve over the image boundary. |
+ | `point_source` | Source size is safely negligible at this position. |
+ | `hexadecapole` | A fourth-order finite-source expansion is locally safe. |
+ | `source_plane_quadrature` | The source disk is integrated in the source plane. |
+@@ -153,7 +185,7 @@ useful for reproducibility experiments and is also one-shot.
+ | `caustic_bins` | Sampling for detailed caustic fallback geometry and visualization. | Leave at the default for calculations. |
+ | `hex_tol` | Fourth-order self-consistency threshold. | Leave at the default unless validating method selection. |
+ | `point_source_threshold` | Geometric point-source safety margin. | Advanced validation only. |
+-| `finite_source_backend` | Select the model-appropriate default or explicitly request the standard router (`"default"`). | Algebraic boundary for supported static binary curves. |
++| `finite_source_backend` | Select the model-appropriate default or explicitly request the standard router (`"default"`). | Algebraic boundary for supported binary curves. |
+ 
+ ## Inspect the selected method
+ 
+diff --git a/python/bind_jax_ir.cpp b/python/bind_jax_ir.cpp
+index 2c7bf785..b0ac6a28 100644
+--- a/python/bind_jax_ir.cpp
++++ b/python/bind_jax_ir.cpp
+@@ -8521,7 +8521,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+     double limb_c, double limb_d,
+     ffi::BufferR1<ffi::F64> source_x,
+     ffi::BufferR1<ffi::F64> source_y,
+-    ffi::BufferR0<ffi::F64> separation,
++    ffi::Buffer<ffi::F64> separation,
+     ffi::BufferR0<ffi::F64> mass_ratio,
+     ffi::BufferR0<ffi::F64> source_radius,
+     ffi::ResultBufferR1<ffi::F64> magnification,
+@@ -8533,10 +8533,21 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary batch requires matching nonempty vectors");
+     }
++    const auto separation_shape = separation.dimensions();
++    if (!((separation_shape.size() == 0) ||
++          (separation_shape.size() == 1 && separation_shape[0] == source_x.dimensions()[0])))
++        return ffi::Error::InvalidArgument("separation must be scalar or match the batch");
++    for (std::int64_t i = 0; i < source_x.dimensions()[0]; ++i) {
++        const double s = separation.typed_data()[(separation_shape.size() == 0) ? 0 : i];
++        if (!(std::isfinite(s) && s > 0.0 &&
++              std::isfinite(source_x.typed_data()[i]) && std::isfinite(source_y.typed_data()[i])))
++            return ffi::Error::InvalidArgument("binary geometry must be finite and physical");
++    }
+     if (!(std::isfinite(absolute_tolerance) && absolute_tolerance >= 0.0 &&
+           std::isfinite(relative_tolerance) && relative_tolerance >= 0.0 &&
+           std::isfinite(limb_c) && std::isfinite(limb_d) &&
+-          *separation.typed_data() > 0.0 && *mass_ratio.typed_data() > 0.0 &&
++          std::isfinite(*mass_ratio.typed_data()) && *mass_ratio.typed_data() > 0.0 &&
++          std::isfinite(*source_radius.typed_data()) &&
+           *source_radius.typed_data() >= 0.0)) {
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary scalars must be finite and physical");
+@@ -8556,11 +8567,23 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary status buffers must match the input batch");
+     }
+-    for (std::int64_t index = 0; index < count; ++index) {
++    std::vector<std::int64_t> order;
++    if (separation_shape.size() != 0 &&
++        !std::is_sorted(separation.typed_data(), separation.typed_data()+count)) {
++        order.resize(count);
++        for (std::int64_t i = 0; i < count; ++i) order[i] = i;
++        std::stable_sort(order.begin(), order.end(), [&](auto lhs, auto rhs) {
++            return separation.typed_data()[lhs] < separation.typed_data()[rhs];
++        });
++    }
++    // Nearby separations share the existing geometry cache. Scatter results
++    // back to input order; the scalar and already ordered paths allocate no index array.
++    for (std::int64_t position = 0; position < count; ++position) {
++        const auto index = order.empty() ? position : order[position];
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
+         const auto value = magnifier.algebraic_boundary_binary_mag(
+-            *separation.typed_data(), *mass_ratio.typed_data(),
++            separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+             *source_radius.typed_data(), algebraic_settings,
+             &value_result, &point_source_magnification, true);
+@@ -8587,7 +8610,7 @@ XLA_FFI_DEFINE_HANDLER(
+         .Attr<double>("limb_d")
+         .Arg<ffi::BufferR1<ffi::F64>>()
+         .Arg<ffi::BufferR1<ffi::F64>>()
+-        .Arg<ffi::BufferR0<ffi::F64>>()
++        .Arg<ffi::Buffer<ffi::F64>>()
+         .Arg<ffi::BufferR0<ffi::F64>>()
+         .Arg<ffi::BufferR0<ffi::F64>>()
+         .Ret<ffi::BufferR1<ffi::F64>>()
+@@ -8600,7 +8623,7 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+     double limb_c, double limb_d,
+     ffi::BufferR1<ffi::F64> source_x,
+     ffi::BufferR1<ffi::F64> source_y,
+-    ffi::BufferR0<ffi::F64> separation,
++    ffi::Buffer<ffi::F64> separation,
+     ffi::BufferR0<ffi::F64> mass_ratio,
+     ffi::BufferR0<ffi::F64> source_radius,
+     ffi::ResultBufferR1<ffi::F64> magnification,
+@@ -8625,10 +8648,21 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary status buffers must match the input batch");
+     }
++    const auto separation_shape = separation.dimensions();
++    if (!((separation_shape.size() == 0) ||
++          (separation_shape.size() == 1 && separation_shape[0] == source_x.dimensions()[0])))
++        return ffi::Error::InvalidArgument("separation must be scalar or match the batch");
++    for (std::int64_t i = 0; i < source_x.dimensions()[0]; ++i) {
++        const double s = separation.typed_data()[(separation_shape.size() == 0) ? 0 : i];
++        if (!(std::isfinite(s) && s > 0.0 &&
++              std::isfinite(source_x.typed_data()[i]) && std::isfinite(source_y.typed_data()[i])))
++            return ffi::Error::InvalidArgument("binary geometry must be finite and physical");
++    }
+     if (!(std::isfinite(absolute_tolerance) && absolute_tolerance >= 0.0 &&
+           std::isfinite(relative_tolerance) && relative_tolerance >= 0.0 &&
+           std::isfinite(limb_c) && std::isfinite(limb_d) &&
+-          *separation.typed_data() > 0.0 && *mass_ratio.typed_data() > 0.0 &&
++          std::isfinite(*mass_ratio.typed_data()) && *mass_ratio.typed_data() > 0.0 &&
++          std::isfinite(*source_radius.typed_data()) &&
+           *source_radius.typed_data() >= 0.0)) {
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary scalars must be finite and physical");
+@@ -8642,11 +8676,23 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+     const lcbinint::magnification::FiniteSourceMagnifier magnifier(settings);
+     magnifier.clear_binary_epoch_caches();
+     lcbinint::magnification::PointSourceMagnifier point;
+-    for (std::int64_t index = 0; index < count; ++index) {
++    std::vector<std::int64_t> order;
++    if (separation_shape.size() != 0 &&
++        !std::is_sorted(separation.typed_data(), separation.typed_data()+count)) {
++        order.resize(count);
++        for (std::int64_t i = 0; i < count; ++i) order[i] = i;
++        std::stable_sort(order.begin(), order.end(), [&](auto lhs, auto rhs) {
++            return separation.typed_data()[lhs] < separation.typed_data()[rhs];
++        });
++    }
++    // Nearby separations share the existing geometry cache. Scatter results
++    // back to input order; the scalar and already ordered paths allocate no index array.
++    for (std::int64_t position = 0; position < count; ++position) {
++        const auto index = order.empty() ? position : order[position];
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
+         const auto result = magnifier.algebraic_boundary_binary_jacobian(
+-            *separation.typed_data(), *mass_ratio.typed_data(),
++            separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+             *source_radius.typed_data(), algebraic_settings,
+             &value_result, &point_source_magnification, true, &point);
+@@ -8685,7 +8731,7 @@ XLA_FFI_DEFINE_HANDLER(
+         .Attr<double>("limb_d")
+         .Arg<ffi::BufferR1<ffi::F64>>()
+         .Arg<ffi::BufferR1<ffi::F64>>()
+-        .Arg<ffi::BufferR0<ffi::F64>>()
++        .Arg<ffi::Buffer<ffi::F64>>()
+         .Arg<ffi::BufferR0<ffi::F64>>()
+         .Arg<ffi::BufferR0<ffi::F64>>()
+         .Ret<ffi::BufferR1<ffi::F64>>()
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index c7aad488..364f0d87 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -315,6 +315,31 @@ std::vector<lcbinint::model::MagnificationExecutionPlan> execution_plan_from(
+     return plan;
+ }
+ 
++std::vector<std::size_t> orbital_epoch_order(
++    const lcbinint::lc::LightCurve& lc, const std::vector<double>& times)
++{
++    if (lc.orbital_motion() == LCBI_ORBIT_STATIC ||
++        std::is_sorted(times.begin(), times.end())) return {};
++    std::vector<std::size_t> order(times.size());
++    for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
++    std::stable_sort(order.begin(), order.end(), [&](auto lhs, auto rhs) {
++        return times[lhs] < times[rhs];
++    });
++    return order;
++}
++
++template <typename T>
++void restore_epoch_order(std::vector<T>& values,
++    const std::vector<std::size_t>& order, std::size_t stride = 1)
++{
++    if (order.empty() || values.empty()) return;
++    std::vector<T> restored(values.size());
++    for (std::size_t i = 0; i < order.size(); ++i)
++        for (std::size_t j = 0; j < stride; ++j)
++            restored[order[i]*stride+j] = std::move(values[i*stride+j]);
++    values = std::move(restored);
++}
++
+ std::vector<lcbinint::model::MagnificationExecutionPlan> algebraic_boundary_execution_plan(
+     std::size_t count, double mu_atol, double mu_rtol)
+ {
+@@ -352,6 +377,7 @@ py::dict compute_algebraic_boundary_diagnostic(
+     bool with_diagnostics)
+ {
+     const auto tv = times_from_array(times);
++    const auto order = orbital_epoch_order(lc, tv);
+     const auto plan = algebraic_boundary_execution_plan(tv.size(), mu_atol, mu_rtol);
+     using Method = lcbinint::magnification::FiniteSourceMethod;
+     if (!with_diagnostics) {
+@@ -376,8 +402,9 @@ py::dict compute_algebraic_boundary_diagnostic(
+         auto* methods_data = methods.mutable_data();
+         {
+             py::gil_scoped_release release;
+-            for (std::size_t i = 0; i < count; ++i) {
+-                const auto result = model.magnification(tv[i], plan[i]);
++            for (std::size_t position = 0; position < count; ++position) {
++                const auto i = order.empty() ? position : order[position];
++                const auto result = model.magnification(tv[i], plan[position]);
+                 const bool integral = result.finite_source_method ==
+                     static_cast<int>(Method::algebraic_boundary);
+                 const bool converged = result.status == lcbinint::EvaluationStatus::ok &&
+@@ -409,7 +436,12 @@ py::dict compute_algebraic_boundary_diagnostic(
+     std::vector<double> epoch_seconds;
+     {
+         py::gil_scoped_release release;
+-        results = lc.evaluate_preplanned_diagnostic(tv, params, plan, &epoch_seconds);
++        auto ordered_times = tv;
++        if (!order.empty())
++            for (std::size_t i = 0; i < order.size(); ++i) ordered_times[i] = tv[order[i]];
++        results = lc.evaluate_preplanned_diagnostic(ordered_times, params, plan, &epoch_seconds);
++        restore_epoch_order(results, order);
++        restore_epoch_order(epoch_seconds, order);
+     }
+     std::vector<double> magnifications, point_source_magnifications, errors;
+     std::vector<int> converged, value_converged, support_certified;
+@@ -417,6 +449,7 @@ py::dict compute_algebraic_boundary_diagnostic(
+     std::vector<int> center_image_count, augmented_seed_count, node_evaluations;
+     std::vector<int> methods, safety_flags;
+     std::vector<double> caustic_distances;
++    std::vector<double> source_x, source_y;
+     std::vector<std::string> method_names, stops;
+     const auto count = results.size();
+     magnifications.reserve(count); point_source_magnifications.reserve(count);
+@@ -429,6 +462,8 @@ py::dict compute_algebraic_boundary_diagnostic(
+     for (const auto& result : results) {
+         const double estimate = std::isfinite(result.magnification)
+             ? result.magnification : result.finite_source_magnification;
++        source_x.push_back(result.source.x);
++        source_y.push_back(result.source.y);
+         magnifications.push_back(estimate);
+         point_source_magnifications.push_back(result.point_source_magnification);
+         errors.push_back(result.finite_source_error_estimate);
+@@ -456,6 +491,8 @@ py::dict compute_algebraic_boundary_diagnostic(
+             ? "not_integrated" : result.finite_source_stop);
+     }
+     py::dict output;
++    output["source_x"] = vec_to_numpy(std::move(source_x));
++    output["source_y"] = vec_to_numpy(std::move(source_y));
+     output["mu"] = vec_to_numpy(std::move(magnifications));
+     output["point_source_magnification"] =
+         vec_to_numpy(std::move(point_source_magnifications));
+@@ -533,6 +570,7 @@ py::dict compute_algebraic_boundary_value_gradient(
+ {
+     using Method = lcbinint::magnification::FiniteSourceMethod;
+     const auto tv = times_from_array(times);
++    const auto order = orbital_epoch_order(lc, tv);
+     const auto resolved_params = lc.apply_coords(params);
+     const auto geometry = lc.finite_source_geometry(tv, params);
+     auto settings = finite_source_settings_from(params, lc.options());
+@@ -553,7 +591,8 @@ py::dict compute_algebraic_boundary_value_gradient(
+     std::vector<int> center_image_count, augmented_seed_count, node_evaluations;
+     std::vector<int> methods, gradient_valid, safety_flags;
+     std::vector<double> caustic_distances;
+-    std::vector<double> gradients, epoch_seconds;
++    std::vector<double> gradients, local_gradients, epoch_seconds, source_x, source_y;
++    const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax;
+     std::vector<std::string> method_names, stops, gradient_stops;
+     const auto count = geometry.size();
+     magnifications.reserve(count); point_source_magnifications.reserve(count);
+@@ -572,7 +611,8 @@ py::dict compute_algebraic_boundary_value_gradient(
+         lc.options().center_of_mass != 0;
+     {
+         py::gil_scoped_release release;
+-        for (std::size_t i = 0; i < count; ++i) {
++        for (std::size_t position = 0; position < count; ++position) {
++            const auto i = order.empty() ? position : order[position];
+             const auto started = std::chrono::steady_clock::now();
+             lcbinint::magnification::AlgebraicBoundarySettings ad_settings;
+             ad_settings.absolute_tolerance = absolute_tolerance;
+@@ -589,6 +629,10 @@ py::dict compute_algebraic_boundary_value_gradient(
+                 &value,
+                 &point_magnification, barycentric, &point);
+ 
++            source_x.push_back(geometry[i].source.x);
++            source_y.push_back(geometry[i].source.y);
++            local_gradients.insert(local_gradients.end(), jacobian.jacobian.begin(),
++                                   jacobian.jacobian.end());
+             const double estimate = value.magnification;
+             magnifications.push_back(estimate);
+             point_source_magnifications.push_back(point_magnification);
+@@ -619,6 +663,14 @@ py::dict compute_algebraic_boundary_value_gradient(
+                 candidate_available = candidate_available && std::isfinite(derivative);
+             gradient_stops.push_back(jacobian.grad_reliable
+                 ? "usable_uncertified" : jacobian.unsafe_reason);
++            if (dynamic) {
++                gradient_valid.push_back(valid && candidate_available ? 1 : 0);
++                if (!candidate_available)
++                    throw std::runtime_error("algebraic_boundary: no finite local derivative candidate");
++                epoch_seconds.push_back(std::chrono::duration<double>(
++                    std::chrono::steady_clock::now() - started).count());
++                continue;
++            }
+             const bool vbm = lc.options().vbm_compatible != 0;
+             const bool center_of_mass = lc.options().center_of_mass != 0;
+             const double t0 = resolved_params.t0;
+@@ -686,7 +738,21 @@ py::dict compute_algebraic_boundary_value_gradient(
+         }
+     }
+ 
++    for (auto* values : {&magnifications, &point_source_magnifications, &errors,
++                        &epoch_seconds, &source_x, &source_y, &caustic_distances})
++        restore_epoch_order(*values, order);
++    for (auto* values : {&value_converged, &converged, &support_certified,
++                        &frontier_discovery_completed, &seed_support_proven,
++                        &center_image_count, &augmented_seed_count, &node_evaluations,
++                        &methods, &gradient_valid, &safety_flags})
++        restore_epoch_order(*values, order);
++    for (auto* values : {&method_names, &stops, &gradient_stops})
++        restore_epoch_order(*values, order);
++    restore_epoch_order(gradients, order, 7);
++    restore_epoch_order(local_gradients, order, 5);
+     py::dict output;
++    output["source_x"] = vec_to_numpy(std::move(source_x));
++    output["source_y"] = vec_to_numpy(std::move(source_y));
+     output["mu"] = vec_to_numpy(std::move(magnifications));
+     output["point_source_magnification"] =
+         vec_to_numpy(std::move(point_source_magnifications));
+@@ -708,8 +774,10 @@ py::dict compute_algebraic_boundary_value_gradient(
+     output["finite_source_method_name"] = py::cast(std::move(method_names));
+     output["stop"] = py::cast(std::move(stops));
+     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
+-    output["gradients"] = matrix_to_numpy(
++    if (!dynamic) output["gradients"] = matrix_to_numpy(
+         std::move(gradients), static_cast<py::ssize_t>(count), 7);
++    output["local_gradients"] = matrix_to_numpy(
++        std::move(local_gradients), static_cast<py::ssize_t>(count), 5);
+     output["gradient_valid"] = vec_to_numpy(std::move(gradient_valid));
+     output["gradient_stop"] = py::cast(std::move(gradient_stops));
+     output["gradient_precision_checked"] = false;
+diff --git a/python/lcbinint/__init__.py b/python/lcbinint/__init__.py
+index d80db2b3..4784b0ca 100644
+--- a/python/lcbinint/__init__.py
++++ b/python/lcbinint/__init__.py
+@@ -48,9 +48,7 @@ def _default_finite_source_backend(native_curve):
+     if (
+         model.lens == "binary"
+         and model.source == "single"
+-        and not model.parallax
+         and model.xallarap == "none"
+-        and native_curve.orbital_motion == "static"
+     ):
+         return "algebraic_boundary"
+     return "default"
+@@ -71,7 +69,7 @@ class Options:
+     ``jax`` and ``t_lim`` deliberately live outside ``lcbi_options`` so these
+     controls do not change the layout of the public C ABI structure.
+     ``finite_source_backend=None`` selects the backend after the model
+-    is known: static single-source binary curves use algebraic boundary, while
++    is known: single-source binary curves use algebraic boundary, while
+     models outside that backend's support keep the standard router. Pass
+     ``'default'`` explicitly to request the standard router for a binary curve.
+     """
+@@ -201,7 +199,7 @@ class LightCurveInfo:
+     return NaN-filled numerical results. ``gradient_valid`` is diagnostic and
+     never replaces a candidate with zero or ``None``. Detailed backend
+     diagnostics are included only when requested with ``with_diagnostics=True``.
+-    Supported eager static binary calls use the algebraic-boundary value path
++    Supported eager binary calls use the algebraic-boundary value path
+     and its forward-mode Jacobian. A false validity flag means the candidate
+     is not certified to the requested gradient accuracy.
+ 
+@@ -739,9 +737,9 @@ class LightCurve:
+             raise ValueError(
+                 "finite_source_backend='algebraic_boundary' requires a single-source binary lens"
+             )
+-        if model.parallax or model.xallarap != "none" or self._native.orbital_motion != "static":
++        if model.xallarap != "none":
+             raise ValueError(
+-                "finite_source_backend='algebraic_boundary' requires a static binary trajectory"
++                "finite_source_backend='algebraic_boundary' does not support xallarap"
+             )
+ 
+     def _evaluate_values(
+@@ -1100,6 +1098,59 @@ class LightCurve:
+             values = np.where(np.isfinite(candidate), candidate, values)
+         return values
+ 
++    def _map_algebraic_trajectory_gradients(self, times, merged, diagnostics):
++        """Contract the fused local lens Jacobian with the trajectory Jacobian."""
++        import jax
++        import jax.numpy as jnp
++        import numpy as np
++        from .jax_backend import _PARAMETER_ALIASES, _lens_frame_geometry, _value
++        from lcbinint_jax._config import require_x64
++
++        require_x64()
++
++        parameters = {_PARAMETER_ALIASES.get(k, k): v for k, v in merged.items()}
++        core = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
++        extra = tuple(k for k in parameters if k not in core and k != "orbital_motion_mode")
++        names = core + extra
++        unsupported = {"limb_darkening_c", "limb_darkening_d"} & set(names)
++        active = tuple(k for k in names if k not in unsupported)
++        initial = jnp.asarray(
++            [parameters[k] if k in parameters else _value(parameters, k) for k in active],
++            dtype=jnp.float64,
++        )
++        epochs = jnp.atleast_1d(jnp.asarray(times, dtype=jnp.float64))
++
++        def geometry(vector, epochs):
++            p = dict(parameters, **dict(zip(active, vector)))
++            x, y, separation = _lens_frame_geometry(self._native, epochs, p, self._options)
++            q = _value(p, "q")
++            if self._options.param_type in ("vbm", "vbm_center_of_mass"):
++                q = 1.0 / q
++            x, y, rho, q, separation = jnp.broadcast_arrays(
++                x, y, jnp.abs(_value(p, "rho")), q, separation
++            )
++            return jnp.stack((x, y, rho, q, separation), axis=-1)
++
++        cache_key = active
++        cached = getattr(self, "_algebraic_trajectory_jacobian", None)
++        if cached is None or cached[0] != cache_key:
++            cached = (cache_key, jax.jit(jax.jacfwd(geometry, argnums=0)))
++            self._algebraic_trajectory_jacobian = cached
++        transform = np.asarray(cached[1](initial, epochs))
++        local = np.asarray(diagnostics["local_gradients"])
++        mapped = np.einsum("ni,nip->np", local, transform)
++        gradients = np.full((len(epochs), len(names)), np.nan)
++        for i, name in enumerate(active):
++            gradients[:, names.index(name)] = mapped[:, i]
++        if unsupported:
++            gradients = self._fill_missing_gradient_candidates(
++                times, merged, names, gradients,
++                force_columns=(names.index(k) for k in unsupported),
++            )
++        valid = np.asarray(diagnostics["gradient_valid"], dtype=bool).reshape(-1)
++        valid = valid & np.all(np.isfinite(gradients), axis=1) & (not unsupported)
++        return names, gradients, valid
++
+     def _evaluate_algebraic_boundary_gradients(
+         self, times, merged, eligible, diagnostics=None
+     ):
+@@ -1424,10 +1475,14 @@ class LightCurve:
+         epoch; ``gradient_valid`` separately reports whether that candidate
+         passed the backend's reliability checks. The derivative implementation
+         follows the selected backend. The algebraic_boundary backend returns
+-        (t0, u0, tE, alpha, rho, q, s), independently of the input mapping order
+-        or Parameters container; LD-coefficient derivatives are not included.
++        (t0, u0, tE, alpha, rho, q, s) for static curves. Dynamic curves append
++        additional supplied parameters; inspect gradient_parameters.
++        LD-coefficient derivatives are not certified.
+         """
+         merged = self._merge_params(params, **kwargs)
++        dynamic_algebraic = (
++            self._native.orbital_motion != "static" or self._native.model.parallax
++        )
+         native_algebraic_gradient = (
+             with_gradient
+             and self._options.finite_source_backend == "algebraic_boundary"
+@@ -1447,6 +1502,17 @@ class LightCurve:
+                 return None
+             return result.diagnostics
+ 
++        if (native_algebraic_gradient and dynamic_algebraic
++                and isinstance(result.diagnostics, dict)
++                and "local_gradients" in result.diagnostics):
++            names, gradients, valid = self._map_algebraic_trajectory_gradients(
++                times, merged, result.diagnostics
++            )
++            return replace(
++                result, gradients=gradients, gradient_valid=valid,
++                gradient_parameters=names, diagnostics=output_diagnostics(),
++            )
++
+         core_gradient_parameters = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
+         if (
+             native_algebraic_gradient
+diff --git a/python/lcbinint/algebraic_boundary.py b/python/lcbinint/algebraic_boundary.py
+index c6d02122..a607fcbc 100644
+--- a/python/lcbinint/algebraic_boundary.py
++++ b/python/lcbinint/algebraic_boundary.py
+@@ -29,10 +29,8 @@ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
+     if tE == 0 or rho < 0 or q <= 0 or separation <= 0:
+         raise ValueError("rho must be nonnegative; q and s positive; tE nonzero")
+     model = curve._native.model
+-    if curve.parallax or model.xallarap != "none":
+-        raise ValueError("algebraic-boundary light curves require no parallax or xallarap")
+-    if curve._native.orbital_motion != "static":
+-        raise ValueError("algebraic-boundary light curves require a static binary")
++    if model.xallarap != "none":
++        raise ValueError("algebraic-boundary light curves do not support xallarap")
+     if model.lens != "binary" or model.source != "single":
+         raise ValueError("algebraic-boundary light curves require a binary lens")
+ 
+@@ -90,7 +88,7 @@ def lightcurve_value(
+         "seed_support_proven", "center_image_count", "augmented_seed_count",
+         "node_evaluations", "finite_source_method", "fully_converged",
+         "frontier_discovery_completed",
+-        "gradients", "gradient_valid",
++        "gradients", "local_gradients", "gradient_valid",
+     ):
+         if key in output:
+             output[key] = np.asarray(output[key])
+diff --git a/python/lcbinint/jax_backend.py b/python/lcbinint/jax_backend.py
+index d797d6fb..f8fdcfc6 100644
+--- a/python/lcbinint/jax_backend.py
++++ b/python/lcbinint/jax_backend.py
+@@ -365,10 +365,12 @@ def _trim_ephemeris_arrays(times, *values, t_lim, reference_time=None):
+ def _earth_ephemeris(t_lim=None, reference_time=None):
+     from lcbinint_jax import load_earth_ephemeris
+ 
+-    return load_earth_ephemeris(
+-        t_lim=t_lim,
+-        reference_time=reference_time,
+-    )
++    import jax
++
++    with jax.ensure_compile_time_eval():
++        return load_earth_ephemeris(
++            t_lim=t_lim, reference_time=reference_time
++        )
+ 
+ 
+ def _higher_order_offsets(
+@@ -391,7 +393,11 @@ def _higher_order_offsets(
+     beta_offset = jnp.zeros_like(time)
+     model = native_curve.model
+     reference_time = native_curve.t_ref
+-    if reference_time is None:
++    reference_follows_t0 = reference_time is None or (
++        reference_time == 0.0 and native_curve.source == "single"
++    )
++    if reference_follows_t0:
++        # Native lcbi_params uses tfix=0 as the t0 reference sentinel.
+         reference_time = _value(parameters, "t0")
+ 
+     if model.parallax:
+@@ -411,7 +417,10 @@ def _higher_order_offsets(
+             sky.ra_deg,
+             sky.dec_deg,
+             reference_time,
+-            _earth_ephemeris(options.t_lim, reference_time),
++            _earth_ephemeris(
++                None if reference_follows_t0 else options.t_lim,
++                None if reference_follows_t0 else reference_time,
++            ),
+         )
+         tau_offset = tau_offset + annual_tau
+         beta_offset = beta_offset + annual_beta
+@@ -502,6 +511,8 @@ def _lens_frame_geometry(
+     t0_name="t0",
+     u0_name="u0",
+ ):
++    import jax.numpy as jnp
++
+     dynamic = (
+         native_curve.model.parallax
+         or native_curve.model.xallarap != "none"
+@@ -516,9 +527,10 @@ def _lens_frame_geometry(
+             u0_name=u0_name,
+         )
+         return source_x, source_y, _value(parameters, "s")
+-    if options.param_type not in ("vbm", "vbm_center_of_mass"):
++    vbm = options.param_type in ("vbm", "vbm_center_of_mass")
++    if not vbm and native_curve.model.xallarap != "none":
+         raise NotImplementedError(
+-            "higher-order JAX trajectories currently require VBM coordinates"
++            "JAX xallarap trajectories currently require VBM coordinates"
+         )
+     if native_curve.lens == "triple" and native_curve.orbital_motion != "static":
+         raise NotImplementedError(
+@@ -547,7 +559,18 @@ def _lens_frame_geometry(
+         tau_offset=tau_offset,
+         beta_offset=beta_offset,
+     )
+-    return geometry.source_x, geometry.source_y, geometry.separation
++    if vbm:
++        return geometry.source_x, geometry.source_y, geometry.separation
++    tau = (time - parameters.get(t0_name, _DEFAULT_PARAMETERS["t0"])) / _value(parameters, "tE") + tau_offset
++    beta = parameters.get(u0_name, _DEFAULT_PARAMETERS["u0"]) + beta_offset
++    source_x = tau * jnp.cos(geometry.lens_angle) + beta * jnp.sin(geometry.lens_angle)
++    source_y = beta * jnp.cos(geometry.lens_angle) - tau * jnp.sin(geometry.lens_angle)
++    if options.param_type != "center_of_mass":
++        q = jnp.abs(_value(parameters, "q"))
++        separation = geometry.separation
++        source_x -= jnp.where(separation > 1.0,
++            q / (1.0 + q) * (separation - 1.0 / separation), 0.0)
++    return source_x, source_y, geometry.separation
+ 
+ 
+ def _integration_tolerances(options, lens):
+@@ -991,14 +1014,8 @@ def _algebraic_boundary_result(
+         raise ValueError(
+             "algebraic-boundary JAX requires a single-source binary lens"
+         )
+-    if (
+-        native_curve.model.parallax
+-        or native_curve.model.xallarap != "none"
+-        or native_curve.orbital_motion != "static"
+-    ):
+-        raise ValueError(
+-            "algebraic-boundary JAX requires a static binary trajectory"
+-        )
++    if native_curve.model.xallarap != "none":
++        raise ValueError("algebraic-boundary JAX does not support xallarap")
+     from lcbinint_jax import binary_algebraic_boundary_batch_ffi
+ 
+     source_x, source_y, separation = _lens_frame_geometry(
+@@ -1043,7 +1060,14 @@ def _algebraic_boundary_magnification(
+ def algebraic_boundary_info(native_curve, options, time, parameters):
+     """Return the public value and status record for the algebraic backend."""
+ 
+-    return _algebraic_boundary_result(native_curve, options, time, parameters)
++    import jax.numpy as jnp
++
++    result = _algebraic_boundary_result(native_curve, options, time, parameters)
++    mask = _time_limit_mask(native_curve, options, jnp.atleast_1d(time))
++    return result._replace(
++        value_converged=result.value_converged & mask,
++        support_certified=result.support_certified & mask,
++    )
+ 
+ 
+ def magnification(
+diff --git a/python/lcbinint_jax/cpp_backend.py b/python/lcbinint_jax/cpp_backend.py
+index f197fa4d..119a2d0e 100644
+--- a/python/lcbinint_jax/cpp_backend.py
++++ b/python/lcbinint_jax/cpp_backend.py
+@@ -60,9 +60,9 @@ _FFI_BINARY_ROUTING_DIAGNOSTICS_BATCH_TARGET = (
+     "lcbinint_jax_binary_routing_diagnostics_batch_f64_v1"
+ )
+ _FFI_POLAR_EPOCH_TARGET = "lcbinint_jax_polar_epoch_f64_v1"
+-_FFI_ALGEBRAIC_BOUNDARY_BATCH_TARGET = "lcbinint_jax_algebraic_boundary_batch_f64_v1"
++_FFI_ALGEBRAIC_BOUNDARY_BATCH_TARGET = "lcbinint_jax_algebraic_boundary_batch_f64_v2"
+ _FFI_ALGEBRAIC_BOUNDARY_BATCH_JACOBIAN_TARGET = (
+-    "lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v1"
++    "lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v2"
+ )
+ _FFI_POLAR_EPOCH_JACOBIAN_TARGET = "lcbinint_jax_polar_epoch_jacobian_f64_v1"
+ _FFI_POLAR_EPOCH_DIRECTIONAL_TARGET = (
+@@ -556,7 +556,7 @@ def binary_algebraic_boundary_batch_ffi(
+     relative_tolerance=1.0e-3,
+     return_info=False,
+ ):
+-    """Evaluate one static-binary curve through the CPU algebraic kernel.
++    """Evaluate a binary curve with scalar or epoch-dependent separation.
+ 
+     The custom JVP sends values and their analytic boundary Jacobian through
+     the same value/Jacobian ABI used by the ordinary ``jax.grad`` API.  There
+@@ -588,8 +588,10 @@ def binary_algebraic_boundary_batch_ffi(
+         jnp.asarray(value, dtype=jnp.float64)
+         for value in (separation, mass_ratio, source_radius)
+     )
+-    if any(value.ndim != 0 for value in scalars):
+-        raise ValueError("separation, mass_ratio and source_radius must be scalars")
++    if scalars[0].ndim != 0 and scalars[0].shape != source_x.shape:
++        raise ValueError("separation must be scalar or match the source vectors")
++    if any(value.ndim != 0 for value in scalars[1:]):
++        raise ValueError("mass_ratio and source_radius must be scalars")
+     _register_algebraic_boundary_batch_ffi()
+     result = _algebraic_boundary_batch_transformable(
+         limb_c,
+diff --git a/python/lcbinint_jax/higher_order.py b/python/lcbinint_jax/higher_order.py
+index 35806ff8..3bfde18f 100644
+--- a/python/lcbinint_jax/higher_order.py
++++ b/python/lcbinint_jax/higher_order.py
+@@ -105,10 +105,13 @@ def circular_orbital_motion(
+     """Match lcbinint's circular 3-D lens-orbit parameterization."""
+ 
+     time = jnp.asarray(time)
+-    w13 = _safe_sqrt(w1 * w1 + w3 * w3)
+-    w123 = _safe_sqrt(w13 * w13 + w2 * w2)
+-    inclined = w13 > _BRANCH_EPS
+-    safe_w13 = jnp.where(inclined, w13, 1.0)
++    w13_squared = w1 * w1 + w3 * w3
++    inclined = w13_squared > _BRANCH_EPS * _BRANCH_EPS
++    # Keep unused inclined-branch norms away from sqrt(0): reverse mode can
++    # otherwise propagate 0*inf through a selected face-on/zero-speed branch.
++    safe_w13 = jnp.sqrt(jnp.where(inclined, w13_squared, 1.0))
++    w123_squared = w13_squared + w2 * w2
++    w123 = jnp.sqrt(jnp.where(w123_squared > 0.0, w123_squared, 1.0))
+     w3_effective = jnp.maximum(w3, _BRANCH_EPS)
+     inclined_frequency = w3_effective * w123 / safe_w13
+     cos_inclination = jnp.clip(
+diff --git a/src/lcbinint/magnification/algebraic_boundary/source_disk_gradient.hpp b/src/lcbinint/magnification/algebraic_boundary/source_disk_gradient.hpp
+index ba6ace78..c582dd67 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/source_disk_gradient.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/source_disk_gradient.hpp
+@@ -75,7 +75,7 @@ inline bool evaluate(const LensParams&p,double limb,const FusedGradientOptions&o
+      center_value.magnification*center_value.magnification;
+  const bool near_axis=std::fabs(p.ys)<=p.rho/32;
+  if(!repair_invalid && !near_axis && !cancellation_prone)return false;
+- double clearance=finite.binary_caustic_clearance_lower_bound(p.a,p.q,{p.xs,p.ys});
++ double clearance=finite.binary_caustic_clearance_lower_bound(p.a,p.q,{p.xs,p.ys},0.25*p.rho);
+  if(repair_invalid && !(clearance>p.rho)) {
+   auto& refined=refined_cover();
+   if(refined.separation!=p.a||refined.q!=p.q){
+diff --git a/src/lcbinint/magnification/binary_caustic_enclosure.hpp b/src/lcbinint/magnification/binary_caustic_enclosure.hpp
+index f0aa8bfb..766ee471 100644
+--- a/src/lcbinint/magnification/binary_caustic_enclosure.hpp
++++ b/src/lcbinint/magnification/binary_caustic_enclosure.hpp
+@@ -37,6 +37,29 @@ inline double binary_caustic_strip_clearance(
+     return std::max(0.0, std::abs(source.y)-half_width-roundoff);
+ }
+ 
++// On a critical curve min(d1,d2)<=1, so its barycentric radius is at
++// most max(m1,m2)*s+1. If di<=s/2, the reverse triangle inequality for
++// kappa gives mi/di^2<=1+4*mj/s^2; otherwise di>s/2. These lower pole
++// distances bound the lens-map deflection without solving critical roots.
++inline double binary_caustic_radial_clearance(
++    double separation, double mass_ratio, SourcePosition source)
++{
++    const double s = std::abs(separation), q_input = std::abs(mass_ratio);
++    if (!(s > 0.0 && q_input > 0.0) || !std::isfinite(s) ||
++        !std::isfinite(q_input) || !std::isfinite(source.x) ||
++        !std::isfinite(source.y)) return 0.0;
++    const double q = std::min(q_input, 1.0/q_input);
++    const double m1 = 1.0/(1.0+q), m2 = q*m1;
++    const double deflection1 = std::max(2.0*m1/s, std::sqrt(m1)*std::hypot(1.0, 2.0*std::sqrt(m2)/s));
++    const double deflection2 = std::max(2.0*m2/s, std::sqrt(m2)*std::hypot(1.0, 2.0*std::sqrt(m1)/s));
++    const double radius = m1*s + 1.0 + deflection1 + deflection2;
++    const double distance = std::hypot(source.x, source.y);
++    if (!std::isfinite(radius) || !std::isfinite(distance)) return 0.0;
++    const double roundoff = 512.0*std::numeric_limits<double>::epsilon()*
++        (1.0+radius+distance);
++    return std::max(0.0, distance-radius-roundoff);
++}
++
+ // Enclose *all* critical phases, not just sampled caustic vertices. At a phase
+ // centre, Q(z)=-phase*product(z-root_j). On |z-root_i|=r, Rouche gives one root
+ // throughout the phase interval if
+@@ -49,13 +72,17 @@ inline double binary_caustic_strip_clearance(
+ // factorisation error and generous double-roundoff padding enter the upper
+ // bound. If any interval cannot be covered, discard the entire enclosure.
+ inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+-    double separation, double mass_ratio, int max_depth = 4, int initial_intervals = 32)
++    double separation, double mass_ratio, int max_depth = 4, int initial_intervals = 32,
++    double separation_half_width = 0.0)
+ {
+     const double s = std::abs(separation);
+     const double q_input = std::abs(mass_ratio);
+     if (!(s > 0.0 && q_input > 0.0) || !std::isfinite(s) || !std::isfinite(q_input)) {
+         return {};
+     }
++    if (!(std::isfinite(separation_half_width) && separation_half_width >= 0.0 &&
++          separation_half_width < s)) return {};
++    const double da = separation_half_width;
+     const double q = q_input < 1.0 ? q_input : 1.0 / q_input;
+     const double a = q_input < 1.0 ? -s : s;
+     const double m1 = 1.0 / (1.0 + q);
+@@ -117,7 +144,7 @@ inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+             for (int j = 0; j < 4; ++j) if (j != i) {
+                 separations[n++] = std::abs(root-solved.roots[j]);
+             }
+-            const double limit = 0.45*std::min({d1, d2,
++            const double limit = 0.45*std::min({d1-da, d2,
+                 separations[0], separations[1], separations[2]});
+             const double derivative = std::abs(phase)*
+                 separations[0]*separations[1]*separations[2];
+@@ -125,7 +152,8 @@ inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+             double coefficient_error = errors[4];
+             for (int j = 3; j >= 0; --j) coefficient_error = coefficient_error*d2 + errors[j];
+             double radius = std::max(padding*(1.0+d2),
+-                1.25*(delta*d2*d2*d1*d1 + coefficient_error)/derivative);
++                1.25*(delta*d2*d2*(d1+da)*(d1+da) +
++                    (m2+d2*d2)*(2.0*da*d1+da*da) + coefficient_error)/derivative);
+             bool proved = false;
+             for (; radius <= limit; radius *= 1.25) {
+                 const double upper_z = d2+radius, upper_a = d1+radius;
+@@ -133,7 +161,13 @@ inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+                 for (int j = 3; j >= 0; --j) error_bound = error_bound*upper_z + errors[j];
+                 const double lower = std::abs(phase)*radius*
+                     (separations[0]-radius)*(separations[1]-radius)*(separations[2]-radius);
+-                const double upper = delta*upper_z*upper_z*upper_a*upper_a + error_bound;
++                // Q(z,a+da)-Q(z,a)=(m2-phase*z^2)*(-2*da*(z-a)+da^2).
++                // Bound this over the whole separation interval, then add
++                // the independent critical-phase perturbation at the moved pole.
++                const double parameter_error = (m2+upper_z*upper_z)*
++                    (2.0*da*upper_a+da*da);
++                const double upper = delta*upper_z*upper_z*(upper_a+da)*(upper_a+da)
++                    + parameter_error + error_bound;
+                 if (std::isfinite(lower) && std::isfinite(upper) &&
+                     lower*(1.0-padding) > upper*(1.0+padding)) {
+                     proved = true;
+@@ -142,10 +176,11 @@ inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+             }
+             if (!proved) { enclosed = false; break; }
+             const auto mapped = root - m1/(std::conj(root)-a) - m2/std::conj(root) - a*m1;
+-            const double map_radius = radius*(1.0 +
+-                m1/(d1*(d1-radius)) + m2/(d2*(d2-radius)));
++            const double map_radius = radius +
++                m1*(radius+da)/(d1*(d1-radius-da)) +
++                m2*radius/(d2*(d2-radius)) + m1*da;
+             const double roundoff = padding*(1.0+std::abs(root)+std::abs(mapped)+
+-                m1/(d1-radius) + m2/(d2-radius));
++                m1/(d1-radius-da) + m2/(d2-radius) + m1*da);
+             if (!std::isfinite(map_radius) || !std::isfinite(roundoff)) return {};
+             disks[i] = {{mapped.real(), mapped.imag()}, map_radius*(1.0+padding)+roundoff};
+         }
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index ec3a08e3..07aede27 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -1448,26 +1448,6 @@ std::vector<SourcePosition> caustic_points_at_phase(
+     return points;
+ }
+ 
+-std::vector<SourcePosition> critical_curve_points_at_phase(
+-    double separation,
+-    double mass_ratio,
+-    double phase_angle)
+-{
+-    const Complex phase = std::polar(1.0, phase_angle);
+-    math::PolynomialRootSolver solver;
+-    const auto roots = solver.solve(critical_curve_polynomial_coefficients(separation, mass_ratio, phase));
+-    if (roots.status != math::RootSolverStatus::ok) {
+-        return {};
+-    }
+-
+-    std::vector<SourcePosition> points;
+-    points.reserve(roots.roots.size());
+-    for (const auto& root : roots.roots) {
+-        points.push_back({root.real(), root.imag()});
+-    }
+-    return points;
+-}
+-
+ void append_tracked_caustic_points(
+     std::vector<std::vector<SourcePosition>>& branches,
+     std::vector<SourcePosition> points)
+@@ -1490,6 +1470,24 @@ void append_tracked_caustic_points(
+     if (n == 4) {
+         // Binary phase tracking is the 1400-step preparation hot path. Keep
+         // its exact minimum-cost assignment, with stack permutation storage.
++        std::array<int, 4> nearest{};
++        unsigned used = 0;
++        bool distinct = true;
++        for (int i = 0; i < 4; ++i) {
++            double closest = std::numeric_limits<double>::infinity();
++            for (int j = 0; j < 4; ++j) {
++                const double cost = distance_squared(branches[i].back(), points[j]);
++                if (cost < closest) { closest = cost; nearest[i] = j; }
++            }
++            const unsigned bit = 1u << nearest[i];
++            if (used & bit) distinct = false;
++            used |= bit;
++        }
++        // Distinct row minima attain the assignment's global lower bound.
++        if (distinct) {
++            for (int i = 0; i < 4; ++i) branches[i].push_back(points[nearest[i]]);
++            return;
++        }
+         std::array<int, 4> perm {0, 1, 2, 3}, best_perm = perm;
+         double best_cost = std::numeric_limits<double>::infinity();
+         do {
+@@ -1579,19 +1577,116 @@ std::vector<std::vector<SourcePosition>> merge_tracked_phase_branches(
+     return curves;
+ }
+ 
++bool continue_critical_roots(const std::vector<Complex>& c, std::vector<Complex>& roots)
++{
++    constexpr double tolerance = 128.0*std::numeric_limits<double>::epsilon();
++    std::array<double, 5> coefficient_sizes;
++    for (int j = 0; j < 5; ++j) coefficient_sizes[j] = std::abs(c[j]);
++    for (auto& z : roots) {
++        bool converged = false;
++        for (int iteration = 0; iteration < 8; ++iteration) {
++            Complex value = c[4], derivative = 0.0;
++            for (int j = 3; j >= 0; --j) {
++                derivative = derivative*z + value;
++                value = value*z + c[j];
++            }
++            const double z_size = std::abs(z);
++            double scale = coefficient_sizes[4];
++            for (int j = 3; j >= 0; --j) scale = scale*z_size+coefficient_sizes[j];
++            if (std::abs(value) <= tolerance*scale) { converged = true; break; }
++            if (!(std::abs(derivative) > 0.0)) break;
++            const double denominator = std::norm(derivative);
++            if (!(denominator > 0.0 && std::isfinite(denominator))) return false;
++            z -= Complex((value.real()*derivative.real()+value.imag()*derivative.imag())/denominator,
++                         (value.imag()*derivative.real()-value.real()*derivative.imag())/denominator);
++            if (!std::isfinite(z.real()) || !std::isfinite(z.imag())) break;
++        }
++        if (!converged) return false;
++    }
++    // Small individual residuals alone do not exclude duplicate roots.
++    // Reconstruct the complete quartic before accepting continuation.
++    std::array<Complex, 5> reconstructed{};
++    std::array<double, 5> envelope{};
++    reconstructed[0] = c[4]; envelope[0] = std::abs(c[4]);
++    int degree = 0;
++    for (const auto z : roots) {
++        const double z_size = std::abs(z);
++        for (int j = degree+1; j >= 0; --j) {
++            reconstructed[j] = (j > 0 ? reconstructed[j-1] : Complex{}) -
++                (j <= degree ? z*reconstructed[j] : Complex{});
++            envelope[j] = (j > 0 ? envelope[j-1] : 0.0) +
++                (j <= degree ? z_size*envelope[j] : 0.0);
++        }
++        ++degree;
++    }
++    for (int j = 0; j < 5; ++j)
++        if (!(std::abs(reconstructed[j]-c[j]) <=
++              tolerance*(std::abs(c[j])+envelope[j]))) return false;
++    return true;
++}
++
+ std::vector<std::vector<SourcePosition>> build_binary_critical_curves(
+-    double separation,
+-    double mass_ratio,
+-    int bins)
++    double separation, double mass_ratio, int bins)
+ {
++    struct PhaseRoots {
++        double separation = 0.0, mass_ratio = 0.0;
++        int bins = 0;
++        std::vector<std::vector<Complex>> roots;
++        std::vector<std::array<std::array<Complex, 4>, 4>> predictors;
++    };
++    thread_local PhaseRoots previous;
++    const bool warm = previous.bins == bins && previous.mass_ratio == mass_ratio &&
++        std::abs(separation-previous.separation) < 0.001*std::abs(separation);
++    if (!warm) {
++        previous.roots.assign(bins/2+1, {});
++        previous.predictors.resize(bins/2+1);
++    }
++    const double sign = std::abs(mass_ratio) < 1.0 ? -1.0 : 1.0;
++    const double delta = sign*(std::abs(separation)-std::abs(previous.separation));
++    const double a = sign*std::abs(separation);
++    const double q = std::min(std::abs(mass_ratio),1.0/std::abs(mass_ratio));
++    const double m1 = 1.0/(1.0+q), m2 = q*m1;
++    math::PolynomialRootSolver solver;
++    for (int i = 0; i <= bins/2; ++i) {
++        const Complex phase = std::polar(1.0, 2.0*kPi*i/bins);
++        const auto coefficients = critical_curve_polynomial_coefficients(separation, mass_ratio, phase);
++        auto& roots = previous.roots[i];
++        if (warm) {
++            roots.resize(4);
++            for (int j = 0; j < 4; ++j) {
++                const auto& c = previous.predictors[i][j];
++                roots[j] = ((c[3]*delta+c[2])*delta+c[1])*delta+c[0];
++            }
++        }
++        if (!warm || !continue_critical_roots(coefficients, roots))
++            roots = solver.solve(coefficients).roots;
++        if (!warm && roots.size() == 4) for (int j = 0; j < 4; ++j) {
++            const auto z = roots[j], u = z-a, h = m2-phase*z*z;
++            const auto hz = -2.0*phase*z, hzz = -2.0*phase;
++            const auto pz = hz*u*u+2.0*h*u+2.0*m1*z;
++            const auto pzz = hzz*u*u+4.0*hz*u+2.0*h+2.0*m1;
++            const auto pza = -2.0*hz*u-2.0*h;
++            const auto first = 2.0*h*u/pz;
++            const auto second = -(pzz*first*first+2.0*pza*first+2.0*h)/pz;
++            const auto third = -((6.0*hzz*u+6.0*hz)*first*first*first +
++                3.0*(-2.0*hzz*u-4.0*hz)*first*first+6.0*hz*first +
++                3.0*(pzz*first+pza)*second)/pz;
++            previous.predictors[i][j] = {z,first,second/2.0,third/6.0};
++        }
++    }
++    // Predictors are only starting points. Every epoch still checks residuals
++    // and the full reconstructed polynomial, with a cold-solve fallback.
++    if (!warm) {
++        previous.separation = separation; previous.mass_ratio = mass_ratio; previous.bins = bins;
++    }
+     std::vector<std::vector<SourcePosition>> branches(4);
+     for (auto& branch : branches) branch.reserve(bins);
+     for (int i = 0; i < bins; ++i) {
+-        const double phase_angle = 2.0 * kPi * static_cast<double>(i) /
+-                                   static_cast<double>(bins);
+-        append_tracked_caustic_points(
+-            branches,
+-            critical_curve_points_at_phase(separation, mass_ratio, phase_angle));
++        const bool reflected = i > bins/2;
++        const auto& roots = previous.roots[reflected ? bins-i : i];
++        std::vector<SourcePosition> points; points.reserve(4);
++        for (const auto z : roots) points.push_back({z.real(), reflected ? -z.imag() : z.imag()});
++        append_tracked_caustic_points(branches, std::move(points));
+     }
+     return merge_tracked_phase_branches(std::move(branches));
+ }
+@@ -6786,6 +6881,8 @@ void FiniteSourceMagnifier::clear_binary_epoch_caches() const
+ {
+     algebraic_boundary::source_disk_detail::clear_epoch_cache();
+     caustic_enclosure_attempted_ = false;
++    caustic_enclosure_half_width_ = 0.0;
++    caustic_interval_disabled_ = false;
+     caustic_clearance_witness_ = 0.0;
+     caustic_enclosure_.clear();
+     caustic_cache_valid_ = false;
+@@ -6798,20 +6895,46 @@ void FiniteSourceMagnifier::clear_binary_epoch_caches() const
+     result_cache_valid_ = false;
+ }
+ 
+-double FiniteSourceMagnifier::binary_caustic_clearance_lower_bound(
+-    double separation, double mass_ratio, SourcePosition source) const
++bool FiniteSourceMagnifier::binary_caustic_enclosure_matches(
++    double separation, double mass_ratio) const
+ {
+-    if (!caustic_enclosure_attempted_ ||
+-        caustic_enclosure_separation_ != separation ||
+-        caustic_enclosure_mass_ratio_ != mass_ratio) {
+-        caustic_enclosure_ = detail::build_binary_caustic_enclosure(separation, mass_ratio);
++    if (!caustic_enclosure_attempted_ || caustic_enclosure_mass_ratio_ != mass_ratio)
++        return false;
++    if (separation == caustic_enclosure_separation_) return true;
++    const double roundoff = 256.0*std::numeric_limits<double>::epsilon()*
++        (1.0+std::abs(separation)+std::abs(caustic_enclosure_separation_));
++    return std::abs(separation-caustic_enclosure_separation_)+roundoff <=
++        caustic_enclosure_half_width_;
++}
++
++double FiniteSourceMagnifier::binary_caustic_clearance_lower_bound(
++    double separation, double mass_ratio, SourcePosition source,
++    double separation_half_width, double* enclosure_clearance) const
++{
++    if (!binary_caustic_enclosure_matches(separation, mass_ratio)) {
++        const bool moving = caustic_enclosure_attempted_ &&
++            caustic_enclosure_mass_ratio_ == mass_ratio &&
++            caustic_enclosure_separation_ != separation;
++        const double width = moving && !caustic_interval_disabled_
++            ? std::min(separation_half_width, 0.001*std::abs(separation)) : 0.0;
++        caustic_enclosure_ = detail::build_binary_caustic_enclosure(
++            separation, mass_ratio, 4, 32, width);
++        caustic_enclosure_half_width_ = width;
++        if (width > 0.0 && caustic_enclosure_.empty()) {
++            // A failed interval proof must not be retried at every epoch.
++            // Keep exact-geometry fallback until this evaluation is reset.
++            caustic_interval_disabled_ = true;
++            caustic_enclosure_half_width_ = 0.0;
++            caustic_enclosure_ = detail::build_binary_caustic_enclosure(separation, mass_ratio);
++        }
+         caustic_clearance_witness_ = 0.0;
+         caustic_enclosure_attempted_ = true;
+         caustic_enclosure_separation_ = separation;
+         caustic_enclosure_mass_ratio_ = mass_ratio;
+     }
+-    return std::max(detail::binary_caustic_strip_clearance(separation, mass_ratio, source),
+-        detail::binary_caustic_enclosure_clearance(caustic_enclosure_, source));
++    const double enclosed = detail::binary_caustic_enclosure_clearance(caustic_enclosure_, source);
++    if (enclosure_clearance != nullptr) *enclosure_clearance = enclosed;
++    return std::max(detail::binary_caustic_strip_clearance(separation, mass_ratio, source), enclosed);
+ }
+ 
+ bool FiniteSourceMagnifier::binary_point_topology_clearance(
+@@ -6825,11 +6948,11 @@ bool FiniteSourceMagnifier::binary_point_topology_clearance(
+     // the strict (maximum 30x) derivative bound. The continuous enclosure must
+     // clear both the normal 10-rho topology release and the hex-distance gate.
+     const double required = std::max(10.0, settings_.hex_threshold)*source_radius;
+-    if (detail::binary_caustic_strip_clearance(separation, mass_ratio, source) > required) {
++    if (detail::binary_caustic_strip_clearance(separation, mass_ratio, source) > required ||
++        detail::binary_caustic_radial_clearance(separation, mass_ratio, source) > required) {
+         return true;
+     }
+-    if (caustic_enclosure_attempted_ && caustic_enclosure_separation_ == separation &&
+-        caustic_enclosure_mass_ratio_ == mass_ratio) {
++    if (binary_caustic_enclosure_matches(separation, mass_ratio)) {
+         // Distance to a fixed set is 1-Lipschitz. A previous proved clearance
+         // certifies a ball of nearby sources without revisiting every disk.
+         const double roundoff = 256.0*std::numeric_limits<double>::epsilon()*
+@@ -6841,9 +6964,11 @@ bool FiniteSourceMagnifier::binary_point_topology_clearance(
+             std::hypot(source.x-caustic_clearance_source_.x,
+                        source.y-caustic_clearance_source_.y) < available) return true;
+     }
+-    const double clearance = binary_caustic_clearance_lower_bound(separation, mass_ratio, source);
++    double enclosure_clearance = 0.0;
++    const double clearance = binary_caustic_clearance_lower_bound(
++        separation, mass_ratio, source, 0.25*source_radius, &enclosure_clearance);
+     caustic_clearance_source_ = source;
+-    caustic_clearance_witness_ = clearance;
++    caustic_clearance_witness_ = enclosure_clearance;
+     return clearance > required;
+ }
+ 
+@@ -6919,8 +7044,9 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
+         const double height = std::max(caustic_cache_max_y_ - caustic_cache_min_y_, 1.0e-12);
+         caustic_cache_grid_step_x_ = width / static_cast<double>(caustic_cache_grid_size_);
+         caustic_cache_grid_step_y_ = height / static_cast<double>(caustic_cache_grid_size_);
+-        caustic_cache_grid_.assign(
+-            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_), {});
++        caustic_cache_grid_.resize(
++            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_));
++        for (auto& cell : caustic_cache_grid_) cell.clear();
+         for (std::size_t i = 0; i < caustic_cache_points_.size(); ++i) {
+             const auto& point = caustic_cache_points_[i];
+             const int ix = std::clamp(static_cast<int>((point.x - caustic_cache_min_x_) /
+@@ -6935,8 +7061,9 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
+                 .push_back(static_cast<int>(i));
+         }
+         // Build branch-position grid for fast per-segment distance queries.
+-        caustic_cache_branch_grid_.assign(
+-            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_), {});
++        caustic_cache_branch_grid_.resize(
++            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_));
++        for (auto& cell : caustic_cache_branch_grid_) cell.clear();
+         // max_seg_len is used as a safety margin when bounding the grid search
+         // radius in binary_caustic_distance. The monodromy reconstruction makes
+         // every branch a physical closed curve, including its last-to-first
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.hpp b/src/lcbinint/magnification/finite_source_magnifier.hpp
+index 254205e8..ffbd1c44 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.hpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.hpp
+@@ -277,9 +277,12 @@ public:
+     // Lower bound from a cover of every continuous critical-curve phase.
+     // Zero means no clearance was proved; it is never an estimated distance.
+     double binary_caustic_clearance_lower_bound(
+-        double separation, double mass_ratio, SourcePosition source) const;
++        double separation, double mass_ratio, SourcePosition source,
++        double separation_half_width = 0.0,
++        double* enclosure_clearance = nullptr) const;
+ 
+ private:
++    bool binary_caustic_enclosure_matches(double separation, double mass_ratio) const;
+     bool binary_point_topology_clearance(
+         double separation, double mass_ratio, SourcePosition source,
+         double source_radius) const;
+@@ -335,6 +338,8 @@ private:
+     mutable bool caustic_enclosure_attempted_ = false;
+     mutable double caustic_enclosure_separation_ = 0.0;
+     mutable double caustic_enclosure_mass_ratio_ = 0.0;
++    mutable double caustic_enclosure_half_width_ = 0.0;
++    mutable bool caustic_interval_disabled_ = false;
+     mutable std::vector<std::pair<SourcePosition, double>> caustic_enclosure_;
+     mutable SourcePosition caustic_clearance_source_ {};
+     mutable double caustic_clearance_witness_ = 0.0;
+diff --git a/src/lcbinint/model/orbital_motion.cpp b/src/lcbinint/model/orbital_motion.cpp
+index cf1ac5f2..397df73a 100644
+--- a/src/lcbinint/model/orbital_motion.cpp
++++ b/src/lcbinint/model/orbital_motion.cpp
+@@ -198,37 +198,58 @@ OrbitalState kepler_orbital_motion_3d(
+     double ar,
+     double reference_time)
+ {
+-    const KeplerGeometry geometry = make_kepler_geometry(w1, w2, w3, szs, ar);
+-    if (!geometry.valid) {
++    struct PreparedOrbit {
++        std::array<double, 7> key{};
++        bool initialized = false;
++        bool valid = false;
++        double mean_motion = 0.0, eccentricity = 0.0, t_peri = 0.0;
++        double semi_major_axis = 0.0, minor_axis_factor = 0.0;
++        std::array<double, 3> x_axis{}, y_axis{};
++    };
++    // Only the anomaly changes with time. Exact keys avoid reusing geometry
++    // across model proposals; thread-local storage keeps callers independent.
++    thread_local PreparedOrbit prepared;
++    const std::array<double, 7> key{w1, w2, w3, szs, ar, separation, reference_time};
++    if (!prepared.initialized || prepared.key != key) {
++        const auto geometry = make_kepler_geometry(w1, w2, w3, szs, ar);
++        prepared = PreparedOrbit{};
++        prepared.initialized = true;
++        prepared.key = key;
++        prepared.valid = geometry.valid;
++        if (geometry.valid) {
++            prepared.mean_motion = geometry.mean_motion;
++            prepared.eccentricity = geometry.eccentricity;
++            prepared.x_axis = scale(geometry.x_axis, 1.0 / geometry.x_norm);
++            prepared.y_axis = cross(geometry.z_axis, prepared.x_axis);
++            const double conu = (prepared.x_axis[0] + prepared.x_axis[2]*szs) / geometry.sqsmix;
++            const double cos_e0 = std::clamp((conu + geometry.eccentricity) /
++                (1.0 + geometry.eccentricity*conu), -1.0, 1.0);
++            const double sign = (prepared.y_axis[0] + prepared.y_axis[2]*szs) > 0.0 ? 1.0 : -1.0;
++            const double e0 = std::acos(cos_e0)*sign;
++            const double sin_e0 = safe_sqrt(1.0-cos_e0*cos_e0)*sign;
++            prepared.t_peri = reference_time -
++                (e0-geometry.eccentricity*sin_e0)/geometry.mean_motion;
++            prepared.semi_major_axis = geometry.ar*separation*geometry.sqsmix;
++            prepared.minor_axis_factor = safe_sqrt(1.0-geometry.eccentricity*geometry.eccentricity);
++        }
++    }
++    if (!prepared.valid) {
+         const double nan = std::numeric_limits<double>::quiet_NaN();
+         return {nan, nan, nan};
+     }
+-    ar = geometry.ar;
+-    const double smix = geometry.smix;
+-    const double sqsmix = geometry.sqsmix;
+-    const double mean_motion = geometry.mean_motion;
+-    auto x_axis = scale(geometry.x_axis, 1.0 / geometry.x_norm);
+-    const double eccentricity = geometry.eccentricity;
+-    const auto& z_axis = geometry.z_axis;
+-    const auto y_axis = cross(z_axis, x_axis);
+-
+-    const double conu = (x_axis[0] + x_axis[2] * szs) / sqsmix;
+-    const double cos_e0 = std::clamp((conu + eccentricity) /
+-                                         (1.0 + eccentricity * conu),
+-        -1.0,
+-        1.0);
+-    const double sign = (y_axis[0] + y_axis[2] * szs) > 0.0 ? 1.0 : -1.0;
+-    const double e0 = std::acos(cos_e0) * sign;
+-    const double sin_e0 = safe_sqrt(1.0 - cos_e0 * cos_e0) * sign;
+-    const double t_peri = reference_time - (e0 - eccentricity * sin_e0) / mean_motion;
+-    const double semi_major_axis = ar * separation * sqsmix;
++    const double mean_motion = prepared.mean_motion;
++    const double eccentricity = prepared.eccentricity;
++    const double t_peri = prepared.t_peri;
++    const double semi_major_axis = prepared.semi_major_axis;
++    const auto& x_axis = prepared.x_axis;
++    const auto& y_axis = prepared.y_axis;
+ 
+     const double mean_anomaly = mean_motion * (time - t_peri);
+     const double eccentric_anomaly = solve_kepler_newton(mean_anomaly, eccentricity);
+     const double cos_e = std::cos(eccentric_anomaly);
+     const double sin_e = std::sin(eccentric_anomaly);
+     const double r0 = semi_major_axis * (cos_e - eccentricity);
+-    const double r1 = semi_major_axis * safe_sqrt(1.0 - eccentricity * eccentricity) * sin_e;
++    const double r1 = semi_major_axis * prepared.minor_axis_factor * sin_e;
+ 
+     const double x0 = r0 * x_axis[0] + r1 * y_axis[0];
+     const double x1 = r0 * x_axis[1] + r1 * y_axis[1];
+diff --git a/tests/unit/test_core.cpp b/tests/unit/test_core.cpp
+index 780fc525..3513deb3 100644
+--- a/tests/unit/test_core.cpp
++++ b/tests/unit/test_core.cpp
+@@ -1,5 +1,6 @@
+ #include "lcbinint/lcbinint.h"
+ #include "lcbinint/magnification/cartesian_run_fill.hpp"
++#include "lcbinint/magnification/binary_caustic_enclosure.hpp"
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/probe_diagnostics.hpp"
+@@ -824,5 +825,98 @@ int main()
+         return 59;
+     }
+ 
++    // Check the radial caustic bound against independently solved phase roots,
++    // including close, resonant, wide and reciprocal-mass configurations.
++    for (double s : {0.1, 0.7, 1.0, 1.2, 3.0}) {
++        for (double q_input : {1e-4, 0.1, 1.0, 10.0, 1e4}) {
++            const double q = std::min(q_input, 1.0/q_input);
++            const double a = q_input < 1.0 ? -s : s;
++            const double m1 = 1.0/(1.0+q), m2 = q*m1;
++            for (int k = 0; k < 137; ++k) {
++                const auto phase = std::polar(1.0, 6.283185307179586*(k+0.371)/137);
++                const auto roots = solver.solve({m2*a*a, -2.0*m2*a,
++                    1.0-phase*a*a, 2.0*phase*a, -phase});
++                if (roots.status != lcbinint::math::RootSolverStatus::ok) return 92;
++                for (const auto z : roots.roots) {
++                    const auto w = z-m1/(std::conj(z)-a)-m2/std::conj(z)-a*m1;
++                    for (const lcbinint::SourcePosition source : {
++                            lcbinint::SourcePosition{20.0, 0.0}, {-30.0, 10.0}, {0.0, 0.0},
++                            {-0.8, 0.02}, {0.8, -0.02}, {0.2, 0.1}, {-1.0, 0.05}}) {
++                        const double lower = lcbinint::magnification::detail::
++                            binary_caustic_radial_clearance(s, q_input, source);
++                        if (lower > std::hypot(source.x-w.real(), source.y-w.imag())+1e-8)
++                            return 93;
++                    }
++                }
++            }
++        }
++    }
++
++    int proved_intervals = 0;
++    for (double s : {0.7, 0.89, 1.2, 2.4}) {
++        for (double q_input : {0.011, 0.1, 10.0, 1.0/0.011}) {
++            const double width = 1e-4*std::min(1.0, s);
++            const auto cover = lcbinint::magnification::detail::
++                build_binary_caustic_enclosure(s, q_input, 4, 32, width);
++            if (cover.empty()) continue;
++            ++proved_intervals;
++            const double q = std::min(q_input, 1.0/q_input);
++            const double m1 = 1.0/(1.0+q), m2 = q*m1;
++            for (double offset : {-1.0, -0.5, 0.0, 0.5, 1.0}) {
++                const double current = s+offset*width;
++                const double a = q_input < 1.0 ? -current : current;
++                for (int k = 0; k < 137; ++k) {
++                    const auto phase = std::polar(1.0, 6.283185307179586*(k+0.371)/137);
++                    const auto roots = solver.solve({m2*a*a, -2.0*m2*a,
++                        1.0-phase*a*a, 2.0*phase*a, -phase});
++                    if (roots.status != lcbinint::math::RootSolverStatus::ok) return 94;
++                    for (const auto z : roots.roots) {
++                        const auto w = z-m1/(std::conj(z)-a)-m2/std::conj(z)-a*m1;
++                        bool included = false;
++                        for (const auto& disk : cover)
++                            included = included || std::hypot(w.real()-disk.first.x,
++                                w.imag()-disk.first.y) <= disk.second+1e-8;
++                        if (!included) return 95;
++                    }
++                }
++            }
++        }
++    }
++    if (proved_intervals == 0) return 96;
++    // A one-root disk cover cannot certify a parameter interval spanning a
++    // topology transition. Failure leaves the exact-geometry fallback active.
++    if (!lcbinint::magnification::detail::build_binary_caustic_enclosure(
++            2.0, 1.0, 4, 32, 1e-4).empty()) return 97;
++
++    // Warm critical roots must reproduce all independent phase roots, including
++    // odd phase counts, reciprocal masses and topology changes.
++    for (int bins : {63, 64}) {
++        lcbinint::magnification::FiniteSourceSettings settings;
++        settings.caustic_bins = bins;
++        lcbinint::magnification::FiniteSourceMagnifier finite(settings);
++        for (double q_input : {1e-4, 0.1, 1.0, 10.0, 1e4}) {
++            for (double s : {0.7, 0.700001, 1.999999, 2.0, 2.000001, 3.0, 0.7}) {
++                const auto curves = finite.binary_critical_curve_branches(s, q_input);
++                std::size_t count = 0;
++                for (const auto& curve : curves) count += curve.size();
++                if (count != static_cast<std::size_t>(4*bins)) return 98;
++                const double q = std::min(q_input, 1.0/q_input);
++                const double a = q_input < 1.0 ? -s : s;
++                const double m1 = 1.0/(1.0+q), m2 = q*m1;
++                for (int k = 0; k < bins; ++k) {
++                    const auto phase = std::polar(1.0, 6.283185307179586*k/bins);
++                    const auto roots = solver.solve({m2*a*a,-2.0*m2*a,
++                        1.0-phase*a*a,2.0*phase*a,-phase});
++                    for (const auto z : roots.roots) {
++                        double nearest = std::numeric_limits<double>::infinity();
++                        for (const auto& curve : curves) for (const auto pt : curve)
++                            nearest = std::min(nearest,std::abs(z-lcbinint::Complex(pt.x,pt.y)));
++                        if (!(nearest < 1e-7*(1.0+std::abs(z)))) return 99;
++                    }
++                }
++            }
++        }
++    }
++
+     return 0;
+ }
+--- /dev/null
++++ b/tests/regression/test_algebraic_boundary_orbit.py
+@@ -0,0 +1,204 @@
++"""Dynamic geometry, fused trajectory derivatives, and the vector separation ABI."""
++import json
++from pathlib import Path
++
++import numpy as np
++import pytest
++import lcbinint as lc
++
++jax = pytest.importorskip("jax")
++jax.config.update("jax_enable_x64", True)
++import jax.numpy as jnp
++
++CORE = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
++
++
++def parameters(orbit):
++    p = dict(t0=0.2, u0=.12, tE=3., alpha=.4, rho=.003, q=.01, s=1.2,
++             g1=.011, g2=-.005, g3=.009)
++    if orbit == "kepler":
++        p.update(lom_szs=.7, lom_ar=1.3)
++    return p
++
++
++def curve(orbit, coordinates="vbm", limb=0., tol=1e-6, **kwargs):
++    return lc.LightCurve(orbital_motion=orbit, t_ref=.1,
++        options=lc.Options(coordinates=coordinates, tol=tol, reltol=tol),
++        limb_darkening=lc.LimbDarkening.linear(limb), **kwargs)
++
++
++@pytest.mark.parametrize("orbit", ["circular", "kepler"])
++@pytest.mark.parametrize("coordinates", ["vbm", "center_of_mass", "lcbinint"])
++@pytest.mark.parametrize("limb", [0., .5])
++def test_orbital_values_and_fused_derivatives_match_jax(orbit, coordinates, limb):
++    model = curve(orbit, coordinates, limb)
++    p = parameters(orbit)
++    times = np.array([-1., -.3, .15, .4, 1.2])
++    assert model.options.finite_source_backend == "algebraic_boundary"
++    ordinary = model(times, p)
++    fused = model(times, p, with_gradient=True, with_diagnostics=True)
++    assert fused.gradient_parameters == CORE + tuple(k for k in p if k not in CORE)
++    np.testing.assert_allclose(fused.magnifications, ordinary.magnifications, rtol=2e-6, atol=2e-6)
++    assert np.all(np.isfinite(fused.gradients))
++    from lcbinint.jax_backend import magnification
++    vector = jnp.array([p[k] for k in fused.gradient_parameters])
++    def evaluate(v):
++        return magnification(model._native, model.options, jnp.array(times),
++            dict(zip(fused.gradient_parameters, v)), finite_source_backend="algebraic_boundary")
++    actual = jax.jit(evaluate)(vector)
++    np.testing.assert_allclose(actual, ordinary.magnifications, rtol=2e-8, atol=2e-8)
++    reverse = jax.jit(jax.grad(lambda v: jnp.sum(evaluate(v))))(vector)
++    np.testing.assert_allclose(reverse, np.sum(fused.gradients, axis=0), rtol=2e-7, atol=2e-7)
++    for name in ("s", "q", "g1", "g2", "g3") + (("lom_szs", "lom_ar") if orbit == "kepler" else ()):
++        step = 1e-4 * max(abs(p[name]), .01)
++        plus = model(times, dict(p, **{name: p[name] + step})).magnifications
++        minus = model(times, dict(p, **{name: p[name] - step})).magnifications
++        fd = (plus-minus)/(2*step)
++        np.testing.assert_allclose(fused.gradients[:, fused.gradient_parameters.index(name)], fd,
++                                   rtol=2e-3, atol=2e-5)
++    # Changing the supplied parameter values must not freeze the cached transform.
++    changed = dict(p, g1=p["g1"]*1.2)
++    second = model(times, changed, with_gradient=True)
++    other = curve(orbit, coordinates, limb)(times, changed, with_gradient=True)
++    np.testing.assert_allclose(second.gradients, other.gradients, rtol=1e-12, atol=1e-12)
++
++
++@pytest.mark.parametrize("orbit", ["circular", "kepler"])
++@pytest.mark.parametrize("limb", [0., .5])
++def test_orbit_integral_and_unsorted_batch_match_individual_geometry(orbit, limb):
++    model = curve(orbit, limb=limb)
++    p = dict(parameters(orbit), u0=.03, alpha=-.08, t0=0., tE=1.)
++    times = np.array([.35, -.2, .1, .35, .6])
++    result = model(times, p, with_diagnostics=True)
++    geometry = model.finite_source_geometry(times, p)
++    from lcbinint_jax import binary_algebraic_boundary_batch_ffi
++    got = binary_algebraic_boundary_batch_ffi(jnp.array(geometry.source_x),
++        jnp.array(geometry.source_y), jnp.array(geometry.separation),
++        float(np.asarray(geometry.mass_ratio)[0]), p["rho"], limb_c=limb,
++        absolute_tolerance=1e-6, relative_tolerance=1e-6)
++    np.testing.assert_allclose(got, result.magnifications, rtol=1e-8, atol=1e-8)
++    assert np.any(result.support_required)
++    fused = model(times, p, with_gradient=True)
++    assert np.all(np.isfinite(fused.gradients))
++    np.testing.assert_allclose(fused.magnifications, result.magnifications, rtol=2e-6, atol=2e-6)
++    individual = np.vstack([model(np.array([t]), p, with_gradient=True).gradients[0]
++                            for t in times])
++    np.testing.assert_allclose(fused.gradients, individual, rtol=2e-3, atol=2e-4)
++    np.testing.assert_allclose(model(times, p, with_gradient=True,
++        with_diagnostics=True).diagnostics["source_x"], geometry.source_x)
++
++
++def test_vector_separation_shape_and_scalar_reverse_reduction():
++    from lcbinint_jax import binary_algebraic_boundary_batch_ffi as call
++    x, y = jnp.array([-.4, .2, .7]), jnp.array([.3, .2, .1])
++    def evaluate(s):
++        return call(x, y, s, .01, .001)
++    scalar = evaluate(1.2)
++    vector = evaluate(jnp.full_like(x, 1.2))
++    np.testing.assert_array_equal(scalar, vector)
++    gs = jax.grad(lambda s: jnp.sum(evaluate(s)))(1.2)
++    gv = jax.grad(lambda s: jnp.sum(evaluate(s)))(jnp.full_like(x, 1.2))
++    np.testing.assert_allclose(gs, jnp.sum(gv), rtol=1e-12)
++    with pytest.raises(ValueError, match="separation"):
++        evaluate(jnp.ones(2))
++
++
++@pytest.mark.parametrize("coordinates", ["vbm", "center_of_mass", "lcbinint"])
++def test_parallax_and_kepler_geometry_chain(coordinates):
++    p = dict(parameters("kepler"), t0=10063.8, piEN=.018, piEE=.042)
++    times = np.array([10062., 10063.5, 10064., 10065.])
++    model = lc.LightCurve(orbital_motion="kepler", parallax=True, t_ref=10063.7,
++        sky=lc.obs.SkyCoord(269.4084583, -28.6412583),
++        options=lc.Options(coordinates=coordinates, tol=1e-6, reltol=1e-6))
++    ordinary = model(times, p)
++    fused = model(times, p, with_gradient=True)
++    from lcbinint.jax_backend import magnification
++    jax_values = magnification(model._native, model.options, jnp.array(times), p,
++                              finite_source_backend="algebraic_boundary")
++    np.testing.assert_allclose(jax_values, ordinary.magnifications, rtol=2e-8, atol=2e-8)
++    for name in ("piEN", "piEE", "g1"):
++        step = 1e-5
++        plus = model(times, dict(p, **{name: p[name]+step})).magnifications
++        minus = model(times, dict(p, **{name: p[name]-step})).magnifications
++        np.testing.assert_allclose(fused.gradients[:, fused.gradient_parameters.index(name)],
++                                   (plus-minus)/(2*step), rtol=2e-3, atol=2e-5)
++
++
++@pytest.mark.parametrize("limb", [0., .5])
++def test_kepler_values_against_independent_vbm(limb):
++    vb = pytest.importorskip("VBMicrolensing").VBMicrolensing()
++    vb.SetObjectCoordinates("17:57:38.03 -28:38:28.53")
++    vb.Tol = vb.RelTol = 1e-7
++    vb.a1 = limb
++    p = dict(parameters("kepler"), u0=.03, alpha=-.08, t0=.1, tE=1.)
++    times = np.linspace(-.2, .6, 13)
++    vb.t0_par = .1
++    vector = [np.log(p["s"]), np.log(p["q"]), p["u0"], p["alpha"],
++              np.log(p["rho"]), np.log(p["tE"]), p["t0"], 0., 0.,
++              p["g1"], p["g2"], p["g3"], p["lom_szs"], p["lom_ar"]]
++    reference = np.asarray(vb.BinaryLightCurveKepler(vector, times.tolist())[0])
++    if limb:
++        # Direct VBM LD retains a strict-tolerance discrepancy at two epochs.
++        # Use independently converged uniform-disc annuli, retaining all times.
++        data = json.loads((Path(__file__).parents[1] /
++            "data/algebraic_boundary/orbit_ld_reference.json").read_text())
++        assert data["params"] == p
++        np.testing.assert_array_equal(data["times"], times)
++        reference = np.asarray(data["values"])
++    result = curve("kepler", limb=limb, tol=1e-7)(times, p)
++    np.testing.assert_allclose(result.magnifications, reference, rtol=3e-6, atol=3e-6)
++
++
++@pytest.mark.parametrize("g2", [0., .01])
++def test_face_on_circular_branch_has_finite_reverse_derivatives(g2):
++    model = curve("circular")
++    p = dict(parameters("circular"), g1=0., g2=g2, g3=0.)
++    times = np.array([-.4, .1, .7])
++    result = model(times, p, with_gradient=True)
++    assert np.all(np.isfinite(result.gradients))
++    from lcbinint.jax_backend import magnification
++    def loss(g):
++        return jnp.sum(magnification(model._native, model.options, jnp.array(times),
++            dict(p, g1=g[0], g2=g[1], g3=g[2]), finite_source_backend="algebraic_boundary"))
++    actual = jax.grad(loss)(jnp.array([0., g2, 0.]))
++    assert np.all(np.isfinite(actual))
++    np.testing.assert_allclose(actual, result.gradients[:, -3:].sum(axis=0), rtol=1e-8, atol=1e-8)
++
++
++def test_native_orbital_derivative_mapping_requires_float64():
++    with jax.experimental.disable_x64():
++        with pytest.raises(RuntimeError, match="64-bit JAX"):
++            curve("circular")(np.array([0.1]), parameters("circular"), with_gradient=True)
++
++
++@pytest.mark.parametrize("coordinates", ["vbm", "center_of_mass", "lcbinint"])
++def test_orbit_crosses_unit_separation_without_reusing_stale_geometry(coordinates):
++    model = curve("circular", coordinates)
++    p = dict(parameters("circular"), s=1., g1=.2, g2=.03, g3=.04)
++    times = np.array([-.7, .1, .8, -.7])
++    geometry = model.finite_source_geometry(times, p)
++    assert np.min(geometry.separation) < 1. < np.max(geometry.separation)
++    actual = model(times, p).magnifications
++    independent = np.array([model(np.array([t]), p).magnifications[0] for t in times])
++    np.testing.assert_allclose(actual, independent, rtol=2e-6, atol=2e-6)
++    from lcbinint.jax_backend import magnification
++    expected = magnification(model._native, model.options, jnp.array(times), p,
++                             finite_source_backend="algebraic_boundary")
++    np.testing.assert_allclose(actual, expected, rtol=2e-6, atol=2e-6)
++
++
++@pytest.mark.parametrize("orbit", ["circular", "kepler"])
++def test_zero_reference_matches_native_t0_sentinel(orbit):
++    p = parameters(orbit)
++    times = np.array([-.4, .1, .7])
++    model = lc.LightCurve(orbital_motion=orbit, t_ref=0.,
++        options=lc.Options(coordinates="vbm", tol=1e-6, reltol=1e-6))
++    native = model(times, p, with_gradient=True)
++    from lcbinint.jax_backend import magnification
++    actual = magnification(model._native, model.options, jnp.array(times), p,
++                           finite_source_backend="algebraic_boundary")
++    np.testing.assert_allclose(actual, native.magnifications, rtol=2e-8, atol=2e-8)
++    step=1e-5
++    fd=(model(times, dict(p,t0=p["t0"]+step)).magnifications-
++        model(times, dict(p,t0=p["t0"]-step)).magnifications)/(2*step)
++    np.testing.assert_allclose(native.gradients[:,0],fd,rtol=2e-3,atol=2e-5)
+--- /dev/null
++++ b/tests/data/algebraic_boundary/orbit_ld_reference.json
+@@ -0,0 +1,52 @@
++{
++  "params": {
++    "t0": 0.1,
++    "u0": 0.03,
++    "tE": 1.0,
++    "alpha": -0.08,
++    "rho": 0.003,
++    "q": 0.01,
++    "s": 1.2,
++    "g1": 0.011,
++    "g2": -0.005,
++    "g3": 0.009,
++    "lom_szs": 0.7,
++    "lom_ar": 1.3
++  },
++  "times": [
++    -0.2,
++    -0.13333333333333336,
++    -0.06666666666666668,
++    0.0,
++    0.06666666666666665,
++    0.1333333333333333,
++    0.2,
++    0.26666666666666666,
++    0.3333333333333333,
++    0.39999999999999997,
++    0.4666666666666666,
++    0.5333333333333332,
++    0.6
++  ],
++  "values": [
++    3.293010219618794,
++    3.631545715268144,
++    4.941146922873282,
++    7.7909862435528225,
++    17.356174689881396,
++    21.342278084929347,
++    7.782247163522034,
++    5.063714092289393,
++    3.862754805303348,
++    3.1647796702316437,
++    2.7004374268356224,
++    2.368322701044529,
++    2.1202384951781235
++  ],
++  "radial_nodes": 1024,
++  "previous_nodes": 512,
++  "max_refinement_relative_change": 4.790731600352144e-09,
++  "uniform_disc_tol": 1e-10,
++  "method": "VBMicrolensing BinaryMag uniform discs, Gauss-Legendre integration of LD annulus identity; all 13 epochs retained",
++  "reproducer": "evidence/algebraic_lom_20261019/check_ld_annuli_refine.py"
++}

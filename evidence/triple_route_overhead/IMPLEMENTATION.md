@@ -1,0 +1,13 @@
+# Triple routing geometry update
+
+Scope: internal caustic topology/clearance tree shared by the ordinary static triple value and tangent lightcurve routes. Value tolerances, point/hex distance gates, integral dispatch and derivative policy are unchanged. No flux or derivative is cached.
+
+The prior implementation discarded the tree, critical root proposals and phase partition at every lens-key change. Nearby lens changes now retain root proposals and the phase partition. Every source witness, failed-query witness, endpoint enclosure and critical-curve enclosure is invalidated. Mass/position changes larger than 1% of the prior key's max(1, absolute scale) construct a fresh tree; this is a performance heuristic, not an acceptance criterion.
+
+For a retained root proposal, the existing contraction proof is first evaluated at the new geometry without Newton polishing. Its residual, derivative, roundoff bound, disjointness, self-map and caustic mapping bounds are all recomputed. A successful cover certifies six distinct roots of the degree-six critical equation at the new lens. Failure retries Newton polishing. If the phase interval still fails, a zero-width phase-centre proof distinguishes valid roots requiring subdivision from failed root proposals requiring a cold polynomial solve.
+
+An ancestor whose phase cover had failed can directly revalidate its children, which partition its entire phase interval. Ancestors with successful covers must be rebuilt: their critical-point anchors cheaply refuse unsuitable point/hex disks. The persistent `had_cover` flag records that distinction even when a node was not visited in the preceding geometry generation. Geometry-dependent certificates themselves are always discarded.
+
+Rejected experiments are retained in this folder. Adjacent top-level root continuation showed no clear gain and was removed. Skipping all ancestors severely increased traversal cost and was rejected (`rejected-skip-all-parents.json`, `rejected-tree-skip-all-parents.json`). The adopted version preserves successful ancestors. The default integral algorithm was not changed.
+
+Validation adds repeated tree geometry-refresh queries against fresh trees and independently solved physical image counts, including small updates and a large jump. Existing tests cover continuous caustic enclosure counts, cached success/refusal witnesses, budget recovery, contact events and source-edge component creation. Ordinary API tests exercise analytic parameter derivatives with finite differences; the seven-lens matrix compares scalar values to tighter SinglePoly/MultiPoly references. None of these finite matrices is a universal proof of numerical accuracy.

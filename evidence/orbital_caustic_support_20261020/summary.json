@@ -1,0 +1,140 @@
+{
+  "baseline": "3c6bcd8a4ec40f8e4883b50cb52374c33e7d2337",
+  "branch": "experiment/orbital-caustic-support",
+  "committed": false,
+  "benchmark": {
+    "ready": {
+      "baseline": {
+        "ready": true,
+        "native_sha256": "825f2ed2826112430741e69fc52e382a2c06b8946c223c68e3e5548b53487520"
+      },
+      "candidate": {
+        "ready": true,
+        "native_sha256": "eb67014083f419f44441bc3731777554d5f669679f754e366b717dc050db8ea4"
+      }
+    },
+    "affinity": [
+      0
+    ],
+    "sequential_execution": true,
+    "warmup_excluded": true,
+    "float64": true,
+    "n": 77843,
+    "tolerance": 0.001
+  },
+  "timings": [
+    {
+      "orbit": "static",
+      "profile": "uniform",
+      "kind": "value",
+      "baseline_median": 0.16579091316089034,
+      "candidate_median": 0.16855525108985603,
+      "paired_speedup": 1.006344147076912
+    },
+    {
+      "orbit": "static",
+      "profile": "uniform",
+      "kind": "likelihood_reverse",
+      "baseline_median": 0.34843892487697303,
+      "candidate_median": 0.3494327808730304,
+      "paired_speedup": 0.9962980488798083
+    },
+    {
+      "orbit": "static",
+      "profile": "paper_ld",
+      "kind": "value",
+      "baseline_median": 0.16439950093626976,
+      "candidate_median": 0.16706800507381558,
+      "paired_speedup": 0.9983149609574846
+    },
+    {
+      "orbit": "static",
+      "profile": "paper_ld",
+      "kind": "likelihood_reverse",
+      "baseline_median": 0.3601203919388354,
+      "candidate_median": 0.357765395892784,
+      "paired_speedup": 0.9940472947629639
+    },
+    {
+      "orbit": "kepler",
+      "profile": "uniform",
+      "kind": "value",
+      "baseline_median": 0.828504771925509,
+      "candidate_median": 0.5667239730246365,
+      "paired_speedup": 1.458002242505546
+    },
+    {
+      "orbit": "kepler",
+      "profile": "uniform",
+      "kind": "likelihood_reverse",
+      "baseline_median": 1.0509227018337697,
+      "candidate_median": 0.8340523568913341,
+      "paired_speedup": 1.2487422141867033
+    },
+    {
+      "orbit": "kepler",
+      "profile": "uniform",
+      "kind": "full_jacobian",
+      "baseline_median": 0.8823033089283854,
+      "candidate_median": 0.7177858280483633,
+      "paired_speedup": 1.2292013501121077
+    },
+    {
+      "orbit": "kepler",
+      "profile": "uniform",
+      "kind": "changing_q",
+      "baseline_median": 0.8606737379450351,
+      "candidate_median": 0.8985212829429656,
+      "paired_speedup": 1.0947046099721616
+    },
+    {
+      "orbit": "kepler",
+      "profile": "paper_ld",
+      "kind": "value",
+      "baseline_median": 0.8657224350608885,
+      "candidate_median": 0.5595712820068002,
+      "paired_speedup": 1.4409379120928754
+    },
+    {
+      "orbit": "kepler",
+      "profile": "paper_ld",
+      "kind": "likelihood_reverse",
+      "baseline_median": 1.201453423127532,
+      "candidate_median": 0.9745129880029708,
+      "paired_speedup": 1.2161375691305911
+    },
+    {
+      "orbit": "kepler",
+      "profile": "paper_ld",
+      "kind": "full_jacobian",
+      "baseline_median": 1.297798812855035,
+      "candidate_median": 1.0451217559166253,
+      "paired_speedup": 1.2417680576525738
+    },
+    {
+      "orbit": "kepler",
+      "profile": "paper_ld",
+      "kind": "changing_q",
+      "baseline_median": 1.0296875010244548,
+      "candidate_median": 0.931300284806639,
+      "paired_speedup": 1.2194891282641989
+    }
+  ],
+  "python_tests": {
+    "passed": 548,
+    "skipped": 3
+  },
+  "orbital_tests_passed": 30,
+  "cpp_caustic_containing_disks": 30600,
+  "accuracy_cases": 97,
+  "accuracy_passed": true,
+  "max_directional_gradient_relative_error": 3.7364863514035497e-06,
+  "post_full_validation_changes": {
+    "tests/unit/test_core.cpp": {
+      "validated": "f804936f7df890158e423f6819abb4c8861ab086374ac4242997744a208a1d7d",
+      "current": "0325fb1485871295f8dbe8f0b7a41ed7ae13c95aaee9349bb8f7d532842a9491"
+    }
+  },
+  "production_and_native_unchanged_since_full_validation": true,
+  "lom_overhead_below_two_demonstrated": false
+}

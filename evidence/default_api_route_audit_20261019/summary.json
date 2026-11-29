@@ -1,0 +1,415 @@
+{
+  "physics": "static binary, no parallax or LOM; real observation epochs",
+  "real_epochs_per_profile": 77843,
+  "conditions": 36,
+  "repetitions": 9,
+  "real_values_bitwise_equal_to_before": true,
+  "real_flags_equal_to_before": true,
+  "rows": [
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "n": 48116,
+      "before_ms": 85.755801,
+      "optimized_ms": 78.287368,
+      "jit_ms": 67.796313,
+      "speedup": 1.0953976764169668,
+      "optimized_over_jit": 1.1547437395304962
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "n": 48116,
+      "before_ms": 84.130016,
+      "optimized_ms": 77.176764,
+      "jit_ms": 67.042366,
+      "speedup": 1.0900951483272865,
+      "optimized_over_jit": 1.1511640863032788
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "n": 782,
+      "before_ms": 3.000385,
+      "optimized_ms": 2.884697,
+      "jit_ms": 2.600862,
+      "speedup": 1.0401040386563996,
+      "optimized_over_jit": 1.1091311265265134
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "n": 782,
+      "before_ms": 3.035569,
+      "optimized_ms": 2.933629,
+      "jit_ms": 2.576178,
+      "speedup": 1.0347487702091847,
+      "optimized_over_jit": 1.1387524464536223
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "n": 2735,
+      "before_ms": 7.172038,
+      "optimized_ms": 6.815819,
+      "jit_ms": 7.363454,
+      "speedup": 1.052263565097606,
+      "optimized_over_jit": 0.9256279729594291
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "n": 2735,
+      "before_ms": 7.237002,
+      "optimized_ms": 6.873486,
+      "jit_ms": 7.383475,
+      "speedup": 1.0528867011586263,
+      "optimized_over_jit": 0.9309283230457204
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "n": 2806,
+      "before_ms": 7.172764,
+      "optimized_ms": 6.803376,
+      "jit_ms": 7.354259,
+      "speedup": 1.0542948089301547,
+      "optimized_over_jit": 0.9250933370717567
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "n": 2806,
+      "before_ms": 7.262194,
+      "optimized_ms": 6.897408,
+      "jit_ms": 7.387603,
+      "speedup": 1.0528874034999813,
+      "optimized_over_jit": 0.9336462720046002
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "n": 2832,
+      "before_ms": 7.65984,
+      "optimized_ms": 7.298375,
+      "jit_ms": 7.831804,
+      "speedup": 1.0495267782211795,
+      "optimized_over_jit": 0.9318893833400326
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "n": 2832,
+      "before_ms": 7.742111,
+      "optimized_ms": 7.361635,
+      "jit_ms": 7.867536,
+      "speedup": 1.0516836273463708,
+      "optimized_over_jit": 0.9356976568013161
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "n": 2835,
+      "before_ms": 7.500765,
+      "optimized_ms": 7.140687,
+      "jit_ms": 7.37334,
+      "speedup": 1.050426240500389,
+      "optimized_over_jit": 0.9684467283483469
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "n": 2835,
+      "before_ms": 7.588638,
+      "optimized_ms": 7.208893,
+      "jit_ms": 7.402719,
+      "speedup": 1.0526772973326142,
+      "optimized_over_jit": 0.9738169178108745
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "n": 2289,
+      "before_ms": 8.477639,
+      "optimized_ms": 8.20995,
+      "jit_ms": 8.570857,
+      "speedup": 1.0326054360866999,
+      "optimized_over_jit": 0.9578913753898821
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "n": 2289,
+      "before_ms": 8.638627,
+      "optimized_ms": 8.340749,
+      "jit_ms": 8.623973,
+      "speedup": 1.0357135792001413,
+      "optimized_over_jit": 0.9671585242671795
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "n": 209,
+      "before_ms": 2.406574,
+      "optimized_ms": 2.359071,
+      "jit_ms": 2.312315,
+      "speedup": 1.0201363163719954,
+      "optimized_over_jit": 1.0202204284450864
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "n": 209,
+      "before_ms": 2.442054,
+      "optimized_ms": 2.418232,
+      "jit_ms": 2.304471,
+      "speedup": 1.0098509985807813,
+      "optimized_over_jit": 1.0493653424148102
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "n": 2309,
+      "before_ms": 8.946438,
+      "optimized_ms": 8.636711,
+      "jit_ms": 9.187101,
+      "speedup": 1.035861683921113,
+      "optimized_over_jit": 0.9400910036800509
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "n": 2309,
+      "before_ms": 9.07882,
+      "optimized_ms": 8.770498,
+      "jit_ms": 9.281609,
+      "speedup": 1.0351544461899427,
+      "optimized_over_jit": 0.9449329313484333
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "n": 205,
+      "before_ms": 2.415167,
+      "optimized_ms": 2.405156,
+      "jit_ms": 2.335935,
+      "speedup": 1.0041623079750337,
+      "optimized_over_jit": 1.0296331019484701
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "n": 205,
+      "before_ms": 2.47857,
+      "optimized_ms": 2.451348,
+      "jit_ms": 2.341302,
+      "speedup": 1.0111049104411125,
+      "optimized_over_jit": 1.047002052704008
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "n": 2203,
+      "before_ms": 9.25685,
+      "optimized_ms": 8.962514,
+      "jit_ms": 9.312994,
+      "speedup": 1.0328407855206696,
+      "optimized_over_jit": 0.962366560098718
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "n": 2203,
+      "before_ms": 9.275295,
+      "optimized_ms": 8.966444,
+      "jit_ms": 9.278193,
+      "speedup": 1.0344452048102906,
+      "optimized_over_jit": 0.9663998151364172
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "n": 196,
+      "before_ms": 2.271534,
+      "optimized_ms": 2.200364,
+      "jit_ms": 2.17467,
+      "speedup": 1.032344648430896,
+      "optimized_over_jit": 1.0118151259731363
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "n": 196,
+      "before_ms": 2.298656,
+      "optimized_ms": 2.249565,
+      "jit_ms": 2.16964,
+      "speedup": 1.021822441227526,
+      "optimized_over_jit": 1.0368379085931307
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "n": 2123,
+      "before_ms": 8.510761,
+      "optimized_ms": 8.228882,
+      "jit_ms": 8.521461,
+      "speedup": 1.0342548355900596,
+      "optimized_over_jit": 0.9656656294032209
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "n": 2123,
+      "before_ms": 8.672666,
+      "optimized_ms": 8.366812,
+      "jit_ms": 8.62715,
+      "speedup": 1.0365556199900272,
+      "optimized_over_jit": 0.9698234063392892
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "n": 213,
+      "before_ms": 2.251958,
+      "optimized_ms": 2.209311,
+      "jit_ms": 2.163485,
+      "speedup": 1.0193033031565044,
+      "optimized_over_jit": 1.0211815658532413
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "n": 213,
+      "before_ms": 2.298742,
+      "optimized_ms": 2.249241,
+      "jit_ms": 2.168742,
+      "speedup": 1.0220078684320621,
+      "optimized_over_jit": 1.0371178314432976
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "n": 2087,
+      "before_ms": 5.998053,
+      "optimized_ms": 5.718768,
+      "jit_ms": 6.113319,
+      "speedup": 1.0488365675963773,
+      "optimized_over_jit": 0.9354604266520363
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "n": 2087,
+      "before_ms": 6.033675,
+      "optimized_ms": 5.722591,
+      "jit_ms": 6.112095,
+      "speedup": 1.054360690812955,
+      "optimized_over_jit": 0.9362732418262478
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "n": 1890,
+      "before_ms": 5.509061,
+      "optimized_ms": 5.250613,
+      "jit_ms": 5.608882,
+      "speedup": 1.0492224431699688,
+      "optimized_over_jit": 0.9361247036396915
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "n": 1890,
+      "before_ms": 5.527612,
+      "optimized_ms": 5.263487,
+      "jit_ms": 5.598553,
+      "speedup": 1.0501806122063189,
+      "optimized_over_jit": 0.9401513212431855
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "n": 2107,
+      "before_ms": 6.089501,
+      "optimized_ms": 5.808846,
+      "jit_ms": 6.195109,
+      "speedup": 1.048315104239293,
+      "optimized_over_jit": 0.9376503302847455
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "n": 2107,
+      "before_ms": 6.118108,
+      "optimized_ms": 5.813658,
+      "jit_ms": 6.196927,
+      "speedup": 1.0523680615543605,
+      "optimized_over_jit": 0.9381517645762166
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "n": 1906,
+      "before_ms": 5.784121,
+      "optimized_ms": 5.522722,
+      "jit_ms": 5.872666,
+      "speedup": 1.0473315513618104,
+      "optimized_over_jit": 0.9404113906699274
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "n": 1906,
+      "before_ms": 5.800562,
+      "optimized_ms": 5.538203,
+      "jit_ms": 5.873939,
+      "speedup": 1.0473725863786503,
+      "optimized_over_jit": 0.9428431245200197
+    }
+  ],
+  "by_profile": {
+    "uniform": {
+      "speedup": {
+        "q25": 1.0326642734451923,
+        "median": 1.043717795009105,
+        "q75": 1.0494506944583768
+      },
+      "optimized_time_over_jit": {
+        "q25": 0.936506110300955,
+        "median": 0.9601289677443001,
+        "q75": 1.0181191028270988
+      },
+      "ordinary_faster_than_jit_datasets": 12
+    },
+    "paper_ld": {
+      "speedup": {
+        "q25": 1.034521096160014,
+        "median": 1.0419641031843387,
+        "q75": 1.0525999883880508
+      },
+      "optimized_time_over_jit": {
+        "q25": 0.9386516537429588,
+        "median": 0.9667791697017983,
+        "q75": 1.037047850730756
+      },
+      "ordinary_faster_than_jit_datasets": 12
+    }
+  },
+  "synthetic": {
+    "conditions": 24,
+    "values_bitwise_equal_to_before": true,
+    "flags_equal_to_before": true,
+    "speedup_by_profile": {
+      "uniform": {
+        "q25": 1.0053196756874656,
+        "median": 1.0067693141904788,
+        "q75": 1.0183450100081586
+      },
+      "linear_ld05": {
+        "q25": 1.0026090940279802,
+        "median": 1.007973505517807,
+        "q75": 1.016822196822285
+      }
+    }
+  }
+}

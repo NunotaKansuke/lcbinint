@@ -1,0 +1,122 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_epoch.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_epoch.hpp
+index 53685a63..aaad914b 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_epoch.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_epoch.hpp
+@@ -2270,13 +2270,14 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
+             return invalid;
+         }
+         const bool node_with_jacobian=with_jacobian &&
+-            (!cfg.fused_value_mesh||fused_gradient::precise_tangent_replay)&&
++            (!cfg.fused_value_mesh||fused_gradient::precise_tangent_replay||u!=0.0)&&
+             !fused_gradient::defer_sample_tangents;
+         const bool node_plain_value_lane=!node_with_jacobian && !cfg.angular_adaptive &&
+             !cfg.same_node_hermite_shadow && !active_atlas_samples;
+         const bool thin_tangent=node_with_jacobian&&fused_gradient::com_tangent_frame(p.a,p.rho);
+         const fused_gradient::ComTangentScope node_coordinates(fused_gradient::com_tangent_replay||thin_tangent);
+-        const fused_gradient::PreciseTangentScope node_precision(thin_tangent);
++        const fused_gradient::PreciseTangentScope node_precision(thin_tangent ||
++            (cfg.fused_value_mesh&&u!=0.0&&node_with_jacobian));
+         const CellPlan& cell=integration_plan.spans[static_cast<std::size_t>(i)].cell;
+         fused_gradient::Motion material_motion;
+         const bool material_active=!fused_gradient::com_tangent_replay&&cfg.fold_maps&&cfg.material_coordinate_motion&&node_with_jacobian&&
+@@ -2431,13 +2432,15 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
+             return fast;
+         }
+ #endif
+-        return adaptive_detail::mapped_radius(R,jac,p,u,pf,cell,node_with_jacobian,
++        auto packet=adaptive_detail::mapped_radius(R,jac,p,u,pf,cell,node_with_jacobian,
+                                               force_cold?false:active_topology.from_warm_d14,
+                                               force_cold?nullptr:seed,&cfg,radius_lo,
+                                               cfg.same_node_hermite_shadow &&
+                                               cfg.effective_gradient_policy()==GradientPolicy::None &&
+                                               !cfg.with_jacobian && u==0.0 && target_level==3,
+                                               hermite_jet);
++        packet.tangents_computed=node_with_jacobian;
++        return packet;
+     };
+     auto result=adaptive_detail::integrate(workspace,radial_cfg,evaluate);
+     bool deferred_children=false;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
+index 7159de1a..1deb297a 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
+@@ -312,6 +312,7 @@ struct AdaptiveSample {
+     RootPairWarm roots{};
+     std::array<bool,6> component_finite{{true,true,true,true,true,true}};
+     bool reliable=true;
++    bool tangents_computed=false;
+     AdaptiveSampleRejectReason reject_reason=AdaptiveSampleRejectReason::None;
+     // Aggregate angular result before the outer radial normalization:
+     // [0] = vK sum, [1..5] = jac * d(vK)/d(internal parameter).  Keeping the
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/fused_gaussian.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/fused_gaussian.hpp
+index 50c4f2c0..730bd98d 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/fused_gaussian.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/fused_gaussian.hpp
+@@ -256,6 +256,21 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
+   std::array<adaptive_detail::Sum,5> sums;
+   adaptive_detail::Sum value_sum;
+   for(const auto& panel:workspace.panels)if(panel.active) {
++   // Initial fused panels already carry all five tangents. Child panels
++   // deliberately defer them; special geometry changes the tangent chart.
++   // Reuse only the ordinary, populated initial-panel packet.
++   bool reuse=cfg.fused_value_mesh && panel.depth==0 && panel.level>0 && panel.level<=8 &&
++       !(geometry_experiment::active&&!geometry_experiment::active->empty());
++   if(reuse)for(int k=256/(1<<panel.level);k<256;k+=256/(1<<panel.level)){
++    const int id=panel.samples[k];
++    if(id<0||std::size_t(id)>=workspace.samples.size()||!workspace.samples[id].reliable||!workspace.samples[id].tangents_computed){reuse=false;break;}
++    for(int axis=1;axis<6;++axis)reuse=reuse&&workspace.samples[id].component_finite[axis]&&std::isfinite(workspace.samples[id].value[axis]);
++   }
++   if(reuse){
++    bool finite=std::isfinite(panel.q[0]);
++    for(int axis=0;axis<5;++axis)finite=finite&&std::isfinite(panel.q[axis+1]);
++    if(finite){value_sum.add(panel.q[0]);for(int axis=0;axis<5;++axis)sums[axis].add(panel.q[axis+1]);continue;}
++   }
+    const auto selected=gaussian_panel_pieces(panel);
+    bool computed=false;
+    GaussianReplayFailure last_failure{AdaptiveStop::TopologyUnresolved,0};
+diff --git a/tests/unit/test_core.cpp b/tests/unit/test_core.cpp
+index 03eb0a8e..655c4e21 100644
+--- a/tests/unit/test_core.cpp
++++ b/tests/unit/test_core.cpp
+@@ -1306,6 +1306,22 @@ int main()
+             if(retained.grad_mu[axis]!=axis+1)return 142;
+             if(retained.grad_quality[axis]!=tangent::GradientQuality::FiniteValid)return 143;
+         }
++        config.fused_value_mesh=true;
++        for(int k=1;k<8;++k){
++            tangent::AdaptiveSample sample;sample.tangents_computed=true;
++            workspace.panels[0].samples[k*32]=int(workspace.samples.size());
++            workspace.samples.push_back(sample);
++        }
++        int calls=0;
++        const auto counted=[&](double r,double jac,int cell,const tangent::AdaptiveSample* seed,
++            bool cold,double lo,int level,tangent::AdaptiveHermiteJet* jet){
++            ++calls;return evaluator(r,jac,cell,seed,cold,lo,level,jet);
++        };
++        const auto reused=tangent::fused_gradient::gaussian_replay(workspace,config,counted,0);
++        if(calls!=0||reused.grad_mu!=retained.grad_mu)return 226;
++        workspace.samples[workspace.panels[0].samples[128]].tangents_computed=false;
++        const auto untagged=tangent::fused_gradient::gaussian_replay(workspace,config,counted,0);
++        if(calls==0||untagged.grad_mu!=replay.grad_mu)return 227;
+     }
+     {
+         namespace boundary = lcbinint::algebraic_boundary;
+@@ -1564,5 +1580,18 @@ int main()
+                 1e-4+2e-4*std::abs(f.gradient[j]))return 222;
+         }
+     }
++    {
++        namespace geometry=lcbinint::algebraic_boundary::tangent::geometry_experiment;
++        const lcbinint::algebraic_boundary::tangent::PrimaryFrame frame{1.,.8,.2,.1,.15};
++        geometry::exact_detail::Chain chain(frame);
++        std::vector<geometry::Q> roots;
++        // One simple root: exact signs can refine a Sturm-certified bracket.
++        chain.p={{-1,0,1},{0,2},{1}};
++        if(!geometry::exact_stationary_roots(chain,0,2,roots)||roots.size()!=1||roots[0]!=1)return 223;
++        // A repeated root does not change sign and must retain Sturm handling.
++        chain.p={{1,-2,1},{-2,2}};
++        if(!geometry::exact_stationary_roots(chain,0,2,roots)||roots.size()!=1||roots[0]!=1)return 224;
++        if(!geometry::exact_stationary_roots(chain,1,2,roots)||!roots.empty())return 225;
++    }
+     return 0;
+ }

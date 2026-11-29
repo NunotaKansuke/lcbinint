@@ -1,0 +1,483 @@
+{
+  "input_hash": "38524702b3fc3582814e891dfebb8a3f5471af3480ed5b692c19f163ab303dc4",
+  "script_sha256": "9875ca89427fb5efd0f67067baa012c5718467bd9dda9084c9e088625870dc97",
+  "metadata": {
+    "created_utc": "2026-10-18T19:42:04Z",
+    "host": "rogue1",
+    "platform": "Linux-5.14.0-570.23.1.el9_6.x86_64-x86_64-with-glibc2.34",
+    "python": "3.10.19 (main, Oct 21 2025, 16:43:05) [GCC 11.2.0]",
+    "cpu": "x86_64",
+    "cpu_affinity": [
+      0
+    ],
+    "threads": {
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "JAX_PLATFORMS": "cpu",
+      "JAX_ENABLE_X64": "true"
+    },
+    "tolerance": {
+      "common": 0.001,
+      "microjax": "CPU public backend exposes fixed settings; no tolerance argument"
+    },
+    "lcbinint_route": {
+      "requested_backend": "branch default",
+      "resolved_backend": "algebraic_boundary",
+      "value_and_gradient": "same LightCurve API; with_gradient=False/True",
+      "inverse_ray_cartesian_or_polar": false
+    },
+    "trajectory_convention": {
+      "input_cases": "VBMicrolensing convention: y1=u0*sin(alpha)-tau*cos(alpha), y2=-u0*cos(alpha)-tau*sin(alpha)",
+      "microlux_microjax": "add pi to alpha to map the same physical trajectory to their (tau+i*u0)*exp(i*alpha) convention",
+      "autodiff_vbm_lcbinint": "use input alpha directly"
+    },
+    "value_api": {
+      "microlux": "microlux.model.binary_mag(times and physical parameters, vector call)",
+      "microjax": "microjax.inverse_ray.lightcurve.mag_binary(w_points,...,backend='cpu'); vectorized JAX time-to-w transform in same call",
+      "vbm": "VBMicrolensing.VBMicrolensing.BinaryLightCurve(params,times)",
+      "autodiff_vbm": "AutodiffVBM.BinaryLightCurve(params,times)",
+      "lcbinint": "LightCurve(..., with_gradient=False) returning its common result record; finite_source_backend='algebraic_boundary'"
+    },
+    "value_plus_gradient_api": {
+      "microlux": "jax.jacfwd(has_aux=True) of the vector-valued public binary_mag call",
+      "microjax": "jax.jacfwd(has_aux=True) of the vector-valued public mag_binary CPU call",
+      "autodiff_vbm": "jax.jacfwd(has_aux=True) of the vector-valued public BinaryLightCurve call",
+      "lcbinint": "LightCurve(..., with_gradient=True), differentiating the same algebraic-boundary value route",
+      "vbm": null
+    },
+    "workload_modes": [
+      "value_only",
+      "value_plus_gradient"
+    ],
+    "versions": {
+      "microlux": {
+        "version": "0.3.0",
+        "branch": "develop",
+        "head": "711245b6f557e5b1548b8e27d85ced7384c13418",
+        "module": "/rogue1_8/nunota/microlux/src/microlux/model.py",
+        "module_sha256": "d3e11b2bd2c29d5d900c7cdfcefd50a22e9175898ab423d68bdd8807dec3cd0e"
+      },
+      "microjax": {
+        "version": "0.2.0",
+        "distribution": "0.1.1",
+        "branch": "develop",
+        "head": "326cb0dd14617e5716a9d652b510709902d27b5b",
+        "module": "/rogue1_8/nunota/microjax/src/microjax/__init__.py"
+      },
+      "vbm": {
+        "version": "5.6.1",
+        "source_revision": "db4f95267d74ad5f4dc592ab1e6d46c05f6cc1b7",
+        "module": "/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/library_comparison_20261016/vbm561/VBMicrolensing/__init__.py",
+        "module_sha256": "638a7effe100143688eb98f17f7f2b09251c46ba9b5c6bf8c5618e08ffb606a1",
+        "native": "/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/library_comparison_20261016/vbm561/VBMicrolensing/VBMicrolensing.so",
+        "native_sha256": "01c08370fdb97109a8e24201c1ed6e5af2f34a4874407d31006630ac49653ec0"
+      },
+      "autodiff_vbm": {
+        "version": "0.1.0",
+        "branch": "eco-system/integration",
+        "head": "69002603035eaddcdbad3d3b62e4f570a7cf9b85",
+        "module": "/rogue1_8/nunota/moasarc-ecosystem/integration/autodiff-vbm/src/autodiff_vbm/__init__.py",
+        "native": "/rogue1_8/nunota/moasarc-ecosystem/integration/autodiff-vbm/src/autodiff_vbm/_autodiff_vbm_native.cpython-310-x86_64-linux-gnu.so",
+        "native_sha256": "af20535770c8949e349c0636161cb718b8b3127e5023526c585bc5df40c976f6",
+        "vendored_vbm": "5.5"
+      },
+      "lcbinint": {
+        "branch": "experiment/algebraic_boundary",
+        "head": "6fbab685a47d63f8cb5fdd6f0617f6c428ef9582",
+        "native": "/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/build-route-unified/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so",
+        "native_sha256": "3ec02a99330c161a83d3412b196fa16bf24b753c8b1330aca9b2c8ce54a1e9c7",
+        "python_source_sha256": "2970db094b3d3af597ebebe92803919bce76bea7658d6619d8b7b8334658b84d",
+        "jax_backend_source_sha256": "bf8f32ec5adb8df0dca29024b08325332b34a24df32e88c9eef29ebfb3fbff70",
+        "algebraic_boundary_source_sha256": "7f1786d7b746694169b154ff577139d8928b91ac4c963173e6e1b3d9aeebffa3"
+      }
+    },
+    "input_hash": "38524702b3fc3582814e891dfebb8a3f5471af3480ed5b692c19f163ab303dc4",
+    "script_sha256": "9875ca89427fb5efd0f67067baa012c5718467bd9dda9084c9e088625870dc97",
+    "repetitions": 3,
+    "consensus_is_reference": false,
+    "comparison_modes": [
+      "value_only",
+      "value_plus_gradient"
+    ],
+    "selected_cases": [
+      "near_double_root"
+    ],
+    "skipped_libraries": [
+      "autodiff_vbm",
+      "lcbinint",
+      "microlux",
+      "vbm"
+    ],
+    "value_plus_gradient_skipped_libraries": [],
+    "note": "VBM and autodiff-vbm share the VBM solver family; they are collapsed to one value family for consensus."
+  },
+  "case_count": 1,
+  "total_epochs": 30,
+  "overall": {
+    "microjax_value": {
+      "epochs": 30,
+      "sum_of_per_curve_medians_ms": 46.93575808778405,
+      "weighted_epochs_per_second": 639.1715234233766
+    },
+    "microjax_value_plus_gradient": {
+      "epochs": 30,
+      "sum_of_per_curve_medians_ms": 116.80223210714757,
+      "weighted_epochs_per_second": 256.8444066418161
+    }
+  },
+  "cases": {
+    "near_double_root": {
+      "n_epochs": 30,
+      "value_consensus": {
+        "definition": "per-epoch median of microlux, microjax, lcbinint, and one VBM-family median (VBM + autodiff-vbm)",
+        "finite_epochs": 30,
+        "by_library": {
+          "vbm": {
+            "finite_epochs": 0,
+            "median_abs": null,
+            "p95_abs": null,
+            "max_abs": null,
+            "median_rel": null,
+            "p95_rel": null
+          },
+          "microlux": {
+            "finite_epochs": 0,
+            "median_abs": null,
+            "p95_abs": null,
+            "max_abs": null,
+            "median_rel": null,
+            "p95_rel": null
+          },
+          "microjax": {
+            "finite_epochs": 30,
+            "median_abs": 0.0,
+            "p95_abs": 0.0,
+            "max_abs": 0.0,
+            "median_rel": 0.0,
+            "p95_rel": 0.0
+          },
+          "autodiff_vbm": {
+            "finite_epochs": 0,
+            "median_abs": null,
+            "p95_abs": null,
+            "max_abs": null,
+            "median_rel": null,
+            "p95_rel": null
+          },
+          "lcbinint": {
+            "finite_epochs": 0,
+            "median_abs": null,
+            "p95_abs": null,
+            "max_abs": null,
+            "median_rel": null,
+            "p95_rel": null
+          }
+        },
+        "pairwise_family_max_rel": 0.0
+      },
+      "value_plus_gradient_consistency": {
+        "microlux": {
+          "finite_epochs": 0,
+          "median_abs": null,
+          "p95_abs": null,
+          "max_abs": null,
+          "max_rel": null
+        },
+        "microjax": {
+          "finite_epochs": 30,
+          "median_abs": 0.0,
+          "p95_abs": 7.105427357601002e-15,
+          "max_abs": 7.105427357601002e-15,
+          "max_rel": 2.1973326749589916e-16
+        },
+        "autodiff_vbm": {
+          "finite_epochs": 0,
+          "median_abs": null,
+          "p95_abs": null,
+          "max_abs": null,
+          "max_rel": null
+        },
+        "lcbinint": {
+          "finite_epochs": 0,
+          "median_abs": null,
+          "p95_abs": null,
+          "max_abs": null,
+          "max_rel": null
+        }
+      },
+      "gradient_consensus": {
+        "definition": "per-epoch/parameter median of finite gradients; invalid lcbinint components are excluded",
+        "finite_components": 210,
+        "by_library": {
+          "microlux": {
+            "parameters": {
+              "log_s": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_q": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "u0": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "alpha_rad": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_rho": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_tE": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "t0": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              }
+            }
+          },
+          "microjax": {
+            "parameters": {
+              "log_s": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              },
+              "log_q": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              },
+              "u0": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              },
+              "alpha_rad": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              },
+              "log_rho": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              },
+              "log_tE": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              },
+              "t0": {
+                "finite_epochs": 30,
+                "median_abs": 0.0,
+                "p95_abs": 0.0,
+                "max_abs": 0.0,
+                "median_rel_nonzero": 0.0,
+                "p95_rel_nonzero": 0.0
+              }
+            }
+          },
+          "autodiff_vbm": {
+            "parameters": {
+              "log_s": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_q": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "u0": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "alpha_rad": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_rho": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_tE": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "t0": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              }
+            }
+          },
+          "lcbinint": {
+            "parameters": {
+              "log_s": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_q": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "u0": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "alpha_rad": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_rho": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "log_tE": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              },
+              "t0": {
+                "finite_epochs": 0,
+                "median_abs": null,
+                "p95_abs": null,
+                "max_abs": null,
+                "median_rel_nonzero": null,
+                "p95_rel_nonzero": null
+              }
+            }
+          }
+        }
+      },
+      "timing": {
+        "microjax_value": {
+          "first_call_ms": 9468.266210984439,
+          "steady_median_ms": 46.93575808778405,
+          "steady_p95_ms": 47.55780280102044,
+          "repetitions": 3,
+          "first_call_includes_new_jit_graph": true
+        },
+        "microjax_value_plus_gradient": {
+          "first_call_ms": 19493.006395874545,
+          "steady_median_ms": 116.80223210714757,
+          "steady_p95_ms": 116.84369046706706,
+          "repetitions": 3,
+          "first_call_includes_new_jit_graph": true
+        }
+      },
+      "status": {
+        "vbm_skipped": "skipped by configuration",
+        "microlux_skipped": "skipped by configuration",
+        "microjax_value_finite": 30,
+        "microjax_value_plus_gradient_finite": 30,
+        "microjax_gradient_finite": 210,
+        "autodiff_vbm_skipped": "skipped by configuration"
+      }
+    }
+  },
+  "errors": {}
+}

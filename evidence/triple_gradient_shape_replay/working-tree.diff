@@ -1,0 +1,2055 @@
+diff --git a/docs/jax-cpu-inverse-ray-mvp.md b/docs/jax-cpu-inverse-ray-mvp.md
+index ff587ba0..5194de4a 100644
+--- a/docs/jax-cpu-inverse-ray-mvp.md
++++ b/docs/jax-cpu-inverse-ray-mvp.md
+@@ -424,7 +424,7 @@ lens-centred radial representation is unsuitable.  Twelve support-valid
+ automatic results missed the common budget, eight of them polar.  Increasing
+ polar band capacity did not improve accuracy.
+ 
+-The calibrated hybrid policy is now fail-closed:
++The calibrated hybrid keeps conservative acceptance diagnostics:
+ 
+ - the hexadecapole guard remains the first choice and had no false accept in
+   the pilot;
+@@ -433,8 +433,9 @@ The calibrated hybrid policy is now fail-closed:
+   and high-magnification checks;
+ - Cartesian overflow no longer triggers an unconditional polar fallback in
+   the production hybrid API;
+-- an unsupported hybrid result has `support_valid=False` and `NaN`
+-  magnification rather than returning a plausible partial integral;
++- an unsupported hybrid result has `support_valid=False`; its computed
++  magnification candidate remains available without claiming complete support
++  or an accepted integral (see [computed candidates](computed_candidates.md));
+ - an extreme-planetary companion-matrix root fallback repairs physical limb
+   roots missed by the bounded Ehrlich--Aberth solve.
+ 
+@@ -494,7 +495,7 @@ native selector where the algorithms overlap:
+ 2. calibrated Cartesian or narrowly allowed polar inverse rays;
+ 3. converged source-plane chord quadrature after image-support failure;
+ 4. optional coarse/fine expanded Cartesian retry;
+-5. explicit `NaN` and `support_valid=False`.
++5. retain the computed candidate with `support_valid=False` when uncertified.
+ 
+ Native `lcbinint` can cheaply reuse sampled caustic branches along a light
+ curve and uses refined caustic distance, local ghost diagnostics, and a
+diff --git a/docs/numerical-methods.md b/docs/numerical-methods.md
+index 28575e0a..be98f4a1 100644
+--- a/docs/numerical-methods.md
++++ b/docs/numerical-methods.md
+@@ -79,7 +79,9 @@ still expose their embedded area-error estimates for diagnostics, but those
+ estimates do not veto the empirical prediction and do not increase `nbin`.
+ Image-component support certification remains mandatory because it detects a
+ different failure mode: a component omitted before integration. A support or
+-numerical failure is therefore still reported fail-closed.
++numerical failure therefore retains explicit failure diagnostics. An available
++numerical candidate is not erased solely because its certificate failed; see
++[computed candidates](computed_candidates.md).
+ 
+ A fixed integer `nbin` is also one-shot. When combined with an explicit
+ tolerance, its compatibility diagnostics may compare the selected grid with a
+diff --git a/docs/python/triple-algebraic.md b/docs/python/triple-algebraic.md
+index 32b786b2..585c963f 100644
+--- a/docs/python/triple-algebraic.md
++++ b/docs/python/triple-algebraic.md
+@@ -62,6 +62,33 @@ For mass derivatives, `m0=1-m1-m2`; lens positions are held fixed. Inspect
+ `error_estimate`. A finite candidate is not necessarily converged. Missing candidates have NaN values/derivatives and false convergence flags; the LightCurve wrapper raises the existing missing-finite-candidate error. The canonical
+ 8-component gradient/error estimates are also returned for numerical diagnosis.
+ 
++`gradient_policy="value_mesh"` is the default, matching the binary fused route.
++Only the flux error controls the accepted primal panels. A separate tangent
++replay retains those panels, roots, coefficient caches and support proofs. It
++uses material fold motion and Gaussian rules, with local hyperbolic charts for
++nearby real/complex radial events and small positive angular minima. Refinement
++of a fold location happens before constructing its primal panel; arithmetic-floor
++certificates are reused. Failed continuation recounts roots only at that radius.
++Binary64 is the ordinary route; unresolved endpoints or samples alone use quad.
++Ordinary value calls allocate no replay trace and evaluate no parameter jets.
++
++The radius derivative uses the flux already accumulated by tangent quadrature
++for its area-normalization term. The returned magnification still comes from the
++requested primal flux tolerance. This prevents a loose value's error from being
++amplified by `2/rho` inside an otherwise accurate derivative.
++
++This policy reports `gradient_valid=True` for a finite, complete-support candidate,
++`gradient_reliable=False`, and `gradient_precision_checked=False`. Canonical
++gradient error estimates are infinity (unchecked). Flux convergence is not a
++per-derivative accuracy certificate. The LightCurve API uses the same value-only
++error policy; its `gradient_valid` flag denotes finite usable output.
++The explicit point API retains `gradient_policy="strict"` as a diagnostic route
++that also controls all eight estimated derivative errors.
++
++The strict diagnostic may use normalized source-disk quadrature for a caustic-free
++source covered by disjoint full-source IFT image disks. The default tangent replay
++uses the algebraic boundary panels; `smooth_source_used` remains false there.
++
+ `event_box_budget` bounds support isolation (default 1,000,000 boxes). Exhaustion
+ is explicit and does not silently switch to another integration method.
+ Collapsed/zero-mass systems use the existing binary/single-lens APIs; this
+diff --git a/evidence/backend_cleanup_20261018/run_tests.py b/evidence/backend_cleanup_20261018/run_tests.py
+index 203dce7e..980645ae 100644
+--- a/evidence/backend_cleanup_20261018/run_tests.py
++++ b/evidence/backend_cleanup_20261018/run_tests.py
+@@ -10,6 +10,7 @@ root = Path(__file__).resolve().parents[2]
+ sys.meta_path[:] = [f for f in sys.meta_path if "editable" not in getattr(f, "__module__", "")]
+ build = root / os.environ.get("LCBININT_AUDIT_BUILD", "build-route-unified")
+ sys.path.insert(0, str(build))
++os.environ["LCBININT_PROBE_BUILD"] = str(build)
+ import lcbinint
+ import lcbinint_jax
+ assert Path(lcbinint.__file__).is_relative_to(build)
+diff --git a/python/bind_jax_ir.cpp b/python/bind_jax_ir.cpp
+index b0ac6a28..55c54d4b 100644
+--- a/python/bind_jax_ir.cpp
++++ b/python/bind_jax_ir.cpp
+@@ -11,17 +11,22 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <cmath>
+ #include <complex>
+ #include <cstdint>
++#include <cstdlib>
++#include <fstream>
+ #include <deque>
+ #include <iterator>
++#include <iomanip>
+ #include <limits>
+ #include <memory>
+ #include <mutex>
+ #include <set>
+ #include <shared_mutex>
+ #include <stdexcept>
++#include <sstream>
+ #include <string>
+ #include <type_traits>
+ #include <unordered_map>
+@@ -8516,6 +8521,48 @@ lcbinint::magnification::FiniteSourceSettings algebraic_boundary_finite_settings
+     return settings;
+ }
+ 
++std::string algebraic_ffi_failure(const char* route,std::int64_t index,std::int64_t count,
++    double source_x,double source_y,double separation,double mass_ratio,double source_radius,
++    double limb_c,double limb_d,double absolute_tolerance,double relative_tolerance,
++    const std::exception& error,const double* batch_x,const double* batch_y,
++    const double* batch_separation,std::int64_t separation_count) {
++    std::string dump_path;
++    bool dump_written=false;
++    if(const char* directory=std::getenv("LCBININT_FAILURE_DIRECTORY")) {
++        static std::atomic<unsigned long long> sequence{0};
++        dump_path=std::string(directory)+"/native_"+std::to_string(++sequence)+".json";
++        std::ofstream dump(dump_path);
++        dump<<std::setprecision(17)<<"{\"route\":"<<std::quoted(route)
++            <<",\"failure_index\":"<<index<<",\"mass_ratio\":"<<mass_ratio
++            <<",\"source_radius\":"<<source_radius<<",\"limb_c\":"<<limb_c
++            <<",\"limb_d\":"<<limb_d<<",\"absolute_tolerance\":"<<absolute_tolerance
++            <<",\"relative_tolerance\":"<<relative_tolerance;
++        const auto array=[&](const char* name,const double* values,std::int64_t size) {
++            dump<<",\""<<name<<"\":[";
++            for(std::int64_t position=0;position<size;++position) {
++                if(position)dump<<',';
++                dump<<values[position];
++            }
++            dump<<']';
++        };
++        array("source_x",batch_x,count);array("source_y",batch_y,count);
++        array("separation",batch_separation,separation_count);
++        dump<<"}\n";
++        dump.flush();dump_written=dump.good();
++    }
++    std::ostringstream context;
++    context<<std::setprecision(17)<<"algebraic_ffi_input={\"route\":\""<<route
++        <<"\",\"index\":"<<index<<",\"batch_size\":"<<count
++        <<",\"source_x\":"<<source_x<<",\"source_y\":"<<source_y
++        <<",\"separation\":"<<separation<<",\"mass_ratio\":"<<mass_ratio
++        <<",\"source_radius\":"<<source_radius<<",\"limb_c\":"<<limb_c
++        <<",\"limb_d\":"<<limb_d<<",\"absolute_tolerance\":"<<absolute_tolerance
++        <<",\"relative_tolerance\":"<<relative_tolerance
++        <<",\"dump_path\":"<<std::quoted(dump_path)
++        <<",\"dump_written\":"<<(dump_written?"true":"false")<<"}; cause="<<error.what();
++    return context.str();
++}
++
+ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+     double absolute_tolerance, double relative_tolerance,
+     double limb_c, double limb_d,
+@@ -8582,6 +8629,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         const auto index = order.empty() ? position : order[position];
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
++        try {
+         const auto value = magnifier.algebraic_boundary_binary_mag(
+             separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+@@ -8596,6 +8644,14 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         support_required->typed_data()[index] = integrated;
+         const double estimate = value_result.magnification;
+         magnification->typed_data()[index] = estimate;
++        } catch(const std::exception& error) {
++            return ffi::Error::Internal(algebraic_ffi_failure("value",index,count,
++                source_x.typed_data()[index],source_y.typed_data()[index],
++                separation.typed_data()[(separation_shape.size()==0)?0:index],
++                *mass_ratio.typed_data(),*source_radius.typed_data(),limb_c,limb_d,
++                absolute_tolerance,relative_tolerance,error,source_x.typed_data(),
++                source_y.typed_data(),separation.typed_data(),separation_shape.size()==0?1:count));
++        }
+     }
+     return ffi::Error::Success();
+ }
+@@ -8691,6 +8747,7 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+         const auto index = order.empty() ? position : order[position];
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
++        try {
+         const auto result = magnifier.algebraic_boundary_binary_jacobian(
+             separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+@@ -8717,6 +8774,14 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+             std::all_of(mapped.begin(), mapped.end(),
+                 [](double component) { return std::isfinite(component); });
+         std::copy(mapped.begin(), mapped.end(), row);
++        } catch(const std::exception& error) {
++            return ffi::Error::Internal(algebraic_ffi_failure("jacobian",index,count,
++                source_x.typed_data()[index],source_y.typed_data()[index],
++                separation.typed_data()[(separation_shape.size()==0)?0:index],
++                *mass_ratio.typed_data(),*source_radius.typed_data(),limb_c,limb_d,
++                absolute_tolerance,relative_tolerance,error,source_x.typed_data(),
++                source_y.typed_data(),separation.typed_data(),separation_shape.size()==0?1:count));
++        }
+     }
+     return ffi::Error::Success();
+ }
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index d25981bb..c28afc29 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -1,5 +1,6 @@
+ #include "bind_lc.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/triple/frame.hpp"
+ #include "lcbinint/lcbinint.h"
+ #include "lcbinint/lc/model.hpp"
+@@ -1580,6 +1581,7 @@ py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const Time
+     std::vector<int> vc,complete,valid,nodes,methods;
+     std::vector<std::string> stops;
+     kernel::IntegrationOptions options;options.absolute_tolerance=atol;options.relative_tolerance=rtol;
++    options.gradient_value_mesh=true;
+     {
+         py::gil_scoped_release release;
+         for(double time:tv) {
+@@ -1587,7 +1589,12 @@ py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const Time
+             const kernel::Complex source=vbm?kernel::Complex(tau*c-params.umin*s,tau*s+params.umin*c):
+                 kernel::Complex(tau*c+params.umin*s,params.umin*c-tau*s);
+             const auto frame=kernel::primary_frame<true>(lenses,source,params.rho,geometry.masses[1],geometry.masses[2]);
+-            const auto result=kernel::integrate<true>(frame.geometry,limb,options);
++            kernel::RadialEventPlan plan;
++            if(std::isfinite(rtol) && rtol>=1e-4 && std::isfinite(atol) && atol>=0) {
++                static thread_local kernel::PreparedRegularSupport prepared;
++                plan=prepared.plan(frame.geometry,rtol,options.event_box_budget,false);
++            }
++            const auto result=kernel::integrate<true>(frame.geometry,limb,options,plan.completed?&plan:nullptr);
+             const auto physical=frame.pullback(result.normalized.df0);
+             const auto lens=kernel::lens_parameter_pullback(physical,params.sep,params.q,params.q2,params.sep2,params.ang,vbm);
+             const double gx=physical[0],gy=physical[1],beta=params.umin;
+@@ -1599,7 +1606,7 @@ py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const Time
+             const std::array<double,10> row{gt0,gu0,gtE,ga,physical[2],lens[0],lens[1],lens[2],lens[3],lens[4]};
+             mu.push_back(result.magnification);errors.push_back(result.error_estimate);
+             vc.push_back(result.converged);complete.push_back(result.support_complete);
+-            valid.push_back(result.gradient_reliable);nodes.push_back(int(result.value_evaluations));methods.push_back(7);
++            valid.push_back(result.gradient_valid);nodes.push_back(int(result.value_evaluations));methods.push_back(7);
+             stops.push_back(result.reason);point.push_back(std::numeric_limits<double>::quiet_NaN());
+             sx.push_back(source.real());sy.push_back(source.imag());
+             gradients.insert(gradients.end(),row.begin(),row.end());local.insert(local.end(),physical.begin(),physical.end());
+diff --git a/python/bind_triple_algebraic.cpp b/python/bind_triple_algebraic.cpp
+index 0dbe1c80..0b90c443 100644
+--- a/python/bind_triple_algebraic.cpp
++++ b/python/bind_triple_algebraic.cpp
+@@ -11,23 +11,24 @@ namespace triple=lcbinint::algebraic_boundary::triple;
+ namespace {
+ template<bool Gradient> py::dict compute(const std::array<triple::Complex,3>& lenses,
+     const std::array<double,3>& masses,triple::Complex source,double rho,double limb,
+-    double atol,double rtol,int event_budget) {
++    double atol,double rtol,int event_budget,bool value_mesh) {
+     for(double m:masses)if(!(m>0) || !std::isfinite(m))throw std::invalid_argument("triple algebraic requires positive masses");
+     if(std::abs(masses[0]+masses[1]+masses[2]-1)>1e-12)
+         throw std::invalid_argument("triple masses must sum to one");
+     const auto frame=triple::primary_frame<Gradient>(lenses,source,rho,masses[1],masses[2]);
+     triple::IntegrationOptions options;options.absolute_tolerance=atol;options.relative_tolerance=rtol;
+     options.event_box_budget=event_budget;
++    if constexpr(Gradient)options.gradient_value_mesh=value_mesh;
+     triple::IntegrationResult<Gradient> result;
+     std::string regular_stop="not_attempted";
+     {
+         py::gil_scoped_release release;
+         triple::RadialEventPlan plan;
+ #ifndef LCBININT_TRIPLE_STANDALONE_MODULE
+-        if constexpr(!Gradient)if(std::isfinite(rtol) && rtol>=1e-4 &&
++        if(std::isfinite(rtol) && rtol>=1e-4 &&
+                 std::isfinite(atol) && atol>=0 && std::isfinite(limb) && limb>=0 && limb<=1) {
+             static thread_local triple::PreparedRegularSupport prepared;
+-            plan=prepared.plan(frame.geometry,rtol,event_budget);regular_stop=plan.reason;
++            plan=prepared.plan(frame.geometry,rtol,event_budget,!Gradient);regular_stop=plan.reason;
+         }
+ #endif
+         result=triple::integrate<Gradient>(frame.geometry,limb,options,plan.completed?&plan:nullptr);
+@@ -35,7 +36,13 @@ template<bool Gradient> py::dict compute(const std::array<triple::Complex,3>& le
+     py::dict out;
+     out["mu"]=result.magnification;out["error_estimate"]=result.error_estimate;
+     out["value_converged"]=result.converged;out["support_complete"]=result.support_complete;
+-    out["gradient_reliable"]=result.gradient_reliable;out["stop"]=result.reason;
++    out["gradient_reliable"]=result.gradient_reliable;
++    out["gradient_valid"]=result.gradient_valid;
++    out["gradient_precision_checked"]=result.gradient_precision_checked;
++    out["gradient_policy"]=Gradient?(value_mesh?"value_mesh":"strict"):"none";
++    out["smooth_source_used"]=result.smooth_source_used;
++    out["smooth_source_samples"]=result.smooth_source_samples;
++    out["smooth_source_reused_samples"]=result.smooth_source_reused_samples;out["stop"]=result.reason;
+     out["node_evaluations"]=result.value_evaluations;
+     out["parameter_derivative_evaluations"]=result.parameter_derivative_evaluations;
+     out["quad_samples"]=result.quad_samples;out["refinements"]=result.refinements;
+@@ -68,14 +75,16 @@ template<bool Gradient> py::dict compute(const std::array<triple::Complex,3>& le
+ void register_triple_algebraic(py::module_& module) {
+     module.def("triple_algebraic",[](const std::array<triple::Complex,3>& lenses,
+         const std::array<double,3>& masses,triple::Complex source,double rho,double limb,
+-        bool with_gradient,double atol,double rtol,int event_budget) {
+-        return with_gradient?compute<true>(lenses,masses,source,rho,limb,atol,rtol,event_budget):
+-                             compute<false>(lenses,masses,source,rho,limb,atol,rtol,event_budget);
++        bool with_gradient,double atol,double rtol,int event_budget,const std::string& gradient_policy) {
++        if(gradient_policy!="strict" && gradient_policy!="value_mesh")throw std::invalid_argument("gradient_policy must be strict or value_mesh");
++        const bool value_mesh=gradient_policy=="value_mesh";
++        return with_gradient?compute<true>(lenses,masses,source,rho,limb,atol,rtol,event_budget,value_mesh):
++                             compute<false>(lenses,masses,source,rho,limb,atol,rtol,event_budget,value_mesh);
+     },py::arg("lenses"),py::arg("masses"),py::arg("source"),py::arg("rho"),
+       py::arg("limb")=0.,py::arg("with_gradient")=false,
+-      py::arg("atol")=1e-6,py::arg("rtol")=1e-5,py::arg("event_box_budget")=1000000,
++      py::arg("atol")=1e-6,py::arg("rtol")=1e-5,py::arg("event_box_budget")=1000000,py::arg("gradient_policy")="value_mesh",
+       "Algebraic triple finite-source integration. Positive normalized masses; linear limb darkening. "
+-      "Returns convergence diagnostics; inspect value_converged and gradient_reliable.");
++      "strict checks value and derivative errors; value_mesh refines on flux only. Inspect value_converged, gradient_valid, gradient_reliable and gradient_precision_checked.");
+ }
+ #ifdef LCBININT_TRIPLE_STANDALONE_MODULE
+ PYBIND11_MODULE(_triple_algebraic_test,module){register_triple_algebraic(module);}
+diff --git a/python/lcbinint/jax_backend.py b/python/lcbinint/jax_backend.py
+index f8fdcfc6..90d48349 100644
+--- a/python/lcbinint/jax_backend.py
++++ b/python/lcbinint/jax_backend.py
+@@ -698,11 +698,7 @@ def binary_ray_shooting(
+             maximum_source_bins=_jax_resolution_bucket(options.max_source_bins),
+             moment_mode=mode,
+         )
+-        value = jnp.where(
+-            result.support_valid & result.value_converged,
+-            result.magnification,
+-            jnp.nan,
+-        )
++        value = result.magnification
+         valid_input = (
+             jnp.isfinite(x)
+             & jnp.isfinite(y)
+@@ -749,7 +745,7 @@ def binary_ray_shooting(
+             tile_capacity=_fixed_cartesian_capacity(resolution),
+             limb_samples=32,
+         )
+-    value = jnp.where(result.support_valid, result.magnification, jnp.nan)
++    value = result.magnification
+     valid_input = (
+         jnp.isfinite(x)
+         & jnp.isfinite(y)
+@@ -864,11 +860,7 @@ def _magnification_from_geometry(
+         moment_mode=moment_mode,
+         **polar_options,
+     )
+-    return jnp.where(
+-        result.support_valid & result.value_converged,
+-        result.magnification,
+-        jnp.nan,
+-    )
++    return result.magnification
+ 
+ 
+ def _source_magnification(
+@@ -1203,7 +1195,7 @@ def make_preplanned_magnification(
+             limb_c,
+             limb_d,
+         )
+-        value = jnp.where(result.support_valid, result.magnification, jnp.nan)
++        value = result.magnification
+         value = jnp.where(
+             _time_limit_mask(native_curve, options, time), value, jnp.nan
+         )
+@@ -1697,7 +1689,7 @@ def info(native_curve, options, time, parameters):
+     ]
+     valid_time = _time_limit_mask(native_curve, options, times)
+     value_valid = result.support_valid & result.value_converged
+-    magnification = jnp.where(valid_time & value_valid, result.magnification, jnp.nan)
++    magnification = jnp.where(valid_time, result.magnification, jnp.nan)
+     source_x = jnp.where(valid_time, source_x, jnp.nan)
+     source_y = jnp.where(valid_time, source_y, jnp.nan)
+     caustic_distance = jnp.where(valid_time, caustic_distance, jnp.nan)
+@@ -1718,10 +1710,8 @@ def info(native_curve, options, time, parameters):
+         separations=separation_vector,
+         mass_ratios=jnp.full_like(source_x, mass_ratio),
+         magnifications=magnification,
+-        # Keep the unaccepted last iterate available only in the explicitly
+-        # diagnostic field; the ordinary magnification fails closed.
+         finite_source_magnifications=jnp.where(
+-            valid_time & result.support_valid, result.magnification, jnp.nan
++            valid_time, result.magnification, jnp.nan
+         ),
+         finite_source_methods=native_method_codes,
+         finite_source_error_estimates=result.estimated_error,
+diff --git a/python/lcbinint_jax/api.py b/python/lcbinint_jax/api.py
+index 8622d96a..961f7571 100644
+--- a/python/lcbinint_jax/api.py
++++ b/python/lcbinint_jax/api.py
+@@ -712,7 +712,7 @@ def binary_magnification_auto(
+                 & (error <= retry_budget)
+             )
+             return HybridMagnificationResult(
+-                magnification=jnp.where(retry_valid, fine.magnification, jnp.nan),
++                magnification=fine.magnification,
+                 method=jnp.asarray(1, dtype=jnp.int32),
+                 estimated_error=error,
+                 support_valid=retry_valid,
+@@ -724,7 +724,7 @@ def binary_magnification_auto(
+ 
+         def invalid_image_plane_result(_):
+             return HybridMagnificationResult(
+-                magnification=jnp.asarray(jnp.nan),
++                magnification=result.magnification,
+                 method=jnp.where(result.used_polar, 2, 1).astype(jnp.int32),
+                 estimated_error=jnp.asarray(jnp.nan),
+                 support_valid=jnp.asarray(False),
+diff --git a/python/lcbinint_jax/source_plane.py b/python/lcbinint_jax/source_plane.py
+index 67e1d399..e0cd1aef 100644
+--- a/python/lcbinint_jax/source_plane.py
++++ b/python/lcbinint_jax/source_plane.py
+@@ -386,7 +386,7 @@ def binary_source_plane_quadrature(
+         ~root_failure & jnp.isfinite(estimated_error) & (estimated_error <= budget)
+     )
+     return SourcePlaneQuadratureResult(
+-        magnification=jnp.where(root_failure, jnp.nan, fine),
++        magnification=fine,
+         coarse_magnification=coarse,
+         estimated_error=estimated_error,
+         sample_count=jnp.asarray(sample_count, dtype=jnp.int32),
+@@ -524,7 +524,7 @@ def triple_source_plane_quadrature(
+         & (estimated_error <= budget)
+     )
+     return SourcePlaneQuadratureResult(
+-        magnification=jnp.where(root_failure, jnp.nan, fine),
++        magnification=fine,
+         coarse_magnification=coarse,
+         estimated_error=estimated_error,
+         sample_count=jnp.asarray(sample_count, dtype=jnp.int32),
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
+index 6736ca2e..6d41a9d9 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
+@@ -171,7 +171,7 @@ struct AngularCoefficientCache {
+     std::shared_ptr<point_polynomial_detail::LensContext> lens_context;
+     std::shared_ptr<const point_polynomial_detail::Cache<double>> point_signs;
+     std::shared_ptr<const point_polynomial_detail::Cache<long double>> wide_point_signs;
+-    std::size_t point_sign_requests=0;
++    std::size_t point_sign_requests=0,point_sign_threshold=64;
+     Geometry geometry;
+     std::array<double,8> identity;
+     std::optional<std::array<surface_detail::RadialPolynomialT<__float128>,7>> quad;
+@@ -414,7 +414,7 @@ inline AngularTopology continued_topology(double R,const Geometry& p,const Angul
+     std::optional<point_polynomial_detail::Cache<double>::Radius> point_polynomial;
+     std::optional<point_polynomial_detail::Cache<long double>::Radius> wide_point_polynomial;
+     if(cache && cache->identity==std::array<double,8>{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by} &&
+-       ++cache->point_sign_requests>=64) {
++       ++cache->point_sign_requests>=cache->point_sign_threshold) {
+         // Polynomial signs imply physical signs only away from lens poles.
+         // Verify absence of poles on this whole radius circle once.
+         const auto r2=I<double>(R)*I<double>(R);
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp
+index dd52fd4b..1e6db0b6 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp
+@@ -1,6 +1,8 @@
+ #pragma once
+ #include "radial_events.hpp"
+ #include "radial_panel.hpp"
++#include "gradient_replay.hpp"
++#include "smooth_source.hpp"
+ namespace lcbinint::algebraic_boundary::triple {
+ struct IntegrationOptions {
+     double absolute_tolerance=1e-6,relative_tolerance=1e-5;
+@@ -8,24 +10,62 @@ struct IntegrationOptions {
+     AngularOptions angular{};
+     bool automatic_endpoint_tolerance=true;
+     bool separate_components=true;
++    bool moving_radial_gradients=true;
++    bool gradient_value_mesh=false;
+ };
+-template<bool Gradient=false> struct IntegrationResult {
++struct IntegrationDiagnostics {
+     double magnification=std::numeric_limits<double>::quiet_NaN(),error_estimate=INFINITY;
+-    RadiusIntegral<Gradient> normalized;
+     bool converged=false,support_complete=false,gradient_reliable=false;
++    bool gradient_valid=false,gradient_precision_checked=false;
+     std::string reason="not_started";
+     std::size_t value_evaluations=0,parameter_derivative_evaluations=0,quad_samples=0;
+     std::size_t continued_radii=0,global_radii=0;
+-    int refinements=0,h_splits=0,component_domains=1;
++    bool smooth_source_used=false;std::size_t smooth_source_samples=0,smooth_source_reused_samples=0;
++    int refinements=0,h_splits=0,component_domains=1,moving_radial_panels=0;
+     RadialEventPlan support;
+ };
++template<bool Gradient=false> struct IntegrationResult:IntegrationDiagnostics {
++    RadiusIntegral<Gradient> normalized;
++};
+ 
+ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+     const Geometry& p,double limb,IntegrationOptions options={},
+-    const RadialEventPlan* supplied_plan=nullptr) {
++    const RadialEventPlan* supplied_plan=nullptr,ValueIntegralTrace* trace=nullptr) {
+     IntegrationResult<Gradient> out;p.validate();
+-    const bool loose_value=!Gradient && options.relative_tolerance>=1e-4;
+-    if constexpr(Gradient)options.angular.fast_roots=false;
++    if constexpr(Gradient)if(options.gradient_value_mesh) {
++        ValueIntegralTrace primal_trace;
++        auto value=integrate<false>(p,limb,options,supplied_plan,&primal_trace);
++        static_cast<IntegrationDiagnostics&>(out)=std::move(static_cast<IntegrationDiagnostics&>(value));
++        out.normalized.f0=value.normalized.f0;out.normalized.fh=value.normalized.fh;
++        out.normalized.angular_error=value.normalized.angular_error;
++        out.normalized.endpoint_error=value.normalized.endpoint_error;
++        out.normalized.df0.fill(std::numeric_limits<double>::quiet_NaN());
++        out.normalized.gradient_error.fill(INFINITY);
++        if(!out.converged)return out;
++        if(out.support.bounded_component_value!=0 || !out.support.excluded_images.empty()) {
++            out.reason="gradient_replay_bounded_components";return out;
++        }
++        const auto tangent=replay_shape_gradient(p,limb,primal_trace,out.support);
++        out.parameter_derivative_evaluations=tangent.evaluations;
++        out.quad_samples+=tangent.quad_samples;out.continued_radii+=tangent.continued_radii;
++        out.global_radii+=tangent.global_radii;
++        if(!tangent.completed){out.reason=tangent.reason;return out;}
++        const double den=std::acos(-1.)*p.rho*p.rho*(1-limb/3);
++        for(int j=0;j<8;++j)out.normalized.df0[j]=((1-limb)*tangent.uniform[j]+limb*tangent.limb[j])/den;
++        // Differentiate the normalization with the flux already accumulated
++        // by tangent quadrature. Substituting the looser accepted primal flux
++        // here alone would inject 2*delta(mu)/rho into an otherwise accurate
++        // radius derivative. The returned primal value stays unchanged.
++        const double tangent_mu=((1-limb)*tangent.uniform_flux+limb*tangent.limb_flux)/den;
++        out.normalized.df0[2]-=2*tangent_mu/p.rho;
++        out.gradient_valid=std::all_of(out.normalized.df0.begin(),out.normalized.df0.end(),[](double g){return std::isfinite(g);});
++        out.reason=out.gradient_valid?"converged_value_mesh":"gradient_replay_nonfinite";
++        return out;
++    }
++    if constexpr(!Gradient)options.gradient_value_mesh=false;
++    const bool loose_value=(!Gradient || options.gradient_value_mesh) && options.relative_tolerance>=1e-4;
++    // Root inclusion/count proofs are shared with values. Gradient endpoint
++    // motion and its local precision repairs remain independently controlled.
+     if constexpr(Gradient)out.normalized.df0.fill(std::numeric_limits<double>::quiet_NaN());
+     if(!std::isfinite(limb) || limb<0 || limb>1 ||
+        !std::isfinite(options.absolute_tolerance) || options.absolute_tolerance<0 ||
+@@ -36,7 +76,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+     // A supplied plan is valid only for exactly this geometry/source/radius;
+     // the owning epoch adapter, not a global mutable cache, enforces identity.
+     out.support=supplied_plan?*supplied_plan:radial_event_plan(p,options.event_box_budget,
+-        Gradient?0:options.relative_tolerance*.1);
++        (Gradient || trace)?0:options.relative_tolerance*.1);
+     if(!out.support.completed){out.reason=out.support.reason;return out;}
+     if constexpr(Gradient)if(!out.support.excluded_images.empty()) {
+         out.reason="gradient_omitted_support";return out;
+@@ -69,10 +109,31 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+         }
+         std::sort(events.begin(),events.end(),[](auto a,auto b){return a.radius<b.radius;});
+     }
+-    if constexpr(Gradient)for(auto& event:out.support.events) {
++    std::size_t smooth_work=0;
++    if constexpr(Gradient)if((limb>0 || options.gradient_value_mesh) && options.relative_tolerance>=1e-4) {
++        const auto disk=smooth_source::integrate(p,limb,options.absolute_tolerance,options.relative_tolerance,options.maximum_refinements,out.support,options.gradient_value_mesh);
++        smooth_work=disk.samples*out.support.component_images.size();out.smooth_source_samples=disk.samples;out.smooth_source_reused_samples=disk.reused_samples;
++        if(disk.converged) {
++            out.magnification=disk.mu;out.error_estimate=disk.error;out.normalized.f0=disk.mu;
++            out.normalized.angular_error=disk.error;out.normalized.df0=disk.gradient;out.normalized.gradient_error=disk.gradient_error;
++            out.converged=out.support_complete=out.gradient_valid=out.smooth_source_used=true;
++            out.gradient_reliable=out.gradient_precision_checked=!options.gradient_value_mesh;
++            out.value_evaluations=out.parameter_derivative_evaluations=smooth_work;out.refinements=disk.refinements;
++            out.reason=options.gradient_value_mesh?"converged_value_mesh":"converged";return out;
++        }
++    }
++    if(Gradient || trace)for(auto& event:out.support.events) {
+         {
+-            if(!refine_event_center(event,p)){out.reason="gradient_event_precision";return out;}
+-            ++out.support.quad_refinements;
++            // A tangent needs a geometrically accurate fold location before
++            // the primal panel map is built. Flux-only event boxes can be
++            // wider: refining them after quadrature would move its boundary.
++            const double floor=128*std::numeric_limits<double>::epsilon();
++            if(trace && event.radius_hi-event.radius_lo<=floor*(1+std::abs(event.radius)) &&
++               event.coordinate_hi-event.coordinate_lo<=floor*(1+std::abs(event.coordinate)))continue;
++            bool used_quad=false;
++            if(!refine_event_center(event,p,options.relative_tolerance>=1e-4,&used_quad)){out.reason="gradient_event_precision";return out;}
++            if(used_quad)++out.support.quad_refinements;
++            else ++out.support.double_refinements;
+         }
+     }
+     out.support_complete=true;
+@@ -88,7 +149,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+     // All resulting panels stay in this one controller and retain their work.
+     std::vector<RadialEventPlan> component_plans;
+     std::vector<const RadialEventPlan*> domains{&out.support};
+-    if constexpr(!Gradient)if(loose_value && options.separate_components &&
++    if(options.relative_tolerance>=1e-4 && options.separate_components &&
+             out.support.excluded_images.empty() &&
+             !out.support.component_images.empty()) {
+         const auto& balls=out.support.component_images;
+@@ -122,16 +183,19 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+     // Allocate at most 40% of the local limb scale to the inner estimate.
+     // The existing weighted global controller still checks the requested
+     // flux tolerance; ceilings above six progressively tighten this budget.
+-    const double repair_relative=options.relative_tolerance*((!Gradient && loose_value && limb>0 && out.support.resultant_nodes>0)?.4:.05);
++    const double repair_relative=options.relative_tolerance*(((!Gradient || options.gradient_value_mesh) && loose_value && limb>0 && out.support.resultant_nodes>0)?.4:.05);
+     std::vector<Panel> panels;
+     auto coefficients=std::make_shared<AngularCoefficientCache>(p);
+-    if constexpr(!Gradient)coefficients->lens_context=out.support.lens_context;
++    coefficients->lens_context=out.support.lens_context;
++    // Global event isolation signals enough boundary work to amortize the
++    // point-sign polynomial early. Smooth component plans keep lazy setup.
++    if(out.support.resultant_nodes>0)coefficients->point_sign_threshold=8;
+     std::vector<std::shared_ptr<SharedRadiusCache<Gradient>>> all_shared;
+     std::vector<std::unique_ptr<RadialPanel<Gradient>>> retained_parents;
+     // Diagnostics do not control refinement. Traverse retained radii only
+     // when returning a frontier result, rather than on every iteration.
+     auto update_counters=[&]() {
+-        out.value_evaluations=out.parameter_derivative_evaluations=out.quad_samples=0;
++        out.value_evaluations=out.parameter_derivative_evaluations=smooth_work;out.quad_samples=0;
+         out.continued_radii=out.global_radii=0;
+         for(const auto& cache:all_shared)for(const auto& entry:cache->radii) {
+             if(entry.second->continued_topology_used)++out.continued_radii;else ++out.global_radii;
+@@ -143,6 +207,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+     const double requested_endpoint_tolerance=options.angular.endpoint_tolerance;
+     for(const auto* packet:domains) {
+         const auto&domain=*packet;
++        const bool material_motion=Gradient && options.moving_radial_gradients && (limb>0 || domain.events.size()==2);
+         // The automatic uniform endpoint budget belongs to this component;
+         // an adjustment for a previous component must not leak into this one.
+         options.angular.endpoint_tolerance=requested_endpoint_tolerance;
+@@ -154,7 +219,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+         // topology events: clearing denominators gives a strictly negative
+         // boundary polynomial at a distinct lens pole. Only physical folds cut
+         // the radial integral, preserving complete isolated weighted bands.
+-        if constexpr(Gradient) {
++        if constexpr(Gradient)if(!material_motion) {
+             // Derivative error control benefits from the incumbent extra
+             // segmentation. These cuts do not burden the independent value path.
+             std::vector<double> poles;
+@@ -172,11 +237,31 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+         // boundary. Merge only overlapping enclosures, never by a fixed distance.
+         std::vector<double> unique;
+         for(double r:cuts)if(unique.empty() || r!=unique.back())unique.push_back(r);
++        std::vector<std::array<double,8>> cut_motion;
++        if constexpr(Gradient)cut_motion.resize(unique.size());
++        bool moving=false;
++        if constexpr(Gradient)if(material_motion) {
++            moving=true;
++            for(std::size_t k=0;k<unique.size();++k) {
++                int matches=0;
++                for(const auto& event:domain.events)if(event.radius==unique[k]) {
++                    if(++matches>1){moving=false;break;}
++                    using Q=local_precision::Q;
++                    const Q theta=(event.reciprocal?acosq(Q(-1)):Q(0))+2*atanq(Q(event.coordinate));
++                    const auto jet=local_precision::evaluate<true>(Q(event.radius),theta,p);
++                    if(jet.dR==0 || !finiteq(jet.dR)){moving=false;break;}
++                    for(int n=0;n<8;++n) {
++                        cut_motion[k][n]=double(-jet.dp[n]/jet.dR);
++                        if(!std::isfinite(cut_motion[k][n]))moving=false;
++                    }
++                }
++            }
++        }
+         auto shared=std::make_shared<SharedRadiusCache<Gradient>>();
+         shared->coefficients=coefficients;all_shared.push_back(shared);
+         std::vector<bool> occupied(unique.size()-1);
+         struct OrientedEvent {RadialEvent event;int change;double angle_lo,angle_hi;};
+-        std::vector<OrientedEvent> oriented;bool count_plan=!Gradient;int net_change=0;
++        std::vector<OrientedEvent> oriented;bool count_plan=true;int net_change=0;
+         for(auto e:domain.events) {
+             auto f=event_detail::physical(event_detail::I(e.radius_lo,e.radius_hi),
+                 event_detail::I(e.coordinate_lo,e.coordinate_hi),p,e.reciprocal);
+@@ -229,7 +314,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+             // Zero certified crossings plus one negative membership witness
+             // proves this whole band empty. Zero crossings alone can also
+             // describe a full circle, so keep the membership test.
+-            if constexpr(!Gradient)if(proposal_valid && crossing_count==0 &&
++            if(proposal_valid && crossing_count==0 &&
+                     angular_membership(radius,.123,p,options.angular)<0) {
+                 occupied[j-1]=false;proposals=AngularTopology{};continue;
+             }
+@@ -243,9 +328,9 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+                 if(!workspace->continued_topology_used && workspace->topology.roots.size()!=std::size_t(crossing_count))count_plan=false;
+                 proposals=workspace->topology;
+             }
+-            if constexpr(!Gradient)shared->radii.emplace(radius,std::move(workspace));
++            shared->radii.emplace(radius,std::move(workspace));
+         }
+-        if constexpr(!Gradient)if(limb==0 && options.automatic_endpoint_tolerance &&
++        if(limb==0 && (!Gradient || options.gradient_value_mesh) && options.automatic_endpoint_tolerance &&
+                 options.relative_tolerance>0 && options.angular.endpoint_tolerance==1e-12) {
+             double occupied_measure=0;
+             for(std::size_t j=1;j<unique.size();++j)if(occupied[j-1])
+@@ -262,21 +347,29 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+         for(std::size_t j=1;j<unique.size();++j) {
+             const double lo=unique[j-1],hi=unique[j];
+             if(!(hi>lo) || !occupied[j-1])continue;
+-            const bool isolated=!Gradient && (j==1 || !occupied[j-2]) &&
++            // Material endpoint motion preserves the uniform fold weight. LD
++            // keeps its existing map until its angular conditioning is resolved.
++            const bool isolated=(!Gradient || (moving && (limb==0 || options.gradient_value_mesh))) && (j==1 || !occupied[j-2]) &&
+                 (j+1==unique.size() || !occupied[j]);
+             Panel panel;panel.lo=lo;panel.hi=hi;panel.shared=shared;panel.angular=options.angular;
+             if(isolated){panel.radial_level=2;panel.angular_level=3;}
+             // Start the independent value controller with a nested 1/3-point
+             // estimate; failed estimates add nodes to the same workspace.
+-            if(loose_value){panel.radial_level=2;panel.angular_level=2;}
+-            panel.workspace=std::make_unique<RadialPanel<Gradient>>(p,lo,hi,true,true,options.angular,shared,repair_absolute,repair_relative,limb==0,isolated,loose_value?limb:-1);
++            if(loose_value || (Gradient && moving)){panel.radial_level=2;panel.angular_level=2;}
++            panel.workspace=std::make_unique<RadialPanel<Gradient>>(p,lo,hi,true,true,options.angular,shared,repair_absolute,repair_relative,limb==0,isolated,(loose_value || Gradient)?limb:-1,options.gradient_value_mesh);
++            if constexpr(Gradient)if(moving) {
++                std::array<double,8> slope;
++                for(int n=0;n<8;++n)slope[n]=(cut_motion[j][n]-cut_motion[j-1][n])/(hi-lo);
++                panel.workspace->set_radial_motion(lo,cut_motion[j-1],slope);
++                ++out.moving_radial_panels;
++            }
+             double safe_lo=lo,safe_hi=hi;
+             for(auto event:domain.events) {
+                 if(event.radius==lo)safe_lo=std::max(safe_lo,event.radius_hi);
+                 if(event.radius==hi)safe_hi=std::min(safe_hi,event.radius_lo);
+             }
+             const double midpoint=lo+(hi-lo)*.5;
+-            if(!Gradient && midpoint>safe_lo && midpoint<safe_hi)
++            if(midpoint>safe_lo && midpoint<safe_hi)
+                 panel.workspace->set_certified_band(shared->radii.at(midpoint)->topology,safe_lo,safe_hi);
+             if(!panel.workspace->refine(panel.radial_level,panel.angular_level)) {
+                 out.reason=panel.workspace->reason;return out;
+@@ -289,6 +382,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+         event_error+=std::acos(-1.)*(event.radius_hi-event.radius_lo)*(event.radius_hi+event.radius_lo)/denominator;
+     for(int iteration=0;iteration<=options.maximum_refinements;++iteration) {
+         RadiusIntegral<Gradient> sum{};
++        if constexpr(Gradient)sum.normalized_gradient_errors=true;
+         std::size_t worst=0;double worst_error=-1;
+         for(std::size_t j=0;j<panels.size();++j) {
+             const auto& value=panels[j].workspace->result();
+@@ -300,7 +394,7 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+                 sum.gradient_error[k]+=value.gradient_error[k];
+             }
+             double error=value.angular_error+value.endpoint_error;
+-            if constexpr(Gradient)for(double e:value.gradient_error)error=std::max(error,e);
++            if constexpr(Gradient)if(!options.gradient_value_mesh)for(double e:value.gradient_error)error=std::max(error,e);
+             if(error>worst_error) {
+                 worst_error=error;worst=j;
+             }
+@@ -317,15 +411,40 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+             gradient_ok=gradient_ok && std::isfinite(out.normalized.df0[j]) &&
+                 out.normalized.gradient_error[j]<=options.absolute_tolerance+
+                     options.relative_tolerance*std::abs(out.normalized.df0[j]);
+-        out.gradient_reliable=Gradient && gradient_ok;
+-        if(out.converged && (!Gradient || gradient_ok)){out.reason="converged";update_counters();return out;}
++        out.gradient_reliable=Gradient && gradient_ok && !options.gradient_value_mesh;
++        out.gradient_precision_checked=out.gradient_reliable;
++        if constexpr(Gradient)out.gradient_valid=out.converged && std::all_of(out.normalized.df0.begin(),out.normalized.df0.end(),[](double g){return std::isfinite(g);});
++        if(out.converged && (!Gradient || (options.gradient_value_mesh?out.gradient_valid:gradient_ok))) {
++            out.reason=options.gradient_value_mesh?"converged_value_mesh":"converged";update_counters();
++            if constexpr(!Gradient)if(trace)for(auto& panel:panels)trace->panels.emplace_back(std::move(panel.workspace));
++            return out;
++        }
+         if(worst_error<0){out.reason="refinement_limit";update_counters();return out;}
+         if(iteration==options.maximum_refinements){out.reason="refinement_budget";update_counters();return out;}
++        bool gradient_radial_dominates=false;
++        if constexpr(Gradient)if(!options.gradient_value_mesh) {
++            // Compare error fractions in the observable's requested units,
++            // rather than alternating radial and angular polynomial degrees.
++            worst_error=-1;
++            for(std::size_t i=0;i<panels.size();++i) {
++                const auto& w=*panels[i].workspace;
++                const double vb=(options.absolute_tolerance+options.relative_tolerance*std::abs(out.magnification))*denominator/QuadratureErrorPolicy::difference_safety;
++                double radial=w.radial_error()/std::max(vb,std::numeric_limits<double>::min());
++                double inner=w.inner_error()/std::max(vb,std::numeric_limits<double>::min());
++                for(int n=0;n<8;++n) {
++                    const double budget=(options.absolute_tolerance+options.relative_tolerance*std::abs(out.normalized.df0[n]))*denominator/QuadratureErrorPolicy::difference_safety;
++                    const double scale=std::max(budget,std::numeric_limits<double>::min());
++                    radial=std::max(radial,w.gradient_radial_errors()[n]/scale);
++                    inner=std::max(inner,w.gradient_inner_errors()[n]/scale);
++                }
++                if(radial+inner>worst_error){worst_error=radial+inner;worst=i;gradient_radial_dominates=radial>=inner;}
++            }
++        }
+         auto& panel=panels[worst];
+-        const bool radial_dominates=!loose_value?panel.radial_level<=panel.angular_level:
++        const bool radial_dominates=(Gradient && !options.gradient_value_mesh)?gradient_radial_dominates:!loose_value?panel.radial_level<=panel.angular_level:
+             panel.workspace->radial_error()>=panel.workspace->inner_error();
+         if(panel.radial_level>=6 && (limb==0 ||
+-                (!loose_value?panel.angular_level>=7:(radial_dominates || panel.angular_level>=7)))) {
++                ((Gradient || loose_value)?(radial_dominates || panel.angular_level>=7):panel.angular_level>=7))) {
+             const double mid=panel.lo+(panel.hi-panel.lo)*.5;
+             if(!(mid>panel.lo && mid<panel.hi)){out.reason="panel_resolution_limit";update_counters();return out;}
+             Panel left,right;
+@@ -333,9 +452,11 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+             right.lo=mid;right.hi=panel.hi;right.left_fold=false;right.right_fold=panel.right_fold;
+             for(auto child:{&left,&right}) {
+                 child->shared=panel.shared;child->angular=panel.angular;
+-                child->radial_level=4;child->angular_level=loose_value?panel.angular_level:5;
++                child->radial_level=4;child->angular_level=(Gradient || loose_value)?panel.angular_level:5;
+                 child->workspace=std::make_unique<RadialPanel<Gradient>>(p,child->lo,child->hi,
+-                    child->left_fold,child->right_fold,panel.angular,panel.shared,repair_absolute,repair_relative,limb==0,false,loose_value?limb:-1);
++                    child->left_fold,child->right_fold,panel.angular,panel.shared,repair_absolute,repair_relative,limb==0,false,(loose_value || Gradient)?limb:-1,options.gradient_value_mesh);
++                if constexpr(Gradient)if(panel.workspace->has_radial_motion())child->workspace->set_radial_motion(panel.workspace->motion_origin(),
++                    panel.workspace->motion_base(),panel.workspace->motion_slope());
+                 if(panel.workspace->band_topology())child->workspace->set_certified_band(
+                     *panel.workspace->band_topology(),std::max(child->lo,panel.workspace->safe_lo()),
+                     std::min(child->hi,panel.workspace->safe_hi()));
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/local_precision.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/local_precision.hpp
+index d8edcb4f..91c0780b 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/local_precision.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/local_precision.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ #include "geometry.hpp"
++#include "physical_jet.hpp"
+ #include <quadmath.h>
+ namespace lcbinint::algebraic_boundary::triple {
+ namespace local_precision {
+@@ -8,7 +9,7 @@ using C=coefficient_detail::C<Q>;
+ inline C inverse(C z){Q s=z.re*z.re+z.im*z.im;return {z.re/s,-z.im/s};}
+ inline Q norm(C z){return z.re*z.re+z.im*z.im;}
+ struct Value {Q phi=0,dtheta=0;};
+-struct Gradient : Value {std::array<Q,8> dp{};};
++struct Gradient : Value {Q dR=0;std::array<Q,8> dp{};};
+ template<bool Derivatives,bool NeedTheta=Derivatives> auto evaluate(Q R,Q theta,const Geometry& p) {
+     using Result=std::conditional_t<Derivatives,Gradient,Value>;
+     const C z{R*cosq(theta),R*sinq(theta)};
+@@ -22,6 +23,7 @@ template<bool Derivatives,bool NeedTheta=Derivatives> auto evaluate(Q R,Q theta,
+     auto derivative=[&](C dg){return -Q(2)*(g.re*dg.re+g.im*dg.im)/rho2;};
+     Result out;out.phi=1-norm(g)/rho2;
+     if constexpr(NeedTheta)out.dtheta=derivative(C{0,1}*(z-zb*shear));
++    if constexpr(Derivatives)out.dR=derivative(C{Q(1)/R}*(z+zb*shear));
+     if constexpr(Derivatives)out.dp={derivative(C{-1}),derivative(C{0,-1}),
+         Q(2)*norm(g)/(rho2*Q(p.rho)),derivative(inv[0]-inv[1]),derivative(inv[0]-inv[2]),
+         derivative(C{-mass[1]}*inv[1]*inv[1]),derivative(C{-mass[2]}*inv[2]*inv[2]),
+@@ -66,6 +68,47 @@ public:
+         return out;
+     }
+ };
++// Fixed-radius derivative kernel. Keep the general three-lens evaluator above
++// as the independent reference; fold the central lens into radial constants.
++class GradientRay {
++    Q radius_,inverse_radius_,radial_,radial_derivative_,rho_,rho2_;
++    C source_;
++    std::array<C,2> lenses_;
++    std::array<Q,2> masses_;
++public:
++    GradientRay(double radius,const Geometry& p):radius_(radius),
++        inverse_radius_(Q(1)/Q(radius)),
++        radial_(Q(radius)-(Q(1)-Q(p.m1)-Q(p.m2))/Q(radius)),
++        radial_derivative_(Q(1)+(Q(1)-Q(p.m1)-Q(p.m2))/(Q(radius)*Q(radius))),
++        rho_(p.rho),rho2_(Q(p.rho)*Q(p.rho)),source_{Q(p.X),Q(p.Y)},
++        lenses_{C{Q(p.a)},C{Q(p.bx),Q(p.by)}},masses_{Q(p.m1),Q(p.m2)} {}
++    Gradient evaluate(Q theta) const {
++        Q sn,cs;sincosq(theta,&sn,&cs);
++        const C unit{cs,sn},z{radius_*cs,radius_*sn},zb=coefficient_detail::conj(z);
++        C g{radial_*cs-source_.re,radial_*sn-source_.im},shear{};
++        std::array<C,2> inv{},square{};
++        for(int j=0;j<2;++j) {
++            inv[j]=inverse(zb-coefficient_detail::conj(lenses_[j]));
++            square[j]=inv[j]*inv[j];
++            g.re-=masses_[j]*inv[j].re;g.im-=masses_[j]*inv[j].im;
++            shear.re+=masses_[j]*square[j].re;shear.im+=masses_[j]*square[j].im;
++        }
++        const auto derivative=[&](C dg){return -Q(2)*(g.re*dg.re+g.im*dg.im)/rho2_;};
++        const C secondary=zb*shear;
++        const C angular{radial_*cs-secondary.re,radial_*sn-secondary.im};
++        Gradient out;const Q n=norm(g);out.phi=1-n/rho2_;
++        out.dtheta=derivative(C{-angular.im,angular.re});
++        out.dR=derivative(C{radial_derivative_*cs+inverse_radius_*secondary.re,
++                              radial_derivative_*sn+inverse_radius_*secondary.im});
++        const C primary{inverse_radius_*unit.re,inverse_radius_*unit.im};
++        out.dp={derivative(C{-1}),derivative(C{0,-1}),Q(2)*n/(rho2_*rho_),
++            derivative(primary-inv[0]),derivative(primary-inv[1]),
++            derivative(C{-masses_[0]*square[0].re,-masses_[0]*square[0].im}),
++            derivative(C{-masses_[1]*square[1].re,-masses_[1]*square[1].im}),
++            derivative(C{-masses_[1]*square[1].im,masses_[1]*square[1].re})};
++        return out;
++    }
++};
+ template<class Evaluate> bool refine_endpoint(double theta,const Geometry& p,Q& refined,Evaluate eval) {
+     refined=theta;
+     for(int j=0;j<20;++j) {
+@@ -85,7 +128,35 @@ inline bool endpoint(const ValueRay& ray,double theta,const Geometry& p,Q& refin
+     return refine_endpoint(theta,p,refined,[&](Q t){return ray.evaluate<true>(t);});
+ }
+ inline bool endpoint(double R,double theta,const Geometry& p,Q& refined) {
+-    return refine_endpoint(theta,p,refined,[&](Q t){return evaluate<false,true>(Q(R),t,p);});
++    // Reuse the rational physical ray in the endpoint Newton iteration.
++    // This avoids software-quad sine/cosine on every Newton step. The
++    // original angular refinement remains the fallback, warm-started from
++    // the retained rational proposal when it is local.
++    const double tangent=std::tan(theta*.5);
++    const bool chart=std::abs(tangent)>1;
++    Q t=chart?-Q(1)/Q(tangent):Q(tangent);
++    const physical_detail::Ray<Q> ray(Q(R),p);
++    static const Q pi=acosq(Q(-1));
++    bool converged=false;
++    for(int k=0;k<16;++k) {
++        const auto jet=ray.angular(t,chart);
++        if(!jet || jet->t==0 || !finiteq(jet->v) || !finiteq(jet->t))break;
++        const Q step=jet->v/jet->t;
++        if(!finiteq(step) || fabsq(step)>Q(.1))break;
++        t-=step;
++        const Q floor=128*ldexpq(Q(1),-112)*(1+fabsq(t))/fabsq(jet->t);
++        if(fabsq(step)<Q(1e-29) || (floor<Q(1e-18) && fabsq(step)<floor)){converged=true;break;}
++    }
++    Q proposal=(chart?pi:Q(0))+2*atanq(t);
++    if(finiteq(proposal)) {
++        proposal+=2*pi*roundq((Q(theta)-proposal)/(2*pi));
++        if(fabsq(proposal-Q(theta))<Q(.1)) {
++            refined=proposal;
++            if(converged)return true;
++            return refine_endpoint(double(proposal),p,refined,[&](Q angle){return evaluate<false,true>(Q(R),angle,p);});
++        }
++    }
++    return refine_endpoint(theta,p,refined,[&](Q angle){return evaluate<false,true>(Q(R),angle,p);});
+ }
+ template<bool Gradient> struct Arc;
+ template<> struct Arc<false> {Q lo=0,hi=0;bool ready=false;};
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/point_polynomial.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/point_polynomial.hpp
+index 37851a30..ec558a64 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/point_polynomial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/point_polynomial.hpp
+@@ -9,6 +9,29 @@
+ #pragma GCC optimize ("no-fast-math","fp-contract=off")
+ #endif
+ namespace lcbinint::algebraic_boundary::triple::point_polynomial_detail {
++// Horner evaluation of uncertain coefficients. A degree-n polynomial
++// requires 2n rounded centre operations. The positive magnitude and input
++// uncertainty recurrences bound their effect without rebuilding a Ball at
++// each multiply/add. (2n+4)*eps dominates gamma_(2n) for n<=8;
++// 256*eps covers rounding of both positive recurrences and the final bound.
++// Normal-minimum padding also covers gradual underflow. Nonfinite bounds
++// remain unresolved in the caller, which retains physical/quad fallbacks.
++template<class T,class Coefficient> coefficient_ball_detail::Ball<T> horner_ball(
++        int degree,T coordinate,Coefficient coefficient) {
++ using B=coefficient_ball_detail::Ball<T>;
++ const auto leading=coefficient(degree);
++ if(degree==0)return leading;
++ const T absolute=std::abs(coordinate);
++ constexpr T eps=std::numeric_limits<T>::epsilon(),tiny=std::numeric_limits<T>::min();
++ T value=leading.value,magnitude=std::abs(value),uncertainty=leading.error;
++ for(int j=degree-1;j>=0;--j){
++  const auto a=coefficient(j);
++  value=value*coordinate+a.value;
++  magnitude=magnitude*absolute+std::abs(a.value);
++  uncertainty=uncertainty*absolute+a.error+tiny;
++ }
++ return B(value,(uncertainty+T(2*degree+4)*eps*magnitude+T(64)*tiny)*(T(1)+T(256)*eps));
++}
+ template<class T> struct Poly {
+  using B=coefficient_ball_detail::Ball<T>;std::array<B,9> c{};int degree=0;
+  Poly()=default;Poly(double x){c[0]=B(x);}
+@@ -25,13 +48,20 @@ template<class T> struct Cache {
+  struct Radius {
+   std::array<B,7> c;
+   int sign(double x,bool chart)const {
+-   B f=chart?c[0]:c[6];const B t(x);
+-   for(int i=5;i>=0;--i){B a=chart?c[6-i]:c[i];if(chart && i%2)a=-a;f=f*t+a;}
++   const auto f=horner_ball<T>(6,T(x),[&](int i){
++    B a=chart?c[6-i]:c[i];if(chart && i%2)a=-a;return a;
++   });
+    if(!std::isfinite(f.value)||!std::isfinite(f.error)||f.error<0)return 0;
+    return f.value>f.error?1:f.value<-f.error?-1:0;
+   }
+  };
+- Radius at(double r)const{Radius out;for(int k=0;k<7;++k){const auto&p=coefficients[k];B a=p.c[p.degree];for(int j=p.degree-1;j>=0;--j)a=a*B(r)+p.c[j];out.c[k]=a;}return out;}
++ Radius at(double r)const {
++  Radius out;
++  for(int k=0;k<7;++k){const auto&p=coefficients[k];
++   out.c[k]=horner_ball<T>(p.degree,T(r),[&](int j){return p.c[j];});
++  }
++  return out;
++ }
+ };
+ template<class T> struct LensCache {
+  using P=Poly<T>;using B=coefficient_ball_detail::Ball<T>;using C=coefficient_detail::C<P>;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp
+index 54d4b20d..9f01f22f 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp
+@@ -151,7 +151,10 @@ inline RadialEventPlan projected_radial_event_plan(const Geometry&p,int max_boxe
+     std::vector<Node> pending{{0,0,coefficients}};
+     std::vector<std::pair<double,double>> unresolved_s;
+     std::vector<Guess> guesses;
+-    const int projection_budget=std::min(max_boxes,256);
++    // A few hundred cheap projected cells can exclude broad regions before
++    // the two-dimensional complement solve. Keep the same total work budget;
++    // the projection and every accepted physical inclusion remain certified.
++    const int projection_budget=std::min(max_boxes,512);
+     while(!pending.empty()) {
+         auto n=std::move(pending.back());pending.pop_back();
+         const I width=I(hi)-I(lo);
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+index 9e1f3cff..4142add0 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+@@ -287,11 +287,49 @@ struct RadialEvent {
+     bool reciprocal=false;
+     double coordinate_lo=0,coordinate_hi=0;
+ };
+-inline bool refine_event_center(RadialEvent& event,const Geometry& p) {
++inline bool refine_event_center(RadialEvent& event,const Geometry& p,bool double_first=false,bool* used_quad=nullptr) {
++    if(used_quad)*used_quad=false;
++    // Keep the original certified box. A successful binary64 Newton step
++    // is only a proposal; accept it after a fresh physical interval proof
++    // contracts to the arithmetic floor. Otherwise retain the proposal for
++    // the original promoted solve. No other events or samples are discarded.
++    double proposal_r=event.radius,proposal_t=event.coordinate;
++    if(double_first) {
++        double r=event.radius,t=event.coordinate;
++        bool valid=true;
++        for(int k=0;k<8;++k) {
++            const auto f=event_detail::physical(r,t,p,event.reciprocal);
++            if(!f){valid=false;break;}
++            const double det=f->r*f->tt-f->t*f->rt;
++            if(!std::isfinite(det) || det==0){valid=false;break;}
++            const double dr=(-f->v*f->tt+f->t*f->t)/det,dt=(-f->r*f->t+f->rt*f->v)/det;
++            if(!std::isfinite(dr) || !std::isfinite(dt)){valid=false;break;}
++            r+=dr;t+=dt;
++            if(r<event.radius_lo || r>event.radius_hi || t<event.coordinate_lo || t>event.coordinate_hi){valid=false;break;}
++            if(std::abs(dr)+std::abs(dt)<8*std::numeric_limits<double>::epsilon()*(1+std::abs(r)+std::abs(t)))break;
++        }
++        if(valid) {
++            proposal_r=r;proposal_t=t;
++            const double eps=std::numeric_limits<double>::epsilon();
++            const double rw=128*eps*(1+std::abs(r)),tw=128*eps*(1+std::abs(t));
++            event_detail::Box box{std::max(event.radius_lo,r-rw),std::min(event.radius_hi,r+rw),
++                std::max(event.coordinate_lo,t-tw),std::min(event.coordinate_hi,t+tw),event.reciprocal};
++            const auto proof=event_detail::prove_physical(box,p);
++            if(proof.kind==2 && proof.r.hi-proof.r.lo<=rw && proof.t.hi-proof.t.lo<=tw) {
++                event={std::clamp(r,proof.r.lo,proof.r.hi),std::clamp(t,proof.t.lo,proof.t.hi),
++                    proof.r.lo,proof.r.hi,event.reciprocal,proof.t.lo,proof.t.hi};
++                return true;
++            }
++        }
++    }
+     using namespace event_detail;
+-    __float128 r=event.radius,t=event.coordinate;
++    if(used_quad)*used_quad=true;
++    __float128 r=proposal_r,t=proposal_t;
+     for(int j=0;j<16;++j) {
+-        const auto f=evaluate(r,t,p,event.reciprocal);
++        // The physical jet has the same stationary roots away from lens
++        // poles, without rebuilding the cleared degree-six polynomial.
++        const auto direct=physical(r,t,p,event.reciprocal);
++        const auto f=direct?*direct:evaluate(r,t,p,event.reciprocal);
+         const auto det=f.r*f.tt-f.t*f.rt;
+         if(det==0 || !finiteq(det))return false;
+         const auto dr=(-f.v*f.tt+f.t*f.t)/det,dt=(-f.r*f.t+f.rt*f.v)/det;
+@@ -305,7 +343,8 @@ inline bool refine_event_center(RadialEvent& event,const Geometry& p) {
+     const double tw=32*std::numeric_limits<double>::epsilon()*(1+std::abs(td));
+     Box box{std::max(event.radius_lo,rd-rw),std::min(event.radius_hi,rd+rw),
+         std::max(event.coordinate_lo,td-tw),std::min(event.coordinate_hi,td+tw),event.reciprocal};
+-    auto proof=prove_quad(box,p,nullptr,false,false);
++    auto proof=prove_quad(box,p,nullptr,false,true);
++    if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,false);
+     if(proof.kind!=2)return false;
+     event={rd,td,proof.r.lo,proof.r.hi,event.reciprocal,proof.t.lo,proof.t.hi};return true;
+ }
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+index d6a0060b..7202d6a1 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+@@ -97,12 +97,16 @@ template<bool Gradient> struct SharedRadiusCache {
+     std::optional<std::array<double,8>> identity;
+     AngularOptions angular;
+     std::optional<bool> uniform_source;
++    std::optional<bool> gradient_value_mesh;
+     double sample_relative_tolerance=0;
+     std::shared_ptr<AngularCoefficientCache> coefficients;
+ 
+ };
+ template<bool Gradient=false> class RadialPanel {
+     Geometry geometry_;
++    double motion_origin_=0;
++    bool moving_=false;
++    std::array<double,Gradient?8:0> motion_base_{},motion_slope_{};
+     FoldRadialMap map_;
+     AngularOptions angular_options_;
+     std::array<std::shared_ptr<RadiusWorkspace<Gradient>>,256> radii_{};
+@@ -110,8 +114,9 @@ template<bool Gradient=false> class RadialPanel {
+     RadiusIntegral<Gradient> accepted_{};
+     int level_=0,angular_level_=0;
+     double radial_error_=INFINITY,inner_error_=INFINITY;
++    std::array<double,Gradient?8:0> gradient_radial_{},gradient_inner_{};
+     double repair_absolute_=0,repair_relative_=0;
+-    bool uniform_source_=false,weighted_=false;
++    bool uniform_source_=false,weighted_=false,gradient_value_mesh_=false;
+     double error_uniform_weight_=1,error_limb_weight_=1;
+     bool profile_error_=false;
+     std::optional<AngularTopology> band_topology_;
+@@ -122,15 +127,17 @@ public:
+     RadialPanel(const Geometry& p,double lo,double hi,bool left_fold=false,
+                 bool right_fold=false,AngularOptions options={},
+                 std::shared_ptr<SharedRadiusCache<Gradient>> shared=nullptr,
+-                double repair_absolute=0,double repair_relative=0,bool uniform_source=false,bool weighted=false,double error_profile=-1)
++                double repair_absolute=0,double repair_relative=0,bool uniform_source=false,bool weighted=false,double error_profile=-1,bool gradient_value_mesh=false)
+         :geometry_(p),map_{lo,hi,left_fold,right_fold},angular_options_(options),shared_(std::move(shared)),
+-         repair_absolute_(repair_absolute),repair_relative_(repair_relative),uniform_source_(uniform_source),weighted_(weighted) {
+-        if(Gradient && weighted_)throw std::invalid_argument("weighted value panel cannot carry gradients");
++         repair_absolute_(repair_absolute),repair_relative_(repair_relative),uniform_source_(uniform_source),weighted_(weighted),gradient_value_mesh_(gradient_value_mesh) {
++
+         p.validate();
+         // Component errors combine with the same nonnegative coefficients
+         // as flux. The global difference safety and detail floor stay intact.
+-        // A negative profile selects the incumbent standalone/gradient policy.
+-        if constexpr(!Gradient)if(error_profile>=0) {
++        // A negative profile selects the incumbent standalone component policy.
++        // Gradient frontiers supply the actual profile too: project the
++        // derivative before estimating its interpolation error.
++        if(error_profile>=0) {
+             if(!std::isfinite(error_profile) || error_profile>1)throw std::invalid_argument("invalid error profile");
+             error_uniform_weight_=1-error_profile;error_limb_weight_=error_profile;profile_error_=true;
+         }
+@@ -144,15 +151,23 @@ public:
+                shared_->angular.exclusions!=options.exclusions ||
+                shared_->angular.inclusion!=options.inclusion ||
+                (shared_->uniform_source && *shared_->uniform_source!=uniform_source) ||
+-               shared_->sample_relative_tolerance!=repair_relative*.2))
++               shared_->sample_relative_tolerance!=repair_relative*.2 ||
++               (shared_->gradient_value_mesh && *shared_->gradient_value_mesh!=gradient_value_mesh_)))
+                 throw std::invalid_argument("triple radius cache identity mismatch");
+             if(!shared_->coefficients)shared_->coefficients=std::make_shared<AngularCoefficientCache>(p);
+             shared_->identity=identity;shared_->angular=options;shared_->uniform_source=uniform_source;
+-            shared_->sample_relative_tolerance=repair_relative*.2;
++            shared_->sample_relative_tolerance=repair_relative*.2;shared_->gradient_value_mesh=gradient_value_mesh_;
+         }
+         if(!(lo>0 && hi>lo) || !std::isfinite(hi))
+             throw std::invalid_argument("invalid triple radial panel");
+     }
++    void set_radial_motion(double origin,const std::array<double,8>& base,const std::array<double,8>& slope) {
++        if constexpr(Gradient){moving_=true;motion_origin_=origin;motion_base_=base;motion_slope_=slope;}
++    }
++    bool has_radial_motion()const{return moving_;}
++    double motion_origin()const{return motion_origin_;}
++    const auto& motion_base()const{return motion_base_;}
++    const auto& motion_slope()const{return motion_slope_;}
+     void set_certified_band(const AngularTopology& topology,double lo,double hi) {
+         if(!topology.completed || !(hi>lo))return;
+         band_topology_=topology;safe_lo_=lo;safe_hi_=hi;
+@@ -161,8 +176,16 @@ public:
+     double safe_lo() const{return safe_lo_;}
+     double safe_hi() const{return safe_hi_;}
+     int level() const {return level_;}
++    int angular_level() const {return angular_level_;}
++    const FoldRadialMap& radial_map() const {return map_;}
++    bool weighted_radial() const {return weighted_;}
++    const auto& retained_radii() const {return radii_;}
++    const AngularOptions& angular_options() const {return angular_options_;}
++    AngularCoefficientCache* coefficient_cache() const {return shared_?shared_->coefficients.get():nullptr;}
+     double radial_error() const{return radial_error_;}
+     double inner_error() const{return inner_error_;}
++    const auto& gradient_radial_errors()const{return gradient_radial_;}
++    const auto& gradient_inner_errors()const{return gradient_inner_;}
+     const RadiusIntegral<Gradient>& result() const {return accepted_;}
+     std::size_t value_evaluations() const {
+         std::size_t count=0;for(const auto& r:radii_)if(r)count+=r->value_evaluations;return count;
+@@ -179,7 +202,7 @@ public:
+         const bool angular_changed=angular_target>angular_level_;
+         // Rebuild the adjacent coarse estimate after an angular refinement;
+         // geometry and sample caches remain intact.
+-        const int minimum=(weighted_ || !Gradient)?1:2;
++        const int minimum=(weighted_ || !Gradient || moving_)?1:2;
+         const int first=angular_changed?std::max(minimum,level_-1):std::max(minimum,level_+1);
+         RadiusIntegral<Gradient> previous=accepted_;
+         bool have_previous=!angular_changed && level_>0;
+@@ -231,7 +254,13 @@ public:
+                     } else ++reused_radii;
+                 } else ++reused_radii;
+                 auto& radius=*radii_[slot];
+-                const bool angular_ok=(!Gradient && profile_error_ && !uniform_source_)?
++                if constexpr(Gradient)radius.set_gradient_value_mesh(gradient_value_mesh_);
++                if constexpr(Gradient)if(moving_) {
++                    std::array<double,8> motion;
++                    for(int j=0;j<8;++j)motion[j]=motion_base_[j]+motion_slope_[j]*(R-motion_origin_);
++                    radius.set_radius_motion(motion,motion_slope_);
++                }
++                const bool angular_ok=((!Gradient || gradient_value_mesh_) && profile_error_ && !uniform_source_)?
+                     radius.refine_local(angular_target,repair_relative_,repair_absolute_):radius.refine(angular_target);
+                 if(!radius.topology.completed || !angular_ok) {
+                     reason=radius.reason;return false;
+@@ -239,7 +268,7 @@ public:
+                 if(angular_target>=6 && (repair_absolute_>0 || repair_relative_>0)) {
+                     const auto& current=radius.result();
+                     double error=current.angular_error,scale=std::max(std::abs(current.f0),std::abs(current.fh));
+-                    if constexpr(Gradient)for(int j=0;j<8;++j) {
++                    if constexpr(Gradient)if(!gradient_value_mesh_)for(int j=0;j<8;++j) {
+                         error=std::max(error,current.gradient_error[j]);
+                         scale=std::max(scale,std::max(std::abs(current.df0[j]),std::abs(current.dfh[j])));
+                     }
+@@ -254,9 +283,9 @@ public:
+                 next.endpoint_error+=error_weight*terms.endpoint_error;
+                 inner_error+=(profile_error_?error_limb_weight_*std::abs(weighth):error_weight)*terms.angular_error;
+                 if constexpr(Gradient)for(int j=0;j<8;++j) {
+-                    sample.df0[j]=mapped[1]*terms.df0[j];sample.dfh[j]=mapped[1]*terms.dfh[j];
+-                    next.df0[j]+=weight*terms.df0[j];next.dfh[j]+=weight*terms.dfh[j];
+-                    inner_errors.gradient_error[j]+=std::abs(weight)*terms.gradient_error[j];
++                    sample.df0[j]=mapped[1]*scale0*(terms.df0[j]+motion_slope_[j]*terms.f0);sample.dfh[j]=mapped[1]*scaleh*(terms.dfh[j]+motion_slope_[j]*terms.fh);
++                    next.df0[j]+=weight*(terms.df0[j]+motion_slope_[j]*terms.f0);next.dfh[j]+=weight*(terms.dfh[j]+motion_slope_[j]*terms.fh);
++                    if(!gradient_value_mesh_)inner_errors.gradient_error[j]+=error_limb_weight_*std::abs(weighth)*terms.gradient_error[j];
+                 }
+             }
+             // Both uniform and limb components need radial error estimates.
+@@ -284,13 +313,22 @@ public:
+             }
+             inner_error_=inner_error;
+             next.angular_error=radial_error_+inner_error_;
+-            if constexpr(Gradient)for(int j=0;j<8;++j) {
+-                const double detail=panel_detail::interpolation_detail(rule,integrands,[&](const auto& a){return a.df0[j];})+
+-                    panel_detail::interpolation_detail(rule,integrands,[&](const auto& a){return a.dfh[j];});
+-                next.gradient_error[j]=have_previous?std::max(
+-                    std::abs(next.df0[j]-previous.df0[j])+std::abs(next.dfh[j]-previous.dfh[j]),detail_scale*detail)+
+-                        inner_errors.gradient_error[j]:INFINITY;
++            if constexpr(Gradient)if(!gradient_value_mesh_)for(int j=0;j<8;++j) {
++                const double correction=j==2?2/geometry_.rho:0;
++                const auto uniform=[&](const auto& a){return a.df0[j]-correction*a.f0;};
++                const auto darkened=[&](const auto& a){return a.dfh[j]-correction*a.fh;};
++                const auto observable=[&](const auto& a){return error_uniform_weight_*uniform(a)+error_limb_weight_*darkened(a);};
++                const double detail=weighted_?
++                    error_uniform_weight_*panel_detail::interpolation_detail(rule,integrands,uniform)+
++                    error_limb_weight_*panel_detail::interpolation_detail(limb_rule,integrands,darkened):
++                    panel_detail::interpolation_detail(rule,integrands,observable);
++                const double delta=error_uniform_weight_*((next.df0[j]-previous.df0[j])-correction*(next.f0-previous.f0))+
++                    error_limb_weight_*((next.dfh[j]-previous.dfh[j])-correction*(next.fh-previous.fh));
++                gradient_radial_[j]=have_previous?std::max(std::abs(delta),detail_scale*detail):INFINITY;
++                gradient_inner_[j]=inner_errors.gradient_error[j];
++                next.gradient_error[j]=gradient_radial_[j]+gradient_inner_[j];
+             }
++            if constexpr(Gradient){next.normalized_gradient_errors=true;if(gradient_value_mesh_){next.gradient_error.fill(INFINITY);gradient_radial_.fill(INFINITY);gradient_inner_.fill(INFINITY);}}
+             previous=next;have_previous=true;
+         }
+         accepted_=previous;level_=target;angular_level_=angular_target;
+@@ -315,7 +353,11 @@ template<bool Gradient> RadiusIntegral<Gradient> normalize(
+         out.df0[j]=((1-u)*integral.df0[j]+u*integral.dfh[j])/denominator;
+         if(j==2)out.df0[j]-=2*out.f0/p.rho;
+         out.gradient_error[j]=QuadratureErrorPolicy::difference_safety*integral.gradient_error[j]/denominator;
+-        if(j==2)out.gradient_error[j]+=2*out.angular_error/p.rho;
++        if(j==2) {
++            if(!integral.normalized_gradient_errors)out.gradient_error[j]+=2*out.angular_error/p.rho;
++            else out.gradient_error[j]+=32*std::numeric_limits<double>::epsilon()*
++                (std::abs(((1-u)*integral.df0[j]+u*integral.dfh[j])/denominator)+2*std::abs(out.f0)/p.rho);
++        }
+     }
+     return out;
+ }
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
+index 35d7eebd..d3d0eb6a 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
+@@ -27,6 +27,7 @@ template<> struct RadiusIntegral<false> {
+ template<> struct RadiusIntegral<true> {
+     double f0=0,fh=0,angular_error=0,endpoint_error=0;
+     std::array<double,8> df0{},dfh{},gradient_error{};
++    bool normalized_gradient_errors=false;
+ };
+ namespace radius_value_detail {
+ // These magnitudes enter roundoff bounds only. Reuse the squared
+@@ -42,7 +43,21 @@ inline double bound_magnitude(Complex z,double norm) {
+ template<bool Gradient=false> class RadiusWorkspace {
+     Geometry geometry_{};
+     double radius_=0;
+-    bool initialized_=false;
++    std::array<double,Gradient?8:0> radius_motion_{},jacobian_motion_{};
++    auto moving_evaluate(double theta)const {
++        auto jet=evaluate<Gradient>(radius_,theta,geometry_);
++        if constexpr(Gradient)for(int j=0;j<8;++j)jet.dp[j]+=jet.dR*radius_motion_[j];
++        return jet;
++    }
++    auto moving_quad(local_precision::Q theta) {
++        auto jet=[&] {
++            if constexpr(Gradient)return precise_ray().evaluate(theta);
++            else return local_precision::evaluate<false>(local_precision::Q(radius_),theta,geometry_);
++        }();
++        if constexpr(Gradient)for(int j=0;j<8;++j)jet.dp[j]+=jet.dR*local_precision::Q(radius_motion_[j]);
++        return jet;
++    }
++    bool initialized_=false,moving_=false,gradient_value_mesh_=false;
+     bool uniform_source_=false;
+     double sample_relative_tolerance_=0;
+     double fixed_radial_=0,primary_deflection_=0,primary_shear_=0,source_norm_=0;
+@@ -71,9 +86,10 @@ template<bool Gradient=false> class RadiusWorkspace {
+     RadiusIntegral<Gradient> accepted_{};
+     std::vector<std::array<RadiusSample<Gradient>,2>> endpoints_;
+     std::vector<local_precision::Arc<Gradient>> precise_arcs_;
+-    std::shared_ptr<const local_precision::ValueRay> precise_ray_;
+-    const local_precision::ValueRay& precise_ray() {
+-        if(!precise_ray_)precise_ray_=std::make_shared<const local_precision::ValueRay>(radius_,geometry_);
++    using PreciseRay=std::conditional_t<Gradient,local_precision::GradientRay,local_precision::ValueRay>;
++    std::shared_ptr<const PreciseRay> precise_ray_;
++    const PreciseRay& precise_ray() {
++        if(!precise_ray_)precise_ray_=std::make_shared<const PreciseRay>(radius_,geometry_);
+         return *precise_ray_;
+     }
+     struct RepairCell {std::size_t arc;double lo,hi;int level=3;RadiusIntegral<Gradient> result;};
+@@ -87,13 +103,23 @@ public:
+     bool continued_topology_used=false;
+     std::string reason="not_started";
+     std::size_t value_evaluations=0,gradient_evaluations=0,reused_samples=0,quad_samples=0;
++    void set_gradient_value_mesh(bool enabled) {
++        if constexpr(Gradient){if(level_>0 && enabled!=gradient_value_mesh_)throw std::invalid_argument("cannot change retained gradient mesh policy");gradient_value_mesh_=enabled;}
++    }
++    void set_radius_motion(const std::array<double,8>& motion,const std::array<double,8>& slope={}) {
++        if constexpr(Gradient) {
++            if(level_>0 && (radius_motion_!=motion || jacobian_motion_!=slope))
++                throw std::invalid_argument("cannot change retained radius derivative coordinates");
++            radius_motion_=motion;jacobian_motion_=slope;moving_=true;
++        }
++    }
+     bool initialize(double R,const Geometry& p,AngularOptions options={},bool uniform_source=false,
+                     double sample_relative_tolerance=0,AngularCoefficientCache* coefficients=nullptr,
+                     const AngularTopology* inherited=nullptr,int certified_count=-1) {
+         // Explicit reinitialization discards geometry-dependent samples.
+         *this=RadiusWorkspace{};
+         geometry_=p;radius_=R;uniform_source_=uniform_source;
+-        if(inherited)topology=continued_topology(R,p,*inherited,options,certified_count,Gradient?nullptr:coefficients);
++        if(inherited)topology=continued_topology(R,p,*inherited,options,certified_count,coefficients);
+         continued_topology_used=inherited && topology.completed;
+         if(!continued_topology_used)topology=angular_topology(R,p,options,coefficients);
+         if(!topology.completed && options.endpoint_tolerance>1e-12 &&
+@@ -141,8 +167,8 @@ public:
+             reason="precise_endpoint_unresolved";return false;
+         }
+         if constexpr(Gradient) {
+-            const auto lo=local_precision::evaluate<true>(radius_,q.lo,geometry_);
+-            const auto hi=local_precision::evaluate<true>(radius_,q.hi,geometry_);
++            const auto lo=moving_quad(q.lo);
++            const auto hi=moving_quad(q.hi);
+             gradient_evaluations+=2;
+             for(int j=0;j<8;++j) {
+                 q.dlo[j]=-lo.dp[j]/lo.dtheta;q.dhi[j]=-hi.dp[j]/hi.dtheta;
+@@ -172,7 +198,7 @@ public:
+                             const Q halfq=(arcq.hi-arcq.lo)/2,xq=Q(x);
+                             const Q thetaq=arcq.lo+halfq*(1+xq),shapeq=(1-xq)*(1+xq);
+                             const auto q=[&] {
+-                                if constexpr(Gradient)return local_precision::evaluate<true>(Q(radius_),thetaq,geometry_);
++                                if constexpr(Gradient)return moving_quad(thetaq);
+                                 else return precise_ray().evaluate(thetaq);
+                             }();
+                             ++quad_samples;
+@@ -183,7 +209,7 @@ public:
+                             sample.value=double(Q(radius_)*root*halfq);
+                             if constexpr(Gradient)for(int j=0;j<8;++j) {
+                                 const Q theta_p=(arcq.dlo[j]*(1-xq)+arcq.dhi[j]*(1+xq))/2;
+-                                sample.dp[j]=double(Q(radius_)*(halfq*(q.dp[j]+q.dtheta*theta_p)/(2*root*shapeq)
++                                sample.dp[j]=double(Q(radius_motion_[j])*root*halfq+Q(radius_)*(halfq*(q.dp[j]+q.dtheta*theta_p)/(2*root*shapeq)
+                                     +root*(arcq.dhi[j]-arcq.dlo[j])/2));
+                             }
+         return true;
+@@ -207,7 +233,7 @@ public:
+                 if(!sample.ready) {
+                     const double sine=std::sin(pi*.5*x),cosine=std::cos(pi*.5*x);
+                     const double theta=mid+half*sine,jac=half*pi*.5*cosine;
+-                    const auto jet=evaluate<Gradient>(radius_,theta,geometry_);
++                    const auto jet=moving_evaluate(theta);
+                     ++value_evaluations;if constexpr(Gradient)++gradient_evaluations;
+                     const bool precise=jet.phi<1e-7 || half<.01;
+                     if(precise) {
+@@ -219,7 +245,7 @@ public:
+                         Q sn,cs;sincosq(pq*Q(.5)*Q(x),&sn,&cs);
+                         const Q th=lo+h*(1+sn),jacq=h*pq*Q(.5)*cs;
+                         const auto q=[&] {
+-                            if constexpr(Gradient)return local_precision::evaluate<true>(Q(radius_),th,geometry_);
++                            if constexpr(Gradient)return moving_quad(th);
+                             else return precise_ray().evaluate(th);
+                         }();++quad_samples;
+                         if(!(q.phi>0) || !finiteq(q.phi)){reason="precise_repair_outside";return false;}
+@@ -229,7 +255,7 @@ public:
+                             const Q dh=full?Q(0):precise_arcs_[cell.arc].dhi[j];
+                             const Q theta_p=(dl*(1-sn)+dh*(1+sn))/2;
+                             const Q jac_p=(dh-dl)*pq*Q(.25)*cs;
+-                            sample.dp[j]=double(Q(radius_)*((q.dp[j]+q.dtheta*theta_p)*jacq/(2*root)+root*jac_p));
++                            sample.dp[j]=double(Q(radius_motion_[j])*root*jacq+Q(radius_)*((q.dp[j]+q.dtheta*theta_p)*jacq/(2*root)+root*jac_p));
+                         }
+                     } else {
+                         if(!(jet.phi>0) || !std::isfinite(jet.phi)){reason="repair_sample_outside";return false;}
+@@ -239,7 +265,7 @@ public:
+                             const double dh=full?0:double(precise_arcs_[cell.arc].dhi[j]);
+                             const double theta_p=(dl*(1-sine)+dh*(1+sine))*.5;
+                             const double jac_p=(dh-dl)*pi*.25*cosine;
+-                            sample.dp[j]=radius_*((jet.dp[j]+jet.dtheta*theta_p)*jac/(2*root)+root*jac_p);
++                            sample.dp[j]=radius_motion_[j]*root*jac+radius_*((jet.dp[j]+jet.dtheta*theta_p)*jac/(2*root)+root*jac_p);
+                         }
+                     }
+                     sample.ready=true;
+@@ -253,15 +279,17 @@ public:
+             RadiusIntegral<Gradient> coarse{},fine{};
+             if(!cell_integral(cell,cell.level-1,coarse) || !cell_integral(cell,cell.level,fine))return false;
+             fine.angular_error=std::abs(fine.fh-coarse.fh);
+-            if constexpr(Gradient)for(int j=0;j<8;++j)fine.gradient_error[j]=std::abs(fine.dfh[j]-coarse.dfh[j]);
++            if constexpr(Gradient)if(!gradient_value_mesh_)for(int j=0;j<8;++j)fine.gradient_error[j]=std::abs((fine.dfh[j]-coarse.dfh[j])+(jacobian_motion_[j]-(j==2?2/geometry_.rho:0))*(fine.fh-coarse.fh));
++            if constexpr(Gradient)fine.normalized_gradient_errors=true;
+             cell.result=fine;return true;
+         };
+         for(auto& cell:repair_cells_)if(!update(cell))return false;
+         for(int iteration=0;iteration<budget;++iteration) {
+             RadiusIntegral<Gradient> total{};total.f0=accepted_.f0;
++            if constexpr(Gradient)total.normalized_gradient_errors=true;
+             total.endpoint_error=accepted_.endpoint_error;
+             if constexpr(Gradient)for(std::size_t a=0;a<topology.arcs.size();++a)for(int j=0;j<8;++j)
+-                if(!full)total.df0[j]+=radius_*double(precise_arcs_[a].dhi[j]-precise_arcs_[a].dlo[j]);
++                total.df0[j]+=radius_motion_[j]*(topology.arcs[a].hi-topology.arcs[a].lo)+(full?0:radius_*double(precise_arcs_[a].dhi[j]-precise_arcs_[a].dlo[j]));
+             std::size_t worst=0;double largest=-1;
+             for(std::size_t a=0;a<repair_cells_.size();++a) {
+                 const auto& value=repair_cells_[a].result;
+@@ -269,14 +297,14 @@ public:
+                 double score=value.angular_error;
+                 if constexpr(Gradient)for(int j=0;j<8;++j) {
+                     total.dfh[j]+=value.dfh[j];total.gradient_error[j]+=value.gradient_error[j];
+-                    score=std::max(score,value.gradient_error[j]);
++                    if(!gradient_value_mesh_)score=std::max(score,value.gradient_error[j]);
+                 }
+                 if(score>largest){largest=score;worst=a;}
+             }
+             if constexpr(Gradient)if(geometry_.Y==0 && geometry_.by==0)
+                 for(int j:{1,7}){total.df0[j]=0;total.dfh[j]=0;total.gradient_error[j]=0;}
+             double error=total.angular_error;
+-            if constexpr(Gradient)for(double e:total.gradient_error)error=std::max(error,e);
++            if constexpr(Gradient)if(!gradient_value_mesh_)for(double e:total.gradient_error)error=std::max(error,e);
+             if(error<tolerance){accepted_=total;repaired_=true;reason="angular_repaired";return true;}
+             auto& cell=repair_cells_[worst];
+             if(cell.level<5) {++cell.level;if(!update(cell))return false;}
+@@ -291,13 +319,14 @@ public:
+         reason="angular_repair_budget";return false;
+     }
+     int level() const {return level_;}
++    double radius() const {return radius_;}
+     const RadiusIntegral<Gradient>& result() const {return accepted_;}
+     // Reuse every sample. A local relative budget prevents easy radii from
+     // following a difficult sibling to the panel's full angular ceiling.
+     // Higher ceilings eventually tighten it to avoid a fixed error floor.
+     bool refine_local(int ceiling,double relative,double absolute) {
+         if(ceiling<2 || ceiling>10){reason="invalid_level";return false;}
+-        if constexpr(Gradient)return refine(ceiling);
++        if constexpr(Gradient)if(!gradient_value_mesh_)return refine(ceiling);
+         if(repaired_)return true;
+         if(uniform_source_ || !(relative>0))return refine(ceiling);
+         if(!refine(2))return false;
+@@ -315,36 +344,46 @@ public:
+         if(repaired_ || requested_level<=level_)return true;
+         // Process every intervening level so coarse/fine error estimates use
+         // adjacent rules; existing canonical samples are never re-evaluated.
+-        for(int lev=std::max((Gradient || uniform_source_)?2:1,level_+1);lev<=requested_level;++lev) {
++        for(int lev=std::max(((Gradient && !moving_) || uniform_source_)?2:1,level_+1);lev<=requested_level;++lev) {
+             RadiusIntegral<Gradient> next{};
+             next.endpoint_error=radius_*topology.angular_measure_error;
+             const bool full_circle=topology.roots.empty();
+             if constexpr(Gradient) {
+-                bool close_roots=false;
+-                for(std::size_t k=0;k<topology.roots.size();++k) {
+-                    const auto& a=topology.roots[k];
+-                    const auto& b=topology.roots[(k+1)%topology.roots.size()];
+-                    const double gap=(b.lo+b.hi-a.lo-a.hi)*.5+
+-                        (k+1==topology.roots.size()?2*std::acos(-1.):0);
+-                    close_roots=close_roots || gap<.02;
+-                }
++                // A close pair elsewhere on the circle cannot degrade this
++                // endpoint. Promote only arcs incident on that pair.
++                const auto close_endpoint=[&](double theta) {
++                    const auto& roots=topology.roots;
++                    if(roots.size()<2)return false;
++                    const double pi=std::acos(-1.);
++                    std::size_t nearest=0;double distance=INFINITY;
++                    for(std::size_t k=0;k<roots.size();++k) {
++                        const double center=(roots[k].lo+roots[k].hi)*.5;
++                        const double d=std::abs(std::remainder(theta-center,2*pi));
++                        if(d<distance){distance=d;nearest=k;}
++                    }
++                    const auto center=[&](std::size_t k){return (roots[k].lo+roots[k].hi)*.5;};
++                    const auto prev=(nearest+roots.size()-1)%roots.size(),next=(nearest+1)%roots.size();
++                    const double left=center(nearest)-center(prev)+(nearest==0?2*pi:0);
++                    const double right=center(next)-center(nearest)+(next==0?2*pi:0);
++                    return std::min(left,right)<.02;
++                };
+                 if(!endpoints_ready_ && !full_circle) {
+                     for(std::size_t a=0;a<topology.arcs.size();++a) {
+                         const auto arc=topology.arcs[a];
+                         for(int side=0;side<2;++side) {
+                             const double theta=side?arc.hi:arc.lo;
+-                            const auto jet=evaluate<true>(radius_,theta,geometry_);
++                            const auto jet=moving_evaluate(theta);
+                             ++gradient_evaluations;
+                             if(!std::isfinite(jet.dtheta) || std::abs(jet.dtheta)<1e-14) {
+                                 reason="endpoint_derivative_unresolved";return false;
+                             }
+                             for(int j=0;j<8;++j)endpoints_[a][side].dp[j]=-jet.dp[j]/jet.dtheta;
+                         }
+-                        if((precise_arcs_[a].ready || close_roots || arc.hi-arc.lo<.02) && !prepare_precise_arc(a))return false;
++                        if((precise_arcs_[a].ready || close_endpoint(arc.lo) || close_endpoint(arc.hi) || arc.hi-arc.lo<.02) && !prepare_precise_arc(a))return false;
+                     }
+                 }
+                 for(std::size_t a=0;a<topology.arcs.size();++a)for(int j=0;j<8;++j)
+-                    next.df0[j]+=radius_*(precise_arcs_[a].ready?
++                    next.df0[j]+=radius_motion_[j]*(topology.arcs[a].hi-topology.arcs[a].lo)+radius_*(precise_arcs_[a].ready?
+                         double(precise_arcs_[a].dhi[j]-precise_arcs_[a].dlo[j]):
+                         endpoints_[a][1].dp[j]-endpoints_[a][0].dp[j]);
+             }
+@@ -374,7 +413,7 @@ public:
+                         const double shape=full_circle?1:(1-x)*(1+x);
+                         const auto jet=[&] {
+                             if constexpr(!Gradient)if(sample_relative_tolerance_>0)return fixed_value(theta);
+-                            return evaluate<Gradient>(radius_,theta,geometry_);
++                            return moving_evaluate(theta);
+                         }();
+                         ++value_evaluations;
+                         if constexpr(Gradient)++gradient_evaluations;
+@@ -400,7 +439,7 @@ public:
+                             if constexpr(Gradient)for(int j=0;j<8;++j) {
+                                 const double dlo=endpoints_[a][0].dp[j],dhi=endpoints_[a][1].dp[j];
+                                 const double theta_p=(dlo*(1-x)+dhi*(1+x))*.5;
+-                                sample.dp[j]=radius_*(half*(jet.dp[j]+jet.dtheta*theta_p)/(2*root*shape)
++                                sample.dp[j]=radius_motion_[j]*root*half+radius_*(half*(jet.dp[j]+jet.dtheta*theta_p)/(2*root*shape)
+                                     +root*(dhi-dlo)*.5);
+                             }
+                         }
+@@ -415,7 +454,7 @@ public:
+             if constexpr(Gradient) {
+                 next.df0.fill(0);
+                 for(std::size_t a=0;a<topology.arcs.size();++a)for(int j=0;j<8;++j)
+-                    next.df0[j]+=radius_*(precise_arcs_[a].ready?
++                    next.df0[j]+=radius_motion_[j]*(topology.arcs[a].hi-topology.arcs[a].lo)+radius_*(precise_arcs_[a].ready?
+                         double(precise_arcs_[a].dhi[j]-precise_arcs_[a].dlo[j]):
+                         endpoints_[a][1].dp[j]-endpoints_[a][0].dp[j]);
+             }
+@@ -429,8 +468,9 @@ public:
+                 precision_restart_=false;accepted_={};level_=0;lev=1;continue;
+             }
+             next.angular_error=uniform_source_?0:level_?std::abs(next.fh-accepted_.fh):INFINITY;
+-            if constexpr(Gradient)for(int j=0;j<8;++j)
+-                next.gradient_error[j]=uniform_source_?0:level_?std::abs(next.dfh[j]-accepted_.dfh[j]):INFINITY;
++            if constexpr(Gradient)if(!gradient_value_mesh_)for(int j=0;j<8;++j)
++                next.gradient_error[j]=uniform_source_?0:level_?std::abs((next.dfh[j]-accepted_.dfh[j])+(jacobian_motion_[j]-(j==2?2/geometry_.rho:0))*(next.fh-accepted_.fh)):INFINITY;
++            if constexpr(Gradient){next.normalized_gradient_errors=true;if(gradient_value_mesh_)next.gradient_error.fill(INFINITY);}
+             if constexpr(Gradient)if(geometry_.Y==0 && geometry_.by==0)
+                 for(int j:{1,7})next.gradient_error[j]=0;
+             // Publish only a complete level. Samples collected before a failed
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
+index f121399b..da68dcbb 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
+@@ -453,8 +453,8 @@ class PreparedRegularSupport {
+ public:
+     std::size_t native_seed_solves() const{return native_solves_;}
+     std::size_t continued_seed_hits() const{return continued_seeds_;}
+-    RadialEventPlan plan(const Geometry& p,double relative_tolerance,int event_budget=1000000) {
+-        auto out=plan_impl(p,relative_tolerance,event_budget);
++    RadialEventPlan plan(const Geometry& p,double relative_tolerance,int event_budget=1000000,bool allow_omission=true) {
++        auto out=plan_impl(p,relative_tolerance,event_budget,allow_omission);
+         if(out.completed) {
+             if(!lens_context_ || !lens_context_->matches(p))lens_context_=std::make_shared<point_polynomial_detail::LensContext>(p);
+             lens_context_->note_query();out.lens_context=lens_context_;
+@@ -462,10 +462,10 @@ public:
+         return out;
+     }
+ private:
+-    RadialEventPlan plan_impl(const Geometry& p,double relative_tolerance,int event_budget) {
++    RadialEventPlan plan_impl(const Geometry& p,double relative_tolerance,int event_budget,bool allow_omission) {
+         RadialEventPlan out;
+         // This optimization is validated for loose relative value requests.
+-        // Strict references and gradients retain the full support planner.
++        // Strict references retain the full planner. Gradients prohibit omission.
+         if(relative_tolerance<1e-4){out.reason="regular_tolerance_gate";return out;}
+         if(event_budget<1){out.reason="regular_event_budget";return out;}
+         p.validate();
+@@ -508,7 +508,7 @@ private:
+             for(auto image:images)proposals.push_back({image.position.x,image.position.y});
+         }
+         image_seeds_=proposals;seed_source_={p.X,p.Y};
+-        return regular_support_detail::event_plan(p,proposals,std::min(256,event_budget),relative_tolerance/8);
++        return regular_support_detail::event_plan(p,proposals,std::min(256,event_budget),relative_tolerance/8,allow_omission);
+     }
+ };
+ }
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
+index f89ccfbb..38f95f6e 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
+@@ -23,7 +23,31 @@ inline Poly operator*(const Poly&a,const Poly&b){Poly r;r.degree=a.degree+b.degr
+ struct RealPoly {std::array<Ball,29> c{};int degree=0;RealPoly()=default;RealPoly(Ball x){c[0]=x;}};
+ inline RealPoly operator-(RealPoly a){for(int i=0;i<=a.degree;++i)a.c[i]=-a.c[i];return a;}
+ inline RealPoly operator+(RealPoly a,const RealPoly&b){a.degree=std::max(a.degree,b.degree);for(int i=0;i<=b.degree;++i)a.c[i]=a.c[i]+b.c[i];return a;}
+-inline RealPoly operator*(const RealPoly&a,const RealPoly&b){RealPoly r;r.degree=a.degree+b.degree;if(r.degree>28)throw std::logic_error("real determinant degree");for(int i=0;i<=a.degree;++i)if(!a.c[i].zero())for(int j=0;j<=b.degree;++j)if(!b.c[j].zero())r.c[i+j]=r.c[i+j]+a.c[i]*b.c[j];return r;}
++// Each coefficient is a short dot product. Accumulate its propagated
++// input uncertainty and centre-rounding bound once, rather than inflating
++// a Ball for every multiply and every add. With n <= 29, 2n+2 eps
++// bounds the rounded centre dot product; 64n eps also covers all positive
++// uncertainty/magnitude accumulations and the final bound construction.
++inline RealPoly operator*(const RealPoly&a,const RealPoly&b){
++ RealPoly r;r.degree=a.degree+b.degree;
++ if(r.degree>28)throw std::logic_error("real determinant degree");
++ using T=typename Ball::Scalar;constexpr T eps=std::numeric_limits<T>::epsilon();
++ for(int k=0;k<=r.degree;++k){
++  T value=0,uncertainty=0,magnitude=0;int count=0;
++  const int first=std::max(0,k-b.degree),last=std::min(a.degree,k);
++  for(int i=first;i<=last;++i){
++   const auto&x=a.c[i];const auto&y=b.c[k-i];
++   if(x.zero() || y.zero())continue;
++   const T product=x.value*y.value;
++   value+=product;magnitude+=std::abs(product);
++   uncertainty+=std::abs(x.value)*y.error+std::abs(y.value)*x.error+x.error*y.error;
++   ++count;
++  }
++  if(count)r.c[k]=Ball(value,(uncertainty+T(2*count+2)*eps*magnitude+
++      T(8*count)*std::numeric_limits<T>::min())*(T(1)+T(64*count)*eps));
++ }
++ return r;
++}
+ using Coefficients=std::array<OutInterval,29>;
+ // Source dependence is quadratic before the Bezout determinant. Prepare
+ // the four exact polynomial bases once per lens geometry, with error balls.
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index f894f35f..14c4acb1 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -1,6 +1,7 @@
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/algebraic_boundary.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/triple/frame.hpp"
+ #include "lcbinint/magnification/algebraic_boundary_autodiff.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/fused_gradient.hpp"
+@@ -7874,15 +7875,25 @@ FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_triple_mag(
+         geometry.masses[1],geometry.masses[2]);
+     const auto& p=frame.geometry;
+     const std::array<double,8> identity{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
+-    // Repeated identical epochs reuse the complete geometry plan. A different
+-    // source or radius cannot accidentally borrow a sibling epoch's support.
+-    thread_local std::optional<kernel::RadialEventPlan> cached_plan;
+-    if(!cached_plan || cached_plan->identity!=identity)
+-        cached_plan=kernel::radial_event_plan(p,1000000);
+     kernel::IntegrationOptions options;
+     options.absolute_tolerance=settings.absolute_tolerance;
+     options.relative_tolerance=settings.relative_tolerance;
+-    const auto value=kernel::integrate(p,settings_.limb_darkening_c,options,&*cached_plan);
++    kernel::RadialEventPlan plan;
++    if(std::isfinite(settings.relative_tolerance) && settings.relative_tolerance>=1e-4 &&
++       std::isfinite(settings.absolute_tolerance) && settings.absolute_tolerance>=0) {
++        // Reuse lens-only preparation and seed proposals across epochs. Every
++        // new source still receives its own support-completeness proof.
++        thread_local kernel::PreparedRegularSupport prepared;
++        plan=prepared.plan(p,settings.relative_tolerance,options.event_box_budget);
++    } else {
++        // Strict requests retain the full planner and exact-epoch cache.
++        thread_local std::optional<kernel::RadialEventPlan> cached_plan;
++        if(!cached_plan || cached_plan->identity!=identity)
++            cached_plan=kernel::radial_event_plan(p,options.event_box_budget);
++        plan=*cached_plan;
++    }
++    const auto value=kernel::integrate(p,settings_.limb_darkening_c,options,
++        plan.completed?&plan:nullptr);
+     FiniteSourceResult out;
+     out.decision={FiniteSourceMethod::algebraic_boundary,
+         static_cast<int>(value.value_evaluations),"triple_algebraic_nested_fejer"};
+diff --git a/tests/jax_ir/test_multipole.py b/tests/jax_ir/test_multipole.py
+index d35bb27b..15490a0a 100644
+--- a/tests/jax_ir/test_multipole.py
++++ b/tests/jax_ir/test_multipole.py
+@@ -333,7 +333,7 @@ def test_hybrid_does_not_silently_fallback_to_polar_on_overflow():
+     assert not bool(result.support_valid)
+     assert not bool(result.used_source_plane)
+     assert not bool(result.used_polar)
+-    assert math.isnan(float(result.magnification))
++    assert math.isfinite(float(result.magnification))
+ 
+ 
+ def test_hybrid_source_plane_fallback_is_disabled_for_smooth_overflow():
+@@ -351,7 +351,7 @@ def test_hybrid_source_plane_fallback_is_disabled_for_smooth_overflow():
+     assert int(result.method) == 1
+     assert not bool(result.support_valid)
+     assert not bool(result.used_source_plane)
+-    assert math.isnan(float(result.magnification))
++    assert math.isfinite(float(result.magnification))
+ 
+ 
+ def test_hybrid_expanded_cartesian_retry_rescues_source_plane_rejection():
+diff --git a/tests/jax_ir/test_public_contract.py b/tests/jax_ir/test_public_contract.py
+index 30841ae4..727324f3 100644
+--- a/tests/jax_ir/test_public_contract.py
++++ b/tests/jax_ir/test_public_contract.py
+@@ -22,6 +22,28 @@ PARAMETERS = {
+ }
+ 
+ 
++@pytest.mark.parametrize("grid", ["auto", "cartesian", "polar"])
++def test_uncertified_computed_candidate_and_gradient_are_not_nan_masked(monkeypatch, grid):
++    def candidate(source_x, *args, **kwargs):
++        return SimpleNamespace(magnification=source_x**2 + 2.,
++                               support_valid=jnp.asarray(False),
++                               value_converged=jnp.asarray(False))
++
++    for name in ("binary_magnification_calibrated", "binary_inverse_ray",
++                 "binary_inverse_ray_polar"):
++        monkeypatch.setattr(lcbinint_jax, name, candidate)
++    options = lcbinint.Options(nbin="auto" if grid == "auto" else 32,
++                              inverse_ray_grid=grid)
++
++    def evaluate(source_x):
++        return lcbinint.binary_ray_shooting(
++            source_x, .4, s=1.4, q=1e-3, rho=.01, options=options, jax=True)
++
++    value, gradient = jax.jit(jax.value_and_grad(evaluate))(.3)
++    np.testing.assert_allclose(value, 2.09)
++    np.testing.assert_allclose(gradient, .6)
++
++
+ def test_jax_warmup_compiles_public_path_without_memoizing_values():
+     curve = lcbinint.LightCurve(
+         options=lcbinint.Options(finite_source_backend="default", jax=True, nbin=16)
+diff --git a/tests/jax_ir/test_source_plane.py b/tests/jax_ir/test_source_plane.py
+index f1a80b9f..d19e71ad 100644
+--- a/tests/jax_ir/test_source_plane.py
++++ b/tests/jax_ir/test_source_plane.py
+@@ -1,5 +1,7 @@
+ import jax
++import jax.numpy as jnp
+ import numpy as np
++import pytest
+ 
+ from lcbinint_jax import binary_source_plane_quadrature
+ 
+@@ -9,6 +11,33 @@ jax.config.update("jax_enable_x64", True)
+ PARAMETERS = (0.3, 0.4, 1.4, 1.0e-3, 0.01, 0.3, 0.2)
+ 
+ 
++@pytest.mark.parametrize("triple", [False, True])
++@pytest.mark.parametrize("rule", ["ring", "chord"])
++def test_root_failure_flag_preserves_computed_quadrature_candidate(monkeypatch, triple, rule):
++    import lcbinint_jax.source_plane as source_plane
++
++    def quadrature(source_x, *args, **kwargs):
++        order = kwargs.get("order", kwargs.get("radial_bins"))
++        return source_x**2 + 2. + .01*order, jnp.asarray(True)
++
++    prefix = "_triple_" if triple else "_"
++    monkeypatch.setattr(source_plane, prefix + rule + "_quadrature", quadrature)
++    function = (source_plane.triple_source_plane_quadrature if triple
++                else source_plane.binary_source_plane_quadrature)
++    remaining = (.4, 1.4, 1e-3, 2e-3, .8, .4, .01, .3, .2) if triple else PARAMETERS[1:]
++
++    def evaluate(source_x):
++        return function(source_x, *remaining, rule=rule, coarse_order=8, fine_order=16)
++
++    result = evaluate(.3)
++    assert result.root_failure
++    assert not result.converged
++    value, gradient = jax.jit(jax.value_and_grad(
++        lambda source_x: evaluate(source_x).magnification))(.3)
++    np.testing.assert_allclose(value, 2.25)
++    np.testing.assert_allclose(gradient, .6)
++
++
+ def test_ring_and_chord_rules_agree_for_a_smooth_source():
+     ring = binary_source_plane_quadrature(
+         *PARAMETERS,
+diff --git a/tests/triple_algebraic/CMakeLists.txt b/tests/triple_algebraic/CMakeLists.txt
+index c6b987df..8a92128f 100644
+--- a/tests/triple_algebraic/CMakeLists.txt
++++ b/tests/triple_algebraic/CMakeLists.txt
+@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
+ project(triple_algebraic_tests LANGUAGES CXX)
+ enable_testing()
+ find_package(Threads REQUIRED)
+-foreach(component interval weighted physical promotion geometry angular radius panel events integrator frame reference surface special resultant point_sign lens_coefficients magnitude)
++foreach(component interval weighted physical promotion geometry angular radius panel events integrator gradient_replay frame reference surface special resultant point_sign lens_coefficients magnitude)
+     add_executable(triple_${component} test_${component}.cpp)
+     target_compile_features(triple_${component} PRIVATE cxx_std_17)
+     target_include_directories(triple_${component} PRIVATE ../../src)
+@@ -38,3 +38,11 @@ if(TARGET lcbinint_lightcurve)
+     target_link_libraries(triple_regular PRIVATE lcbinint_lightcurve quadmath)
+     add_test(NAME triple_regular COMMAND triple_regular)
+ endif()
++
++if(TARGET lcbinint_lightcurve)
++    add_executable(triple_smooth test_smooth.cpp ../../src/lcbinint/model/triple_lens_geometry.cpp)
++    target_compile_features(triple_smooth PRIVATE cxx_std_17)
++    target_compile_options(triple_smooth PRIVATE -fno-fast-math -ffp-contract=off)
++    target_link_libraries(triple_smooth PRIVATE lcbinint_lightcurve quadmath)
++    add_test(NAME triple_smooth COMMAND triple_smooth)
++endif()
+diff --git a/tests/triple_algebraic/test_events.cpp b/tests/triple_algebraic/test_events.cpp
+index 86e5782b..f14da213 100644
+--- a/tests/triple_algebraic/test_events.cpp
++++ b/tests/triple_algebraic/test_events.cpp
+@@ -16,6 +16,20 @@ int main(){
+   check(before.completed && after.completed,"event side topology");
+   check(std::abs(int(before.roots.size())-int(after.roots.size()))==2,"simple fold changes root count by two");
+  }
++ // Each fast centre remains inside a unique physical interval proof and
++ // agrees with the independently forced promoted proof. Strict callers can
++ // retain the original quad route, with truthful precision diagnostics.
++ for(const auto& original:plan.events) {
++  auto fast=original,wide=original;bool fast_quad=false,wide_quad=false;
++  check(refine_event_center(fast,p,true,&fast_quad),"adaptive event precision");
++  check(refine_event_center(wide,p,false,&wide_quad) && wide_quad,"forced quad event precision");
++  check(fast.radius_lo<=wide.radius_hi && wide.radius_lo<=fast.radius_hi &&
++        fast.coordinate_lo<=wide.coordinate_hi && wide.coordinate_lo<=fast.coordinate_hi,
++        "double and quad event enclosures overlap");
++  check(fast.radius_lo>=original.radius_lo && fast.radius_hi<=original.radius_hi &&
++        fast.coordinate_lo>=original.coordinate_lo && fast.coordinate_hi<=original.coordinate_hi,
++        "event precision retains original enclosure");
++ }
+  // Check coverage through independent full angular isolation, including
+  // a source-limb crossing where the number of radial events changes.
+  for(const auto& fixture:std::array<std::pair<Geometry,int>,3>{{
+diff --git a/tests/triple_algebraic/test_panel.cpp b/tests/triple_algebraic/test_panel.cpp
+index 6b9fb68e..9ea14758 100644
+--- a/tests/triple_algebraic/test_panel.cpp
++++ b/tests/triple_algebraic/test_panel.cpp
+@@ -41,6 +41,14 @@ int main() {
+           "physical-profile quadrature triangle bound");
+     check(std::abs(half.result().endpoint_error-.5*v.result().endpoint_error)<1e-14*(1+v.result().endpoint_error),
+           "profile-weighted endpoint error");
++    RadialPanel<true> gradient_half(p,.89,.90,false,false,{},nullptr,0,0,false,false,.5);
++    check(gradient_half.refine(4,5),"gradient profile projection");
++    for(int j=0;j<8;++j) {
++        check(gradient_half.result().df0[j]==g.result().df0[j] &&
++              gradient_half.result().dfh[j]==g.result().dfh[j],"gradient profile preserves values");
++        check(gradient_half.result().gradient_error[j]<=.5*g.result().gradient_error[j]+1e-14,
++              "projected gradient error respects triangle bound");
++    }
+     auto count=v.value_evaluations();
+     check(v.refine(6,7) && g.refine(6,7),"panel refinement");
+     check(v.radial_evaluations==63,"each radial node solved once");
+@@ -60,6 +68,42 @@ int main() {
+             std::cerr<<j<<" "<<fd<<" "<<gradient.df0[j]<<"\n";return 1;
+         }
+     }
++    // Differentiate both physical geometry and moving panel coordinates.
++    // This checks the R derivative and map-Jacobian derivative independently
++    // against finite differences of the value-only mapped integral.
++    const std::array<double,8> left_motion{.03,-.02,.1,.04,-.03,.02,.01,-.01};
++    const std::array<double,8> right_motion{-.01,.01,.2,-.02,.01,.03,-.01,.02};
++    std::array<double,8> slope;
++    for(int j=0;j<8;++j)slope[j]=(right_motion[j]-left_motion[j])/.01;
++    RadialPanel<true> moving(p,.89,.90,true,true);
++    moving.set_radial_motion(.89,left_motion,slope);
++    check(moving.refine(6,7),"moving panel refinement");
++    const auto moving_gradient=normalize(moving.result(),p,u);
++    for(int j=0;j<8;++j)for(double h:{1e-5,3e-6}) {
++        auto plus=p,minus=p;plus.*members[j]+=h;minus.*members[j]-=h;
++        RadialPanel<> vp(plus,.89+h*left_motion[j],.90+h*right_motion[j],true,true);
++        RadialPanel<> vm(minus,.89-h*left_motion[j],.90-h*right_motion[j],true,true);
++        check(vp.refine(6,7) && vm.refine(6,7),"moving value reference");
++        const double fd=(normalize(vp.result(),plus,u).f0-normalize(vm.result(),minus,u).f0)/(2*h);
++        check(std::abs(fd-moving_gradient.df0[j])<3e-4*(1+std::abs(fd)),"moving coordinate derivative");
++    }
++    // Uniform isolated components use the same weighted radial nodes as
++    // value integration. Check both material motion and its map Jacobian.
++    RadialPanel<true> weighted_moving(p,.89,.90,true,true,{},nullptr,0,0,true,true,0);
++    weighted_moving.set_radial_motion(.89,left_motion,slope);
++    check(weighted_moving.refine(6,2),"weighted moving panel");
++    const auto weighted_gradient=normalize(weighted_moving.result(),p,0);
++    const auto weighted_radii=weighted_moving.radial_evaluations;
++    check(weighted_moving.refine(5,2) && weighted_moving.radial_evaluations==weighted_radii,
++          "weighted gradients retain samples");
++    for(int j=0;j<8;++j)for(double h:{1e-5,3e-6}) {
++        auto plus=p,minus=p;plus.*members[j]+=h;minus.*members[j]-=h;
++        RadialPanel<> vp(plus,.89+h*left_motion[j],.90+h*right_motion[j],true,true,{},nullptr,0,0,true,true,0);
++        RadialPanel<> vm(minus,.89-h*left_motion[j],.90-h*right_motion[j],true,true,{},nullptr,0,0,true,true,0);
++        check(vp.refine(6,2) && vm.refine(6,2),"weighted value reference");
++        const double fd=(normalize(vp.result(),plus,0).f0-normalize(vm.result(),minus,0).f0)/(2*h);
++        check(std::abs(fd-weighted_gradient.df0[j])<3e-4*(1+std::abs(fd)),"weighted moving derivative");
++    }
+     // Independent midpoint-in-radius integration using separately generated
+     // angular topologies; tests the shared radial mapping and quadrature.
+     double f0=0,fh=0;const int n=256;
+diff --git a/tests/triple_algebraic/test_point_sign.cpp b/tests/triple_algebraic/test_point_sign.cpp
+index 637479b1..310ee846 100644
+--- a/tests/triple_algebraic/test_point_sign.cpp
++++ b/tests/triple_algebraic/test_point_sign.cpp
+@@ -35,6 +35,43 @@ template<class T> int exercise() {
+   }
+  }
+  auto invalid=cache.at(.93);invalid.c[0].error=INFINITY;check(invalid.sign(.2,false)==0,"ambiguous coefficients fail closed");
++ // Independent promoted interval evaluation of uncertain polynomials,
++ // including cancellation, both coordinate signs and every radial degree.
++ using B=coefficient_ball_detail::Ball<T>;
++ for(int trial=0;trial<2000;++trial) {
++  const int degree=int(rng()%9);std::array<B,9> coefficients{};
++  for(int j=0;j<=degree;++j) {
++   const T centre=std::ldexp(T(int(rng()%2001)-1000)/T(1024),int(rng()%601)-300);
++   coefficients[j]=B(centre,std::abs(centre)*std::ldexp(T(1),-40));
++  }
++  const double x=std::ldexp(double(int(rng()%2001)-1000)/1024,int(rng()%7)-3);
++  const auto result=point_polynomial_detail::horner_ball<T>(degree,T(x),[&](int j){return coefficients[j];});
++  auto promoted=[&](int j){const auto&a=coefficients[j];
++   return IQ((__float128)a.value-(__float128)a.error,(__float128)a.value+(__float128)a.error);
++  };
++  IQ reference=promoted(degree);
++  for(int j=degree-1;j>=0;--j)reference=reference*IQ(x)+promoted(j);
++  check((__float128)result.value-(__float128)result.error<=reference.lo &&
++      reference.hi<=(__float128)result.value+(__float128)result.error,"Horner input and rounding enclosure");
++  ++checks;
++ }
++ // Underflow padding and unresolved overflow must retain fail-closed behavior.
++ {
++  const T tiny=std::numeric_limits<T>::min();
++  std::array<B,9> coefficients;
++  for(int j=0;j<9;++j)coefficients[j]=B(j%2?-tiny:tiny,T(0));
++  const auto result=point_polynomial_detail::horner_ball<T>(8,T(.25),[&](int j){return coefficients[j];});
++  const __float128 leading=coefficients[8].value;
++  IQ reference(leading,leading);
++  for(int j=7;j>=0;--j){const __float128 value=coefficients[j].value;
++   reference=reference*IQ(.25)+IQ(value,value);
++  }
++  check((__float128)result.value-result.error<=reference.lo &&
++      reference.hi<=(__float128)result.value+result.error,"Horner underflow enclosure");
++  auto overflow=cache.at(.93);
++  for(auto& a:overflow.c)a=B(std::numeric_limits<T>::max(),T(0));
++  check(overflow.sign(4.,false)==0,"Horner overflow fails closed");
++ }
+  return checks;
+ }
+ int main(){auto a=exercise<double>(),b=exercise<long double>();std::cout<<"PASS point signs and coefficient enclosures: "<<a+b<<"\n";}
+diff --git a/tests/triple_algebraic/test_public.py b/tests/triple_algebraic/test_public.py
+index e584e605..0c3e7506 100644
+--- a/tests/triple_algebraic/test_public.py
++++ b/tests/triple_algebraic/test_public.py
+@@ -13,7 +13,7 @@ import lcbinint as native
+ assert pathlib.Path(native.__file__).resolve().is_relative_to(build)
+ assert pathlib.Path(native._native.__file__).resolve().is_relative_to(build)
+ lenses=[0j,1+0j,-.4+.6j]
+-result=native.triple_algebraic(lenses,[.72,.2,.08],.1+.15j,.15,limb=.5,with_gradient=True)
++result=native.triple_algebraic(lenses,[.72,.2,.08],.1+.15j,.15,limb=.5,with_gradient=True,gradient_policy='strict')
+ assert result['value_converged'] and result['gradient_reliable'] and result['support_complete'],result
+ assert abs(result['mu']-8.630749933917409)<1e-4,result
+ assert result['quad_samples']<result['node_evaluations'],result
+@@ -45,3 +45,52 @@ plain=curve.info([0.],params)
+ assert plain.status.tolist()==[0] and abs(plain.magnifications[0]-info.magnifications[0])<1e-4
+ assert 'jax' not in sys.modules,'Native analytic gradients imported JAX'
+ print('PASS: verified native public triple API, invariances, LightCurve values and 10 analytic derivatives')
++# Changing epochs must use fresh source proofs while reusing lens preparation.
++# Match physical source positions in the VBM convention (primary at +offset).
++for rtol in (1e-3,1e-4):
++    for limb in (0.,.5):
++        batched=native.LightCurve(lens='triple',param_type='vbm',options=native.Options(
++            finite_source_backend='algebraic_boundary',finite_source_tol=0.,
++            finite_source_reltol=rtol),ld_c=limb)
++        for x,y,rho in ((.5,.3,.01),(.1,.15,.15),(.1,.15,.5),(2.,1.,.01)):
++            request=dict(params,t0=0.,u0=-y,rho=rho)
++            xs=np.array([x-.002*rho,x+.002*rho,x-.002*rho])
++            epochs=.2/.92-xs
++            batch=batched.info(epochs,request)
++            assert batch.status.tolist()==[0,0,0],batch
++            direct=[native.triple_algebraic(lenses,[.72,.2,.08],complex(xx,y),rho,
++                limb=limb,atol=0.,rtol=rtol) for xx in xs]
++            assert all(r['value_converged'] and r['parameter_derivative_evaluations']==0 for r in direct)
++            assert np.allclose(batch.magnifications,[r['mu'] for r in direct],rtol=rtol,atol=0)
++print('PASS: moving and repeated epochs match direct values for uniform/LD and both loose tolerances')
++# A noncentral large/LD source previously exhausted the derivative budget
++# while refining the angular rule for a radial error. Keep both tolerances.
++for rtol in (1e-3,1e-4):
++    regression=native.triple_algebraic(lenses,[.72,.2,.08],
++        complex(.1258549239677236,.06379371886791989),.3,
++        limb=.5,with_gradient=True,atol=0.,rtol=rtol)
++    assert regression['value_converged'] and regression['gradient_valid'],regression
++    assert regression['gradient_policy']=='value_mesh' and not regression['gradient_precision_checked'],regression
++    assert regression['support_complete'] and regression['refinements']<=160,regression
++print('PASS: near-contact large/LD derivative refinement regression at both tolerances')
++
++# Explicit binary-compatible value-mesh policy never claims derivative accuracy.
++for source,rho in ((.5+.4j,.03),(.1+.15j,.15)):
++    for limb in (0.,.5):
++        for rtol in (1e-3,1e-4):
++            kw=dict(limb=limb,atol=0.,rtol=rtol)
++            vm=native.triple_algebraic(lenses,[.72,.2,.08],source,rho,with_gradient=True,gradient_policy="value_mesh",**kw)
++            assert vm['value_converged'] and vm['gradient_valid'] and vm['support_complete'],vm
++            assert not vm['gradient_reliable'] and not vm['gradient_precision_checked'],vm
++            assert vm['gradient_policy']=='value_mesh' and np.isfinite(vm['gradient']).all(),vm
++            plain=native.triple_algebraic(lenses,[.72,.2,.08],source,rho,gradient_policy="value_mesh",**kw)
++            assert plain['parameter_derivative_evaluations']==0 and plain['gradient_policy']=='none',plain
++            assert abs(vm['mu']-plain['mu'])<=vm['error_estimate']+plain['error_estimate']+1e-9,(vm,plain)
++assert result['gradient_valid'] and result['gradient_precision_checked'] and result['gradient_policy']=='strict'
++try:
++    native.triple_algebraic(lenses,[.72,.2,.08],.5+.4j,.03,gradient_policy='invalid')
++except ValueError:
++    pass
++else:
++    raise AssertionError('invalid gradient policy accepted')
++print('PASS: strict and value-mesh policies, metadata, flux parity and value-only isolation')
+diff --git a/tests/triple_algebraic/test_radius.cpp b/tests/triple_algebraic/test_radius.cpp
+index 767ea4fd..1f91e23a 100644
+--- a/tests/triple_algebraic/test_radius.cpp
++++ b/tests/triple_algebraic/test_radius.cpp
+@@ -18,11 +18,33 @@ int main() {
+             check(fabsq(a.dtheta-b.dtheta)<local_precision::Q(1e-26)*(1+fabsq(b.dtheta)),"cached quad tangent parity");
+         }
+     }
++    // The optimized derivative ray must agree with the original promoted
++    // physical equations, including all mass and position derivatives.
++    for(double R:{.2,.82,.93,1.04,1.19,2.3}) {
++        const local_precision::GradientRay ray(R,p);
++        for(int k=0;k<80;++k) {
++            const local_precision::Q theta=local_precision::Q(-3)+local_precision::Q(k)*local_precision::Q(.079);
++            const auto a=ray.evaluate(theta);
++            const auto b=local_precision::evaluate<true>(local_precision::Q(R),theta,p);
++            const auto close=[](auto x,auto y){return fabsq(x-y)<local_precision::Q(1e-26)*(1+fabsq(y));};
++            check(close(a.phi,b.phi) && close(a.dtheta,b.dtheta) && close(a.dR,b.dR),"cached quad gradient geometry parity");
++            for(int j=0;j<8;++j)check(close(a.dp[j],b.dp[j]),"cached quad parameter parity");
++        }
++    }
+     int occupied=0;
+     for(double R:{.82,.89,.93,1.04,1.115,1.19}) {
+         RadiusWorkspace<> value;
+         RadiusWorkspace<true> gradient;
+         check(value.initialize(R,p) && gradient.initialize(R,p),"topology");
++        for(auto bracket:value.topology.roots) {
++            const double theta=bracket.lo+(bracket.hi-bracket.lo)*.5;
++            local_precision::Q rational,angular;
++            check(local_precision::endpoint(R,theta,p,rational),"rational quad endpoint");
++            check(local_precision::refine_endpoint(theta,p,angular,[&](local_precision::Q angle){
++                return local_precision::evaluate<false,true>(local_precision::Q(R),angle,p);
++            }),"independent angular quad endpoint");
++            check(fabsq(rational-angular)<local_precision::Q(1e-24)*(1+fabsq(angular)),"quad endpoint parity");
++        }
+         check(value.refine(4) && gradient.refine(4),"coarse integral");
+         auto evaluations=value.value_evaluations;
+         check(value.refine(7) && gradient.refine(7),"fine integral");
+diff --git a/tests/triple_algebraic/test_resultant.cpp b/tests/triple_algebraic/test_resultant.cpp
+index 7e0d9afb..db0dca12 100644
+--- a/tests/triple_algebraic/test_resultant.cpp
++++ b/tests/triple_algebraic/test_resultant.cpp
+@@ -44,5 +44,31 @@ int main(){
+    require((__float128)product.lo<=xx*yy&&xx*yy<=(__float128)product.hi,"ball product enclosure");++corners;
+   }
+  }
++ // Exercise convolution cancellation and propagated input uncertainty
++ // independently in binary128, across degrees and exponent ranges.
++ for(int trial=0;trial<2000;++trial){
++  resultant_detail::RealPoly a,b;
++  a.degree=int(random()%15);b.degree=int(random()%15);
++  auto fill=[&](auto&poly){for(int k=0;k<=poly.degree;++k){
++   const long double value=std::ldexp((long double)(int(random()%2001)-1000)/1024,
++       int(random()%601)-300);
++   poly.c[k]=Ball(value,std::abs(value)*std::ldexp(1.L,-40));
++  }};
++  fill(a);fill(b);const auto product=a*b;
++  for(int corner=0;corner<4;++corner){
++   std::array<__float128,29> aa{},bb{};
++   for(int k=0;k<=a.degree;++k)aa[k]=(__float128)a.c[k].value+
++       ((random()%2)?1:-1)*(__float128)a.c[k].error;
++   for(int k=0;k<=b.degree;++k)bb[k]=(__float128)b.c[k].value+
++       ((random()%2)?1:-1)*(__float128)b.c[k].error;
++   for(int k=0;k<=product.degree;++k){
++    __float128 exact=0;
++    for(int i=std::max(0,k-b.degree);i<=std::min(k,a.degree);++i)exact+=aa[i]*bb[k-i];
++    const auto&bound=product.c[k];
++    require((__float128)bound.value-bound.error<=exact &&
++        exact<=(__float128)bound.value+bound.error,"convolution uncertainty enclosure");
++   }
++  }
++ }
+  std::cout<<"PASS: cold/warm and lens-invalidation exact resultant coefficients and "<<corners<<" promoted arithmetic corners\n";
+ }

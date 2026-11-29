@@ -1,0 +1,178 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
+@@ -5,7 +5,9 @@
+ #include "interval.hpp"
+ #include "radial_polynomial.hpp"
+ #include "physical_jet.hpp"
++#include "point_polynomial.hpp"
+ #include <optional>
++#include <memory>
+ #include <vector>
+ 
+ #if defined(__GNUC__)
+@@ -166,6 +168,9 @@
+ // One immutable epoch: promoted coefficients are constructed once and reused
+ // at every radial node, including new nodes appended by later refinement.
+ struct AngularCoefficientCache {
++    std::shared_ptr<const point_polynomial_detail::Cache<double>> point_signs;
++    std::shared_ptr<const point_polynomial_detail::Cache<long double>> wide_point_signs;
++    std::size_t point_sign_requests=0;
+     Geometry geometry;
+     std::array<double,8> identity;
+     std::optional<std::array<surface_detail::RadialPolynomialT<__float128>,7>> quad;
+@@ -385,7 +390,7 @@
+ // crossing; the global sextic solver remains the fallback for an unresolved
+ // radius. No parameter-derivative path is executed here.
+ inline AngularTopology continued_topology(double R,const Geometry& p,const AngularTopology& inherited,
+-                                         AngularOptions options={},int certified_count=-1) {
++                                         AngularOptions options={},int certified_count=-1,AngularCoefficientCache* cache=nullptr) {
+     using namespace angular_detail;
+     AngularTopology out;
+     if((certified_count<0 && !inherited.completed) || !enclosure::environment_ok()){out.reason="continuation_unavailable";return out;}
+@@ -405,6 +410,24 @@
+     const double pi=std::acos(-1.),eps=std::numeric_limits<double>::epsilon();
+     const physical_detail::Ray<double> ray(R,p);
+     const physical_detail::Ray<I<double>> proof_ray(I<double>(R),p);
++    std::optional<point_polynomial_detail::Cache<double>::Radius> point_polynomial;
++    std::optional<point_polynomial_detail::Cache<long double>::Radius> wide_point_polynomial;
++    if(cache && cache->identity==std::array<double,8>{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by} &&
++       ++cache->point_sign_requests>=64) {
++        // Polynomial signs imply physical signs only away from lens poles.
++        // Verify absence of poles on this whole radius circle once.
++        const auto r2=I<double>(R)*I<double>(R);
++        if((r2-I<double>(p.a)*I<double>(p.a)).sign()!=0 &&
++           (r2-I<double>(p.bx)*I<double>(p.bx)-I<double>(p.by)*I<double>(p.by)).sign()!=0) {
++            if(options.endpoint_tolerance>=1e-10) {
++                if(!cache->point_signs)cache->point_signs=std::make_shared<const point_polynomial_detail::Cache<double>>(p);
++                point_polynomial=cache->point_signs->at(R);
++            } else if constexpr(std::numeric_limits<long double>::digits==64) {
++                if(!cache->wide_point_signs)cache->wide_point_signs=std::make_shared<const point_polynomial_detail::Cache<long double>>(p);
++                wide_point_polynomial=cache->wide_point_signs->at(R);
++            }
++        }
++    }
+     for(auto root:inherited.roots) {
+         const double angle=root.lo+(root.hi-root.lo)*.5;
+         double coordinate=std::tan(angle*.5);bool chart=std::abs(coordinate)>1;
+@@ -445,9 +468,14 @@
+         // uniqueness/completeness, without a Jacobian enclosure per root.
+         const double sign_width=std::max(options.endpoint_tolerance*.2,64*eps*(1+std::abs(coordinate)));
+         const double left=std::nextafter(coordinate-sign_width,-INFINITY),right=std::nextafter(coordinate+sign_width,INFINITY);
+-        auto fl=proof_ray.value(I<double>(left),chart);
+-        auto fr=proof_ray.value(I<double>(right),chart);
+-        if(fl && fr && fl->sign()*fr->sign()==-1 && 2*(right-left)<=options.endpoint_tolerance) {
++        auto sign_at=[&](double t) {
++            if(point_polynomial){const int sign=point_polynomial->sign(t,chart);if(sign)return sign;}
++            if(wide_point_polynomial){const int sign=wide_point_polynomial->sign(t,chart);if(sign)return sign;}
++            const auto value=proof_ray.value(I<double>(t),chart);
++            return value?value->sign():0;
++        };
++        const int left_sign=sign_at(left),right_sign=sign_at(right);
++        if(left_sign*right_sign==-1 && 2*(right-left)<=options.endpoint_tolerance) {
+             double lo=(chart?pi:0)+2*std::atan(left),hi=(chart?pi:0)+2*std::atan(right);
+             while((lo+hi)*.5<-pi*.5){lo+=2*pi;hi+=2*pi;}
+             while((lo+hi)*.5>pi*1.5){lo-=2*pi;hi-=2*pi;}
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
+@@ -76,7 +76,7 @@
+         // Explicit reinitialization discards geometry-dependent samples.
+         *this=RadiusWorkspace{};
+         geometry_=p;radius_=R;uniform_source_=uniform_source;
+-        if(inherited)topology=continued_topology(R,p,*inherited,options,certified_count);
++        if(inherited)topology=continued_topology(R,p,*inherited,options,certified_count,Gradient?nullptr:coefficients);
+         continued_topology_used=inherited && topology.completed;
+         if(!continued_topology_used)topology=angular_topology(R,p,options,coefficients);
+         if(!topology.completed && options.endpoint_tolerance>1e-12 &&
+--- a/tests/triple_algebraic/CMakeLists.txt
++++ b/tests/triple_algebraic/CMakeLists.txt
+@@ -1,7 +1,7 @@
+ cmake_minimum_required(VERSION 3.16)
+ project(triple_algebraic_tests LANGUAGES CXX)
+ enable_testing()
+-foreach(component interval weighted physical promotion geometry angular radius panel events integrator frame reference surface special resultant)
++foreach(component interval weighted physical promotion geometry angular radius panel events integrator frame reference surface special resultant point_sign)
+     add_executable(triple_${component} test_${component}.cpp)
+     target_compile_features(triple_${component} PRIVATE cxx_std_17)
+     target_include_directories(triple_${component} PRIVATE ../../src)
+--- /dev/null
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/point_polynomial.hpp
+@@ -0,0 +1,36 @@
++#pragma once
++#include "geometry.hpp"
++#include "coefficient_ball.hpp"
++#if defined(__GNUC__)
++#pragma GCC push_options
++#pragma GCC optimize ("no-fast-math","fp-contract=off")
++#endif
++namespace lcbinint::algebraic_boundary::triple::point_polynomial_detail {
++template<class T> struct Poly {
++ using B=coefficient_ball_detail::Ball<T>;std::array<B,9> c{};int degree=0;
++ Poly()=default;Poly(double x){c[0]=B(x);}
++};
++template<class T> Poly<T> operator-(Poly<T>a){for(auto&x:a.c)x=-x;return a;}
++template<class T> Poly<T> operator+(Poly<T>a,const Poly<T>&b){a.degree=std::max(a.degree,b.degree);for(int i=0;i<=b.degree;++i)a.c[i]=a.c[i]+b.c[i];return a;}
++template<class T> Poly<T> operator-(Poly<T>a,const Poly<T>&b){return a+(-b);}
++template<class T> Poly<T> operator*(const Poly<T>&a,const Poly<T>&b){Poly<T> r;r.degree=a.degree+b.degree;if(r.degree>8)throw std::logic_error("radial degree");for(int i=0;i<=a.degree;++i)for(int j=0;j<=b.degree;++j)r.c[i+j]=r.c[i+j]+a.c[i]*b.c[j];return r;}
++template<class T> struct Cache {
++ using B=coefficient_ball_detail::Ball<T>;
++ std::array<Poly<T>,7> coefficients;
++ Cache(const Geometry&p){Poly<T> R;R.degree=1;R.c[1]=B(1);coefficients=boundary_from_radius(R,p).coefficients;}
++ struct Radius {
++  std::array<B,7> c;
++  int sign(double x,bool chart)const {
++   B f=chart?c[0]:c[6];const B t(x);
++   for(int i=5;i>=0;--i){B a=chart?c[6-i]:c[i];if(chart && i%2)a=-a;f=f*t+a;}
++   if(!std::isfinite(f.value)||!std::isfinite(f.error)||f.error<0)return 0;
++   return f.value>f.error?1:f.value<-f.error?-1:0;
++  }
++ };
++ Radius at(double r)const{Radius out;for(int k=0;k<7;++k){const auto&p=coefficients[k];B a=p.c[p.degree];for(int j=p.degree-1;j>=0;--j)a=a*B(r)+p.c[j];out.c[k]=a;}return out;}
++};
++}
++
++#if defined(__GNUC__)
++#pragma GCC pop_options
++#endif
+--- /dev/null
++++ b/tests/triple_algebraic/test_point_sign.cpp
+@@ -0,0 +1,40 @@
++#include "lcbinint/magnification/algebraic_boundary/triple/point_polynomial.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp"
++#include <random>
++#include <iostream>
++using namespace lcbinint::algebraic_boundary::triple;
++using IQ=interval_detail::Interval<__float128>;
++void check(bool b,const char*s){if(!b)throw std::runtime_error(s);}
++template<class T> int exercise() {
++ std::mt19937_64 rng(723978);std::uniform_real_distribution<double> u(-1,1);int checks=0;
++ for(int i=0;i<240;++i) {
++  Geometry p{u(rng),u(rng),.001+.5*std::abs(u(rng)),.2,.08,1.,-.4,.6};
++  point_polynomial_detail::Cache<T> cache(p);
++  for(int j=0;j<12;++j) {
++   const double R=.2+2*std::abs(u(rng)),t=2*u(rng);const bool chart=j%2;
++   const auto polynomial=cache.at(R);const auto exact=boundary_as<IQ>(R,p).coefficients;
++   for(int k=0;k<7;++k) {
++    auto enclosure=polynomial.c[k].interval();
++    check(__float128(enclosure.lo)<=exact[k].lo && exact[k].hi<=__float128(enclosure.hi),"coefficient enclosure");++checks;
++   }
++   const int sign=polynomial.sign(t,chart);
++   const auto reference=physical_detail::Ray<IQ>(IQ(R),p).value(IQ(t),chart);
++   if(sign && reference){check(reference->sign()==sign,"independent physical sign");++checks;}
++  }
++ }
++ Geometry contact{.1,.15,.15,.2,.08,1.,-.4,.6};point_polynomial_detail::Cache<T> cache(contact);
++ for(double R:{.82,.89,.93,1.04,1.115,1.19}) {
++  const auto topology=angular_topology(R,contact);check(topology.completed,"contact topology");const auto polynomial=cache.at(R);
++  for(auto root:topology.roots) {
++   double t=std::tan((root.lo+(root.hi-root.lo)*.5)*.5);bool chart=std::abs(t)>1;if(chart)t=-1/t;
++   for(double width:{1e-6,1e-10,1e-12,1e-14})for(int side:{-1,1}) {
++    const double point=t+side*width;const int sign=polynomial.sign(point,chart);
++    const auto reference=physical_detail::Ray<IQ>(IQ(R),contact).value(IQ(point),chart);
++    if(sign && reference){check(reference->sign()==sign,"near-root sign");++checks;}
++   }
++  }
++ }
++ auto invalid=cache.at(.93);invalid.c[0].error=INFINITY;check(invalid.sign(.2,false)==0,"ambiguous coefficients fail closed");
++ return checks;
++}
++int main(){auto a=exercise<double>(),b=exercise<long double>();std::cout<<"PASS point signs and coefficient enclosures: "<<a+b<<"\n";}

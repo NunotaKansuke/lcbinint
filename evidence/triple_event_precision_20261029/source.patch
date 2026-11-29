@@ -1,0 +1,69 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+index 89b59b47..3c0c692f 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+@@ -350,6 +350,19 @@ inline bool refine_event_center(RadialEvent& event,const Geometry& p,bool double
+         std::max(event.coordinate_lo,td-tw),std::min(event.coordinate_hi,td+tw),event.reciprocal};
+     auto proof=prove_quad(box,p,nullptr,false,true);
+     if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,false);
++    // A fixed absolute arithmetic-floor box can contain both folds of a
++    // tiny image. Newton supplies only a proposal: shrink its neighbourhood
++    // inside the original certified box and require a fresh uniqueness proof.
++    // Keep an outward binary64 enclosure even after the proposed width rounds
++    // away. No event or image contribution is removed by this local repair.
++    for(int level=1;proof.kind!=2 && level<=12;++level) {
++        const double scale=std::ldexp(1.,-4*level);
++        Box local{std::max(event.radius_lo,std::min(rd-rw*scale,std::nextafter(rd,-INFINITY))),
++            std::min(event.radius_hi,std::max(rd+rw*scale,std::nextafter(rd,INFINITY))),
++            std::max(event.coordinate_lo,std::min(td-tw*scale,std::nextafter(td,-INFINITY))),
++            std::min(event.coordinate_hi,std::max(td+tw*scale,std::nextafter(td,INFINITY))),event.reciprocal};
++        proof=prove_quad(local,p,nullptr,false,true);
++    }
+     if(proof.kind!=2)return false;
+     event={rd,td,proof.r.lo,proof.r.hi,event.reciprocal,proof.t.lo,proof.t.hi};return true;
+ }
+diff --git a/tests/triple_algebraic/test_events.cpp b/tests/triple_algebraic/test_events.cpp
+index f14da213..fed92cdc 100644
+--- a/tests/triple_algebraic/test_events.cpp
++++ b/tests/triple_algebraic/test_events.cpp
+@@ -1,4 +1,5 @@
+ #include "lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/frame.hpp"
+ #include <iostream>
+ using namespace lcbinint::algebraic_boundary::triple;
+ void check(bool ok,const char* s){if(!ok)throw std::runtime_error(s);}
+@@ -52,6 +53,34 @@ int main(){
+    }
+   }
+  }
++ // A 1e-8 companion at separation 100 has two radial folds only
++ // about 1e-13 apart. A fixed 32*eps*(1+r) proposal cannot prove either
++ // one unique, even when promoted Newton has already converged.
++ {
++  const double q=1e-8,s=100.,q2=1.,sep=100.1,ang=std::acos(-1.);
++  const double off=q*s/(1+q),den=1+q+q2,alpha=-.9190931997774809;
++  const Complex source(-std::cos(alpha)-.5*std::sin(alpha),
++                       -std::sin(alpha)+.5*std::cos(alpha));
++  const auto frame=primary_frame({Complex(-s/(1+q),0),Complex(off,0),
++      Complex(off,0)-sep*std::polar(1.,ang)},source,.1,1/den,q2/den);
++  RadialEvent event{5.0055296119529426e-11,.005503362362115934,
++      4.9827893990889966e-11,5.0282698248168885e-11,true,
++      .0055030781356412801,.0055036465885914777};
++  const auto original=event;bool quad=false;
++  check(refine_event_center(event,frame.geometry,false,&quad) && quad,
++        "pole-local event needs a narrower proof proposal");
++  check(event.radius_lo>=original.radius_lo && event.radius_hi<=original.radius_hi &&
++        event.coordinate_lo>=original.coordinate_lo && event.coordinate_hi<=original.coordinate_hi,
++        "local repair stays inside retained event enclosure");
++  // The contracted Krawczyk image itself need not be strictly invariant;
++  // independently enclose the tiny neighbourhood around the retained centre.
++  const double w=std::ldexp(32*std::numeric_limits<double>::epsilon(),-16);
++  const event_detail::Box box{event.radius-w,event.radius+w,
++      std::nextafter(event.coordinate-w,-INFINITY),
++      std::nextafter(event.coordinate+w,INFINITY),event.reciprocal};
++  check(event_detail::prove_quad(box,frame.geometry).kind==2,
++        "independent local physical uniqueness proof");
++ }
+  auto budget=radial_event_plan(p,1);check(!budget.completed,"event budget fails closed");
+  std::cout<<"PASS: global interval event coverage, "<<plan.events.size()<<" physical folds; boxes="<<plan.boxes<<"\n";
+ }

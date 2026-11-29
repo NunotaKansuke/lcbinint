@@ -1,0 +1,1277 @@
+{
+  "measurement_complete": false,
+  "geometry_count": 12,
+  "profiles": {
+    "uniform": 0.0,
+    "linear_ld05": 0.5
+  },
+  "epochs_per_profile": 3317,
+  "completed_geometry_library_pairs": 5,
+  "api_phases": 18,
+  "timed_calls": 126,
+  "common_finite_valid_geometry_ids": [
+    "ordinary_point"
+  ],
+  "excluded_from_common_cohort": [
+    "wide_caustic",
+    "resonant_uniform",
+    "broad_source_uniform",
+    "large_source_uniform",
+    "notebook_alpha180",
+    "near_limb_contact_117",
+    "near_double_root",
+    "stratified_00",
+    "stratified_02",
+    "close_planet",
+    "equal_mass"
+  ],
+  "case_weights": "one per geometry, no epoch/time weighting",
+  "cross_library_ratio_definition": "per geometry: median(time_other)/median(time_lcbinint); then equal-geometry median and q25/q75",
+  "paired_cost_definition": "per geometry: median of 7 round-matched time ratios; then equal-geometry median and q25/q75",
+  "ratio_vs_lcbinint": {
+    "all_executions": {
+      "vbm/uniform/value": {
+        "n": 1,
+        "median": 0.8170429377495358,
+        "q25": 0.8170429377495358,
+        "q75": 0.8170429377495358,
+        "min": 0.8170429377495358,
+        "max": 0.8170429377495358
+      },
+      "microlux/uniform/value": {
+        "n": 1,
+        "median": 5.609275645302597,
+        "q25": 5.609275645302597,
+        "q75": 5.609275645302597,
+        "min": 5.609275645302597,
+        "max": 5.609275645302597
+      },
+      "microjax/uniform/value": {
+        "n": 1,
+        "median": 9.400964783073023,
+        "q25": 9.400964783073023,
+        "q75": 9.400964783073023,
+        "min": 9.400964783073023,
+        "max": 9.400964783073023
+      },
+      "autodiff_vbm/uniform/value": {
+        "n": 1,
+        "median": 0.8436927786221464,
+        "q25": 0.8436927786221464,
+        "q75": 0.8436927786221464,
+        "min": 0.8436927786221464,
+        "max": 0.8436927786221464
+      },
+      "lcbinint/uniform/value": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "microlux/uniform/gradient": {
+        "n": 1,
+        "median": 11.783323444670355,
+        "q25": 11.783323444670355,
+        "q75": 11.783323444670355,
+        "min": 11.783323444670355,
+        "max": 11.783323444670355
+      },
+      "microjax/uniform/gradient": {
+        "n": 1,
+        "median": 30.526108278651236,
+        "q25": 30.526108278651236,
+        "q75": 30.526108278651236,
+        "min": 30.526108278651236,
+        "max": 30.526108278651236
+      },
+      "autodiff_vbm/uniform/gradient": {
+        "n": 1,
+        "median": 0.6166903945502916,
+        "q25": 0.6166903945502916,
+        "q75": 0.6166903945502916,
+        "min": 0.6166903945502916,
+        "max": 0.6166903945502916
+      },
+      "lcbinint/uniform/gradient": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "vbm/linear_ld05/value": {
+        "n": 1,
+        "median": 0.826376483451206,
+        "q25": 0.826376483451206,
+        "q75": 0.826376483451206,
+        "min": 0.826376483451206,
+        "max": 0.826376483451206
+      },
+      "microlux/linear_ld05/value": {
+        "n": 1,
+        "median": 20.225213397442243,
+        "q25": 20.225213397442243,
+        "q75": 20.225213397442243,
+        "min": 20.225213397442243,
+        "max": 20.225213397442243
+      },
+      "microjax/linear_ld05/value": {
+        "n": 1,
+        "median": 10.05379380404885,
+        "q25": 10.05379380404885,
+        "q75": 10.05379380404885,
+        "min": 10.05379380404885,
+        "max": 10.05379380404885
+      },
+      "autodiff_vbm/linear_ld05/value": {
+        "n": 1,
+        "median": 0.7146091695255969,
+        "q25": 0.7146091695255969,
+        "q75": 0.7146091695255969,
+        "min": 0.7146091695255969,
+        "max": 0.7146091695255969
+      },
+      "lcbinint/linear_ld05/value": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "microlux/linear_ld05/gradient": {
+        "n": 1,
+        "median": 67.3783428482803,
+        "q25": 67.3783428482803,
+        "q75": 67.3783428482803,
+        "min": 67.3783428482803,
+        "max": 67.3783428482803
+      },
+      "microjax/linear_ld05/gradient": {
+        "n": 1,
+        "median": 30.979941063950786,
+        "q25": 30.979941063950786,
+        "q75": 30.979941063950786,
+        "min": 30.979941063950786,
+        "max": 30.979941063950786
+      },
+      "autodiff_vbm/linear_ld05/gradient": {
+        "n": 1,
+        "median": 0.6424767911610698,
+        "q25": 0.6424767911610698,
+        "q75": 0.6424767911610698,
+        "min": 0.6424767911610698,
+        "max": 0.6424767911610698
+      },
+      "lcbinint/linear_ld05/gradient": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      }
+    },
+    "common_finite_valid_candidates": {
+      "vbm/uniform/value": {
+        "n": 1,
+        "median": 0.8170429377495358,
+        "q25": 0.8170429377495358,
+        "q75": 0.8170429377495358,
+        "min": 0.8170429377495358,
+        "max": 0.8170429377495358
+      },
+      "microlux/uniform/value": {
+        "n": 1,
+        "median": 5.609275645302597,
+        "q25": 5.609275645302597,
+        "q75": 5.609275645302597,
+        "min": 5.609275645302597,
+        "max": 5.609275645302597
+      },
+      "microjax/uniform/value": {
+        "n": 1,
+        "median": 9.400964783073023,
+        "q25": 9.400964783073023,
+        "q75": 9.400964783073023,
+        "min": 9.400964783073023,
+        "max": 9.400964783073023
+      },
+      "autodiff_vbm/uniform/value": {
+        "n": 1,
+        "median": 0.8436927786221464,
+        "q25": 0.8436927786221464,
+        "q75": 0.8436927786221464,
+        "min": 0.8436927786221464,
+        "max": 0.8436927786221464
+      },
+      "lcbinint/uniform/value": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "microlux/uniform/gradient": {
+        "n": 1,
+        "median": 11.783323444670355,
+        "q25": 11.783323444670355,
+        "q75": 11.783323444670355,
+        "min": 11.783323444670355,
+        "max": 11.783323444670355
+      },
+      "microjax/uniform/gradient": {
+        "n": 1,
+        "median": 30.526108278651236,
+        "q25": 30.526108278651236,
+        "q75": 30.526108278651236,
+        "min": 30.526108278651236,
+        "max": 30.526108278651236
+      },
+      "autodiff_vbm/uniform/gradient": {
+        "n": 1,
+        "median": 0.6166903945502916,
+        "q25": 0.6166903945502916,
+        "q75": 0.6166903945502916,
+        "min": 0.6166903945502916,
+        "max": 0.6166903945502916
+      },
+      "lcbinint/uniform/gradient": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "vbm/linear_ld05/value": {
+        "n": 1,
+        "median": 0.826376483451206,
+        "q25": 0.826376483451206,
+        "q75": 0.826376483451206,
+        "min": 0.826376483451206,
+        "max": 0.826376483451206
+      },
+      "microlux/linear_ld05/value": {
+        "n": 1,
+        "median": 20.225213397442243,
+        "q25": 20.225213397442243,
+        "q75": 20.225213397442243,
+        "min": 20.225213397442243,
+        "max": 20.225213397442243
+      },
+      "microjax/linear_ld05/value": {
+        "n": 1,
+        "median": 10.05379380404885,
+        "q25": 10.05379380404885,
+        "q75": 10.05379380404885,
+        "min": 10.05379380404885,
+        "max": 10.05379380404885
+      },
+      "autodiff_vbm/linear_ld05/value": {
+        "n": 1,
+        "median": 0.7146091695255969,
+        "q25": 0.7146091695255969,
+        "q75": 0.7146091695255969,
+        "min": 0.7146091695255969,
+        "max": 0.7146091695255969
+      },
+      "lcbinint/linear_ld05/value": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "microlux/linear_ld05/gradient": {
+        "n": 1,
+        "median": 67.3783428482803,
+        "q25": 67.3783428482803,
+        "q75": 67.3783428482803,
+        "min": 67.3783428482803,
+        "max": 67.3783428482803
+      },
+      "microjax/linear_ld05/gradient": {
+        "n": 1,
+        "median": 30.979941063950786,
+        "q25": 30.979941063950786,
+        "q75": 30.979941063950786,
+        "min": 30.979941063950786,
+        "max": 30.979941063950786
+      },
+      "autodiff_vbm/linear_ld05/gradient": {
+        "n": 1,
+        "median": 0.6424767911610698,
+        "q25": 0.6424767911610698,
+        "q75": 0.6424767911610698,
+        "min": 0.6424767911610698,
+        "max": 0.6424767911610698
+      },
+      "lcbinint/linear_ld05/gradient": {
+        "n": 1,
+        "median": 1.0,
+        "q25": 1.0,
+        "q75": 1.0,
+        "min": 1.0,
+        "max": 1.0
+      }
+    }
+  },
+  "gradient_overhead": {
+    "all_executions": {
+      "microlux/uniform": {
+        "n": 1,
+        "median": 3.0553410333320796,
+        "q25": 3.0553410333320796,
+        "q75": 3.0553410333320796,
+        "min": 3.0553410333320796,
+        "max": 3.0553410333320796
+      },
+      "microlux/linear_ld05": {
+        "n": 1,
+        "median": 4.849383944678646,
+        "q25": 4.849383944678646,
+        "q75": 4.849383944678646,
+        "min": 4.849383944678646,
+        "max": 4.849383944678646
+      },
+      "microjax/uniform": {
+        "n": 1,
+        "median": 4.703673963143293,
+        "q25": 4.703673963143293,
+        "q75": 4.703673963143293,
+        "min": 4.703673963143293,
+        "max": 4.703673963143293
+      },
+      "microjax/linear_ld05": {
+        "n": 1,
+        "median": 4.48707049541729,
+        "q25": 4.48707049541729,
+        "q75": 4.48707049541729,
+        "min": 4.48707049541729,
+        "max": 4.48707049541729
+      },
+      "autodiff_vbm/uniform": {
+        "n": 1,
+        "median": 1.0432236528832601,
+        "q25": 1.0432236528832601,
+        "q75": 1.0432236528832601,
+        "min": 1.0432236528832601,
+        "max": 1.0432236528832601
+      },
+      "autodiff_vbm/linear_ld05": {
+        "n": 1,
+        "median": 1.3088016816772388,
+        "q25": 1.3088016816772388,
+        "q75": 1.3088016816772388,
+        "min": 1.3088016816772388,
+        "max": 1.3088016816772388
+      },
+      "lcbinint/uniform": {
+        "n": 1,
+        "median": 1.4655906175841846,
+        "q25": 1.4655906175841846,
+        "q75": 1.4655906175841846,
+        "min": 1.4655906175841846,
+        "max": 1.4655906175841846
+      },
+      "lcbinint/linear_ld05": {
+        "n": 1,
+        "median": 1.4757039124973192,
+        "q25": 1.4757039124973192,
+        "q75": 1.4757039124973192,
+        "min": 1.4757039124973192,
+        "max": 1.4757039124973192
+      }
+    },
+    "common_finite_valid_candidates": {
+      "microlux/uniform": {
+        "n": 1,
+        "median": 3.0553410333320796,
+        "q25": 3.0553410333320796,
+        "q75": 3.0553410333320796,
+        "min": 3.0553410333320796,
+        "max": 3.0553410333320796
+      },
+      "microlux/linear_ld05": {
+        "n": 1,
+        "median": 4.849383944678646,
+        "q25": 4.849383944678646,
+        "q75": 4.849383944678646,
+        "min": 4.849383944678646,
+        "max": 4.849383944678646
+      },
+      "microjax/uniform": {
+        "n": 1,
+        "median": 4.703673963143293,
+        "q25": 4.703673963143293,
+        "q75": 4.703673963143293,
+        "min": 4.703673963143293,
+        "max": 4.703673963143293
+      },
+      "microjax/linear_ld05": {
+        "n": 1,
+        "median": 4.48707049541729,
+        "q25": 4.48707049541729,
+        "q75": 4.48707049541729,
+        "min": 4.48707049541729,
+        "max": 4.48707049541729
+      },
+      "autodiff_vbm/uniform": {
+        "n": 1,
+        "median": 1.0432236528832601,
+        "q25": 1.0432236528832601,
+        "q75": 1.0432236528832601,
+        "min": 1.0432236528832601,
+        "max": 1.0432236528832601
+      },
+      "autodiff_vbm/linear_ld05": {
+        "n": 1,
+        "median": 1.3088016816772388,
+        "q25": 1.3088016816772388,
+        "q75": 1.3088016816772388,
+        "min": 1.3088016816772388,
+        "max": 1.3088016816772388
+      },
+      "lcbinint/uniform": {
+        "n": 1,
+        "median": 1.4655906175841846,
+        "q25": 1.4655906175841846,
+        "q75": 1.4655906175841846,
+        "min": 1.4655906175841846,
+        "max": 1.4655906175841846
+      },
+      "lcbinint/linear_ld05": {
+        "n": 1,
+        "median": 1.4757039124973192,
+        "q25": 1.4757039124973192,
+        "q75": 1.4757039124973192,
+        "min": 1.4757039124973192,
+        "max": 1.4757039124973192
+      }
+    }
+  },
+  "ld_cost": {
+    "all_executions": {
+      "vbm/value": {
+        "n": 1,
+        "median": 1.0059073438247619,
+        "q25": 1.0059073438247619,
+        "q75": 1.0059073438247619,
+        "min": 1.0059073438247619,
+        "max": 1.0059073438247619
+      },
+      "microlux/value": {
+        "n": 1,
+        "median": 3.589767293677846,
+        "q25": 3.589767293677846,
+        "q75": 3.589767293677846,
+        "min": 3.589767293677846,
+        "max": 3.589767293677846
+      },
+      "microlux/gradient": {
+        "n": 1,
+        "median": 5.692279307337424,
+        "q25": 5.692279307337424,
+        "q75": 5.692279307337424,
+        "min": 5.692279307337424,
+        "max": 5.692279307337424
+      },
+      "microjax/value": {
+        "n": 1,
+        "median": 1.058267524054621,
+        "q25": 1.058267524054621,
+        "q75": 1.058267524054621,
+        "min": 1.058267524054621,
+        "max": 1.058267524054621
+      },
+      "microjax/gradient": {
+        "n": 1,
+        "median": 1.0119720137777166,
+        "q25": 1.0119720137777166,
+        "q75": 1.0119720137777166,
+        "min": 1.0119720137777166,
+        "max": 1.0119720137777166
+      },
+      "autodiff_vbm/value": {
+        "n": 1,
+        "median": 0.8284679734022451,
+        "q25": 0.8284679734022451,
+        "q75": 0.8284679734022451,
+        "min": 0.8284679734022451,
+        "max": 0.8284679734022451
+      },
+      "autodiff_vbm/gradient": {
+        "n": 1,
+        "median": 1.0449966899722154,
+        "q25": 1.0449966899722154,
+        "q75": 1.0449966899722154,
+        "min": 1.0449966899722154,
+        "max": 1.0449966899722154
+      },
+      "lcbinint/value": {
+        "n": 1,
+        "median": 1.0124754576695192,
+        "q25": 1.0124754576695192,
+        "q75": 1.0124754576695192,
+        "min": 1.0124754576695192,
+        "max": 1.0124754576695192
+      },
+      "lcbinint/gradient": {
+        "n": 1,
+        "median": 0.9975360580473999,
+        "q25": 0.9975360580473999,
+        "q75": 0.9975360580473999,
+        "min": 0.9975360580473999,
+        "max": 0.9975360580473999
+      }
+    },
+    "common_finite_valid_candidates": {
+      "vbm/value": {
+        "n": 1,
+        "median": 1.0059073438247619,
+        "q25": 1.0059073438247619,
+        "q75": 1.0059073438247619,
+        "min": 1.0059073438247619,
+        "max": 1.0059073438247619
+      },
+      "microlux/value": {
+        "n": 1,
+        "median": 3.589767293677846,
+        "q25": 3.589767293677846,
+        "q75": 3.589767293677846,
+        "min": 3.589767293677846,
+        "max": 3.589767293677846
+      },
+      "microlux/gradient": {
+        "n": 1,
+        "median": 5.692279307337424,
+        "q25": 5.692279307337424,
+        "q75": 5.692279307337424,
+        "min": 5.692279307337424,
+        "max": 5.692279307337424
+      },
+      "microjax/value": {
+        "n": 1,
+        "median": 1.058267524054621,
+        "q25": 1.058267524054621,
+        "q75": 1.058267524054621,
+        "min": 1.058267524054621,
+        "max": 1.058267524054621
+      },
+      "microjax/gradient": {
+        "n": 1,
+        "median": 1.0119720137777166,
+        "q25": 1.0119720137777166,
+        "q75": 1.0119720137777166,
+        "min": 1.0119720137777166,
+        "max": 1.0119720137777166
+      },
+      "autodiff_vbm/value": {
+        "n": 1,
+        "median": 0.8284679734022451,
+        "q25": 0.8284679734022451,
+        "q75": 0.8284679734022451,
+        "min": 0.8284679734022451,
+        "max": 0.8284679734022451
+      },
+      "autodiff_vbm/gradient": {
+        "n": 1,
+        "median": 1.0449966899722154,
+        "q25": 1.0449966899722154,
+        "q75": 1.0449966899722154,
+        "min": 1.0449966899722154,
+        "max": 1.0449966899722154
+      },
+      "lcbinint/value": {
+        "n": 1,
+        "median": 1.0124754576695192,
+        "q25": 1.0124754576695192,
+        "q75": 1.0124754576695192,
+        "min": 1.0124754576695192,
+        "max": 1.0124754576695192
+      },
+      "lcbinint/gradient": {
+        "n": 1,
+        "median": 0.9975360580473999,
+        "q25": 0.9975360580473999,
+        "q75": 0.9975360580473999,
+        "min": 0.9975360580473999,
+        "max": 0.9975360580473999
+      }
+    }
+  },
+  "per_geometry": {
+    "ordinary_point": {
+      "ratios_vs_lcbinint": {
+        "vbm/uniform/value": 0.8170429377495358,
+        "microlux/uniform/value": 5.609275645302597,
+        "microjax/uniform/value": 9.400964783073023,
+        "autodiff_vbm/uniform/value": 0.8436927786221464,
+        "lcbinint/uniform/value": 1.0,
+        "microlux/uniform/gradient": 11.783323444670355,
+        "microjax/uniform/gradient": 30.526108278651236,
+        "autodiff_vbm/uniform/gradient": 0.6166903945502916,
+        "lcbinint/uniform/gradient": 1.0,
+        "vbm/linear_ld05/value": 0.826376483451206,
+        "microlux/linear_ld05/value": 20.225213397442243,
+        "microjax/linear_ld05/value": 10.05379380404885,
+        "autodiff_vbm/linear_ld05/value": 0.7146091695255969,
+        "lcbinint/linear_ld05/value": 1.0,
+        "microlux/linear_ld05/gradient": 67.3783428482803,
+        "microjax/linear_ld05/gradient": 30.979941063950786,
+        "autodiff_vbm/linear_ld05/gradient": 0.6424767911610698,
+        "lcbinint/linear_ld05/gradient": 1.0
+      },
+      "gradient_overhead": {
+        "microlux/uniform": 3.0553410333320796,
+        "microlux/linear_ld05": 4.849383944678646,
+        "microjax/uniform": 4.703673963143293,
+        "microjax/linear_ld05": 4.48707049541729,
+        "autodiff_vbm/uniform": 1.0432236528832601,
+        "autodiff_vbm/linear_ld05": 1.3088016816772388,
+        "lcbinint/uniform": 1.4655906175841846,
+        "lcbinint/linear_ld05": 1.4757039124973192
+      },
+      "ld_cost": {
+        "vbm/value": 1.0059073438247619,
+        "microlux/value": 3.589767293677846,
+        "microlux/gradient": 5.692279307337424,
+        "microjax/value": 1.058267524054621,
+        "microjax/gradient": 1.0119720137777166,
+        "autodiff_vbm/value": 0.8284679734022451,
+        "autodiff_vbm/gradient": 1.0449966899722154,
+        "lcbinint/value": 1.0124754576695192,
+        "lcbinint/gradient": 0.9975360580473999
+      }
+    },
+    "wide_caustic": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "resonant_uniform": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "broad_source_uniform": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "large_source_uniform": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "notebook_alpha180": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "near_limb_contact_117": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "near_double_root": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "stratified_00": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "stratified_02": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "close_planet": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    },
+    "equal_mass": {
+      "ratios_vs_lcbinint": {},
+      "gradient_overhead": {},
+      "ld_cost": {}
+    }
+  },
+  "timings": {
+    "ordinary_point": {
+      "vbm": {
+        "medians_ms": {
+          "uniform/value": 0.383292,
+          "linear_ld05/value": 0.383956
+        },
+        "samples_ms": {
+          "uniform/value": [
+            0.3876,
+            0.380374,
+            0.380098,
+            0.384302,
+            0.383292,
+            0.40827,
+            0.378564
+          ],
+          "linear_ld05/value": [
+            0.386784,
+            0.382621,
+            0.385128,
+            0.380546,
+            0.387152,
+            0.383956,
+            0.38101
+          ]
+        },
+        "first_call_ms": {
+          "uniform/value": 0.448592,
+          "linear_ld05/value": 0.398171
+        }
+      },
+      "microlux": {
+        "medians_ms": {
+          "uniform/value": 2.631429,
+          "uniform/gradient": 8.003575,
+          "linear_ld05/value": 9.39716,
+          "linear_ld05/gradient": 45.615475
+        },
+        "samples_ms": {
+          "uniform/value": [
+            2.701375,
+            2.631429,
+            2.632481,
+            2.617763,
+            2.72226,
+            2.605771,
+            2.594975
+          ],
+          "uniform/gradient": [
+            8.107908,
+            8.039913,
+            8.022292,
+            8.003575,
+            7.978613,
+            7.974486,
+            7.99177
+          ],
+          "linear_ld05/value": [
+            9.485634,
+            9.480127,
+            9.376536,
+            9.39716,
+            9.414712,
+            9.363039,
+            9.395469
+          ],
+          "linear_ld05/gradient": [
+            45.722769,
+            46.213309,
+            45.642145,
+            45.615475,
+            45.409692,
+            45.404971,
+            45.491387
+          ]
+        },
+        "first_call_ms": {
+          "uniform/value": 21731.292669,
+          "uniform/gradient": 27489.835599,
+          "linear_ld05/value": 19642.787062,
+          "linear_ld05/gradient": 24542.190018
+        }
+      },
+      "microjax": {
+        "medians_ms": {
+          "uniform/value": 4.41019,
+          "uniform/gradient": 20.734218,
+          "linear_ld05/value": 4.671254,
+          "linear_ld05/gradient": 20.973575
+        },
+        "samples_ms": {
+          "uniform/value": [
+            4.407674,
+            4.408475,
+            4.413689,
+            4.41019,
+            4.41807,
+            4.415967,
+            4.360063
+          ],
+          "uniform/gradient": [
+            20.769787,
+            20.734218,
+            20.658647,
+            20.749334,
+            20.715479,
+            20.771269,
+            20.723178
+          ],
+          "linear_ld05/value": [
+            4.72766,
+            4.671254,
+            4.659719,
+            4.661508,
+            4.6755,
+            4.641792,
+            4.707863
+          ],
+          "linear_ld05/gradient": [
+            20.966283,
+            20.960246,
+            20.978895,
+            21.013502,
+            20.963485,
+            20.994226,
+            20.973575
+          ]
+        },
+        "first_call_ms": {
+          "uniform/value": 14352.01775,
+          "uniform/gradient": 26312.679492,
+          "linear_ld05/value": 8903.940112,
+          "linear_ld05/gradient": 19178.413385
+        }
+      },
+      "autodiff_vbm": {
+        "medians_ms": {
+          "uniform/value": 0.395794,
+          "uniform/gradient": 0.418874,
+          "linear_ld05/value": 0.332026,
+          "linear_ld05/gradient": 0.43496
+        },
+        "samples_ms": {
+          "uniform/value": [
+            0.395007,
+            0.395794,
+            0.415814,
+            0.406526,
+            0.391612,
+            0.395888,
+            0.389432
+          ],
+          "uniform/gradient": [
+            0.405981,
+            0.427683,
+            0.433787,
+            0.418874,
+            0.406341,
+            0.420461,
+            0.407435
+          ],
+          "linear_ld05/value": [
+            0.340849,
+            0.335201,
+            0.333731,
+            0.332026,
+            0.324438,
+            0.322192,
+            0.329985
+          ],
+          "linear_ld05/gradient": [
+            0.441656,
+            0.423255,
+            0.455115,
+            0.446357,
+            0.424625,
+            0.43496,
+            0.418367
+          ]
+        },
+        "first_call_ms": {
+          "uniform/value": 58.651627,
+          "uniform/gradient": 98.447797,
+          "linear_ld05/value": 53.547741,
+          "linear_ld05/gradient": 91.002526
+        }
+      },
+      "lcbinint": {
+        "medians_ms": {
+          "uniform/value": 0.469121,
+          "uniform/gradient": 0.679229,
+          "linear_ld05/value": 0.464626,
+          "linear_ld05/gradient": 0.677005
+        },
+        "samples_ms": {
+          "uniform/value": [
+            0.450696,
+            0.456118,
+            0.469121,
+            0.470362,
+            0.458901,
+            0.470885,
+            0.46931
+          ],
+          "uniform/gradient": [
+            0.67953,
+            0.683913,
+            0.675713,
+            0.679229,
+            0.672561,
+            0.693781,
+            0.676964
+          ],
+          "linear_ld05/value": [
+            0.53506,
+            0.456946,
+            0.447065,
+            0.527231,
+            0.464626,
+            0.44128,
+            0.486576
+          ],
+          "linear_ld05/gradient": [
+            0.699916,
+            0.674317,
+            0.683735,
+            0.675747,
+            0.689625,
+            0.677005,
+            0.675296
+          ]
+        },
+        "first_call_ms": {
+          "uniform/value": 1.483628,
+          "uniform/gradient": 0.741098,
+          "linear_ld05/value": 0.493694,
+          "linear_ld05/gradient": 0.678207
+        }
+      }
+    },
+    "wide_caustic": {},
+    "resonant_uniform": {},
+    "broad_source_uniform": {},
+    "large_source_uniform": {},
+    "notebook_alpha180": {},
+    "near_limb_contact_117": {},
+    "near_double_root": {},
+    "stratified_00": {},
+    "stratified_02": {},
+    "close_planet": {},
+    "equal_mass": {}
+  },
+  "quality": {
+    "ordinary_point": {
+      "vbm": {
+        "uniform/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "linear_ld05/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        }
+      },
+      "microlux": {
+        "uniform/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "uniform/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "max_relative_value_mode_difference": 2.197835604623767e-16
+        },
+        "linear_ld05/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "linear_ld05/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "max_relative_value_mode_difference": 2.197835604623767e-16
+        }
+      },
+      "microjax": {
+        "uniform/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "uniform/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "max_relative_value_mode_difference": 0.0
+        },
+        "linear_ld05/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "linear_ld05/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "max_relative_value_mode_difference": 0.0
+        }
+      },
+      "autodiff_vbm": {
+        "uniform/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "uniform/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "max_relative_value_mode_difference": 0.0
+        },
+        "linear_ld05/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0
+        },
+        "linear_ld05/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "max_relative_value_mode_difference": 0.0
+        }
+      },
+      "lcbinint": {
+        "uniform/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "status_counts": {
+            "0": 401
+          },
+          "value_converged": 401
+        },
+        "uniform/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "status_counts": {
+            "0": 401
+          },
+          "value_converged": 401,
+          "gradient_valid_components": 2807,
+          "backends": [
+            "point_source"
+          ],
+          "max_relative_value_mode_difference": 0.0
+        },
+        "linear_ld05/value": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "status_counts": {
+            "0": 401
+          },
+          "value_converged": 401
+        },
+        "linear_ld05/gradient": {
+          "finite_values_last": 401,
+          "value_count": 401,
+          "all_repeated_values_finite": true,
+          "relative_value_repeat_span": 0.0,
+          "finite_gradient_components_last": 2807,
+          "gradient_component_count": 2807,
+          "all_repeated_gradients_finite": true,
+          "status_counts": {
+            "0": 401
+          },
+          "value_converged": 401,
+          "gradient_valid_components": 2807,
+          "backends": [
+            "point_source"
+          ],
+          "max_relative_value_mode_difference": 0.0
+        }
+      }
+    },
+    "wide_caustic": {},
+    "resonant_uniform": {},
+    "broad_source_uniform": {},
+    "large_source_uniform": {},
+    "notebook_alpha180": {},
+    "near_limb_contact_117": {},
+    "near_double_root": {},
+    "stratified_00": {},
+    "stratified_02": {},
+    "close_planet": {},
+    "equal_mass": {}
+  },
+  "errors": [
+    {
+      "geometry": "wide_caustic",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "resonant_uniform",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "broad_source_uniform",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "large_source_uniform",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "notebook_alpha180",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "near_limb_contact_117",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "near_double_root",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "stratified_00",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "stratified_02",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "close_planet",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    },
+    {
+      "geometry": "equal_mass",
+      "missing_libraries": [
+        "vbm",
+        "microlux",
+        "microjax",
+        "autodiff_vbm",
+        "lcbinint"
+      ]
+    }
+  ],
+  "software_versions": {
+    "numpy": "2.2.6",
+    "jax": "0.6.2",
+    "jaxlib": "0.6.2",
+    "microlux": "0.3.0",
+    "microjaxx": "0.1.1",
+    "autodiff-vbm": "0.1.0",
+    "VBMicrolensing": "5.6.1"
+  },
+  "source_hashes": {
+    "inputs": "59930a791bc7f4da36d6c05f75aa5db86b1176e9fbbb4a18ad0d51f82ed4057c",
+    "worker": "77866c64f98bd1f9ba20ec500bb10fad95827b5bc3453b9bf85e3576ceb0ec94",
+    "analysis": "8b1e67a8bc7c0b9fbad14cc247f77e11aa865339f1f0ad9b39261899202bbfe2"
+  }
+}

@@ -1,0 +1,705 @@
+[
+  {
+    "case": "broad_source_uniform",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged": 401
+    }
+  },
+  {
+    "case": "broad_source_uniform",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 401
+    }
+  },
+  {
+    "case": "broad_source_uniform",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged": 401
+    }
+  },
+  {
+    "case": "broad_source_uniform",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 401
+    }
+  },
+  {
+    "case": "close_planet",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "close_planet",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "close_planet",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "close_planet",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "equal_mass",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 3,
+    "value_converged": 3,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 3,
+    "frontier_discovery_completed": 3,
+    "stop_counts": {
+      "Converged": 3
+    }
+  },
+  {
+    "case": "equal_mass",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 3,
+    "value_converged": 3,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 3,
+    "frontier_discovery_completed": 3,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 3
+    }
+  },
+  {
+    "case": "equal_mass",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 3,
+    "value_converged": 3,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 3,
+    "frontier_discovery_completed": 3,
+    "stop_counts": {
+      "Converged": 3
+    }
+  },
+  {
+    "case": "equal_mass",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 3,
+    "value_converged": 3,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 3,
+    "frontier_discovery_completed": 3,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 3
+    }
+  },
+  {
+    "case": "large_source_uniform",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged": 401
+    }
+  },
+  {
+    "case": "large_source_uniform",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 401
+    }
+  },
+  {
+    "case": "large_source_uniform",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged": 401
+    }
+  },
+  {
+    "case": "large_source_uniform",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 401,
+    "value_converged": 401,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 401,
+    "frontier_discovery_completed": 401,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 401
+    }
+  },
+  {
+    "case": "near_double_root",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 30,
+    "integrated": 30,
+    "value_converged": 30,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 30,
+    "frontier_discovery_completed": 30,
+    "stop_counts": {
+      "Converged": 30
+    }
+  },
+  {
+    "case": "near_double_root",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 30,
+    "integrated": 30,
+    "value_converged": 30,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 30,
+    "frontier_discovery_completed": 30,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 30
+    }
+  },
+  {
+    "case": "near_double_root",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 30,
+    "integrated": 30,
+    "value_converged": 30,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 30,
+    "frontier_discovery_completed": 30,
+    "stop_counts": {
+      "Converged": 30
+    }
+  },
+  {
+    "case": "near_double_root",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 30,
+    "integrated": 30,
+    "value_converged": 30,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 30,
+    "frontier_discovery_completed": 30,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 30
+    }
+  },
+  {
+    "case": "near_limb_contact_117",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 27,
+    "frontier_discovery_completed": 27,
+    "stop_counts": {
+      "Converged": 27
+    }
+  },
+  {
+    "case": "near_limb_contact_117",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 27,
+    "frontier_discovery_completed": 23,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 23,
+      "Converged; tangent_chart=smooth_source_disk": 4
+    }
+  },
+  {
+    "case": "near_limb_contact_117",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 27,
+    "frontier_discovery_completed": 27,
+    "stop_counts": {
+      "Converged": 27
+    }
+  },
+  {
+    "case": "near_limb_contact_117",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 27,
+    "frontier_discovery_completed": 23,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 23,
+      "Converged; tangent_chart=smooth_source_disk": 4
+    }
+  },
+  {
+    "case": "notebook_alpha180",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 47,
+    "value_converged": 47,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 47,
+    "frontier_discovery_completed": 47,
+    "stop_counts": {
+      "Converged": 47
+    }
+  },
+  {
+    "case": "notebook_alpha180",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 47,
+    "value_converged": 47,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 47,
+    "frontier_discovery_completed": 46,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 46,
+      "Converged; tangent_chart=smooth_source_disk": 1
+    }
+  },
+  {
+    "case": "notebook_alpha180",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 45,
+    "value_converged": 45,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 45,
+    "frontier_discovery_completed": 45,
+    "stop_counts": {
+      "Converged": 45
+    }
+  },
+  {
+    "case": "notebook_alpha180",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 45,
+    "value_converged": 45,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 45,
+    "frontier_discovery_completed": 45,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 45
+    }
+  },
+  {
+    "case": "ordinary_point",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "ordinary_point",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "ordinary_point",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "ordinary_point",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "resonant_uniform",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 190,
+    "value_converged": 190,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 190,
+    "frontier_discovery_completed": 190,
+    "stop_counts": {
+      "Converged": 190
+    }
+  },
+  {
+    "case": "resonant_uniform",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 190,
+    "value_converged": 190,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 190,
+    "frontier_discovery_completed": 188,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 188,
+      "Converged; tangent_chart=smooth_source_disk": 2
+    }
+  },
+  {
+    "case": "resonant_uniform",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 184,
+    "value_converged": 184,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 184,
+    "frontier_discovery_completed": 184,
+    "stop_counts": {
+      "Converged": 184
+    }
+  },
+  {
+    "case": "resonant_uniform",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 184,
+    "value_converged": 184,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 184,
+    "frontier_discovery_completed": 182,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 182,
+      "Converged; tangent_chart=smooth_source_disk": 2
+    }
+  },
+  {
+    "case": "stratified_00",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 26,
+    "frontier_discovery_completed": 27,
+    "stop_counts": {
+      "Converged": 27
+    }
+  },
+  {
+    "case": "stratified_00",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 26,
+    "frontier_discovery_completed": 27,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 27
+    }
+  },
+  {
+    "case": "stratified_00",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 26,
+    "frontier_discovery_completed": 27,
+    "stop_counts": {
+      "Converged": 27
+    }
+  },
+  {
+    "case": "stratified_00",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 27,
+    "integrated": 27,
+    "value_converged": 27,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 26,
+    "frontier_discovery_completed": 27,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 27
+    }
+  },
+  {
+    "case": "stratified_02",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 25,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "stratified_02",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 25,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "stratified_02",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 25,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "stratified_02",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 25,
+    "integrated": 0,
+    "value_converged": 0,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 0,
+    "frontier_discovery_completed": 0,
+    "stop_counts": {}
+  },
+  {
+    "case": "wide_caustic",
+    "ld": 0.0,
+    "mode": "value",
+    "n": 401,
+    "integrated": 43,
+    "value_converged": 43,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 43,
+    "frontier_discovery_completed": 43,
+    "stop_counts": {
+      "Converged": 43
+    }
+  },
+  {
+    "case": "wide_caustic",
+    "ld": 0.0,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 43,
+    "value_converged": 43,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 43,
+    "frontier_discovery_completed": 42,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 42,
+      "Converged; tangent_chart=smooth_source_disk": 1
+    }
+  },
+  {
+    "case": "wide_caustic",
+    "ld": 0.5,
+    "mode": "value",
+    "n": 401,
+    "integrated": 43,
+    "value_converged": 43,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 43,
+    "frontier_discovery_completed": 43,
+    "stop_counts": {
+      "Converged": 43
+    }
+  },
+  {
+    "case": "wide_caustic",
+    "ld": 0.5,
+    "mode": "gradient",
+    "n": 401,
+    "integrated": 43,
+    "value_converged": 43,
+    "fully_converged": 0,
+    "support_certified": 0,
+    "seed_support_proven": 43,
+    "frontier_discovery_completed": 42,
+    "stop_counts": {
+      "Converged; tangent_chart=radial_frontier": 42,
+      "Converged; tangent_chart=smooth_source_disk": 1
+    }
+  }
+]

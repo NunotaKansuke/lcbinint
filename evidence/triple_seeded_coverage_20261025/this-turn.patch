@@ -1,0 +1,468 @@
+--- evidence/triple_seeded_coverage_20261025/before-physical_jet.hpp	2026-10-25 08:46:07.799870189 +0900
++++ src/lcbinint/magnification/algebraic_boundary/triple/physical_jet.hpp	2026-10-25 10:12:06.485818751 +0900
+@@ -101,6 +101,43 @@
+         const C dg=tangent*C{radial_}+coefficient_detail::conj(tangent*C{radius_})*shear;
+         return AngularEvaluation<T>{rho_squared_-square_value(g.re)-square_value(g.im),T(-2)*(g.re*dg.re+g.im*dg.im)};
+     }
++    // Spatial event derivatives use the lens-map inverse powers already
++    // needed for F and F_t. Build higher derivatives only if exclusion fails.
++    std::optional<Jet<T>> event_jet(T coordinate,bool chart,bool exclude_first=false) const {
++        const T one(1),sign(chart?-1:1),t2=square_value(coordinate),den=one+t2;
++        if(!valid_ || !positive_value(den))return std::nullopt;
++        const T inv=reciprocal_value(den),inv2=inv*inv;
++        const C unit{sign*(one-t2)*inv,sign*T(2)*coordinate*inv};
++        const C tangent{sign*T(-4)*coordinate*inv2,sign*T(2)*(one-t2)*inv2};
++        const C z=C{radius_}*unit;
++        C g=C{radial_}*unit-source_,shear{};
++        std::array<C,2> inverses;
++        for(int j=0;j<2;++j) {
++            const C d=coefficient_detail::conj(z-lenses_[j]);const T norm=square_value(d.re)+square_value(d.im);
++            if(!positive_value(norm))return std::nullopt;
++            const C v=coefficient_detail::conj(d)*C{reciprocal_value(norm)};
++            inverses[j]=v;g=g-C{masses_[j]}*v;shear=shear+C{masses_[j]}*v*v;
++        }
++        const C gt=tangent*C{radial_}+coefficient_detail::conj(tangent*C{radius_})*shear;
++        Jet<T> out;out.v=rho_squared_-square_value(g.re)-square_value(g.im);
++        out.t=T(-2)*(g.re*gt.re+g.im*gt.im);
++        if constexpr(std::is_same_v<T,interval_detail::Interval<double>>) {
++            if(exclude_first && (std::abs(out.v.sign())==1 || std::abs(out.t.sign())==1))return out;
++        }
++        C third{};for(int j=0;j<2;++j)third=third+C{masses_[j]}*inverses[j]*inverses[j]*inverses[j];
++        const T inv3=inv2*inv;
++        const C second{sign*T(-4)*(one-T(3)*t2)*inv3,sign*T(-4)*coordinate*(T(3)-t2)*inv3};
++        const T radial_r=one+(one-masses_[0]-masses_[1])*reciprocal_value(square_value(radius_));
++        const C gr=unit*C{radial_r}+coefficient_detail::conj(unit)*shear;
++        const C grt=tangent*C{radial_r}+coefficient_detail::conj(tangent)*shear-
++            C{T(2)*radius_}*coefficient_detail::conj(unit)*coefficient_detail::conj(tangent)*third;
++        const C gtt=second*C{radial_}+coefficient_detail::conj(second*C{radius_})*shear-
++            C{T(2)*radius_*radius_}*coefficient_detail::conj(tangent)*coefficient_detail::conj(tangent)*third;
++        out.r=T(-2)*(g.re*gr.re+g.im*gr.im);
++        out.rt=T(-2)*(gr.re*gt.re+gr.im*gt.im+g.re*grt.re+g.im*grt.im);
++        out.tt=T(-2)*(square_value(gt.re)+square_value(gt.im)+g.re*gtt.re+g.im*gtt.im);
++        return out;
++    }
+     std::optional<T> value(T coordinate,bool chart) const {
+         const T one(1),sign(chart?-1:1),den=one+square_value(coordinate);
+         if(!valid_ || !positive_value(den))return std::nullopt;
+--- evidence/triple_seeded_coverage_20261025/before-radial_events.hpp	2026-10-25 09:22:13.249088902 +0900
++++ src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp	2026-10-25 10:23:34.042768971 +0900
+@@ -6,7 +6,10 @@
+ namespace lcbinint::algebraic_boundary::triple {
+ namespace event_detail {
+ using physical_detail::Jet;
+-using physical_detail::physical;
++template<class T> std::optional<Jet<T>> physical(T R,T t,const Geometry&p,bool chart) {
++    if constexpr(std::is_same_v<T,double>)return physical_detail::Ray<T>(R,p).event_jet(t,chart);
++    else return physical_detail::physical(R,t,p,chart);
++}
+ template<class T> Jet<T> evaluate(T R,T t,const Geometry& p,bool reciprocal_chart) {
+     const auto coeff=boundary_from_radius(Jet<T>(R,T(1),T(0)),p).coefficients;
+     Jet<T> x(t,T(0),T(1)),value;
+@@ -177,7 +180,7 @@
+     return proof_from_jets(b,f,fm);
+ }
+ inline Proof prove_physical(const Box& b,const Geometry& p) {
+-    auto f=physical(I(b.rlo,b.rhi),I(b.tlo,b.thi),p,b.reciprocal);
++    auto f=physical_detail::Ray<I>(I(b.rlo,b.rhi),p).event_jet(I(b.tlo,b.thi),b.reciprocal,true);
+     if(!f)return {};
+     if(f->v.sign()==1 || f->v.sign()==-1 || f->t.sign()==1 || f->t.sign()==-1)return {1,{},{}};
+     const double rm=b.rlo+(b.rhi-b.rlo)*.5,tm=b.tlo+(b.thi-b.tlo)*.5;
+@@ -320,12 +323,38 @@
+     std::array<double,8> identity{};
+     double rmin=0,rmax=0;
+ };
++// Individually certified full-source components. The global complement
++// search, rather than a count of point-source seeds, supplies completeness.
++struct PartialComponents {
++    std::array<double,8> identity{};
++    std::vector<ImageExclusion> images;
++    std::vector<RadialEvent> events;
++};
++namespace event_detail {
++inline bool inside_component(const Box&box,const std::vector<ImageExclusion>&images) {
++    if(images.empty())return false;
++    const double eps=std::numeric_limits<double>::epsilon();
++    const double r=box.rlo+(box.rhi-box.rlo)*.5,t=box.tlo+(box.thi-box.tlo)*.5;
++    const double sign=box.reciprocal?-1:1,den=1+t*t;
++    const Complex z=sign*r*Complex((1-t*t)/den,2*t/den);
++    const double chord=std::max(2*std::abs(box.tlo-t)/std::hypot(1.,box.tlo),2*std::abs(box.thi-t)/std::hypot(1.,box.thi))/std::hypot(1.,t);
++    const double delta=std::hypot(.5*(box.rhi-box.rlo),std::sqrt(box.rhi)*std::sqrt(r)*chord)+128*eps*(1+box.rhi);
++    for(auto image:images) {
++        const double distance=std::abs(z-image.center);
++        if(distance+delta+128*eps*(1+distance+std::abs(image.center))<image.radius)return true;
++    }
++    return false;
++}
++}
+ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
+-                                       double flux_tolerance=0) {
++                                       double flux_tolerance=0,const PartialComponents* components=nullptr) {
+     using namespace event_detail;
+     RadialEventPlan out;p.validate();
+     out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
+     if(!angular_detail::enclosure::environment_ok()) {out.reason="floating_environment";return out;}
++    const bool partial=components && components->identity==out.identity && !components->images.empty();
++    if(partial){out.events=components->events;out.component_images=components->images;}
++
+     const auto masses=p.masses();const auto lenses=p.lenses();
+     const double sum=p.m1+p.m2,bvirtual=sum-p.m1;
+     const double sum_error=(p.m1-(sum-bvirtual))+(p.m2-bvirtual);
+@@ -410,6 +439,7 @@
+         }
+         return false;
+     };
++    if(partial)for(auto e:components->events)record_bounds({e.radius_lo,e.radius_hi,e.coordinate_lo,e.coordinate_hi,e.reciprocal});
+     auto publish=[&](const RadialEvent& event,const Box& region) {
+         const Box enclosure{event.radius_lo,event.radius_hi,event.coordinate_lo,event.coordinate_hi,event.reciprocal};
+         if(!recorded_root(enclosure)) {out.events.push_back(event);record_bounds(enclosure);}
+@@ -425,6 +455,7 @@
+         auto node=std::move(pending.back());pending.pop_back();const auto box=node.box;
+         out.last_box={box.rlo,box.rhi,box.tlo,box.thi};
+         if(++out.boxes>max_boxes){out.reason="event_box_budget";return out;}
++        if(partial && inside_component(box,components->images))continue;
+         if(std::any_of(covered.begin(),covered.end(),[&](const auto& known){return contains(known,box);}))continue;
+         // Exclude an empty node before subtracting covered rectangles: its
+         // retained tensor already certifies every point, so restrictions
+@@ -487,7 +518,7 @@
+         if(proof.kind==1)continue;
+         if(proof.kind==2) {
+             const Box enclosure{proof.r.lo,proof.r.hi,proof.t.lo,proof.t.hi,box.reciprocal};
+-            const bool recorded=recorded_root(enclosure);
++            const bool recorded=recorded_root(enclosure) || (partial && inside_component(enclosure,components->images));
+             // Keep the already proved node. Speculative physical-jet
+             // expansion here repeated a costly uniqueness proof, usually
+             // failed immediately, and forced arbitrary tensor restrictions.
+@@ -598,6 +629,6 @@
+         }
+     }
+     std::sort(out.events.begin(),out.events.end(),[](auto a,auto b){return a.radius<b.radius;});
+-    out.completed=true;out.reason="completed";return out;
++    out.completed=true;out.reason=partial?"partial_component_complement":"completed";return out;
+ }
+ } // namespace lcbinint::algebraic_boundary::triple
+--- evidence/triple_seeded_coverage_20261025/before-regular_support.hpp	2026-10-25 08:46:07.775870467 +0900
++++ src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp	2026-10-25 10:42:16.438009522 +0900
+@@ -5,6 +5,7 @@
+ // charge. See docs/design/triple-algebraic-integration-plan.md.
+ #include "lcbinint/magnification/algebraic_boundary/triple/geometry.hpp"
+ #include "lcbinint/math/polynomial_roots.hpp"
++#include "interval.hpp"
+ #include <vector>
+ #include <optional>
+ #include <algorithm>
+@@ -46,6 +47,9 @@
+ class Tree {
+  Geometry geometry_;std::vector<Node> nodes_;
+  Complex witness_source_{};double witness_clearance_=0;int witness_count_=-1;std::size_t witness_hits_=0;
++ std::vector<Disk> interior_witnesses_;
++ std::optional<std::array<double,3>> refused_query_;
++ std::size_t refusal_hits_=0;
+  bool visit(int id,Complex source,double rho,int&budget,double&angle,double&uncertainty,double&clearance){
+   if(!nodes_[id].ready){if(--budget<0)return false;auto&n=nodes_[id];n.disks=cover(geometry_,n.phi,n.half,n.roots);n.ready=true;}
+   auto&n=nodes_[id];bool clear=n.disks.size()==6;
+@@ -59,7 +63,19 @@
+    for(int j=0;j<6;++j){auto a=n.ends[0][j],b=n.ends[1][j];auto u=a.w-source,v=b.w-source;const auto cross=std::conj(u)*v;angle+=std::atan2(cross.imag(),cross.real());uncertainty+=2*a.h/std::abs(u)+2*b.h/std::abs(v)+eps;}
+    return true;
+   }
+-  for(auto d:n.disks)if(std::abs(d.w-source)<rho-eps*(1+rho+std::abs(source)))return false;
++  for(auto d:n.disks)if(std::abs(d.w-source)<rho-eps*(1+rho+std::abs(source))) {
++   // A contained mapped critical point certifies refusal for neighbouring
++   // source disks too. A broad phase disk may only suggest containment;
++   // reconstruct the same critical roots at the phase centre before caching.
++   std::vector<Disk> points;
++   if(std::abs(d.w-source)+d.h<rho-eps*(1+rho+std::abs(source)))points={d};
++   else {auto roots=n.roots;points=cover(geometry_,n.phi,0,roots);}
++   for(auto point:points)if(std::abs(point.w-source)+point.h<rho-eps*(1+rho+std::abs(source))) {
++    if(interior_witnesses_.size()==16)interior_witnesses_.erase(interior_witnesses_.begin());
++    interior_witnesses_.push_back(point);break;
++   }
++   return false;
++  }
+   if(n.depth>=18)return false;
+   if(n.left<0){if(nodes_.size()>8190)return false;auto phi=n.phi,half=n.half*.5;auto depth=n.depth+1;auto roots=n.roots;int left=nodes_.size();nodes_[id].left=left;nodes_.push_back({phi-half,half,depth,-1,false,roots});nodes_.push_back({phi+half,half,depth,-1,false,roots});}
+   int left=nodes_[id].left;
+@@ -74,8 +90,14 @@
+   const double moved=std::abs(source-witness_source_);
+   const double available=witness_clearance_-moved-eps*(1+witness_clearance_+moved+std::abs(source)+std::abs(witness_source_));
+   if(witness_count_>=4 && available>rho){++witness_hits_;return witness_count_;}
++  for(auto point:interior_witnesses_)if(std::abs(point.w-source)+point.h<rho-eps*(1+rho+std::abs(source))) {
++   ++refusal_hits_;return -1;
++  }
++  if(refused_query_ && *refused_query_==std::array<double,3>{source.real(),source.imag(),rho}) {++refusal_hits_;return -1;}
+   double angle=0,error=0,clearance=INFINITY;
+-  for(int j=0;j<32;++j)if(!visit(j,source,rho,budget,angle,error,clearance))return -1;
++  for(int j=0;j<32;++j)if(!visit(j,source,rho,budget,angle,error,clearance)) {
++   if(budget>=0)refused_query_=std::array<double,3>{source.real(),source.imag(),rho};return -1;
++  }
+   if(!std::isfinite(angle) || !std::isfinite(error) || !std::isfinite(clearance))return -1;
+   const double winding=std::round(angle/(2*pi));
+   if(winding<0 || winding>3 || std::abs(angle/(2*pi)-winding)+error/(2*pi)>.1)return -1;
+@@ -84,16 +106,76 @@
+   witness_source_=source;witness_clearance_=clearance;witness_count_=count;return count;
+  }
+  std::size_t witness_hits()const{return witness_hits_;}
++ std::size_t refusal_hits()const{return refusal_hits_;}
+  size_t nodes()const{return nodes_.size();}
+ };
++// Isolate a dominant pole algebraically instead of linearizing it. The
++// inverse of a disk not containing zero is another disk, giving a direct
++// self-map and contraction proof even when a centred Newton ball is wide.
++inline std::optional<Disk> dominant_image_ball(Complex z,const Geometry&p) {
++ using B=interval_detail::Interval<double>;using C=coefficient_detail::C<B>;
++ auto inv=[](B a){return B(interval_detail::down(1/a.hi),interval_detail::up(1/a.lo));};
++ auto magnitude=[](B a){return std::max(std::abs(a.lo),std::abs(a.hi));};
++ auto norm_upper=[&](C a){B x(magnitude(a.re)),y(magnitude(a.im));return interval_detail::up(std::sqrt((x*x+y*y).hi));};
++ const auto l=p.lenses();const std::array<B,3>m{B(1)-B(p.m1)-B(p.m2),B(p.m1),B(p.m2)};
++ const C center{B(z.real()),B(z.imag())};std::array<C,3> inverse{};std::array<double,3> distance{};
++ int pole=0;double strongest=-1;
++ for(int j=0;j<3;++j){
++  C d=center-C{B(l[j].real()),B(l[j].imag())};B n=d.re*d.re+d.im*d.im;
++  if(!(n.lo>0 && m[j].lo>0))return std::nullopt;
++  distance[j]=interval_detail::down(std::sqrt(n.lo));inverse[j]=d*C{inv(n)};
++  const double strength=m[j].hi/n.lo;if(strength>strongest){strongest=strength;pole=j;}
++ }
++ C H=center-C{B(p.X),B(p.Y)};
++ for(int j=0;j<3;++j)if(j!=pole)H=H-C{m[j]}*inverse[j];
++ const Complex a(H.re.lo+(H.re.hi-H.re.lo)*.5,H.im.lo+(H.im.hi-H.im.lo)*.5);
++ const double uncertainty=norm_upper(H-C{B(a.real()),B(a.imag())});
++ const B ar(a.real()),ai(a.imag()),a2=ar*ar+ai*ai;
++ if(!(a2.lo>0))return std::nullopt;
++ double limit=.9*distance[pole];for(int j=0;j<3;++j)if(j!=pole)limit=std::min(limit,.45*distance[j]);
++ double r=1.25*p.rho*distance[pole]*distance[pole]/m[pole].lo;
++ r=std::max(r,eps*(1+std::abs(z)));
++ for(int attempt=0;attempt<48 && r<limit;++attempt,r*=1.25) {
++  B e=B(p.rho)+B(r)+B(uncertainty),slope(1);
++  for(int j=0;j<3;++j)if(j!=pole){
++   const B lo=B(distance[j])-B(r);if(!(lo.lo>0))return std::nullopt;
++   e=e+m[j]*B(r)*inv(B(distance[j])*lo);
++   slope=slope+m[j]*inv(lo*lo);
++  }
++  const B E(e.hi),lower=B(interval_detail::down(std::sqrt(a2.lo)))-E;
++  if(!(lower.lo>0))return std::nullopt;
++  const B q=m[pole]*slope*inv(lower*lower);if(!(q.hi<1))return std::nullopt;
++  const B denominator=a2-E*E;if(!(denominator.lo>0))return std::nullopt;
++  const B factor=m[pole]*inv(denominator);
++  const C image=C{B(l[pole].real()),B(l[pole].imag())}+C{ar,ai}*C{factor};
++  const B image_radius=factor*E;
++  const B self_map=B(norm_upper(image-center))+B(image_radius.hi);
++  if(self_map.hi<r)return Disk{z,{},r,0};
++ }
++ return std::nullopt;
++}
+ inline std::optional<Disk> image_ball(Complex z,const Geometry&p){
+  auto l=p.lenses();auto m=p.masses();std::array<double,3> distances{};Complex g=z-Complex(p.X,p.Y),shear{};double shear_condition=0;double condition=1+std::abs(z)+std::hypot(p.X,p.Y),limit=INFINITY;
+  for(int j=0;j<3;++j){distances[j]=std::abs(z-l[j]);auto inv=inverse_conjugate(z-l[j]);g-=m[j]*inv;shear+=m[j]*inv*inv;condition+=(m[j]+.01)*std::abs(inv);shear_condition+=(m[j]+.01)*std::norm(inv);limit=std::min(limit,.45*distances[j]);}
+  double det=1-std::norm(shear),normA=(1+std::abs(shear))/std::abs(det);if(!std::isfinite(normA))return std::nullopt;
+  double beta=std::abs((g-shear*std::conj(g))/det)+normA*(p.rho+eps*condition);
+  double r=1.25*beta;bool ok=false;
+- for(int attempt=0;attempt<48&&r<limit;++attempt,r*=1.25){double q=eps*normA*(1+shear_condition);for(int j=0;j<3;++j){double d=distances[j]-r;q+=2*normA*(m[j]+dm)*r/(d*d*d);}if(beta+q*r<r*(1-eps)&&q<1-eps){ok=true;break;}}
+- if(!ok)return std::nullopt;return Disk{z,{},r,0};
++ for(int attempt=0;attempt<48&&r<limit;++attempt,r*=1.25){
++  const double rounding=eps*normA*(1+shear_condition);
++  double q=rounding,remainder=rounding*r;
++  for(int j=0;j<3;++j){
++   const double d=distances[j]-eps*(1+distances[j]),lower=d-r;
++   if(!(lower>0)){q=INFINITY;break;}
++   const double weight=normA*(m[j]+dm)/(d*d);
++   // Exact rational remainder after cancelling the centre Jacobian:
++   // 1/(d+dz) = 1/d - dz/d^2 + dz^2/(d^2*(d+dz)).
++   // Self-mapping needs this quadratic remainder, not q*r.
++   remainder+=weight*r*r/lower;
++   q+=weight*r*(2*d+r)/(lower*lower);
++  }
++  if(beta+remainder<r*(1-eps)&&q<1-eps){ok=true;break;}
++ }
++ if(!ok)return dominant_image_ball(z,p);return Disk{z,{},r,0};
+ }
+ inline std::optional<std::pair<double,double>> component_magnification_bounds(const Disk&ball,const Geometry&p){
+  auto l=p.lenses();auto m=p.masses();Complex k{};double delta=0,condition=1;
+@@ -187,24 +269,32 @@
+  if(std::abs(phase-phi)+phase_error>=half)return std::nullopt;
+  return RadialEvent{r,t,proof.r.lo,proof.r.hi,chart,proof.t.lo,proof.t.hi};
+ }
+-inline RadialEventPlan event_plan(const Geometry&p,const std::vector<Complex>&proposals,int max_nodes=256,double omission_budget=0){
++inline RadialEventPlan event_plan(const Geometry&p,const std::vector<Complex>&proposals,int max_nodes=256,double omission_budget=0,bool allow_omission=true,const Disk* component=nullptr){
+  RadialEventPlan out;out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};out.rmin=INFINITY;out.rmax=0;out.expected_images=int(proposals.size());
+  std::vector<Complex> retained;
+  for(auto z:proposals) {
+-  auto ball=image_ball(z,p);double bound=INFINITY,value=0;
+-  if(ball){auto range=component_magnification_bounds(*ball,p);if(range){value=(range->first+range->second)*.5;bound=std::nextafter(std::max(value-range->first,range->second-value),INFINITY);}}
+-  if(ball && bound<=omission_budget-out.bounded_component_error) {
++  auto ball=component?std::optional<Disk>(*component):image_ball(z,p);double bound=INFINITY,value=0;
++  if(ball && allow_omission){auto range=component_magnification_bounds(*ball,p);if(range){value=(range->first+range->second)*.5;bound=std::nextafter(std::max(value-range->first,range->second-value),INFINITY);}}
++  if(allow_omission && ball && bound<=omission_budget-out.bounded_component_error) {
+    out.excluded_images.push_back({ball->z,ball->r});out.bounded_component_error=std::nextafter(out.bounded_component_error+bound,INFINITY);out.bounded_component_value+=value;out.bounded_component_error=std::nextafter(out.bounded_component_error+eps*std::abs(value),INFINITY);
+   } else {retained.push_back(z);if(ball)out.component_images.push_back({ball->z,ball->r});}
+  }
+ 
+  struct Arc{double phi,half;int depth;};struct Branch{Arc arc;Disk ball;};std::vector<Arc>pending;std::vector<Branch>branches;
+- for(int j=0;j<8;++j)pending.push_back({.137+2*pi*(j+.5)/8,pi/8,0});
++ for(int j=0;j<8;++j) {
++  Arc arc{.137+2*pi*(j+.5)/8,pi/8,0};
++  if(component)branches.push_back({arc,*component});else pending.push_back(arc);
++ }
++ if(component){out.rmin=std::abs(component->z)-component->r;out.rmax=std::abs(component->z)+component->r;}
+  auto ball_for=[&](Arc a,Complex anchor)->std::optional<Disk>{Geometry local=p;auto target=Complex(p.X,p.Y)+std::polar(p.rho,a.phi);local.X=target.real();local.Y=target.imag();local.rho=2*p.rho*std::sin(a.half*.5)+eps*(1+std::abs(target)+p.rho);return image_ball(solve_image(anchor,target,p),local);};
+  while(!pending.empty()){
+   if(++out.boxes>max_nodes){out.reason="regular_arc_budget";return out;}auto a=pending.back();pending.pop_back();
+   std::vector<Disk>balls;bool valid=true;
+   for(auto z:retained){auto ball=ball_for(a,z);if(!ball){valid=false;break;}
++   if(component) {
++    auto witness=branch_at(a.phi,ball->z,p);
++    if(!witness || !parent_contains(*component,*witness) || !parent_contains(*ball,*witness)){valid=false;break;}
++   }
+    if(!out.excluded_images.empty()) {
+     auto witness=branch_at(a.phi,ball->z,p);
+     if(!witness || !parent_contains(*ball,*witness)){valid=false;break;}
+@@ -250,10 +340,43 @@
+     std::vector<Complex> image_seeds_;
+     Complex seed_source_{};
+     std::size_t native_solves_=0,continued_seeds_=0;
++    std::optional<Geometry> refused_partial_;
++    RadialEventPlan contact_plan(const Geometry&p,double tolerance,int budget) {
++        RadialEventPlan out;out.reason="regular_caustic_or_budget";
++        if(budget<64)return out;
++        if(refused_partial_ && refused_partial_->rho==p.rho &&
++            std::hypot(p.X-refused_partial_->X,p.Y-refused_partial_->Y)<=p.rho*.5)return out;
++        std::vector<Complex> proposals;
++        if(!image_seeds_.empty()) {
++            for(auto z:image_seeds_)proposals.push_back(regular_support_detail::solve_image(z,{p.X,p.Y},p));
++        } else {
++            model::TripleLensGeometry geometry;geometry.masses=p.masses();auto lenses=p.lenses();
++            for(int j=0;j<3;++j)geometry.lens_positions[j]={lenses[j].real(),lenses[j].imag()};
++            ++native_solves_;
++            for(auto image:point_.triple_images(geometry,{p.X,p.Y}))proposals.push_back({image.position.x,image.position.y});
++        }
++        image_seeds_=proposals;seed_source_={p.X,p.Y};
++        PartialComponents known;known.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
++        bool any_ball=false;
++        for(auto z:proposals) {
++            auto ball=regular_support_detail::image_ball(z,p);if(!ball)continue;any_ball=true;
++            bool disjoint=true;for(auto old:known.images)if(std::abs(old.center-ball->z)<=old.radius+ball->r+regular_support_detail::eps*(1+std::abs(old.center)+std::abs(ball->z)))disjoint=false;
++            if(!disjoint)continue;
++            auto branch=regular_support_detail::event_plan(p,{z},64,tolerance/8,false,&*ball);
++            if(!branch.completed || branch.events.size()!=2)continue;
++            bool interior=true;
++            for(auto e:branch.events)if(!event_detail::inside_component({e.radius_lo,e.radius_hi,e.coordinate_lo,e.coordinate_hi,e.reciprocal},{{ball->z,ball->r}}))interior=false;
++            if(!interior)continue;
++            known.images.push_back({ball->z,ball->r});known.events.insert(known.events.end(),branch.events.begin(),branch.events.end());
++        }
++        if(!any_ball)refused_partial_=p;
++        if(known.images.empty())return out;
++        return radial_event_plan(p,budget,tolerance*.1,&known);
++    }
+ public:
+     std::size_t native_seed_solves() const{return native_solves_;}
+     std::size_t continued_seed_hits() const{return continued_seeds_;}
+-    RadialEventPlan plan(const Geometry& p,double relative_tolerance,int event_budget=256) {
++    RadialEventPlan plan(const Geometry& p,double relative_tolerance,int event_budget=1000000) {
+         RadialEventPlan out;
+         // This optimization is validated for loose relative value requests.
+         // Strict references and gradients retain the full support planner.
+@@ -269,9 +392,9 @@
+         }
+         if(!angular_detail::enclosure::environment_ok()){out.reason="floating_environment";return out;}
+         const std::array<double,5> identity{p.m1,p.m2,p.a,p.bx,p.by};
+-        if(!identity_ || *identity_!=identity){tree_.emplace(p);identity_=identity;image_seeds_.clear();}
++        if(!identity_ || *identity_!=identity){tree_.emplace(p);identity_=identity;image_seeds_.clear();refused_partial_.reset();}
+         const int expected=tree_->count({p.X,p.Y},p.rho);
+-        if(expected<0){out.reason="regular_caustic_or_budget";return out;}
++        if(expected<0)return contact_plan(p,relative_tolerance,event_budget);
+         std::vector<Complex> proposals;
+         // Root positions are reusable proposals, not flux/support results.
+         // The caustic tree independently supplies N. N disjoint point-source
+--- evidence/triple_seeded_coverage_20261025/before-integrator.hpp	2026-10-25 10:33:33.978518587 +0900
++++ src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp	2026-10-25 10:23:34.044768950 +0900
+@@ -89,8 +89,7 @@
+     std::vector<RadialEventPlan> component_plans;
+     std::vector<const RadialEventPlan*> domains{&out.support};
+     if constexpr(!Gradient)if(loose_value && options.separate_components &&
+-            out.support.excluded_images.empty() && out.support.expected_images>=4 &&
+-            out.support.events.size()==2*std::size_t(out.support.expected_images) &&
++            out.support.excluded_images.empty() &&
+             !out.support.component_images.empty()) {
+         const auto& balls=out.support.component_images;
+         bool valid=true;
+@@ -114,7 +113,7 @@
+         }
+         for(std::size_t i=0;i<balls.size();++i)if(component_plans[i].events.size()!=2)valid=false;
+         const auto remaining=component_plans.back().events.size();
+-        if(remaining!=2 && !(remaining==0 && balls.size()==std::size_t(out.support.expected_images)))valid=false;
++        if(remaining%2)valid=false;
+         if(valid){domains.clear();for(const auto&d:component_plans)if(!d.events.empty())domains.push_back(&d);out.component_domains=int(domains.size());}
+         else component_plans.clear();
+     }
+--- evidence/triple_seeded_coverage_20261025/before-test_physical.cpp	2026-10-25 10:33:33.979518577 +0900
++++ tests/triple_algebraic/test_physical.cpp	2026-10-25 10:33:33.980518566 +0900
+@@ -53,12 +53,19 @@
+    using I=angular_detail::I<double>;
+    auto box=physical_detail::physical(I(R-1e-6,R+1e-6),I(t-1e-6,t+1e-6),p,chart);
+    auto q=physical_detail::physical_reference((__float128)R,(__float128)t,p,chart);
++   auto fast=physical_detail::Ray<I>(I(R-1e-6,R+1e-6),p).event_jet(I(t-1e-6,t+1e-6),chart);
++   if(!fast)throw std::runtime_error("direct event enclosure failed");
++
+    if(!box || !q)throw std::runtime_error("physical enclosure failed");
+    auto encloses=[](I x,__float128 y){return (__float128)x.lo<=y && y<=(__float128)x.hi;};
+    if(!encloses(box->v,q->v)||!encloses(box->r,q->r)||!encloses(box->t,q->t)||!encloses(box->rt,q->rt)||!encloses(box->tt,q->tt))
+     throw std::runtime_error("physical interval jet lost promoted point");
+    for(double rr:{R-1e-6,R+1e-6})for(double tt:{t-1e-6,t+1e-6}) {
+     auto corner=physical_detail::physical_reference((__float128)rr,(__float128)tt,p,chart);
++    if(!corner || !encloses(fast->v,corner->v)||!encloses(fast->r,corner->r)||!encloses(fast->t,corner->t)||
++       !encloses(fast->rt,corner->rt)||!encloses(fast->tt,corner->tt))
++     throw std::runtime_error("direct event jet lost independent promoted corner");
++
+     if(!corner || !encloses(box->v,corner->v)||!encloses(box->r,corner->r)||!encloses(box->t,corner->t)||
+        !encloses(box->rt,corner->rt)||!encloses(box->tt,corner->tt))
+      throw std::runtime_error("physical square jet lost promoted corner");
+--- evidence/triple_seeded_coverage_20261025/before-test_regular.cpp	2026-10-25 10:33:33.980518566 +0900
++++ tests/triple_algebraic/test_regular.cpp	2026-10-25 10:33:33.980518566 +0900
+@@ -75,6 +75,49 @@
+   }
+   require(overlap_checked,"overlapping component fixture exercised");
+  }
++ // Both caustic-free and caustic-contained eligibility have reusable
++ // geometry witnesses. A failed budget must still permit later progress.
++ {
++  auto p=geometries.front();rs::Tree tree(p);std::vector<Complex> roots;
++  auto critical=rs::cover(p,rs::pi/32,0,roots);require(critical.size()==6,"critical witness fixture");
++  auto source=critical.front().w;
++  require(tree.count(source,.03)<0,"contained caustic must refuse regular path");
++  auto hits=tree.refusal_hits();
++  require(tree.count(source+Complex(.001,0),.03)<0 && tree.refusal_hits()>hits,
++          "contained critical point should prove a nearby refusal without a new traversal");
++  require(tree.count({.5,.4},.03)==4,"interior witness must not reject a disjoint regular disk");
++  rs::Tree limited(p);(void)limited.count({.5,.4},.03,0);
++  require(limited.count({.5,.4},.03)==4,"budget refusal must not suppress retained-tree progress");
++ }
++ // The source limb creates additional boundary events across contact even
++ // when centre-image proposals are reused. Global complement coverage must
++ // discover them rather than assuming that the seed list is complete.
++ {
++  tr::PreparedRegularSupport partial;
++  tr::Geometry outside{-.087243824247718094,-.52604606110908503,.03,.2,.08,1.,-.4,.6};
++  auto inside=outside;inside.X=-.087211699298757425;inside.Y=-.5259953857930596;
++  std::size_t prior_events=0;
++  for(auto p:{outside,inside}) {
++   auto plan=partial.plan(p,1e-4);auto full=tr::radial_event_plan(p,1000000,1e-5);
++   require(plan.completed && full.completed && !plan.component_images.empty(),"partial contact fixture");
++   require(plan.events.size()==full.events.size(),"partial seeds must retain all newly created events");
++   for(auto e:full.events){bool found=false;for(auto f:plan.events)
++    if(e.reciprocal==f.reciprocal && e.radius_lo<=f.radius_hi && e.radius_hi>=f.radius_lo &&
++       e.coordinate_lo<=f.coordinate_hi && e.coordinate_hi>=f.coordinate_lo)found=true;
++    require(found,"partial support lost a physical event");
++   }
++   if(prior_events)require(prior_events!=plan.events.size(),"contact must exercise an event-count change");
++   prior_events=plan.events.size();
++   for(double limb:{0.,.5}) {
++    tr::IntegrationOptions opt;opt.absolute_tolerance=0;opt.relative_tolerance=1e-4;
++    auto value=tr::integrate(p,limb,opt,&plan);opt.relative_tolerance=1e-7;
++    auto reference=tr::integrate(p,limb,opt);
++    require(value.converged && reference.converged && value.component_domains>1,"partial contact integration");
++    require(std::abs(value.magnification-reference.magnification)<=value.error_estimate+reference.error_estimate,
++            "partial contact value exceeds reported error");
++   }
++  }
++ }
+  // Nearby-source seed continuation must avoid another global polynomial
+  // solve while retaining complete support. A geometry change invalidates it.
+  tr::PreparedRegularSupport seed_bank;auto nearby=geometries.front();

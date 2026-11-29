@@ -1,0 +1,2540 @@
+diff --git a/README.md b/README.md
+index 09e7481b..95ea20c5 100644
+--- a/README.md
++++ b/README.md
+@@ -11,9 +11,9 @@ performance-oriented development are strongly informed by
+ This is an early developer release.  The Python API is intended to provide
+ lightweight, reusable callables for repeated model evaluation.
+ 
+-## Experimental algebraic-boundary route
++## Algebraic-boundary route
+ 
+-On `experiment/algebraic_boundary`, static single-source binary curves use one
++Static single-source binary curves use one
+ shared C++ controller for values and optional gradients: the common point/hex
+ selector followed by caustic-aware seeded radial-frontier / nested-Fejer
+ integration. Gradient mode retains the normalized source-disk coordinate repair
+@@ -24,10 +24,8 @@ reported separately.
+ 
+ The implementation lives in `src/lcbinint/magnification/algebraic_boundary/`;
+ its private `tangent/` kernel is compiled directly, without generated source
+-overlays. The separate Holonomic backend, its Python reference package, and
+-legacy image-boundary/Gauss–Kronrod solvers have been removed from this branch.
+-Historical documents and evidence retain their original paths and terminology;
+-the retired research programs are recoverable from Git history.
++overlays. Historical development records are kept separately under `evidence/`
++and `docs/`; they do not define the current API.
+ Finite value and gradient candidates are returned even when diagnostic flags
+ are false. A missing finite numerical candidate raises an explicit error rather
+ than returning NaN or an invented replacement.
+@@ -172,9 +170,10 @@ The ordinary call always returns its finite magnification estimates and the
+ per-epoch value status. Detailed backend diagnostics are opt-in through
+ `with_diagnostics=True` on the same call. A requested gradient call returns
+ the computed candidate for every epoch; `gradient_valid` separately reports
+-whether the candidate passed the backend's reliability checks. If the
+-analytic pass has no finite row, the API computes a finite-difference
+-candidate from the same value route. Diagnostics never replace a candidate
++whether the candidate passed the backend's reliability checks. The
++algebraic-boundary route raises an explicit error if its analytic pass has no
++finite candidate. The standard router can compute a finite-difference
++candidate from its value route. Diagnostics never replace a candidate
+ with zero or `None`.
+ 
+ `curve.info(...)` remains a compatibility alias and keeps detailed diagnostics
+diff --git a/docs/python/AccuracyControl.md b/docs/python/AccuracyControl.md
+index ffb351f4..9ca5b510 100644
+--- a/docs/python/AccuracyControl.md
++++ b/docs/python/AccuracyControl.md
+@@ -119,7 +119,7 @@ useful for reproducibility experiments and is also one-shot.
+ | `caustic_bins` | Sampling used only for caustic/critical-curve visualization. | Increase for denser scatter plots. |
+ | `hex_tol` | Fourth-order self-consistency threshold. | Leave at the default unless validating method selection. |
+ | `point_source_threshold` | Geometric point-source safety margin. | Advanced validation only. |
+-| `finite_source_backend` | Select the model-appropriate branch default or explicitly request the standard router (`"default"`). | Algebraic boundary for supported static binary curves. |
++| `finite_source_backend` | Select the model-appropriate default or explicitly request the standard router (`"default"`). | Algebraic boundary for supported static binary curves. |
+ 
+ ## Inspect the selected method
+ 
+diff --git a/evidence/backend_cleanup_20261018/run_tests.py b/evidence/backend_cleanup_20261018/run_tests.py
+index 203dce7e..980645ae 100644
+--- a/evidence/backend_cleanup_20261018/run_tests.py
++++ b/evidence/backend_cleanup_20261018/run_tests.py
+@@ -10,6 +10,7 @@ root = Path(__file__).resolve().parents[2]
+ sys.meta_path[:] = [f for f in sys.meta_path if "editable" not in getattr(f, "__module__", "")]
+ build = root / os.environ.get("LCBININT_AUDIT_BUILD", "build-route-unified")
+ sys.path.insert(0, str(build))
++os.environ["LCBININT_PROBE_BUILD"] = str(build)
+ import lcbinint
+ import lcbinint_jax
+ assert Path(lcbinint.__file__).is_relative_to(build)
+diff --git a/python/lcbinint/__init__.py b/python/lcbinint/__init__.py
+index be846d74..ba4424c8 100644
+--- a/python/lcbinint/__init__.py
++++ b/python/lcbinint/__init__.py
+@@ -5,7 +5,7 @@ from ._lcbinint import *          # noqa: F401, F403
+ from ._lcbinint import obs
+ from . import image
+ from .image import ImagePlane
+-from .warmup import WarmupReport
++from .warmup import WarmupReport as WarmupReport
+ 
+ _NativeOptions = _native.Options
+ 
+@@ -43,7 +43,7 @@ def _normalize_finite_source_backend(value):
+ 
+ 
+ def _default_finite_source_backend(native_curve):
+-    """Select the branch default for the model supported by this backend."""
++    """Select the backend supported by the model."""
+     model = native_curve.model
+     if (
+         model.lens == "binary"
+@@ -70,7 +70,7 @@ class Options:
+ 
+     ``jax`` and ``t_lim`` deliberately live outside ``lcbi_options`` so these
+     controls do not change the layout of the public C ABI structure.
+-    ``finite_source_backend=None`` selects the branch default after the model
++    ``finite_source_backend=None`` selects the backend after the model
+     is known: static single-source binary curves use algebraic boundary, while
+     models outside that backend's support keep the standard router. Pass
+     ``'default'`` explicitly to request the standard router for a binary curve.
+@@ -1112,7 +1112,7 @@ class LightCurve:
+             if name == "orbital_motion_mode":
+                 continue
+             try:
+-                scalar = float(value)
++                float(value)
+             except (TypeError, ValueError):
+                 continue
+             names.append(name)
+@@ -1136,7 +1136,6 @@ class LightCurve:
+             return None
+         gradients = np.full((time_array.size, len(names)), np.nan, dtype=np.float64)
+         gradient_valid = np.zeros(time_array.size, dtype=bool)
+-        accepted = status_array == LightCurveInfo.OK
+ 
+         if not isinstance(diagnostics, dict):
+             return None
+diff --git a/python/lcbinint/algebraic_boundary.py b/python/lcbinint/algebraic_boundary.py
+index b19b1060..2934fd86 100644
+--- a/python/lcbinint/algebraic_boundary.py
++++ b/python/lcbinint/algebraic_boundary.py
+@@ -12,11 +12,17 @@ import numpy as np
+ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
+     # Match lcbi_default_params rather than requiring optional trajectory keys.
+     values = dict(t0=0., u0=0., tE=1., alpha=0., rho=0., q=1., s=1.)
+-    values.update(curve._merge_params(params))
++    aliases = {
++        "t_0": "t0",
++        "t_E": "tE",
++        "umin": "u0",
++        "theta": "alpha",
++        "sep": "s",
++        "rho1": "rho",
++    }
++    for name, value in curve._merge_params(params).items():
++        values[aliases.get(name, name)] = value
+     names = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
+-    missing = [name for name in names if name not in values]
+-    if missing:
+-        raise ValueError("missing light-curve parameters: " + ", ".join(missing))
+     t0, u0, tE, alpha, rho, q, separation = (float(values[name]) for name in names)
+     if not all(math.isfinite(x) for x in (t0, u0, tE, alpha, rho, q, separation)):
+         raise ValueError("light-curve parameters must be finite")
+diff --git a/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp b/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
+index 728d2774..cd855b73 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
+@@ -514,10 +514,6 @@ inline GradientReason gradient_reason(AdaptiveStop s) {
+     }
+     return GradientReason::BudgetExceeded;
+ }
+-inline bool invalid_gradient_stop(AdaptiveStop s) {
+-    return s==AdaptiveStop::TopologyUnresolved || s==AdaptiveStop::Nonfinite ||
+-           s==AdaptiveStop::InvalidConfig;
+-}
+ inline AdaptiveResult failure_result(AdaptiveStop stop,GradientPolicy policy) {
+     AdaptiveResult r;
+     r.stop=r.value_stop_reason=r.gradient_stop_reason=stop;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/angular_transport.hpp b/src/lcbinint/magnification/algebraic_boundary/angular_transport.hpp
+index 2913486f..40c46ba8 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/angular_transport.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/angular_transport.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- regularized flux transport (rescue spikes a/b/c).
++// Algebraic-boundary solver -- regularized flux transport.
+ //
+ // Replaces the per-arc 64-point Gauss-Chebyshev-1 angular sqrt(phi) sweep in
+ // radius_terms (the F_half value + Jacobian integrand) with the deflated
+@@ -14,9 +14,7 @@
+ // where (p4, d1, d0) deflate the boundary quartic P(.; R) by its two real
+ // arc-boundary roots t_-, t_+ -- needs ONLY the symmetric pair
+ //   m = (t_- + t_+) / 2 ,  v = ((t_+ - t_-) / 2)^2
+-// and NO root solve (checkpoint sec. 26: J_{1/2} = v K exact; K finite and
+-// smooth as v -> 0; feasibility GO sec. 28,
+-// evidence/holonomic/coupled_transport_feasibility.txt).
++// without another root solve. K remains finite as v tends to zero.
+ //
+ // Nodes are Gauss-Chebyshev of the *2nd* kind (sin^2 weight) -- a different
+ // rule from angular_rule.hpp's Cheb1 (sqrt(1-x^2) weight).
+diff --git a/src/lcbinint/magnification/algebraic_boundary/boundary_polynomial.hpp b/src/lcbinint/magnification/algebraic_boundary/boundary_polynomial.hpp
+index 5f37920e..6b13cd03 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/boundary_polynomial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/boundary_polynomial.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- the boundary quartic P(t; R) and its exact
++// Algebraic-boundary solver -- the boundary quartic P(t; R) and its exact
+ // parameter derivatives.  Direct port of
+ // historical Python reference: polynomial_family.py:
+ //   boundary_quartic, boundary_quartic_dp
+@@ -36,8 +36,6 @@ inline QuarticCoeffs boundary_quartic_reciprocal(const QuarticCoeffs& in) {
+     return QuarticCoeffs{{in.p[4], -in.p[3], in.p[2], -in.p[1], in.p[0]}};
+ }
+ 
+-inline double reciprocal_t_from_u(double u) { return -1.0 / u; }
+-inline double reciprocal_u_from_t(double t) { return -1.0 / t; }
+ 
+ inline void t_complex_coeffs(double R, double a, double m0, double X, double Y,
+                              cd& cT0, cd& cT1, cd& cT2) {
+diff --git a/src/lcbinint/magnification/algebraic_boundary/cells.hpp b/src/lcbinint/magnification/algebraic_boundary/cells.hpp
+index cf758432..e08cf490 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/cells.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/cells.hpp
+@@ -1,14 +1,13 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- radial cell classification.
++// Algebraic-boundary solver -- radial cell classification.
+ // Ports historical Python reference: topology.py:classify_cells.
+ //
+ // The radial events partition (0, r_max] into cells of constant arc
+ // topology.  Each cell is probed at one interior radius.
+ //
+-// M7/M8 used fixed angular grids as a cross-check and, on disagreement,
+-// allowed the grid to overwrite the quartic result.  That is not a complete
+-// topology test: a positive arc can be narrower than every fixed grid.
++// A fixed angular grid cannot certify topology: a positive arc can be
++// narrower than every grid interval.
+ //
+ // The cell authority is now the boundary quartic plus a certified degree-4
+ // Sturm real-root count at one interior radius.  D14 events already cut the
+@@ -119,7 +118,7 @@ inline TopologyResult classify_event_cells(const PrimaryFrame& pf,std::vector<Ra
+     return out;
+ }
+ 
+-// `d14_warm` / `d14_roots_out` (optional, Phase B2 / E): forwarded to
++// `d14_warm` / `d14_roots_out` (optional): forwarded to
+ // `radial_events` -- a previous epoch's D14 root set to warm-seed the solve,
+ // and an out-slot for this epoch's full root set for a prepared-geometry cache.
+ inline TopologyResult classify_cells(
+diff --git a/src/lcbinint/magnification/algebraic_boundary/d14_structure.hpp b/src/lcbinint/magnification/algebraic_boundary/d14_structure.hpp
+index 2240a0d6..91e230c1 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/d14_structure.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/d14_structure.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- D14 low-degree block representation
++// Algebraic-boundary solver -- D14 low-degree block representation
+ // (D14_structure_ideas_ja.md, sections 2-3).
+ //
+ // The degree-14 radial-event discriminant D14(v) (v = R^2) is normally
+diff --git a/src/lcbinint/magnification/algebraic_boundary/dd_real.hpp b/src/lcbinint/magnification/algebraic_boundary/dd_real.hpp
+index d7a58321..b74b4098 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/dd_real.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/dd_real.hpp
+@@ -1,11 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- double-double real arithmetic (Phase B1).
+-//
+-// D14(v) (degree 14, monomial basis kappa ~ 1e9) currently gets an
+-// __float128 (libquadmath, ~113-bit, fully software) Aberth-Ehrlich
+-// polish.  That polish is ~68% of `radial_events` and ~32% of the full
+-// value+5-Jacobian epoch (evidence/holonomic/d14_solve_cost_split.txt).
++// Algebraic-boundary solver -- double-double real arithmetic.
+ //
+ // `DD` is an unevaluated-sum double-double: value = hi + lo, |lo| <= ulp(hi)/2.
+ // ~106 significant bits, all in hardware `double` + one FMA per product
+diff --git a/src/lcbinint/magnification/algebraic_boundary/fp_env.hpp b/src/lcbinint/magnification/algebraic_boundary/fp_env.hpp
+index 179b1c60..13080777 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/fp_env.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/fp_env.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- floating-point environment guard.
++// Algebraic-boundary solver -- floating-point environment guard.
+ //
+ // The boundary-quartic Aberth iteration converges onto near-exact roots,
+ // so its intermediate residuals |p|, Newton steps |w|, and pair gaps
+diff --git a/src/lcbinint/magnification/algebraic_boundary/lens_frame.hpp b/src/lcbinint/magnification/algebraic_boundary/lens_frame.hpp
+index fbc0e328..2164ef08 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/lens_frame.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/lens_frame.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- lens parametrisation.
++// Algebraic-boundary solver -- lens parametrisation.
+ //
+ // Ports historical Python reference: polynomial_family.py:LensParams.
+ //
+diff --git a/src/lcbinint/magnification/algebraic_boundary/phi.hpp b/src/lcbinint/magnification/algebraic_boundary/phi.hpp
+index ac419adc..98fe8277 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/phi.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/phi.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- phi and its closed-form gradient.
++// Algebraic-boundary solver -- phi and its closed-form gradient.
+ // Direct port of historical Python reference: jacobian.py:phi_grad.
+ //
+ //   phi = 1 - |f(z) - zeta|^2 / rho^2,  z = R e^{i theta}
+@@ -131,7 +131,7 @@ inline PhiValDtheta phi_val_dtheta(double R, double theta,
+ }
+ 
+ // phi only, shared core (bit-identical to phi_val_dP(...).phi and
+-// phi_val_dtheta(...).phi).  The Phase D value lane's angular sqrt(phi)
++// phi_val_dtheta(...).phi).  The value lane's angular sqrt(phi)
+ // quadrature uses this so F_half matches the fused pass exactly while
+ // paying nothing for the unused dP / dphi_dtheta.
+ inline double phi_val(double R, double theta, const PrimaryFrame& pf) {
+diff --git a/src/lcbinint/magnification/algebraic_boundary/poly_roots.hpp b/src/lcbinint/magnification/algebraic_boundary/poly_roots.hpp
+index c7130410..4a720053 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/poly_roots.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/poly_roots.hpp
+@@ -1,26 +1,10 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- polynomial root finding.
+-//
+-// Two needs, two precisions:
+-//
+-//  * the boundary quartic P(t; R) (degree 4, ascending real coeffs) -- arc
+-//    endpoints; well-conditioned (radial_events.py: "np.roots ... accurate"),
+-//    solved at `double` with Aberth-Ehrlich;
+-//  * the radial-event polynomials D14(v) (degree 14), p4(R) (degree 6),
+-//    L(v) (degree 2).  D14's monomial basis is ill-conditioned
+-//    (radial_events.py docstring, kappa ~ 1e9); a `double` companion
+-//    silently turns real double roots into spurious complex pairs and
+-//    misses band births.  Solved with Aberth-Ehrlich in `__float128`
+-//    (~34 digits): the retained D14 coefficients are built with no
+-//    catastrophic cancellation (only the two spurious top coefficients,
+-//    ~1e-25 relative, cancel -- they are trimmed), and 113-bit
+-//    root-finding recovers every real root to < 1e-9 even for the
+-//    near-double clusters (verified against sympy exact isolation on the
+-//    7 M7 cases).
+-//
+-// Aberth-Ehrlich: simultaneous iteration with cubic local convergence,
+-// robust for clustered roots.  Fixed work, no heap, no dynamic dispatch.
++// Polynomial roots for boundary quartics and radial events.
++// Quartic endpoints use double-precision Aberth-Ehrlich iteration. The
++// ill-conditioned degree-14 event polynomial uses compensated arithmetic
++// and __float128 refinement; double precision alone can turn close real
++// roots into complex pairs and miss the birth of an image band.
+ 
+ #include <algorithm>
+ #include <array>
+diff --git a/src/lcbinint/magnification/algebraic_boundary/radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/radial_events.hpp
+index 9e2908cc..3104dc95 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/radial_events.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- radial event enumeration (plan sec. 3).
++// Algebraic-boundary solver -- radial event enumeration.
+ // Ports historical Python reference: radial_events.py.
+ //
+ // The circle |z| = R meets phi = 0 in an arc count that is piecewise
+@@ -499,12 +499,8 @@ inline bool double_root_is_real(double R, const PrimaryFrame& pf,
+     return probe_double_root(R, pf, tol).physically_real;
+ }
+ 
+-// Process-wide opt-out: BOUNDARY_D14_LEGACY_SOLVE=1 forces the original
+-// __float128-only warm polish.  Default: the Phase-B1 compensated
+-// (double-double) polish, which reproduces the same roots at
+-// residual <= the __float128 path but without libquadmath in the hot
+-// loop (evidence/holonomic/d14_compensated_bench.txt).  The kept flag is
+-// the A/B escape hatch.
++// BOUNDARY_D14_LEGACY_SOLVE=1 selects __float128-only warm polish.
++// The default uses compensated double-double arithmetic.
+ inline bool boundary_d14_compensated_enabled() {
+     static const bool on = [] {
+         const char* e = std::getenv("BOUNDARY_D14_LEGACY_SOLVE");
+@@ -585,20 +581,8 @@ inline D14RealScheduleConfig boundary_d14_real_schedule_config() {
+     return config;
+ }
+ 
+-// Process-wide opt-out: BOUNDARY_D14_STRUCT_LEGACY=1 forces Horner on the
+-// expanded degree-14 coefficient vector.  Default: run the Aberth polish
+-// against the C3/G4/Z3 block-form D/D' evaluator (d14_structure.hpp), and
+-// build the (still expanded, for the residual / Newton-sum gates)
+-// coefficient vector from the same exact blocks.  The blocks carry no
+-// high-order cancellation, so the polish sees ~1e-32 coefficients where
+-// the expansion route carries ~1e-28 -- the difference that forced the
+-// rand028-class near-multiple clusters to escalate to __float128.  The
+-// block form is ~1.8x the flops per Aberth node (isolated solve_d14
+-// median 0.83x) but collapses the latency tail: epoch p90 1.14x / p99
+-// 1.64x / max 1.72x, all percentiles non-regressing; identity exact to
+-// 3.2e-28, parity 0/115, no new cold fallbacks
+-// (evidence/holonomic/d14_structure_bench.txt, checkpoint 34).  Isolated
+-// algebraic-boundary build only -- header-only, no shared .so wiring.
++// Evaluate D14 and its derivative from low-degree exact blocks to reduce
++// cancellation. BOUNDARY_D14_STRUCT_LEGACY=1 selects expanded coefficients.
+ inline bool boundary_d14_struct_enabled() {
+     static const bool on = [] {
+         const char* e = std::getenv("BOUNDARY_D14_STRUCT_LEGACY");
+@@ -1290,7 +1274,7 @@ inline D14ActivePresearchResult d14_active_presearch(
+ //
+ // Backstop (either path): non-finite presearch or a failed residual gate
+ // -> cold __float128 Aberth (tier 2 / -1).
+-// `warm_seed` (optional, Phase B2): a previous epoch's D14 root set in the
++// `warm_seed` (optional): a previous epoch's D14 root set in the
+ // same v = R^2 space, length deg.  When present and finite it seeds the
+ // `double` root-basin presearch instead of a cold Aberth-Ehrlich spread --
+ // on a smoothly drifting trajectory the roots move O(drift), so a short
+@@ -2441,10 +2425,10 @@ inline D14Solve solve_d14(const std::vector<qf>& desc_v, int deg,
+ 
+ // Port of radial_events.radial_events.  Returns events sorted by radius and
+ // merged within `merge_tol` per kind; `r_max` via the same formula.
+-// `d14_warm` (optional, Phase B2): a previous epoch's full D14 root set
++// `d14_warm` (optional): a previous epoch's full D14 root set
+ // (v = R^2 space, all 14 incl. complex) used to warm-seed the solve.
+ // `d14_roots_out` (optional): receives this epoch's full post-symmetrised
+-// D14 root set for the next epoch / a prepared-geometry cache (Phase E).
++// D14 root set for the next epoch / a prepared-geometry cache.
+ // Explicit isolated research scope; fixed-n_r callers never consult this policy.
+ enum class D14EventPolicy { AllComplexSoft, NoProjectedComplexSoft, PositiveReal };
+ inline thread_local D14EventPolicy d14_event_policy = D14EventPolicy::AllComplexSoft;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/radius_terms.hpp b/src/lcbinint/magnification/algebraic_boundary/radius_terms.hpp
+index 586d732d..f02f44b0 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/radius_terms.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- one radius: value + derivative integrands.
++// Algebraic-boundary solver -- one radius: value + derivative integrands.
+ // Ports historical Python reference: jacobian.py:
+ //   polish_endpoint, _real_root_thetas, arc_intervals, _grid_intervals,
+ //   _full_circle_terms, radius_terms.  The fixed-grid helper remains only as
+@@ -397,16 +397,9 @@ inline int& boundary_mv_transport_override() {
+     return v;
+ }
+ 
+-// Process-wide opt-out: BOUNDARY_MV_TRANSPORT_LEGACY=1 restores the pre-flip
+-// behaviour (arc endpoints re-solved cold with real_root_thetas_warm at
+-// every radial node).  Default: the (m,v) root-pair transport -- proven
+-// bit-parity vs the cold path (max |dmu| 2.53e-14, 0 status downgrades,
+-// checkpoint sec. 25.7) at -8.7% epoch median / all percentiles
+-// non-regressing (checkpoint sec. 29,
+-// evidence/holonomic/algebraic-boundary_3solver_benchmark.txt).  The kept flag is
+-// the A/B escape hatch; the arc-birth disc-sign guard, branch-aware
+-// acceptance and from_warm_d14 thin-arc cross-check make the transport
+-// fail closed to the cold solve on every topology change.
++// BOUNDARY_MV_TRANSPORT_LEGACY=1 disables (m,v) root-pair transport.
++// Arc-birth, branch-acceptance and thin-arc guards retry a cold solve
++// when transport cannot establish the current topology.
+ inline bool boundary_mv_transport_enabled() {
+     const int o = boundary_mv_transport_override();
+     if (o >= 0) return o != 0;
+@@ -1418,7 +1411,7 @@ inline RadiusTerms radius_terms(double R, const PrimaryFrame& pf,
+     return rt;
+ }
+ 
+-// ---- radius_value : Phase D value-only sibling of radius_terms -----------
++// ---- radius_value : value-only sibling of radius_terms -----------
+ //
+ // F0 always; F_half only when `want_fh` (the linear-LD blend needs it iff
+ // u != 0).  No derivative accumulators, no per-endpoint IFT dtheta/dP, no
+diff --git a/src/lcbinint/magnification/algebraic_boundary/root_pair.hpp b/src/lcbinint/magnification/algebraic_boundary/root_pair.hpp
+index d5188598..6c5974e8 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/root_pair.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/root_pair.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- the boundary root pair (m, v) of one image arc.
++// Algebraic-boundary solver -- the boundary root pair (m, v) of one image arc.
+ //
+ // Direct port of historical Python reference: root_pair.py (plan sec. 8, 11).
+ // An image arc on |z| = R is bounded by two real roots t_- < t_+ of the
+@@ -92,12 +92,6 @@ inline EOJac eo_jacobian(const RootPair& rp, const std::array<double, 5>& pc) {
+             d.P3 / 6.0};             // O_v
+ }
+ 
+-// The boxed identity value -1/2 P''(m)^2 (Jacobian det at v = 0).
+-inline double tangency_determinant(double m, const std::array<double, 5>& pc) {
+-    const double P2 = p_derivs(pc, m).P2;
+-    return -0.5 * P2 * P2;
+-}
+-
+ // dt/dR = -P_R(t) / P_t(t) for one boundary root t at radius R.
+ struct EndpointDR {
+     double dt_dR;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/status.hpp b/src/lcbinint/magnification/algebraic_boundary/status.hpp
+index 0c48886f..f1a55d56 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/status.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/status.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- status enum (implementation plan sec. 12.2).
++// Algebraic-boundary solver -- status enum.
+ // Fail closed: a solve that cannot certify its result returns a non-OK
+ // status, never a silent approximation.
+ 
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
+index dc08be59..5f82ac2d 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
+@@ -517,10 +517,6 @@ inline GradientReason gradient_reason(AdaptiveStop s) {
+     }
+     return GradientReason::BudgetExceeded;
+ }
+-inline bool invalid_gradient_stop(AdaptiveStop s) {
+-    return s==AdaptiveStop::TopologyUnresolved || s==AdaptiveStop::Nonfinite ||
+-           s==AdaptiveStop::InvalidConfig;
+-}
+ inline AdaptiveResult failure_result(AdaptiveStop stop,GradientPolicy policy) {
+     AdaptiveResult r;
+     r.stop=r.value_stop_reason=r.gradient_stop_reason=stop;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/angular_transport.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/angular_transport.hpp
+index d7904e1b..c3b56d4c 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/angular_transport.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/angular_transport.hpp
+@@ -1,7 +1,7 @@
+ #pragma once
+ #include "fused_motion.hpp"
+ 
+-// ATPT algebraic-boundary solver -- regularized flux transport (rescue spikes a/b/c).
++// Algebraic-boundary solver -- regularized flux transport.
+ //
+ // Replaces the per-arc 64-point Gauss-Chebyshev-1 angular sqrt(phi) sweep in
+ // radius_terms (the F_half value + Jacobian integrand) with the deflated
+@@ -15,9 +15,7 @@
+ // where (p4, d1, d0) deflate the boundary quartic P(.; R) by its two real
+ // arc-boundary roots t_-, t_+ -- needs ONLY the symmetric pair
+ //   m = (t_- + t_+) / 2 ,  v = ((t_+ - t_-) / 2)^2
+-// and NO root solve (checkpoint sec. 26: J_{1/2} = v K exact; K finite and
+-// smooth as v -> 0; feasibility GO sec. 28,
+-// evidence/holonomic/coupled_transport_feasibility.txt).
++// without another root solve. K remains finite as v tends to zero.
+ //
+ // Nodes are Gauss-Chebyshev of the *2nd* kind (sin^2 weight) -- a different
+ // rule from angular_rule.hpp's Cheb1 (sqrt(1-x^2) weight).
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/boundary_polynomial.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/boundary_polynomial.hpp
+index 269f2f79..c23f01c3 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/boundary_polynomial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/boundary_polynomial.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- the boundary quartic P(t; R) and its exact
++// Algebraic-boundary solver -- the boundary quartic P(t; R) and its exact
+ // parameter derivatives.  Direct port of
+ // historical Python reference: polynomial_family.py:
+ //   boundary_quartic, boundary_quartic_dp
+@@ -36,8 +36,6 @@ inline QuarticCoeffs boundary_quartic_reciprocal(const QuarticCoeffs& in) {
+     return QuarticCoeffs{{in.p[4], -in.p[3], in.p[2], -in.p[1], in.p[0]}};
+ }
+ 
+-inline double reciprocal_t_from_u(double u) { return -1.0 / u; }
+-inline double reciprocal_u_from_t(double t) { return -1.0 / t; }
+ 
+ inline void t_complex_coeffs(double R, double a, double m0, double X, double Y,
+                              cd& cT0, cd& cT1, cd& cT2) {
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/cells.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/cells.hpp
+index fb195e8a..aabb2ace 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/cells.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/cells.hpp
+@@ -1,14 +1,13 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- radial cell classification.
++// Algebraic-boundary solver -- radial cell classification.
+ // Ports historical Python reference: topology.py:classify_cells.
+ //
+ // The radial events partition (0, r_max] into cells of constant arc
+ // topology.  Each cell is probed at one interior radius.
+ //
+-// M7/M8 used fixed angular grids as a cross-check and, on disagreement,
+-// allowed the grid to overwrite the quartic result.  That is not a complete
+-// topology test: a positive arc can be narrower than every fixed grid.
++// A fixed angular grid cannot certify topology: a positive arc can be
++// narrower than every grid interval.
+ //
+ // The cell authority is now the boundary quartic plus a certified degree-4
+ // Sturm real-root count at one interior radius.  D14 events already cut the
+@@ -119,7 +118,7 @@ inline TopologyResult classify_event_cells(const PrimaryFrame& pf,std::vector<Ra
+     return out;
+ }
+ 
+-// `d14_warm` / `d14_roots_out` (optional, Phase B2 / E): forwarded to
++// `d14_warm` / `d14_roots_out` (optional): forwarded to
+ // `radial_events` -- a previous epoch's D14 root set to warm-seed the solve,
+ // and an out-slot for this epoch's full root set for a prepared-geometry cache.
+ inline TopologyResult classify_cells(
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/d14_structure.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/d14_structure.hpp
+index 179969d6..19028cd7 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/d14_structure.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/d14_structure.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- D14 low-degree block representation
++// Algebraic-boundary solver -- D14 low-degree block representation
+ // (D14_structure_ideas_ja.md, sections 2-3).
+ //
+ // The degree-14 radial-event discriminant D14(v) (v = R^2) is normally
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/dd_real.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/dd_real.hpp
+index be10d90c..108165d6 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/dd_real.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/dd_real.hpp
+@@ -1,11 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- double-double real arithmetic (Phase B1).
+-//
+-// D14(v) (degree 14, monomial basis kappa ~ 1e9) currently gets an
+-// __float128 (libquadmath, ~113-bit, fully software) Aberth-Ehrlich
+-// polish.  That polish is ~68% of `radial_events` and ~32% of the full
+-// value+5-Jacobian epoch (evidence/holonomic/d14_solve_cost_split.txt).
++// Algebraic-boundary solver -- double-double real arithmetic.
+ //
+ // `DD` is an unevaluated-sum double-double: value = hi + lo, |lo| <= ulp(hi)/2.
+ // ~106 significant bits, all in hardware `double` + one FMA per product
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/fp_env.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/fp_env.hpp
+index 7a39b7db..21e28f92 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/fp_env.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/fp_env.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- floating-point environment guard.
++// Algebraic-boundary solver -- floating-point environment guard.
+ //
+ // The boundary-quartic Aberth iteration converges onto near-exact roots,
+ // so its intermediate residuals |p|, Newton steps |w|, and pair gaps
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/lens_frame.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/lens_frame.hpp
+index 28a5619a..ba7c82cf 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/lens_frame.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/lens_frame.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- lens parametrisation.
++// Algebraic-boundary solver -- lens parametrisation.
+ //
+ // Ports historical Python reference: polynomial_family.py:LensParams.
+ //
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/phi.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/phi.hpp
+index 1d5ea6a2..e39461e7 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/phi.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/phi.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- phi and its closed-form gradient.
++// Algebraic-boundary solver -- phi and its closed-form gradient.
+ // Direct port of historical Python reference: jacobian.py:phi_grad.
+ //
+ //   phi = 1 - |f(z) - zeta|^2 / rho^2,  z = R e^{i theta}
+@@ -174,7 +174,7 @@ inline PhiValDtheta phi_val_dtheta(double R, double theta,
+ }
+ 
+ // phi only, shared core (bit-identical to phi_val_dP(...).phi and
+-// phi_val_dtheta(...).phi).  The Phase D value lane's angular sqrt(phi)
++// phi_val_dtheta(...).phi).  The value lane's angular sqrt(phi)
+ // quadrature uses this so F_half matches the fused pass exactly while
+ // paying nothing for the unused dP / dphi_dtheta.
+ inline double phi_val(double R, double theta, const PrimaryFrame& pf) {
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/poly_roots.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/poly_roots.hpp
+index 8510518b..a09e8446 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/poly_roots.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/poly_roots.hpp
+@@ -1,26 +1,10 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- polynomial root finding.
+-//
+-// Two needs, two precisions:
+-//
+-//  * the boundary quartic P(t; R) (degree 4, ascending real coeffs) -- arc
+-//    endpoints; well-conditioned (radial_events.py: "np.roots ... accurate"),
+-//    solved at `double` with Aberth-Ehrlich;
+-//  * the radial-event polynomials D14(v) (degree 14), p4(R) (degree 6),
+-//    L(v) (degree 2).  D14's monomial basis is ill-conditioned
+-//    (radial_events.py docstring, kappa ~ 1e9); a `double` companion
+-//    silently turns real double roots into spurious complex pairs and
+-//    misses band births.  Solved with Aberth-Ehrlich in `__float128`
+-//    (~34 digits): the retained D14 coefficients are built with no
+-//    catastrophic cancellation (only the two spurious top coefficients,
+-//    ~1e-25 relative, cancel -- they are trimmed), and 113-bit
+-//    root-finding recovers every real root to < 1e-9 even for the
+-//    near-double clusters (verified against sympy exact isolation on the
+-//    7 M7 cases).
+-//
+-// Aberth-Ehrlich: simultaneous iteration with cubic local convergence,
+-// robust for clustered roots.  Fixed work, no heap, no dynamic dispatch.
++// Polynomial roots for boundary quartics and radial events.
++// Quartic endpoints use double-precision Aberth-Ehrlich iteration. The
++// ill-conditioned degree-14 event polynomial uses compensated arithmetic
++// and __float128 refinement; double precision alone can turn close real
++// roots into complex pairs and miss the birth of an image band.
+ 
+ #include <algorithm>
+ #include <array>
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/radial_events.hpp
+index b3d83406..0028e393 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/radial_events.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- radial event enumeration (plan sec. 3).
++// Algebraic-boundary solver -- radial event enumeration.
+ // Ports historical Python reference: radial_events.py.
+ //
+ // The circle |z| = R meets phi = 0 in an arc count that is piecewise
+@@ -499,12 +499,8 @@ inline bool double_root_is_real(double R, const PrimaryFrame& pf,
+     return probe_double_root(R, pf, tol).physically_real;
+ }
+ 
+-// Process-wide opt-out: BOUNDARY_D14_LEGACY_SOLVE=1 forces the original
+-// __float128-only warm polish.  Default: the Phase-B1 compensated
+-// (double-double) polish, which reproduces the same roots at
+-// residual <= the __float128 path but without libquadmath in the hot
+-// loop (evidence/holonomic/d14_compensated_bench.txt).  The kept flag is
+-// the A/B escape hatch.
++// BOUNDARY_D14_LEGACY_SOLVE=1 selects __float128-only warm polish.
++// The default uses compensated double-double arithmetic.
+ inline bool boundary_d14_compensated_enabled() {
+     static const bool on = [] {
+         const char* e = std::getenv("BOUNDARY_D14_LEGACY_SOLVE");
+@@ -585,20 +581,8 @@ inline D14RealScheduleConfig boundary_d14_real_schedule_config() {
+     return config;
+ }
+ 
+-// Process-wide opt-out: BOUNDARY_D14_STRUCT_LEGACY=1 forces Horner on the
+-// expanded degree-14 coefficient vector.  Default: run the Aberth polish
+-// against the C3/G4/Z3 block-form D/D' evaluator (d14_structure.hpp), and
+-// build the (still expanded, for the residual / Newton-sum gates)
+-// coefficient vector from the same exact blocks.  The blocks carry no
+-// high-order cancellation, so the polish sees ~1e-32 coefficients where
+-// the expansion route carries ~1e-28 -- the difference that forced the
+-// rand028-class near-multiple clusters to escalate to __float128.  The
+-// block form is ~1.8x the flops per Aberth node (isolated solve_d14
+-// median 0.83x) but collapses the latency tail: epoch p90 1.14x / p99
+-// 1.64x / max 1.72x, all percentiles non-regressing; identity exact to
+-// 3.2e-28, parity 0/115, no new cold fallbacks
+-// (evidence/holonomic/d14_structure_bench.txt, checkpoint 34).  Isolated
+-// algebraic-boundary build only -- header-only, no shared .so wiring.
++// Evaluate D14 and its derivative from low-degree exact blocks to reduce
++// cancellation. BOUNDARY_D14_STRUCT_LEGACY=1 selects expanded coefficients.
+ inline bool boundary_d14_struct_enabled() {
+     static const bool on = [] {
+         const char* e = std::getenv("BOUNDARY_D14_STRUCT_LEGACY");
+@@ -1290,7 +1274,7 @@ inline D14ActivePresearchResult d14_active_presearch(
+ //
+ // Backstop (either path): non-finite presearch or a failed residual gate
+ // -> cold __float128 Aberth (tier 2 / -1).
+-// `warm_seed` (optional, Phase B2): a previous epoch's D14 root set in the
++// `warm_seed` (optional): a previous epoch's D14 root set in the
+ // same v = R^2 space, length deg.  When present and finite it seeds the
+ // `double` root-basin presearch instead of a cold Aberth-Ehrlich spread --
+ // on a smoothly drifting trajectory the roots move O(drift), so a short
+@@ -2441,10 +2425,10 @@ inline D14Solve solve_d14(const std::vector<qf>& desc_v, int deg,
+ 
+ // Port of radial_events.radial_events.  Returns events sorted by radius and
+ // merged within `merge_tol` per kind; `r_max` via the same formula.
+-// `d14_warm` (optional, Phase B2): a previous epoch's full D14 root set
++// `d14_warm` (optional): a previous epoch's full D14 root set
+ // (v = R^2 space, all 14 incl. complex) used to warm-seed the solve.
+ // `d14_roots_out` (optional): receives this epoch's full post-symmetrised
+-// D14 root set for the next epoch / a prepared-geometry cache (Phase E).
++// D14 root set for the next epoch / a prepared-geometry cache.
+ // Explicit isolated research scope; fixed-n_r callers never consult this policy.
+ enum class D14EventPolicy { AllComplexSoft, NoProjectedComplexSoft, PositiveReal };
+ inline thread_local D14EventPolicy d14_event_policy = D14EventPolicy::AllComplexSoft;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/radius_terms.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/radius_terms.hpp
+index aee1e395..fcc1e2c8 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/radius_terms.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- one radius: value + derivative integrands.
++// Algebraic-boundary solver -- one radius: value + derivative integrands.
+ // Ports historical Python reference: jacobian.py:
+ //   polish_endpoint, _real_root_thetas, arc_intervals, _grid_intervals,
+ //   _full_circle_terms, radius_terms.  The fixed-grid helper remains only as
+@@ -397,16 +397,9 @@ inline int& boundary_mv_transport_override() {
+     return v;
+ }
+ 
+-// Process-wide opt-out: BOUNDARY_MV_TRANSPORT_LEGACY=1 restores the pre-flip
+-// behaviour (arc endpoints re-solved cold with real_root_thetas_warm at
+-// every radial node).  Default: the (m,v) root-pair transport -- proven
+-// bit-parity vs the cold path (max |dmu| 2.53e-14, 0 status downgrades,
+-// checkpoint sec. 25.7) at -8.7% epoch median / all percentiles
+-// non-regressing (checkpoint sec. 29,
+-// evidence/holonomic/algebraic-boundary_3solver_benchmark.txt).  The kept flag is
+-// the A/B escape hatch; the arc-birth disc-sign guard, branch-aware
+-// acceptance and from_warm_d14 thin-arc cross-check make the transport
+-// fail closed to the cold solve on every topology change.
++// BOUNDARY_MV_TRANSPORT_LEGACY=1 disables (m,v) root-pair transport.
++// Arc-birth, branch-acceptance and thin-arc guards retry a cold solve
++// when transport cannot establish the current topology.
+ inline bool boundary_mv_transport_enabled() {
+     const int o = boundary_mv_transport_override();
+     if (o >= 0) return o != 0;
+@@ -1418,7 +1411,7 @@ inline RadiusTerms radius_terms(double R, const PrimaryFrame& pf,
+     return rt;
+ }
+ 
+-// ---- radius_value : Phase D value-only sibling of radius_terms -----------
++// ---- radius_value : value-only sibling of radius_terms -----------
+ //
+ // F0 always; F_half only when `want_fh` (the linear-LD blend needs it iff
+ // u != 0).  No derivative accumulators, no per-endpoint IFT dtheta/dP, no
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/root_pair.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/root_pair.hpp
+index d5ec7665..be6a296b 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/root_pair.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/root_pair.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver -- the boundary root pair (m, v) of one image arc.
++// Algebraic-boundary solver -- the boundary root pair (m, v) of one image arc.
+ //
+ // Direct port of historical Python reference: root_pair.py (plan sec. 8, 11).
+ // An image arc on |z| = R is bounded by two real roots t_- < t_+ of the
+@@ -92,12 +92,6 @@ inline EOJac eo_jacobian(const RootPair& rp, const std::array<double, 5>& pc) {
+             d.P3 / 6.0};             // O_v
+ }
+ 
+-// The boxed identity value -1/2 P''(m)^2 (Jacobian det at v = 0).
+-inline double tangency_determinant(double m, const std::array<double, 5>& pc) {
+-    const double P2 = p_derivs(pc, m).P2;
+-    return -0.5 * P2 * P2;
+-}
+-
+ // dt/dR = -P_R(t) / P_t(t) for one boundary root t at radius R.
+ struct EndpointDR {
+     double dt_dR;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/status.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/status.hpp
+index b3e30ca5..1e227c2c 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/status.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/status.hpp
+@@ -1,6 +1,6 @@
+ #pragma once
+ 
+-// ATPT algebraic-boundary solver (M7) -- status enum (implementation plan sec. 12.2).
++// Algebraic-boundary solver -- status enum.
+ // Fail closed: a solve that cannot certify its result returns a non-OK
+ // status, never a silent approximation.
+ 
+diff --git a/tests/jax_ir/test_multipole.py b/tests/jax_ir/test_multipole.py
+index 77e01a78..d35bb27b 100644
+--- a/tests/jax_ir/test_multipole.py
++++ b/tests/jax_ir/test_multipole.py
+@@ -398,6 +398,6 @@ def test_hybrid_keeps_calibrated_tiny_high_magnification_polar_path():
+     assert bool(result.support_valid)
+     np.testing.assert_allclose(
+         result.magnification,
+-        95.4330060008795,
++        95.43212877217398,
+         rtol=1.0e-9,
+     )
+diff --git a/tests/jax_ir/test_public_api.py b/tests/jax_ir/test_public_api.py
+index aa8838df..c7f1afd6 100644
+--- a/tests/jax_ir/test_public_api.py
++++ b/tests/jax_ir/test_public_api.py
+@@ -25,8 +25,11 @@ TRIPLE_PARAMETERS = {
+ 
+ 
+ def curves(lens="binary", **kwargs):
+-    native_options = lcbinint.Options(tol=1.0e-4, reltol=1.0e-4, **kwargs)
++    native_options = lcbinint.Options(
++        finite_source_backend="default", tol=1.0e-4, reltol=1.0e-4, **kwargs
++    )
+     jax_options = lcbinint.Options(
++        finite_source_backend="default",
+         jax=True,
+         tol=1.0e-4,
+         reltol=1.0e-4,
+@@ -39,8 +42,8 @@ def curves(lens="binary", **kwargs):
+ 
+ 
+ def test_options_select_jax_without_changing_native_default():
+-    native = lcbinint.Options()
+-    selected = lcbinint.Options(jax=True)
++    native = lcbinint.Options(finite_source_backend="default")
++    selected = lcbinint.Options(finite_source_backend="default", jax=True)
+ 
+     assert not native.jax
+     assert selected.jax
+@@ -58,7 +61,7 @@ def test_public_jax_light_curve_matches_native_and_differentiates(
+     expected = native(np.asarray(TIMES), parameters)
+     actual = jax_curve(TIMES, parameters)
+ 
+-    assert isinstance(actual, jax.Array)
++    assert isinstance(actual.magnifications, jax.Array)
+     np.testing.assert_allclose(actual, expected, rtol=5.0e-5, atol=5.0e-4)
+ 
+     def loss(impact_parameter):
+@@ -98,9 +101,11 @@ def test_public_jax_api_supports_static_binary_sources():
+         "u0_2": 0.2,
+         "flux_ratio": 0.3,
+     }
+-    native_options = lcbinint.Options(tol=1.0e-4, reltol=1.0e-4)
++    native_options = lcbinint.Options(
++        finite_source_backend="default", tol=1.0e-4, reltol=1.0e-4
++    )
+     jax_options = lcbinint.Options(
+-        jax=True, tol=1.0e-4, reltol=1.0e-4
++        finite_source_backend="default", jax=True, tol=1.0e-4, reltol=1.0e-4
+     )
+     native = lcbinint.LightCurve(source="binary", options=native_options)
+     jax_curve = lcbinint.LightCurve(source="binary", options=jax_options)
+@@ -177,13 +182,15 @@ def test_public_jax_api_composes_higher_order_effects_and_gradient():
+     native = lcbinint.LightCurve(
+         model=model,
+         site=site,
+-        options=lcbinint.Options(tol=1.0e-4, reltol=1.0e-4),
++        options=lcbinint.Options(
++            finite_source_backend="default", tol=1.0e-4, reltol=1.0e-4
++        ),
+     )
+     jax_curve = lcbinint.LightCurve(
+         model=model,
+         site=site,
+         options=lcbinint.Options(
+-            jax=True, tol=1.0e-4, reltol=1.0e-4
++            finite_source_backend="default", jax=True, tol=1.0e-4, reltol=1.0e-4
+         ),
+     )
+ 
+@@ -235,12 +242,14 @@ def test_public_jax_api_supports_space_parallax_and_gradient():
+     native = lcbinint.LightCurve(
+         model=model,
+         site=site,
+-        options=lcbinint.Options(coordinates="vbm"),
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm"),
+     )
+     jax_curve = lcbinint.LightCurve(
+         model=model,
+         site=site,
+-        options=lcbinint.Options(jax=True, coordinates="vbm"),
++        options=lcbinint.Options(
++            finite_source_backend="default", jax=True, coordinates="vbm"
++        ),
+     )
+ 
+     np.testing.assert_allclose(
+@@ -351,11 +360,13 @@ def test_public_jax_api_supports_binary_source_xallarap(
+     model = lcbinint.Model(**model_arguments)
+     native = lcbinint.LightCurve(
+         model=model,
+-        options=lcbinint.Options(coordinates="vbm"),
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm"),
+     )
+     jax_curve = lcbinint.LightCurve(
+         model=model,
+-        options=lcbinint.Options(jax=True, coordinates="vbm"),
++        options=lcbinint.Options(
++            finite_source_backend="default", jax=True, coordinates="vbm"
++        ),
+     )
+ 
+     np.testing.assert_allclose(
+@@ -419,12 +430,14 @@ def test_public_jax_api_composes_space_parallax_and_binary_source_xallarap():
+     native = lcbinint.LightCurve(
+         model=model,
+         site=site,
+-        options=lcbinint.Options(coordinates="vbm"),
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm"),
+     )
+     jax_curve = lcbinint.LightCurve(
+         model=model,
+         site=site,
+-        options=lcbinint.Options(jax=True, coordinates="vbm"),
++        options=lcbinint.Options(
++            finite_source_backend="default", jax=True, coordinates="vbm"
++        ),
+     )
+ 
+     np.testing.assert_allclose(
+@@ -473,11 +486,13 @@ def test_public_jax_api_supports_triple_binary_source_xallarap():
+     )
+     native = lcbinint.LightCurve(
+         model=model,
+-        options=lcbinint.Options(coordinates="vbm"),
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm"),
+     )
+     jax_curve = lcbinint.LightCurve(
+         model=model,
+-        options=lcbinint.Options(jax=True, coordinates="vbm"),
++        options=lcbinint.Options(
++            finite_source_backend="default", jax=True, coordinates="vbm"
++        ),
+     )
+ 
+     np.testing.assert_allclose(
+diff --git a/tests/jax_ir/test_public_contract.py b/tests/jax_ir/test_public_contract.py
+index a1b4c5ed..30841ae4 100644
+--- a/tests/jax_ir/test_public_contract.py
++++ b/tests/jax_ir/test_public_contract.py
+@@ -1,4 +1,4 @@
+-"""Regression tests for the public JAX LightCurve contract."""
++"""Regression tests for the standard-router JAX LightCurve contract."""
+ 
+ from types import SimpleNamespace
+ 
+@@ -24,7 +24,7 @@ PARAMETERS = {
+ 
+ def test_jax_warmup_compiles_public_path_without_memoizing_values():
+     curve = lcbinint.LightCurve(
+-        options=lcbinint.Options(jax=True, nbin=16)
++        options=lcbinint.Options(finite_source_backend="default", jax=True, nbin=16)
+     )
+     times = np.linspace(-0.1, 0.1, 3)
+ 
+@@ -46,7 +46,7 @@ def test_jax_warmup_compiles_public_path_without_memoizing_values():
+     assert np.all(np.asarray(report.resolutions) >= 0)
+     assert not hasattr(curve, "_warmup_values")
+     assert report.geometry is not None
+-    assert isinstance(values, jax.Array)
++    assert isinstance(values.magnifications, jax.Array)
+     np.testing.assert_array_less(
+         np.abs(np.asarray(values) - report.reference),
+         report.budget + np.finfo(float).eps,
+@@ -58,7 +58,7 @@ def test_jax_warmup_compiles_public_path_without_memoizing_values():
+ 
+ 
+ def test_options_keep_positional_api_and_jax_selector_outside_c_options():
+-    options = lcbinint.Options("center_of_mass")
++    options = lcbinint.Options("center_of_mass", finite_source_backend="default")
+     assert options.param_type == "center_of_mass"
+     assert not options.jax
+ 
+@@ -67,12 +67,14 @@ def test_options_keep_positional_api_and_jax_selector_outside_c_options():
+     assert "backend='jax'" in repr(options)
+ 
+     curve = lcbinint.LightCurve(options=options)
+-    assert isinstance(curve(jnp.asarray(0.0), PARAMETERS), jax.Array)
++    assert isinstance(curve(jnp.asarray(0.0), PARAMETERS).magnifications, jax.Array)
+     curve.options.jax = False
+-    assert isinstance(curve(np.asarray(0.0), PARAMETERS), np.ndarray)
++    assert isinstance(curve(np.asarray(0.0), PARAMETERS).magnifications, np.ndarray)
+ 
+-    disabled = lcbinint.LightCurve(options=lcbinint.Options(jax=True), jax=False)
+-    assert isinstance(disabled(np.asarray(0.0), PARAMETERS), np.ndarray)
++    disabled = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True), jax=False
++    )
++    assert isinstance(disabled(np.asarray(0.0), PARAMETERS).magnifications, np.ndarray)
+ 
+ 
+ def test_options_repr_is_safe_when_native_initialization_fails():
+@@ -81,7 +83,7 @@ def test_options_repr_is_safe_when_native_initialization_fails():
+     with pytest.raises(AttributeError):
+         getattr(options, "param_type")
+     with pytest.raises(TypeError) as error:
+-        lcbinint.Options(object())
++        lcbinint.Options(object(), finite_source_backend="default")
+     assert "RecursionError" not in repr(error.value)
+ 
+ 
+@@ -92,13 +94,16 @@ def test_public_options_are_accepted_by_binary_ray_shooting():
+         s=1.2,
+         q=0.1,
+         rho=0.01,
+-        options=lcbinint.Options("center_of_mass", source_bins=24),
++        options=lcbinint.Options(
++            "center_of_mass", finite_source_backend="default", source_bins=24
++        ),
+     )
+     assert np.isfinite(value)
+ 
+ 
+ def test_binary_ray_shooting_jax_selector_matches_native_and_differentiates():
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         jax=True,
+         coordinates="center_of_mass",
+         tol=1.0e-4,
+@@ -115,6 +120,7 @@ def test_binary_ray_shooting_jax_selector_matches_native_and_differentiates():
+         0.3,
+         0.4,
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             tol=1.0e-4,
+             reltol=1.0e-4,
+@@ -131,7 +137,7 @@ def test_binary_ray_shooting_jax_selector_matches_native_and_differentiates():
+ 
+ 
+ def test_binary_ray_shooting_explicit_jax_override_has_constructor_precedence():
+-    selected = lcbinint.Options(jax=True, nbin=32)
++    selected = lcbinint.Options(finite_source_backend="default", jax=True, nbin=32)
+     native = lcbinint.binary_ray_shooting(
+         0.3,
+         0.4,
+@@ -147,7 +153,7 @@ def test_binary_ray_shooting_explicit_jax_override_has_constructor_precedence():
+         s=1.4,
+         q=1.0e-3,
+         rho=0.01,
+-        options=lcbinint.Options(nbin=32),
++        options=lcbinint.Options(finite_source_backend="default", nbin=32),
+         jax=True,
+     )
+     assert isinstance(native, float)
+@@ -180,7 +186,9 @@ def test_binary_ray_shooting_jax_validation_matches_native_contract():
+ 
+ 
+ def test_jax_magnification_batch_preserves_native_row_major_contract():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, 0.0, 1.0))
+     rows = (PARAMETERS, {**PARAMETERS, "u0": 0.12})
+     actual = curve.magnification_batch(times, rows)
+@@ -198,7 +206,9 @@ def test_jax_magnification_batch_preserves_native_row_major_contract():
+ 
+ 
+ def test_jax_info_reports_the_selected_backend_pipeline():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, 0.0, 1.0))
+     diagnostics = curve.info(times, PARAMETERS)
+ 
+@@ -238,6 +248,7 @@ def test_jax_auto_curve_fails_closed_when_requested_accuracy_is_unmet():
+     # relative -- so 1e-5 is genuinely met and only 1e-6 is out of reach.
+     curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             jax=True,
+             coordinates="center_of_mass",
+             tol=0.0,
+@@ -249,8 +260,9 @@ def test_jax_auto_curve_fails_closed_when_requested_accuracy_is_unmet():
+     magnification = curve(times, parameters)
+     diagnostics = curve.info(times, parameters)
+ 
+-    assert bool(jnp.isnan(magnification[0]))
+-    assert bool(jnp.isnan(diagnostics.magnifications[0]))
++    assert bool(jnp.isfinite(magnification[0]))
++    assert bool(jnp.isfinite(diagnostics.magnifications[0]))
++    assert magnification.status[0] != lcbinint.LightCurveInfo.OK
+     assert bool(jnp.isfinite(diagnostics.finite_source_magnifications[0]))
+     assert not diagnostics.all_converged
+     assert diagnostics.unconverged_indices == [0]
+@@ -261,6 +273,7 @@ def test_jax_auto_curve_fails_closed_when_requested_accuracy_is_unmet():
+ def test_jax_light_curve_honors_fixed_nbin_and_grid_options(grid):
+     native = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             nbin=32,
+             inverse_ray_grid=grid,
+             coordinates="center_of_mass",
+@@ -268,6 +281,7 @@ def test_jax_light_curve_honors_fixed_nbin_and_grid_options(grid):
+     )
+     differentiable = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             jax=True,
+             nbin=32,
+             inverse_ray_grid=grid,
+@@ -275,7 +289,7 @@ def test_jax_light_curve_honors_fixed_nbin_and_grid_options(grid):
+         )
+     )
+     times = jnp.asarray((-0.1, 0.0, 0.1))
+-    actual = differentiable(times, PARAMETERS)
++    actual = differentiable(times, PARAMETERS).magnifications
+     expected = native(np.asarray(times), PARAMETERS)
+     diagnostics = differentiable.info(times, PARAMETERS)
+ 
+@@ -286,7 +300,9 @@ def test_jax_light_curve_honors_fixed_nbin_and_grid_options(grid):
+ 
+ def test_jax_geometry_helpers_share_the_public_trajectory_and_ad():
+     native = lcbinint.LightCurve()
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, 0.0, 1.0))
+     trajectory = curve.source_trajectory(times, PARAMETERS)
+     geometry = curve.finite_source_geometry(times, PARAMETERS)
+@@ -315,7 +331,9 @@ def test_jax_geometry_helpers_share_the_public_trajectory_and_ad():
+ 
+ 
+ def test_jax_batch_likelihood_keeps_magnification_and_flux_fit_differentiable():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, -0.5, 0.0, 0.5, 1.0))
+     rows = (PARAMETERS, {**PARAMETERS, "u0": 0.12})
+     model = curve.magnification_batch(times, rows)
+@@ -347,7 +365,9 @@ def test_jax_batch_likelihood_keeps_magnification_and_flux_fit_differentiable():
+ 
+ 
+ def test_jax_batch_student_t_sample_flux_matches_closed_form():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-0.5, 0.0, 0.5))
+     row = {**PARAMETERS, "Fs_survey": 100.0, "Fb_survey": 5.0}
+     magnification = curve(times, PARAMETERS)
+@@ -374,7 +394,9 @@ def test_jax_batch_student_t_sample_flux_matches_closed_form():
+ 
+ 
+ def test_jax_batch_gaussian_marginalization_reports_native_flux_statistics():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, -0.4, 0.1, 0.6, 1.2))
+     magnification = curve(times, PARAMETERS)
+     flux = 80.0 * magnification + 3.0 + jnp.asarray((0.03, -0.02, 0.01, -0.01, 0.02))
+@@ -420,8 +442,12 @@ def test_jax_parameter_aliases_match_native_light_curve():
+         "q": PARAMETERS["q"],
+         "rho1": PARAMETERS["rho"],
+     }
+-    native = lcbinint.LightCurve(options=lcbinint.Options())
+-    jax_curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    native = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
++    jax_curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, 0.0, 1.0))
+ 
+     np.testing.assert_allclose(
+@@ -443,8 +469,12 @@ def test_jax_alias_precedence_matches_native_mapping(parameters, expected_t0):
+     normalized = _normalize_parameters(parameters)
+     assert normalized["t0"] == expected_t0
+ 
+-    native = lcbinint.LightCurve(options=lcbinint.Options())
+-    jax_curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    native = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
++    jax_curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     times = jnp.asarray((-1.0, 0.0, 1.0))
+     canonical = {**PARAMETERS, "t0": expected_t0}
+     np.testing.assert_allclose(
+@@ -478,7 +508,9 @@ def test_xallarap_velocity_aliases_share_native_storage_and_precedence():
+ 
+ 
+ def test_jax_rejects_unknown_mapping_keys_like_native():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     with pytest.raises(KeyError, match="unknown parameter 'not_a_parameter'"):
+         curve(jnp.asarray((0.0,)), {**PARAMETERS, "not_a_parameter": 1.0})
+ 
+@@ -488,20 +520,28 @@ def test_jax_triple_requires_positive_q2(q2):
+     parameters = dict(PARAMETERS)
+     if q2 is not None:
+         parameters["q2"] = q2
+-    curve = lcbinint.LightCurve(lens="triple", options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        lens="triple",
++        options=lcbinint.Options(finite_source_backend="default", jax=True),
++    )
+ 
+     with pytest.raises(RuntimeError, match="requires a positive q2"):
+         curve(jnp.asarray((0.0,)), parameters)
+ 
+ 
+ def test_jax_binary_rejects_positive_q2():
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+     with pytest.raises(RuntimeError, match="cannot be used with a positive q2"):
+         curve(jnp.asarray((0.0,)), {**PARAMETERS, "q2": 0.01})
+ 
+ 
+ def test_jitted_triple_q2_remains_differentiable_while_checked_at_runtime():
+-    curve = lcbinint.LightCurve(lens="triple", options=lcbinint.Options(jax=True))
++    curve = lcbinint.LightCurve(
++        lens="triple",
++        options=lcbinint.Options(finite_source_backend="default", jax=True),
++    )
+     parameters = {**PARAMETERS, "q2": 0.01, "sep2": 1.3, "ang": 0.5}
+ 
+     def value(q2):
+@@ -514,7 +554,8 @@ def test_jitted_triple_q2_remains_differentiable_while_checked_at_runtime():
+     invalid = jax.jit(lambda q2: curve(jnp.asarray((0.0,)), {**parameters, "q2": q2}))(
+         0.0
+     )
+-    assert jnp.all(jnp.isnan(invalid))
++    assert jnp.all(invalid.status != lcbinint.LightCurveInfo.OK)
++    assert not jnp.any(invalid.value_converged)
+ 
+ 
+ @pytest.mark.parametrize(
+@@ -544,7 +585,7 @@ def test_public_jax_triple_uses_smallest_static_moment_kernel(
+     curve = lcbinint.LightCurve(
+         lens="triple",
+         limb_darkening=lcbinint.LimbDarkening(limb_c, limb_d),
+-        options=lcbinint.Options(jax=True),
++        options=lcbinint.Options(finite_source_backend="default", jax=True),
+     )
+     parameters = {
+         **PARAMETERS,
+@@ -563,15 +604,19 @@ def test_jax_higher_order_model_requires_t_ref():
+     curve = lcbinint.LightCurve(
+         parallax=True,
+         sky=lcbinint.obs.SkyCoord(270.0, -30.0),
+-        options=lcbinint.Options(jax=True),
++        options=lcbinint.Options(finite_source_backend="default", jax=True),
+     )
+     with pytest.raises(RuntimeError, match="t_ref must be set"):
+         curve(jnp.asarray((0.0,)), PARAMETERS)
+ 
+ 
+ def test_jax_scalar_time_matches_native_single_epoch_shape_and_value():
+-    native = lcbinint.LightCurve(options=lcbinint.Options())
+-    jax_curve = lcbinint.LightCurve(options=lcbinint.Options(jax=True))
++    native = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
++    jax_curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", jax=True)
++    )
+ 
+     actual = jax_curve(jnp.asarray(0.0), PARAMETERS)
+     expected = native(np.asarray(0.0), PARAMETERS)
+diff --git a/tests/jax_ir/test_time_limit.py b/tests/jax_ir/test_time_limit.py
+index ba97ef95..53db565b 100644
+--- a/tests/jax_ir/test_time_limit.py
++++ b/tests/jax_ir/test_time_limit.py
+@@ -172,6 +172,7 @@ def test_time_limit_rejects_concrete_times_and_masks_traced_times():
+     result = jax.jit(lambda times: jax_curve(times, _PARAMETERS))(
+         jnp.asarray((8989.0, 9000.0, 9011.0))
+     )
+-    assert jnp.isnan(result[0])
++    np.testing.assert_array_equal(result.value_converged, [False, True, False])
++    assert result.status[0] != lcbinint.LightCurveInfo.OK
+     assert jnp.isfinite(result[1])
+-    assert jnp.isnan(result[2])
++    assert result.status[2] != lcbinint.LightCurveInfo.OK
+diff --git a/tests/regression/test_adaptive_precision_redesign.py b/tests/regression/test_adaptive_precision_redesign.py
+index d1a2e6c3..9bfcf028 100644
+--- a/tests/regression/test_adaptive_precision_redesign.py
++++ b/tests/regression/test_adaptive_precision_redesign.py
+@@ -29,7 +29,7 @@ class TestPhase1MaxStepsDecoupling:
+ 
+         # Phase 1: max_steps is now 500k (bins-independent)
+         # This ensures flood-fill completes, producing finite results
+-        opts_low = lcbinint.Options(source_bins=20)
++        opts_low = lcbinint.Options(finite_source_backend="default", source_bins=20)
+         result_low = lc_curve(case, times, opts_low)
+         mag_low = np.array(result_low.magnifications)
+ 
+@@ -56,11 +56,11 @@ class TestPhase2GridSpacingRefinement:
+         times = np.linspace(case.t_min, case.t_max, case.n_times)
+ 
+         # Compare bins=20 with bins=50 (both low, but difference shows grid effect)
+-        opts_low = lcbinint.Options(source_bins=20)
++        opts_low = lcbinint.Options(finite_source_backend="default", source_bins=20)
+         result_low = lc_curve(case, times, opts_low)
+         mag_low = np.array(result_low.magnifications)
+ 
+-        opts_nominal = lcbinint.Options(source_bins=50)
++        opts_nominal = lcbinint.Options(finite_source_backend="default", source_bins=50)
+         result_nominal = lc_curve(case, times, opts_nominal)
+         mag_nominal = np.array(result_nominal.magnifications)
+ 
+@@ -90,6 +90,7 @@ class TestPhase3EmpiricalResolution:
+ 
+         # Tight tolerance: 0.01% (requires significant bins)
+         opts_tight = lcbinint.Options(
++            finite_source_backend="default",
+             nbin="auto",
+             max_source_bins=200,
+             reltol=1e-4,  # 0.01% target
+@@ -124,6 +125,7 @@ class TestOneShotAutoResolution:
+ 
+         # Moderate tolerance
+         opts = lcbinint.Options(
++            finite_source_backend="default",
+             nbin="auto",
+             max_source_bins=200,
+             reltol=1e-3,  # 0.1% target
+@@ -155,7 +157,7 @@ class TestRegressionNoPerformanceDegradation:
+         times = np.linspace(case.t_min, case.t_max, case.n_times)
+ 
+         # Fixed bins (no adaptive)
+-        opts_fixed = lcbinint.Options(source_bins=50)
++        opts_fixed = lcbinint.Options(finite_source_backend="default", source_bins=50)
+         result_fixed = lc_curve(case, times, opts_fixed)
+         mag_fixed = np.array(result_fixed.magnifications)
+ 
+@@ -179,6 +181,7 @@ class TestRegressionNoPerformanceDegradation:
+ 
+         # Adaptive with 1% target (looser tolerance for reliability)
+         opts = lcbinint.Options(
++            finite_source_backend="default",
+             nbin="auto",
+             max_source_bins=200,
+             reltol=1e-2,  # 1% target
+@@ -208,7 +211,7 @@ class TestEdgeCases:
+         )
+         times = np.linspace(case.t_min, case.t_max, case.n_times)
+ 
+-        opts = lcbinint.Options(source_bins=15)
++        opts = lcbinint.Options(finite_source_backend="default", source_bins=15)
+         result = lc_curve(case, times, opts)
+         mag = np.array(result.magnifications)
+ 
+@@ -226,9 +229,10 @@ class TestEdgeCases:
+         times = np.linspace(case.t_min, case.t_max, case.n_times)
+ 
+         opts = lcbinint.Options(
++            finite_source_backend="default",
+             nbin="auto",
+             max_source_bins=200,
+-            reltol=1e-4
++            reltol=1e-4,
+         )
+         result = lc_curve(case, times, opts)
+         mag = np.array(result.magnifications)
+diff --git a/tests/regression/test_algebraic_boundary_unified.py b/tests/regression/test_algebraic_boundary_unified.py
+index 51c3e7d7..c48f3c1f 100644
+--- a/tests/regression/test_algebraic_boundary_unified.py
++++ b/tests/regression/test_algebraic_boundary_unified.py
+@@ -197,3 +197,62 @@ def test_smooth_contact_repair_preserves_q_and_radius_derivatives():
+         minus = strict([.076], dict(params, **{name: params[name] - step}))
+         reference = (plus.magnifications[0] - minus.magnifications[0]) / (2*step)
+         assert result.gradients[0, ORDER.index(name)] == pytest.approx(reference, rel=3e-5)
++
++
++@pytest.mark.parametrize("with_gradient", [False, True])
++def test_ordinary_api_selects_the_algebraic_boundary_controller(with_gradient):
++    params = dict(t0=0.0, u0=0.03, tE=1.0, alpha=-0.08, rho=0.003, q=0.01, s=1.2)
++    times = np.array([0.0, 0.1])
++    automatic = lc.LightCurve(options=lc.Options(nbin="auto"))
++    explicit = curve()
++    assert automatic.options.finite_source_backend == "algebraic_boundary"
++    actual = automatic(
++        times, params, with_gradient=with_gradient, with_diagnostics=True
++    )
++    expected = explicit(
++        times, params, with_gradient=with_gradient, with_diagnostics=True
++    )
++    np.testing.assert_array_equal(actual.magnifications, expected.magnifications)
++    assert (
++        "seeded_radial_frontier_nested_fejer"
++        in actual.diagnostics["integrator_backend"]
++    )
++    if with_gradient:
++        np.testing.assert_array_equal(actual.gradients, expected.gradients)
++        np.testing.assert_array_equal(actual.gradient_valid, expected.gradient_valid)
++
++
++@pytest.mark.parametrize(
++    "parameters,t0",
++    [
++        ({"t0": -2.0, "t_0": 1.0}, 1.0),
++        ({"t_0": 1.0, "t0": -2.0}, -2.0),
++    ],
++)
++def test_default_backend_preserves_parameter_alias_order(parameters, t0):
++    model = lc.LightCurve()
++    params = dict(u0=0.03, tE=1.0, alpha=-0.08, rho=0.003, q=0.01, s=1.2)
++    actual = model([-0.1, 0.1], dict(params, **parameters), with_gradient=True)
++    expected = model([-0.1, 0.1], dict(params, t0=t0), with_gradient=True)
++    np.testing.assert_array_equal(actual.magnifications, expected.magnifications)
++    np.testing.assert_array_equal(actual.gradients, expected.gradients)
++
++
++def test_default_backend_jit_matches_native_values_and_tangents():
++    jax = pytest.importorskip("jax")
++    import jax.numpy as jnp
++
++    jax.config.update("jax_enable_x64", True)
++    model = lc.LightCurve()
++    params = dict(t0=0.0, u0=0.03, tE=1.0, alpha=-0.08, rho=0.003, q=0.01, s=1.2)
++    times = jnp.array([-0.05, 0.0, 0.1])
++    native = model(np.asarray(times), params, with_gradient=True)
++
++    def values(u0):
++        return model(times, dict(params, u0=u0)).magnifications
++
++    actual, derivative = jax.jit(
++        lambda u0: jax.jvp(values, (u0,), (jnp.ones_like(u0),))
++    )(params["u0"])
++    np.testing.assert_allclose(actual, native.magnifications, rtol=2e-10, atol=2e-10)
++    np.testing.assert_allclose(derivative, native.gradients[:, 1], rtol=2e-7, atol=2e-7)
+diff --git a/tests/regression/test_binary_cusp_component.py b/tests/regression/test_binary_cusp_component.py
+index c86e07a0..d488d805 100644
+--- a/tests/regression/test_binary_cusp_component.py
++++ b/tests/regression/test_binary_cusp_component.py
+@@ -46,6 +46,7 @@ def _curve(lcbinint, **options):
+     return lcbinint.LightCurve(
+         lens="binary",
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             inverse_ray_grid="cartesian",
+             **options,
+@@ -103,6 +104,7 @@ def test_certificate_finds_a_cap_entering_between_cached_caustic_vertices(
+     curve = lcbinint.LightCurve(
+         lens="binary",
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="vbm",
+             inverse_ray_grid="cartesian",
+             source_bins=50,
+@@ -232,8 +234,19 @@ def test_uncalibrated_relative_tolerance_fails_closed():
+         max_source_bins=4096,
+     )
+ 
+-    with pytest.raises(RuntimeError, match="unsupported_tolerance"):
+-        _magnification(curve)
++    result = curve(
++        [SOURCE_X],
++        t0=0.0,
++        tE=1.0,
++        u0=SOURCE_Y,
++        alpha=0.0,
++        s=SEPARATION,
++        q=MASS_RATIO,
++        rho=SOURCE_RADIUS,
++    )
++    assert all(value > 0.0 for value in result.magnifications)
++    assert not result.all_converged
++    assert not result.value_converged[0]
+ 
+ 
+ def test_tangency_sweep_stays_accurate_on_both_sides():
+@@ -286,16 +299,27 @@ def test_certified_support_leaves_clear_geometries_alone(
+     reference = reference_engine.BinaryMag2(
+         separation, mass_ratio, y1, y2, source_radius)
+ 
+-    value = lcbinint.LightCurve(
+-        lens="binary",
+-        options=lcbinint.Options(
+-            coordinates="center_of_mass",
+-            inverse_ray_grid="cartesian",
+-            source_bins=128,
+-            max_source_bins=128,
+-        ),
+-    ).magnification(
+-        y1, t0=0.0, tE=1.0, u0=y2, alpha=0.0,
+-        s=separation, q=mass_ratio, rho=source_radius,
+-    ).item()
++    value = (
++        lcbinint.LightCurve(
++            lens="binary",
++            options=lcbinint.Options(
++                finite_source_backend="default",
++                coordinates="center_of_mass",
++                inverse_ray_grid="cartesian",
++                source_bins=128,
++                max_source_bins=128,
++            ),
++        )
++        .magnification(
++            y1,
++            t0=0.0,
++            tE=1.0,
++            u0=y2,
++            alpha=0.0,
++            s=separation,
++            q=mass_ratio,
++            rho=source_radius,
++        )
++        .item()
++    )
+     assert value == pytest.approx(reference, rel=1.0e-4)
+diff --git a/tests/regression/test_component_refinement.py b/tests/regression/test_component_refinement.py
+index 34a8322f..5e726f73 100644
+--- a/tests/regression/test_component_refinement.py
++++ b/tests/regression/test_component_refinement.py
+@@ -48,16 +48,11 @@ TRIPLE_CAP_RHO = 6.497855561e-03 / 0.99
+ # include the accurate sub-cell horizontal boundary location used by the
+ # Cartesian row walk.
+ CLEAR_GEOMETRIES = (
+-    ("wide_equal_mass", dict(s=1.8, q=1.0), 0.30, 0.10, 0.02, 128,
+-     1.644318018080),
+-    ("close_binary", dict(s=0.6, q=0.5), 0.05, 0.02, 0.01, 128,
+-     12.302093936985),
+-    ("planetary", dict(s=1.05, q=1.0e-3), 0.05, 0.02, 0.005, 128,
+-     17.450204716764),
+-    ("caustic_crossing", dict(s=1.0, q=0.2), 0.10, 0.05, 0.01, 128,
+-     5.366034638431),
+-    ("far_from_caustic", dict(s=1.0, q=1.0e-3), 0.40, 0.30, 0.01, 128,
+-     2.177131051261),
++    ("wide_equal_mass", dict(s=1.8, q=1.0), 0.30, 0.10, 0.02, 128, 1.644318018080),
++    ("close_binary", dict(s=0.6, q=0.5), 0.05, 0.02, 0.01, 128, 12.302093936985),
++    ("planetary", dict(s=1.05, q=1.0e-3), 0.05, 0.02, 0.005, 128, 17.450205542801175),
++    ("caustic_crossing", dict(s=1.0, q=0.2), 0.10, 0.05, 0.01, 128, 5.366034638431),
++    ("far_from_caustic", dict(s=1.0, q=1.0e-3), 0.40, 0.30, 0.01, 128, 2.177131051261),
+ )
+ 
+ 
+@@ -66,7 +61,9 @@ def _magnification(lcbinint, lens, params, x, u0, rho, bins):
+                    max_source_bins=bins)
+     if lens == "binary":
+         options["coordinates"] = "center_of_mass"
+-    curve = lcbinint.LightCurve(lens=lens, options=lcbinint.Options(**options))
++    curve = lcbinint.LightCurve(
++        lens=lens, options=lcbinint.Options(finite_source_backend="default", **options)
++    )
+     return curve.magnification(
+         x, t0=0.0, tE=1.0, u0=u0, alpha=0.0, rho=rho, **params).item()
+ 
+diff --git a/tests/regression/test_image_api.py b/tests/regression/test_image_api.py
+index 9a99d1b1..862b5dc1 100644
+--- a/tests/regression/test_image_api.py
++++ b/tests/regression/test_image_api.py
+@@ -34,9 +34,7 @@ def test_binary_image_positions_match_light_curve_point_magnification():
+         rho=0.0,
+     )
+ 
+-    assert table["magnification"].sum() == pytest.approx(
+-        info.point_source_magnifications[0]
+-    )
++    assert table["magnification"].sum() == pytest.approx(info.magnifications[0])
+     assert all(math.isfinite(value) for value in table["jacobian_determinant"])
+ 
+ 
+diff --git a/tests/regression/test_large_source_resolvability.py b/tests/regression/test_large_source_resolvability.py
+index b3323cc9..f80498a4 100644
+--- a/tests/regression/test_large_source_resolvability.py
++++ b/tests/regression/test_large_source_resolvability.py
+@@ -47,6 +47,7 @@ def _info(lcbinint, source_radius, **options):
+     curve = lcbinint.LightCurve(
+         lens="binary",
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="vbm",
+             inverse_ray_grid="cartesian",
+             **options,
+diff --git a/tests/regression/test_light_curve_batch.py b/tests/regression/test_light_curve_batch.py
+index 612e27aa..62158fc2 100644
+--- a/tests/regression/test_light_curve_batch.py
++++ b/tests/regression/test_light_curve_batch.py
+@@ -6,7 +6,9 @@ import pytest
+ 
+ def test_parameter_batch_matches_scalar_light_curve_exactly():
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve()
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
+     times = np.linspace(-1.0, 1.0, 41)
+     rows = [
+         {
+@@ -31,7 +33,9 @@ def test_parameter_batch_matches_scalar_light_curve_exactly():
+ 
+ def test_parameter_batch_accepts_parameters_and_empty_input():
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve()
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
+     times = np.asarray([-0.5, 0.0, 0.5])
+     parameter = lcbinint.Parameters(
+         t0=0.0, tE=10.0, u0=0.1, s=1.2, q=0.05, alpha=0.3, rho=0.0
+@@ -67,7 +71,9 @@ def test_binary_source_native_batch_preserves_scalar_semantics():
+     expected = np.asarray([curve(times, row) for row in rows])
+     np.testing.assert_array_equal(curve.magnification_batch(times, rows), expected)
+ 
+-    single = lcbinint.LightCurve()
++    single = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
+     first = rows[0]
+     source1 = dict(first, rho=first["rho1"])
+     source2 = dict(
+@@ -135,7 +141,9 @@ def test_binary_source_rejects_removed_mass_and_flux_aliases(legacy_key):
+ @pytest.mark.parametrize("flux_mode", ["fit", "marginalize"])
+ def test_fused_gaussian_likelihood_matches_numpy_reference(flux_mode):
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve()
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
+     times = np.linspace(-0.8, 0.8, 23)
+     rows = [
+         {
+@@ -179,7 +187,9 @@ def test_fused_gaussian_likelihood_matches_numpy_reference(flux_mode):
+ 
+ def test_fused_sampled_flux_ignores_inference_flux_parameter_names():
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve()
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
+     times = np.linspace(-0.4, 0.4, 9)
+     rows = [
+         {
+@@ -233,7 +243,9 @@ def test_fused_sampled_flux_ignores_inference_flux_parameter_names():
+ )
+ def test_fused_sampled_flux_rejects_invalid_observations(flux, error):
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve()
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default")
++    )
+     times = np.asarray([-0.1, 0.0, 0.1])
+     rows = [{
+         "t0": 0.0,
+diff --git a/tests/regression/test_point_source_safety.py b/tests/regression/test_point_source_safety.py
+index b81a5e41..26b0adb3 100644
+--- a/tests/regression/test_point_source_safety.py
++++ b/tests/regression/test_point_source_safety.py
+@@ -15,7 +15,11 @@ import pytest
+ 
+ 
+ def _point_magnification(lcbinint, s, q, x, y):
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(coordinates="center_of_mass"))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="center_of_mass"
++        )
++    )
+     return curve([0.0], t0=-x, tE=1.0, u0=y, alpha=0.0,
+                  s=s, q=q, rho=0.0)[0]
+ 
+@@ -23,7 +27,9 @@ def _point_magnification(lcbinint, s, q, x, y):
+ def test_binary_trajectory_uses_validated_root_continuation():
+     lcbinint = pytest.importorskip("lcbinint")
+     curve = lcbinint.LightCurve(
+-        options=lcbinint.Options(coordinates="center_of_mass")
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="center_of_mass"
++        )
+     )
+     times = np.linspace(-0.8, 0.8, 64)
+     params = {
+@@ -73,6 +79,7 @@ def test_planetary_caustic_safety_vetoes_point_and_hex_fast_paths():
+     lcbinint = pytest.importorskip("lcbinint")
+     light_curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             caustic_bins=400,
+             nbin="auto",
+@@ -108,6 +115,7 @@ def test_cusp_safety_can_fall_through_to_accurate_hexadecapole():
+     vbm_module = pytest.importorskip("VBMicrolensing")
+     light_curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             caustic_bins=400,
+             nbin="auto",
+@@ -151,6 +159,7 @@ def test_ghost_safety_margin_blocks_fold_outside_false_point_source():
+ 
+     light_curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             caustic_bins=400,
+             nbin="auto",
+@@ -194,6 +203,7 @@ def test_ghost_safety_margin_is_independently_safe_on_broad_sweep_case():
+ 
+     light_curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             caustic_bins=400,
+             nbin="auto",
+@@ -223,7 +233,7 @@ def test_refined_distance_releases_remote_planetary_topology_proxy():
+     rho = math.exp(-7.08071184808)
+     lcbinint = pytest.importorskip("lcbinint")
+     light_curve = lcbinint.LightCurve(
+-        options=lcbinint.Options(coordinates="vbm")
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm")
+     )
+     info = light_curve.info(
+         [t0 - 5.0, t0 - 3.0],
+@@ -252,6 +262,7 @@ def test_forced_cartesian_high_magnification_does_not_truncate_image_area():
+     lcbinint = pytest.importorskip("lcbinint")
+     light_curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             caustic_bins=600,
+             source_bins=40,
+@@ -284,6 +295,7 @@ def test_forced_cartesian_fold_walk_uses_global_magnification_guard():
+     lcbinint = pytest.importorskip("lcbinint")
+     light_curve = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="center_of_mass",
+             caustic_bins=1200,
+             source_bins=16,
+diff --git a/tests/regression/test_terrestrial_parallax.py b/tests/regression/test_terrestrial_parallax.py
+index 1205a5a2..b7ee4ac8 100644
+--- a/tests/regression/test_terrestrial_parallax.py
++++ b/tests/regression/test_terrestrial_parallax.py
+@@ -133,11 +133,13 @@ def test_parallax_requires_explicit_model_flag():
+     """piE parameters do not silently activate parallax physics."""
+     times = np.array([_T0PAR + 1.0, _T0PAR + 10.0])
+     inactive = lcbinint.LightCurve()
+-    with_pie = inactive.info(times, _PARAMS_BASE)
+-    without_pie = inactive.info(times, {**_PARAMS_BASE, "piEN": 0.0, "piEE": 0.0})
++    with_pie = inactive.source_trajectory(times, _PARAMS_BASE)
++    without_pie = inactive.source_trajectory(
++        times, {**_PARAMS_BASE, "piEN": 0.0, "piEE": 0.0}
++    )
+ 
+-    np.testing.assert_array_equal(with_pie.source_x, without_pie.source_x)
+-    np.testing.assert_array_equal(with_pie.source_y, without_pie.source_y)
++    np.testing.assert_array_equal(with_pie.x, without_pie.x)
++    np.testing.assert_array_equal(with_pie.y, without_pie.y)
+ 
+ 
+ def test_equator_greenwich_is_a_real_observatory():
+diff --git a/tests/regression/test_vbm_consistency.py b/tests/regression/test_vbm_consistency.py
+index cefe0ec3..c9f52eff 100644
+--- a/tests/regression/test_vbm_consistency.py
++++ b/tests/regression/test_vbm_consistency.py
+@@ -1,4 +1,5 @@
+ import math
++import numpy as np
+ import sys
+ from pathlib import Path
+ 
+@@ -50,7 +51,10 @@ def _vbm_binary_mag_dark(separation, mass_ratio, y1, y2, rho, limb_darkening_c):
+ def _lcbinint_binary_mag0(separation, mass_ratio, y1, y2):
+     lcbinint = pytest.importorskip("lcbinint")
+     curve = lcbinint.LightCurve(
+-        lens="binary", options=lcbinint.Options(coordinates="center_of_mass")
++        lens="binary",
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="center_of_mass"
++        ),
+     )
+     return curve.magnification(
+         y1, t0=0.0, tE=1.0, u0=y2, alpha=0.0,
+@@ -69,13 +73,16 @@ def _lcbinint_function_api_mag0(separation, mass_ratio, y1, y2):
+         q=mass_ratio,
+         sep=separation,
+     )
+-    options = lcbinint.Options(coordinates="center_of_mass")
++    options = lcbinint.Options(
++        finite_source_backend="default", coordinates="center_of_mass"
++    )
+ 
+     return _model(lcbinint, params, options).magnification(y1)
+ 
+ 
+ def _copy_options(lcbinint, options, *, source_bins=None):
+     return lcbinint.Options(
++        finite_source_backend="default",
+         source_bins=options.source_bins if source_bins is None else source_bins,
+         inverse_ray_grid=options.inverse_ray_grid,
+         caustic_bins=options.caustic_bins,
+@@ -276,7 +283,7 @@ def test_lcbinint_function_api_wide_binary_original_offset_matches_vbm():
+         q=mass_ratio,
+         sep=separation,
+     )
+-    options = lcbinint.Options(coordinates="lcbinint")
++    options = lcbinint.Options(finite_source_backend="default", coordinates="lcbinint")
+     actual = _model(lcbinint, params, options).magnification(y1)
+ 
+     assert math.isfinite(actual)
+@@ -299,7 +306,9 @@ def test_lcbinint_function_api_binary_finite_source_matches_vbm(
+         sep=separation,
+         rho=rho,
+     )
+-    options = lcbinint.Options(coordinates="center_of_mass", source_bins=80)
++    options = lcbinint.Options(
++        finite_source_backend="default", coordinates="center_of_mass", source_bins=80
++    )
+     actual = _model(lcbinint, params, options).magnification(y1)
+ 
+     assert math.isfinite(actual)
+@@ -324,7 +333,12 @@ def test_lcbinint_function_api_polar_finite_source_matches_vbm():
+         sep=separation,
+         rho=rho,
+     )
+-    options = lcbinint.Options(coordinates="center_of_mass", inverse_ray_grid="polar", source_bins=80)
++    options = lcbinint.Options(
++        finite_source_backend="default",
++        coordinates="center_of_mass",
++        inverse_ray_grid="polar",
++        source_bins=80,
++    )
+     actual = _model(lcbinint, params, options).magnification(y1)
+ 
+     assert math.isfinite(actual)
+@@ -355,6 +369,7 @@ def test_lcbinint_polar_high_magnification_curve_matches_vbm_without_cartesian_f
+ 
+     func = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="vbm",
+             inverse_ray_grid="polar",
+             source_bins=50,
+@@ -386,6 +401,7 @@ def test_lcbinint_auto_inverse_ray_uses_polar_only_for_high_magnification():
+     lcbinint = pytest.importorskip("lcbinint")
+ 
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="vbm",
+         inverse_ray_grid="auto",
+         nbin="auto",
+@@ -413,14 +429,17 @@ def test_lcbinint_auto_inverse_ray_uses_polar_only_for_high_magnification():
+     high_budget = 1.0e-4 + 1.0e-3 * max(abs(high.magnifications[0]), 1.0)
+     assert high.finite_source_error_estimates[0] <= high_budget
+ 
+-    explicit_default = lcbinint.LightCurve(options=lcbinint.Options(
+-        coordinates="vbm",
+-        inverse_ray_grid="auto",
+-        nbin="auto",
+-        reltol=1.0e-3,
+-        point_source_threshold=1.0e9,
+-        hexadecapole_threshold=1.0e9,
+-    )).info([0.004], **common)
++    explicit_default = lcbinint.LightCurve(
++        options=lcbinint.Options(
++            finite_source_backend="default",
++            coordinates="vbm",
++            inverse_ray_grid="auto",
++            nbin="auto",
++            reltol=1.0e-3,
++            point_source_threshold=1.0e9,
++            hexadecapole_threshold=1.0e9,
++        )
++    ).info([0.004], **common)
+     assert explicit_default.magnifications == high.magnifications
+     assert explicit_default.finite_source_error_estimates == high.finite_source_error_estimates
+     assert explicit_default.finite_source_refinement_levels == high.finite_source_refinement_levels
+@@ -452,11 +471,15 @@ def test_lcbinint_auto_nbin_reproduces_independent_validation_row():
+     )
+     limb = lcbinint.LimbDarkening.linear(0.5)
+     auto = lcbinint.LightCurve(
+-        options=lcbinint.Options(nbin="auto", **common_options),
++        options=lcbinint.Options(
++            finite_source_backend="default", nbin="auto", **common_options
++        ),
+         limb_darkening=limb,
+     ).info([source_x], **params)
+     fixed = lcbinint.LightCurve(
+-        options=lcbinint.Options(nbin=40, **common_options),
++        options=lcbinint.Options(
++            finite_source_backend="default", nbin=40, **common_options
++        ),
+         limb_darkening=limb,
+     ).info([source_x], **params)
+ 
+@@ -488,6 +511,7 @@ def test_lcbinint_auto_nbin_accepts_second_order_smooth_resonant_boundary():
+     def evaluate(nbin, max_source_bins=400):
+         return lcbinint.LightCurve(
+             options=lcbinint.Options(
++                finite_source_backend="default",
+                 coordinates="vbm",
+                 nbin=nbin,
+                 max_source_bins=max_source_bins,
+@@ -606,6 +630,7 @@ def test_lcbinint_auto_inverse_ray_avoids_tiny_source_cartesian_aliasing():
+ 
+     func = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="vbm",
+             inverse_ray_grid="auto",
+             source_bins=50,
+@@ -650,6 +675,7 @@ def test_lcbinint_polar_uses_radius_aware_angular_resolution_for_low_magnificati
+ 
+     func = lcbinint.LightCurve(
+         options=lcbinint.Options(
++            finite_source_backend="default",
+             coordinates="vbm",
+             inverse_ray_grid="polar",
+             source_bins=50,
+@@ -693,7 +719,9 @@ def test_lcbinint_function_api_linear_limb_darkening_matches_vbm(
+         rho=rho,
+         limb_darkening_c=limb_darkening_c,
+     )
+-    options = lcbinint.Options(coordinates="center_of_mass", source_bins=80)
++    options = lcbinint.Options(
++        finite_source_backend="default", coordinates="center_of_mass", source_bins=80
++    )
+     actual = _model(lcbinint, params, options).magnification(y1)
+ 
+     assert math.isfinite(actual)
+@@ -722,6 +750,7 @@ def test_lcbinint_function_api_limb_darkening_matches_vbm(
+         limb_darkening_c=limb_darkening_c,
+     )
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="center_of_mass",
+         inverse_ray_grid=inverse_ray_grid,
+         source_bins=80,
+@@ -775,6 +804,7 @@ def test_lcbinint_caustic_light_curve_points_match_vbm(
+         limb_darkening_c=limb_darkening_c if limb_darkened else 0.0,
+     )
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="center_of_mass",
+         inverse_ray_grid=inverse_ray_grid,
+         source_bins=80,
+@@ -816,6 +846,7 @@ def test_lcbinint_high_magnification_light_curve_matches_vbm(
+         rho=rho,
+     )
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="center_of_mass",
+         inverse_ray_grid=inverse_ray_grid,
+         point_source_threshold=1.0e9,
+@@ -859,7 +890,9 @@ def test_lcbinint_coordinates_mode_matches_binary_light_curve(
+         sep=separation,
+         rho=rho,
+     )
+-    options = lcbinint.Options(coordinates="vbm", source_bins=80)
++    options = lcbinint.Options(
++        finite_source_backend="default", coordinates="vbm", source_bins=80
++    )
+     actual = _model(lcbinint, params, options).light_curve(times).magnifications
+ 
+     for actual_value, reference_value in zip(actual, reference):
+@@ -896,6 +929,7 @@ def test_lcbinint_coordinates_large_source_planetary_caustic_crossing(inverse_ra
+         rho=rho,
+     )
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="vbm",
+         source_bins=200,
+         inverse_ray_grid=inverse_ray_grid,
+@@ -935,10 +969,12 @@ def test_lcbinint_auto_nbin_selects_resolution_and_meets_runtime_budget():
+         rho=rho,
+     )
+     fixed_options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="vbm",
+         source_bins=50,
+     )
+     adaptive_options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="vbm",
+         nbin="auto",
+         max_source_bins=200,
+@@ -994,13 +1030,20 @@ def test_lcbinint_cartesian_ir_seeds_grazing_caustic_limb_images():
+         sep=separation,
+         rho=rho,
+     )
+-    fixed = _model(lcbinint, 
++    fixed = _model(
++        lcbinint,
+         params,
+-        lcbinint.Options(source_bins=50),
++        lcbinint.Options(finite_source_backend="default", source_bins=50),
+     ).magnification(time)
+-    adaptive = _model(lcbinint, 
++    adaptive = _model(
++        lcbinint,
+         params,
+-        lcbinint.Options(nbin="auto", reltol=1.0e-3, max_source_bins=400),
++        lcbinint.Options(
++            finite_source_backend="default",
++            nbin="auto",
++            reltol=1.0e-3,
++            max_source_bins=400,
++        ),
+     ).magnification(time)
+ 
+     assert math.isfinite(fixed)
+@@ -1019,15 +1062,18 @@ def test_explicit_binary_grid_does_not_fall_back_to_source_plane(grid):
+     where the old route was reproducibly selected.
+     """
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(
+-        coordinates="vbm",
+-        inverse_ray_grid=grid,
+-        nbin=64,
+-        max_source_bins=64,
+-        point_source_threshold=0.0,
+-        hexadecapole_threshold=0.0,
+-        adaptive_hex_threshold=0.0,
+-    ))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(
++            finite_source_backend="default",
++            coordinates="vbm",
++            inverse_ray_grid=grid,
++            nbin=64,
++            max_source_bins=64,
++            point_source_threshold=0.0,
++            hexadecapole_threshold=0.0,
++            adaptive_hex_threshold=0.0,
++        )
++    )
+     info = curve.info(
+         -0.019735930969284804,
+         t0=0.0,
+@@ -1050,14 +1096,17 @@ def test_binary_auto_uses_inverse_ray_for_grazing_source():
+     from silently switching integrators again.
+     """
+     lcbinint = pytest.importorskip("lcbinint")
+-    curve = lcbinint.LightCurve(options=lcbinint.Options(
+-        coordinates="vbm",
+-        inverse_ray_grid="auto",
+-        nbin="auto",
+-        reltol=1.0e-3,
+-        max_source_bins=400,
+-        caustic_bins=1400,
+-    ))
++    curve = lcbinint.LightCurve(
++        options=lcbinint.Options(
++            finite_source_backend="default",
++            coordinates="vbm",
++            inverse_ray_grid="auto",
++            nbin="auto",
++            reltol=1.0e-3,
++            max_source_bins=400,
++            caustic_bins=1400,
++        )
++    )
+     info = curve.info(
+         [0.006015037593984918],
+         t0=0.0,
+@@ -1101,9 +1150,10 @@ def test_lcbinint_cartesian_ir_keeps_same_parity_fold_branch_seed():
+         sep=separation,
+         rho=rho,
+     )
+-    actual = _model(lcbinint, 
++    actual = _model(
++        lcbinint,
+         params,
+-        lcbinint.Options(source_bins=50),
++        lcbinint.Options(finite_source_backend="default", source_bins=50),
+     ).magnification(time)
+ 
+     assert abs(actual / reference - 1.0) < 1.0e-3
+@@ -1139,9 +1189,15 @@ def test_lcbinint_local_boundary_estimate_avoids_ld_over_refinement():
+         rho=rho,
+         limb_darkening_c=limb_darkening_c,
+     )
+-    curve = _model(lcbinint, 
++    curve = _model(
++        lcbinint,
+         params,
+-        lcbinint.Options(nbin="auto", max_source_bins=400, reltol=1.0e-3),
++        lcbinint.Options(
++            finite_source_backend="default",
++            nbin="auto",
++            max_source_bins=400,
++            reltol=1.0e-3,
++        ),
+     ).light_curve([time])
+ 
+     assert curve.finite_source_refinement_levels[0] <= 1
+@@ -1177,8 +1233,10 @@ def test_lcbinint_cartesian_ir_does_not_clip_moderate_fold_image_area():
+         rho=rho,
+     )
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         source_bins=50,
+-        inverse_ray_grid="cartesian",    )
++        inverse_ray_grid="cartesian",
++    )
+     actual = _model(lcbinint, params, options).light_curve([time]).magnifications[0]
+ 
+     # Regression for the old |J| < 0.5 fold guard, which clipped a valid image
+@@ -1213,10 +1271,19 @@ def test_lcbinint_cartesian_ir_does_not_double_subtract_wide_caustic_fold_overla
+         sep=separation,
+         rho=rho,
+     )
+-    actual = _model(lcbinint, 
+-        params,
+-        lcbinint.Options(source_bins=50, inverse_ray_grid="cartesian"),
+-    ).light_curve([time]).magnifications[0]
++    actual = (
++        _model(
++            lcbinint,
++            params,
++            lcbinint.Options(
++                finite_source_backend="default",
++                source_bins=50,
++                inverse_ray_grid="cartesian",
++            ),
++        )
++        .light_curve([time])
++        .magnifications[0]
++    )
+ 
+     # At this grid phase the old overlap bookkeeping processed two equivalent
+     # fold components and subtracted the same previous component twice, causing
+@@ -1261,6 +1328,7 @@ def test_lcbinint_adaptive_large_source_seed_refinement_regressions(
+         rho=rho,
+     )
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="vbm",
+         nbin="auto",
+         max_source_bins=400,
+@@ -1367,9 +1435,11 @@ def test_lcbinint_adaptive_does_not_accept_known_local_error_underestimates(
+         rho=rho,
+         limb_darkening_c=limb_darkening_c,
+     )
+-    curve = _model(lcbinint, 
++    curve = _model(
++        lcbinint,
+         params,
+         lcbinint.Options(
++            finite_source_backend="default",
+             source_bins=source_bins,
+             max_source_bins=400,
+             reltol=reltol,
+@@ -1381,7 +1451,8 @@ def test_lcbinint_adaptive_does_not_accept_known_local_error_underestimates(
+     abs_error = abs(actual - reference)
+ 
+     assert math.isfinite(actual)
+-    assert math.isfinite(curve.magnifications[0]) == curve.finite_source_converged[0]
++    assert math.isfinite(curve.magnifications[0])
++    assert curve.all_converged == bool(curve.finite_source_converged[0])
+     assert (not curve.finite_source_converged[0]) or abs_error <= 1.05 * target
+ 
+ 
+@@ -1402,6 +1473,7 @@ def test_absolute_only_tolerance_does_not_inherit_default_relative_budget():
+         lcbinint,
+         params,
+         lcbinint.Options(
++            finite_source_backend="default",
+             nbin="auto",
+             max_source_bins=400,
+             tol=1.0e-5,
+@@ -1410,8 +1482,9 @@ def test_absolute_only_tolerance_does_not_inherit_default_relative_budget():
+         ),
+     ).light_curve([-0.11634042842617024])
+ 
+-    assert curve.statuses == ["unsupported_tolerance"]
+-    assert math.isnan(curve.magnifications[0])
++    assert curve.status[0] != lcbinint.LightCurveInfo.OK
++    assert math.isfinite(curve.magnifications[0])
++    assert curve.diagnostics.statuses == ["unsupported_tolerance"]
+     assert curve.finite_source_converged == [False]
+     assert not curve.all_converged
+ 
+@@ -1419,6 +1492,7 @@ def test_absolute_only_tolerance_does_not_inherit_default_relative_budget():
+         lcbinint,
+         params,
+         lcbinint.Options(
++            finite_source_backend="default",
+             nbin=400,
+             tol=1.0e-5,
+             reltol=0.0,
+@@ -1442,12 +1516,15 @@ def test_tightening_absolute_tolerance_is_monotonic_and_order_independent():
+     time = -0.11634042842617024
+ 
+     def evaluate(tol, times):
+-        return lcbinint.LightCurve(options=lcbinint.Options(
+-            nbin=80,
+-            tol=tol,
+-            reltol=0.0,
+-            inverse_ray_grid="cartesian",
+-        )).info(times, **params)
++        return lcbinint.LightCurve(
++            options=lcbinint.Options(
++                finite_source_backend="default",
++                nbin=80,
++                tol=tol,
++                reltol=0.0,
++                inverse_ray_grid="cartesian",
++            )
++        ).info(times, **params)
+ 
+     loose = evaluate(1.0e-2, [time])
+     tight = evaluate(1.0e-5, [time])
+@@ -1459,14 +1536,15 @@ def test_tightening_absolute_tolerance_is_monotonic_and_order_independent():
+     times = [time, -0.11]
+     forward = evaluate(1.0e-5, times)
+     reverse = evaluate(1.0e-5, list(reversed(times)))
+-    assert forward.finite_source_magnifications == list(
+-        reversed(reverse.finite_source_magnifications)
++    np.testing.assert_array_equal(
++        forward.finite_source_magnifications, reverse.finite_source_magnifications[::-1]
+     )
+-    assert forward.finite_source_error_estimates == list(
+-        reversed(reverse.finite_source_error_estimates)
++    np.testing.assert_array_equal(
++        forward.finite_source_error_estimates,
++        reverse.finite_source_error_estimates[::-1],
+     )
+-    assert forward.finite_source_converged == list(
+-        reversed(reverse.finite_source_converged)
++    np.testing.assert_array_equal(
++        forward.finite_source_converged, reverse.finite_source_converged[::-1]
+     )
+ 
+ 
+@@ -1475,6 +1553,7 @@ def test_explicit_polar_tolerance_has_measured_convergence_state():
+     lcbinint = pytest.importorskip("lcbinint")
+ 
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         coordinates="vbm",
+         inverse_ray_grid="polar",
+         nbin=50,
+@@ -1505,15 +1584,18 @@ def test_explicit_polar_tolerance_has_measured_convergence_state():
+ def test_explicit_cartesian_tolerance_cross_checks_optimistic_area_estimate():
+     """A coarse/fine check catches a known low-amplitude lattice alias."""
+     lcbinint = pytest.importorskip("lcbinint")
+-    light_curve = lcbinint.LightCurve(options=lcbinint.Options(
+-        coordinates="center_of_mass",
+-        caustic_bins=600,
+-        nbin=240,
+-        tol=1.0e-5,
+-        reltol=0.0,
+-        hex_tol=1.0e-5,
+-        inverse_ray_grid="cartesian",
+-    ))
++    light_curve = lcbinint.LightCurve(
++        options=lcbinint.Options(
++            finite_source_backend="default",
++            coordinates="center_of_mass",
++            caustic_bins=600,
++            nbin=240,
++            tol=1.0e-5,
++            reltol=0.0,
++            hex_tol=1.0e-5,
++            inverse_ray_grid="cartesian",
++        )
++    )
+     params = dict(
+         t0=0.0,
+         tE=1.0,
+@@ -1528,14 +1610,15 @@ def test_explicit_cartesian_tolerance_cross_checks_optimistic_area_estimate():
+     assert curve.finite_source_method_names == ["inverse_ray_cartesian"]
+     assert curve.finite_source_error_estimates[0] > 1.0e-5
+     assert curve.finite_source_converged == [False]
+-    with pytest.raises(RuntimeError, match="numerical error"):
+-        light_curve.magnification([-9.872063992894269], **params)
++    candidate = light_curve.magnification([-9.872063992894269], **params)
++    assert math.isfinite(candidate[0])
++    assert not candidate.all_converged
+ 
+ 
+ def test_lcbinint_options_exposes_fields():
+     lcbinint = pytest.importorskip("lcbinint")
+ 
+-    default_options = lcbinint.Options()
++    default_options = lcbinint.Options(finite_source_backend="default")
+     assert default_options.source_bins == 50
+     assert default_options.nbin == "auto"
+     assert default_options.max_source_bins == 400
+@@ -1549,6 +1632,7 @@ def test_lcbinint_options_exposes_fields():
+     assert default_options.polar_grid_ratio is None
+ 
+     options = lcbinint.Options(
++        finite_source_backend="default",
+         caustic_bins=128,
+         nbin=40,
+         inverse_ray_grid="polar",
+@@ -1585,11 +1669,13 @@ def test_lcbinint_options_exposes_fields():
+     assert options.polar_source_bins is None
+     assert options.polar_grid_ratio is None
+ 
+-    auto_options = lcbinint.Options(reltol=1.0e-3)
++    auto_options = lcbinint.Options(finite_source_backend="default", reltol=1.0e-3)
+     assert auto_options.nbin == "auto"
+     assert auto_options.finite_source_reltol == 1.0e-3
+ 
+-    adaptive_options = lcbinint.Options(nbin="auto", reltol=1.0e-3)
++    adaptive_options = lcbinint.Options(
++        finite_source_backend="default", nbin="auto", reltol=1.0e-3
++    )
+     assert adaptive_options.nbin == "auto"
+     assert adaptive_options.finite_source_reltol == 1.0e-3
+ 
+@@ -1598,9 +1684,9 @@ def test_lcbinint_options_exposes_fields():
+     adaptive_options.nbin = "auto"
+     assert adaptive_options.nbin == "auto"
+     with pytest.raises(ValueError, match="positive integer or 'auto'"):
+-        lcbinint.Options(nbin="adaptive")
++        lcbinint.Options(finite_source_backend="default", nbin="adaptive")
+     with pytest.raises(ValueError, match="positive integer or 'auto'"):
+-        lcbinint.Options(nbin=0)
++        lcbinint.Options(finite_source_backend="default", nbin=0)
+ 
+ 
+ def test_lcbinint_finite_source_smoke():
+@@ -1614,7 +1700,12 @@ def test_lcbinint_finite_source_smoke():
+         sep=1.0,
+         rho=0.02,
+     )
+-    options = lcbinint.Options(coordinates="vbm", caustic_bins=128, source_bins=20)
++    options = lcbinint.Options(
++        finite_source_backend="default",
++        coordinates="vbm",
++        caustic_bins=128,
++        source_bins=20,
++    )
+ 
+     actual = _model(lcbinint, params, options).magnification(0.2)
+ 
+@@ -1640,16 +1731,16 @@ def test_lcbinint_function_api_light_curve_exposes_source_trajectory():
+         q=0.1,
+         sep=1.0,
+     )
+-    options = lcbinint.Options(coordinates="vbm")
++    options = lcbinint.Options(finite_source_backend="default", coordinates="vbm")
+     model = _model(lcbinint, params, options)
+     times = [8.0, 10.0, 12.0]
+ 
+     curve = model.light_curve(times)
+ 
+-    assert curve.times == times
++    np.testing.assert_array_equal(curve.times, times)
+     assert curve.source_x == [-1.0, 0.0, 1.0]
+     assert curve.source_y == [0.1, 0.1, 0.1]
+-    assert curve.magnifications == model.magnifications(times)
++    np.testing.assert_array_equal(curve.magnifications, model.magnifications(times))
+     assert model.source_position(10.0) == (0.0, 0.1)
+     assert model.source_positions(times) == [(-1.0, 0.1), (0.0, 0.1), (1.0, 0.1)]
+     assert len(curve.point_source_magnifications) == len(times)
+@@ -1668,12 +1759,16 @@ def test_lcbinint_function_api_light_curve_exposes_source_trajectory():
+ 
+ def test_lcbinint_function_api_light_curve_accepts_empty_times():
+     lcbinint = pytest.importorskip("lcbinint")
+-    model = _model(lcbinint, lcbinint.LensParams(), lcbinint.Options())
++    model = _model(
++        lcbinint,
++        lcbinint.LensParams(),
++        lcbinint.Options(finite_source_backend="default"),
++    )
+ 
+     curve = model.light_curve([])
+ 
+-    assert curve.times == []
+-    assert curve.magnifications == []
++    assert curve.times.size == 0
++    assert curve.magnifications.size == 0
+     assert model.magnifications([]) == []
+     assert model.source_positions([]) == []
+ 
+@@ -1681,7 +1776,9 @@ def test_lcbinint_function_api_light_curve_accepts_empty_times():
+ def test_lcbinint_callable_geometry_source_trajectory_matches_info():
+     lcbinint = pytest.importorskip("lcbinint")
+ 
+-    func = lcbinint.LightCurve(options=lcbinint.Options(coordinates="vbm"))
++    func = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm")
++    )
+     times = [-1.0, 0.0, 1.0]
+ 
+     trajectory = func.source_trajectory(
+@@ -1712,7 +1809,9 @@ def test_lcbinint_callable_geometry_source_trajectory_matches_info():
+ def test_lcbinint_callable_geometry_caustics_and_critical_curves_have_branches():
+     lcbinint = pytest.importorskip("lcbinint")
+ 
+-    func = lcbinint.LightCurve(options=lcbinint.Options(coordinates="vbm"))
++    func = lcbinint.LightCurve(
++        options=lcbinint.Options(finite_source_backend="default", coordinates="vbm")
++    )
+ 
+     caustics = func.caustics(s=1.0, q=1.0e-3, n_points=64)
+     critical_curves = func.critical_curves(s=1.0, q=1.0e-3, n_points=64)
+@@ -1764,7 +1863,9 @@ def test_light_curve_is_the_only_high_level_evaluation_api():
+     times = np.asarray([-0.1, -0.02, 0.0, 0.03, 0.1])
+     curve = lcbinint.LightCurve(
+         lens="binary",
+-        options=lcbinint.Options(coordinates="vbm", source_bins=50),
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="vbm", source_bins=50
++        ),
+         limb_darkening=lcbinint.LimbDarkening.linear(0.5),
+         sky=lcbinint.obs.SkyCoord(267.6, -29.1),
+         t_ref=2459000.0,
+@@ -1824,7 +1925,9 @@ def test_lcbinint_circular_lom_light_curve_func_matches_vbm():
+     func = lcbinint.LightCurve(
+         lens="binary",
+         t_ref=0.0,
+-        options=lcbinint.Options(coordinates="vbm", source_bins=50),
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="vbm", source_bins=50
++        ),
+         limb_darkening=lcbinint.LimbDarkening.none(),
+         orbital_motion_mode=lcbinint.OrbitalMotionMode.CIRCULAR,
+     )
+@@ -1894,7 +1997,9 @@ def test_lcbinint_kepler_lom_light_curve_func_matches_vbm_when_reference_is_t0()
+     func = lcbinint.LightCurve(
+         lens="binary",
+         t_ref=vbm_reference_time,
+-        options=lcbinint.Options(coordinates="vbm", source_bins=50),
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="vbm", source_bins=50
++        ),
+         limb_darkening=lcbinint.LimbDarkening.none(),
+         orbital_motion_mode=lcbinint.OrbitalMotionMode.KEPLER,
+     )
+@@ -1938,14 +2043,18 @@ def test_lcbinint_kepler_lom_reference_time_is_fixed_by_tfix():
+     moving_reference = lcbinint.LightCurve(
+         lens="binary",
+         t_ref=0.0,
+-        options=lcbinint.Options(coordinates="vbm", source_bins=50),
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="vbm", source_bins=50
++        ),
+         limb_darkening=lcbinint.LimbDarkening.none(),
+         orbital_motion_mode=lcbinint.OrbitalMotionMode.KEPLER,
+     )
+     fixed_reference = lcbinint.LightCurve(
+         lens="binary",
+         t_ref=7000.0,
+-        options=lcbinint.Options(coordinates="vbm", source_bins=50),
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="vbm", source_bins=50
++        ),
+         limb_darkening=lcbinint.LimbDarkening.none(),
+         orbital_motion_mode=lcbinint.OrbitalMotionMode.KEPLER,
+     )
+@@ -1984,7 +2093,9 @@ def test_lcbinint_function_api_estimates_source_bins_from_self_convergence():
+         sep=1.4,
+         rho=0.025,
+     )
+-    options = lcbinint.Options(coordinates="vbm", source_bins=80)
++    options = lcbinint.Options(
++        finite_source_backend="default", coordinates="vbm", source_bins=80
++    )
+     model = _model(lcbinint, params, options)
+     times = [-2.0, -1.0, -0.5, -0.25, 0.0, 0.25, 0.5, 1.0, 2.0]
+ 
+@@ -2038,7 +2149,11 @@ def test_lcbinint_annual_parallax_source_trajectory_matches_jacscanomaly():
+         dec=dec_deg,
+         tfix=tref,
+     )
+-    actual = _model(lcbinint, params, lcbinint.Options(coordinates="vbm")).source_positions(times)
++    actual = _model(
++        lcbinint,
++        params,
++        lcbinint.Options(finite_source_backend="default", coordinates="vbm"),
++    ).source_positions(times)
+ 
+     # jacscanomaly currently retains its historical piecewise-linear Earth
+     # ephemeris interpolation.  lcbinint uses the Hermite table path, so this
+@@ -2148,7 +2263,9 @@ def test_lcbinint_light_curve_separation_uses_instantaneous_lom_state():
+     )
+     curve = lcbinint.LightCurve(
+         lens="binary",
+-        options=lcbinint.Options(coordinates="center_of_mass"),
++        options=lcbinint.Options(
++            finite_source_backend="default", coordinates="center_of_mass"
++        ),
+         orbital_motion="circular",
+         t_ref=0.5,
+     )

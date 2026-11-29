@@ -1,0 +1,63 @@
+--- before/fused_geometry_screen.hpp
++++ src/lcbinint/magnification/algebraic_boundary/tangent/fused_geometry_screen.hpp
+@@ -124,7 +124,7 @@
+   const double l=w.radius-gap*.25,h=w.radius+gap*.25;
+   w.lo=positive_detail::down(l*l);w.hi=positive_detail::up(h*h);
+  }
+- auto disk_clear=[&](Q left,Q right,Q imag){
++ auto disk_clear=[&](Q left,Q right,Q imag,double padding=2.){
+   ++screen_stats.disks;
+   const double center=double((left+right)/2);
+   Q extent=fmaxq(fabsq(left-Q(center)),fabsq(right-Q(center)));
+@@ -137,7 +137,7 @@
+   // every ordinary band. Overflow remains inconclusive below.
+   const double ex=screen_up(double(extent)),im=screen_up(double(imag));
+   const double squared=screen_up(screen_up(ex*ex)+screen_up(im*im));
+-  const double radius=2*screen_up(std::sqrt(squared));
++  const double radius=padding*screen_up(std::sqrt(squared));
+   if(!(radius>0&&std::isfinite(radius)))return false;
+   auto dominance=[&](const auto&source){
+    using namespace positive_detail;
+@@ -200,8 +200,25 @@
+   ++screen_stats.bands;
+   const Q a=topo.cells[first].r_lo,b=topo.cells[last].r_hi;
+   const Q delta=(b-a)/Q(resolution),imag=2*(b+delta)*delta;
+-  bool clear=disk_clear(a*a-delta*delta,b*b,imag);
+-  if(!clear&&first!=last){clear=true;for(size_t k=first;k<=last;++k){Q l=topo.cells[k].r_lo,h=topo.cells[k].r_hi;if(!disk_clear(l*l-delta*delta,h*h,imag)){clear=false;break;}}}
++  // An overlarge circumscribed disk can include unrelated complex roots.
++  // If that proof is inconclusive, cover the SAME target rectangle by
++  // overlapping smaller disks. Every disk must prove that all its roots are
++  // already bracketed distinct real folds; otherwise retain detailed detection.
++  // The structured polynomial blocks and certified witnesses above are reused.
++  auto cover_clear=[&](Q left,Q right){
++   if(disk_clear(left,right,imag))return true;
++   if(!(imag>0))return false;
++   const int pieces=std::max(2,int(ceilq((right-left)/(2*imag))));
++   Q l=left;
++   for(int j=1;j<=pieces;++j){
++    const Q r=j==pieces?right:left+(right-left)*j/pieces;
++    if(!disk_clear(l,r,imag,1.))return false;
++    l=r;
++   }
++   return true;
++  };
++  bool clear=cover_clear(a*a-delta*delta,b*b);
++  if(!clear&&first!=last){clear=true;for(size_t k=first;k<=last;++k){Q l=topo.cells[k].r_lo,h=topo.cells[k].r_hi;if(!cover_clear(l*l-delta*delta,h*h)){clear=false;break;}}}
+   if(clear){++screen_stats.clear;for(size_t k=first;k<=last;++k)needs[k]=false;}
+   first=last+1;
+  }
+--- before/seeded_radial_frontier.hpp
++++ src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp
+@@ -586,7 +586,11 @@
+     out.frontier.isolated_real_edge_pair=std::any_of(pairs.begin(),pairs.end(),[](const auto& pair){return pair.real&&pair.upper_edge;});
+     pairs.erase(std::remove_if(pairs.begin(),pairs.end(),[](const auto& pair){return pair.upper_edge;}),pairs.end());
+     if(pairs.empty()&&geometry_complete){out.frontier.evaluated_nodes=workspace.samples.size();out.integral.stats.topology_ms=out.frontier.planning_ms;return out;}
+-    const bool retain_geometry=std::all_of(pairs.begin(),pairs.end(),[](const auto&pair){return pair.existing;});
++    // A complex pair changes only tangent replay coordinates, not physical
++    // boundaries. Keep the accepted mesh, values and continuation state.
++    // Newly discovered real folds still require the existing topology repair.
++    const bool retain_geometry=std::all_of(pairs.begin(),pairs.end(),
++        [](const auto&pair){return !pair.real || pair.existing;});
+     bool geometry_ok=true;
+     for(const auto&pair:pairs)if(pair.real){
+         for(double r:{pair.left,pair.right}){

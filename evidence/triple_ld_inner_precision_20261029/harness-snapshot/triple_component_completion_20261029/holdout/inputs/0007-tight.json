@@ -1,0 +1,1 @@
+{"name": "pole-partition-439-2-ld0.5", "family": "near_collinear_or_clustered", "params": {"t0": 0.0, "u0": 0.001, "tE": 1.0, "alpha": 2.912898561527994, "s": 100.0, "q": 7000.0, "q2": 0.02, "sep2": 100.00009999999999, "ang": 3.141592643589793, "rho": 0.003}, "epochs": [-1.0, -0.2, 0.0, 0.2, 1.0], "limb": 0.5, "rtol": 1e-08, "parent_case": 439, "variant": 2}

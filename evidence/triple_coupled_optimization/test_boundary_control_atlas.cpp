@@ -1,0 +1,7 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/boundary_control_atlas.hpp"
+#include <iostream>
+#include <cassert>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){using Atlas=BoundaryControlAtlas;const double pi=std::acos(-1.);std::vector<Atlas::Event> events;for(double R:{.7,1.3}){Atlas::Event e;e.radius=R;e.unit={-1,0};e.position=R*e.unit;for(int j=0;j<8;++j)e.velocity[j]=.1*(j+1);events.push_back(e);}Atlas atlas(events);assert(atlas.valid());double worst=0;int count=0;
+for(double R:{.68,.72,.8,1.22,1.29,1.35})for(double angle:{pi-.08,pi-.01,-pi+.05}){const auto q=atlas.sample(R,angle);const auto A=[&](double r,double t){return atlas.sample(r,t).primitive;};const double h=1e-6;const double radial=(A(R+h,angle)-A(R-h,angle))/(2*h),angular=(A(R,angle+h)-A(R,angle-h))/(2*h);worst=std::max({worst,std::abs(radial-q.radial),std::abs(angular-R*q.angular_velocity)});count+=2;}
+assert(worst<2e-7);double integral=0;const int n=16384;for(int k=0;k<n;++k){const double t=2*pi*(k+.5)/n;const Complex z=Complex(-1)+.3*Complex(std::cos(t),std::sin(t)),zp=.3*Complex(-std::sin(t),std::cos(t));const double R=std::abs(z),theta=std::atan2(z.imag(),z.real()),dr=(z.real()*zp.real()+z.imag()*zp.imag())/R,dt=(z.real()*zp.imag()-z.imag()*zp.real())/(R*R);const auto q=atlas.sample(R,theta);integral+=(q.radial*dr+R*q.angular_velocity*dt)*2*pi/n;}std::cout<<count<<" primitive partial FD max "<<worst<<"; closed-boundary total derivative "<<integral<<'\n';assert(std::abs(integral)<1e-10);}

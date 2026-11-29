@@ -1,0 +1,145 @@
+--- a/src/lcbinint/magnification/point_source_magnifier.cpp
++++ b/src/lcbinint/magnification/point_source_magnifier.cpp
+@@ -1013,6 +1013,17 @@
+     return true;
+ }
+ 
++bool binary_root_step_is_local(
++    const FastBinaryGeometry& previous, const FastBinaryGeometry& next)
++{
++    const double dx = next.y.re - previous.y.re;
++    const double dy = next.y.im - previous.y.im;
++    return dx * dx + dy * dy <= 0.25 * 0.25 &&
++        previous.a * next.a > 0.0 &&
++        std::abs(next.a - previous.a) <= 0.01 * (1.0 + std::abs(previous.a)) &&
++        std::abs(next.m1 - previous.m1) <= 0.01;
++}
++
+ void apply_binary_image_predictor(
+     const FastBinaryGeometry& previous_geometry,
+     const FastBinaryGeometry& next_geometry,
+@@ -1025,20 +1036,14 @@
+     const double delta_a=next_geometry.a-previous_geometry.a;
+     const double delta_m1=next_geometry.m1-previous_geometry.m1;
+     const double delta_m2=next_geometry.m2-previous_geometry.m2;
+-    if(dynamic && (previous_geometry.a*next_geometry.a<=0.0 ||
+-        std::abs(delta_a)>0.01*(1.0+std::abs(previous_geometry.a)) ||
+-        std::abs(delta_m1)>0.01))return;
++    if (!binary_root_step_is_local(previous_geometry, next_geometry)) return;
+     const FastComplex delta_source {
+         next_geometry.y.re - previous_geometry.y.re,
+         next_geometry.y.im - previous_geometry.y.im,
+     };
+     const double source_step_squared =
+         delta_source.re*delta_source.re + delta_source.im*delta_source.im;
+-    // Do not extrapolate across the end-to-start jump of a repeated light
+-    // curve. The predictor is intended for locally contiguous trajectory and
+-    // probe samples; zero-order continuation remains the safer large-step
+-    // seed.
+-    if ((!dynamic && !(source_step_squared > 0.0)) || source_step_squared > 0.25*0.25) {
++    if (!dynamic && !(source_step_squared > 0.0)) {
+         return;
+     }
+ 
+@@ -1244,12 +1249,13 @@
+     std::array<::complex, 6> coefficients;
+     std::array<::complex, 5> roots;
+     binary_polynomial_coefficients(geometry, coefficients);
+-    // Continuation remains useful for slowly changing orbital separation as
+-    // well as a static trajectory. The polynomial/Vieta and lens-residual
+-    // checks below make a geometry jump fail closed to the cold solver.
+-    const bool can_polish_from_cache =
+-        use_root_cache &&
+-        root_cache_valid_;
++    // Cache ordering for caustic geometry need not preserve source locality.
++    // Try continuation only in the predictor's local domain; the existing
++    // complete-root and physical-residual checks still validate warm solves.
++    const bool can_polish_from_cache = use_root_cache && root_cache_valid_ &&
++        binary_root_step_is_local(make_fast_vbm_geometry(
++            root_cache_separation_, root_cache_mass_ratio_, root_cache_source_),
++            geometry);
+     bool used_cold_retry = false;
+     PhysicalRootSelection selection;
+     bool selection_valid = false;
+@@ -1328,10 +1334,7 @@
+     for (std::size_t i = 0; i < count; ++i) {
+         const FastBinaryGeometry geometry = make_fast_vbm_geometry(constants, sources[i]);
+         binary_polynomial_coefficients(geometry, coefficients);
+-        // Batch sources are spatially contiguous (hexadecapole rings, ring
+-        // quadrature), so the previous sample's roots are excellent starting
+-        // points; fall back to a cold solve when polishing drifts.
+-        if (warm) {
++        if (warm && binary_root_step_is_local(previous_geometry, geometry)) {
+             apply_binary_image_predictor(previous_geometry, geometry, roots);
+             if (!polish_binary_root_set(coefficients, roots) ||
+                 !polynomial_roots_are_usable(coefficients, roots) ||
+@@ -1392,8 +1395,10 @@
+     // Use the previous centre/probe solve as a continuation seed even when a
+     // dynamic binary changed separation; validation below decides whether it
+     // was close enough and retries cold otherwise.
+-    const bool can_polish_from_cache =
+-        root_cache_valid_;
++    const bool can_polish_from_cache = root_cache_valid_ &&
++        binary_root_step_is_local(make_fast_vbm_geometry(
++            root_cache_separation_, root_cache_mass_ratio_, root_cache_source_),
++            geometry);
+     if (same_cached_source) {
+         // Image seeds requested after routing use the already validated
+         // centre roots, even if hexadecapole probes were evaluated in between.
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -8449,19 +8449,16 @@
+         }
+     }
+ 
+-    const double required=std::max(10.0,settings_.hex_threshold)*source_radius;
+     double refined_dist=0.0;
+     bool topology_certified=false;
+     if(use_algebraic_boundary && binary_separation_changes_ &&
+        !has_binary_caustic_geometry(separation,mass_ratio)) {
++        // Prove only the clearance needed to enter the hexadecapole branch.
++        // A smaller lower bound makes its distance-based error test stricter.
++        const double required=std::max(3.0,settings_.hex_threshold)*source_radius;
+         refined_dist=detail::binary_caustic_disk_clearance(
+             separation,mass_ratio,source,required,source_radius);
+-        if(!(refined_dist>required)) {
+-            const double near_required=std::max(3.0,settings_.hex_threshold)*source_radius;
+-            refined_dist=detail::binary_caustic_disk_clearance(
+-                separation,mass_ratio,source,near_required,source_radius);
+-            topology_certified=refined_dist>near_required;
+-        } else topology_certified=true;
++        topology_certified=refined_dist>required;
+         if(!topology_certified)refined_dist=0.0;
+     } else {
+         // Fast PS exit for sources outside the caustic bounding box by kinji_threshold·ρ.
+--- a/tests/unit/test_core.cpp
++++ b/tests/unit/test_core.cpp
+@@ -1076,5 +1076,28 @@
+     uncertain.b[0]=1;
+     if(bounded::isolate_box(uncertain,32).completed)return 123;
+     if(bounded::isolate_box(uncertain,225).completed)return 124;
++    {
++        using lcbinint::SourcePosition;
++        using lcbinint::magnification::PointSourceMagnifier;
++        PointSourceMagnifier cached;
++        const auto first = cached.binary_mag0_cached(1.2, 0.1, {0.2, 0.3});
++        const auto nearby = cached.binary_mag0_cached(1.2, 0.1, {0.20001, 0.30001});
++        const auto distant = cached.binary_mag0_cached(1.2, 0.1, {10.0, -20.0});
++        const auto changed_lens = cached.binary_mag0_cached(1.8, 0.1, {10.0, -20.0});
++        if (first.root_used_warm_start || !nearby.root_used_warm_start ||
++            distant.root_used_warm_start || changed_lens.root_used_warm_start)
++            return 125;
++        const SourcePosition sources[]{{0.2, 0.3}, {10.0, -20.0},
++                                      {-8.0, 15.0}, {0.20001, 0.30001}};
++        double values[4]{};
++        cached.binary_mag0_batch(1.2, 0.1, sources, values, 4);
++        for (int j = 0; j < 4; ++j) {
++            PointSourceMagnifier cold;
++            const auto reference = cold.binary_mag0(1.2, 0.1, sources[j]);
++            if (!std::isfinite(values[j]) || std::abs(values[j] - reference.magnification) >
++                    1e-9 * std::max(1.0, std::abs(reference.magnification)))
++                return 126;
++        }
++    }
+     return 0;
+ }

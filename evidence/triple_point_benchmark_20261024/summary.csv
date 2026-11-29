@@ -1,0 +1,193 @@
+phase,case,limb,engine,bins,tolerance,status,artifact,mu,converged,estimated_error,stop,samples,cold_seconds,warm_median_seconds,preparation_seconds,nodes,quad,boxes
+pilot,asymmetric,0.0,algebraic,0,1e-05,ok,pilot/asymmetric-u0.0-algebraic-n0-t1e-05.json,2.9443153776841213,True,4.1891427855022227e-07,converged,2,0.12150887,0.117714354,0,6123,1288,449
+pilot,asymmetric,0.0,flood,32,1e-05,ok,pilot/asymmetric-u0.0-flood-n32-t1e-05.json,2.945704038364528,False,0.00552319507193349,triple finite-source cartesian image-plane inverse ray,2,0.015941741,0.003837752,0,0,0,0
+pilot,asymmetric,0.0,vbm,0,1e-05,ok,pilot/asymmetric-u0.0-vbm-n0-t1e-05.json,2.9443152479500077,,,,2,0.0013396060094237328,0.0012262740638107061,,,,
+pilot,contact,0.0,algebraic,0,1e-05,ok,pilot/contact-u0.0-algebraic-n0-t1e-05.json,8.398377196402443,True,8.931784860107585e-07,converged,2,0.168875463,0.163552891,0,17936,881,1177
+pilot,contact,0.0,flood,32,1e-05,ok,pilot/contact-u0.0-flood-n32-t1e-05.json,8.39801426495837,False,0.015746276746796944,triple finite-source cartesian image-plane inverse ray,2,0.015323166,0.004138124,0,0,0,0
+pilot,contact,0.0,vbm,0,1e-05,ok,pilot/contact-u0.0-vbm-n0-t1e-05.json,8.398377040734589,,,,2,0.003452843986451626,0.003287174040451646,,,,
+pilot,far,0.0,algebraic,0,1e-05,ok,pilot/far-u0.0-algebraic-n0-t1e-05.json,1.0311084116327267,True,3.897805274036355e-06,converged,2,0.052690072,0.048374333,0,1380,1380,209
+pilot,far,0.0,flood,32,1e-05,ok,pilot/far-u0.0-flood-n32-t1e-05.json,1.0316017398437922,False,9.92775584960431e-05,triple finite-source cartesian image-plane inverse ray,2,0.012356672,0.000712499,0,0,0,0
+pilot,far,0.0,vbm,0,1e-05,ok,pilot/far-u0.0-vbm-n0-t1e-05.json,1.0311085388900547,,,,2,0.0003300849348306656,0.0002871460746973753,,,,
+pilot,large,0.0,algebraic,0,1e-05,ok,pilot/large-u0.0-algebraic-n0-t1e-05.json,5.742464208159773,True,6.319301792631411e-06,converged,2,0.339879053,0.336227882,0,145913,5992,1398
+pilot,large,0.0,flood,32,1e-05,ok,pilot/large-u0.0-flood-n32-t1e-05.json,5.745627222054678,False,0.010773051041352521,triple finite-source cartesian image-plane inverse ray,2,0.016991892,0.004626638,0,0,0,0
+pilot,large,0.0,vbm,0,1e-05,ok,pilot/large-u0.0-vbm-n0-t1e-05.json,5.742463908588196,,,,2,0.0029297948349267244,0.0027700108475983143,,,,
+pilot,planet,0.0,algebraic,0,1e-05,ok,pilot/planet-u0.0-algebraic-n0-t1e-05.json,8.891362053608356,True,5.48630971938209e-07,converged,2,1.708561349,1.66589634,0,1260,525,2737
+pilot,planet,0.0,flood,32,1e-05,ok,pilot/planet-u0.0-flood-n32-t1e-05.json,8.891411417507046,False,0.002952487390341227,triple finite-source cartesian image-plane inverse ray,2,0.014981237,0.003458094,0,0,0,0
+pilot,planet,0.0,vbm,0,1e-05,ok,pilot/planet-u0.0-vbm-n0-t1e-05.json,8.891362060846228,,,,2,0.0012143999338150024,0.0010434850119054317,,,,
+pilot,regular,0.0,algebraic,0,1e-05,ok,pilot/regular-u0.0-algebraic-n0-t1e-05.json,1.7880039306814723,True,4.531235748074039e-09,converged,2,0.067577458,0.066934756,0,2790,1155,291
+pilot,regular,0.0,flood,32,1e-05,ok,pilot/regular-u0.0-flood-n32-t1e-05.json,1.7882734211506974,False,0.00022556016715050107,triple finite-source cartesian image-plane inverse ray,2,0.011992158,0.000869871,0,0,0,0
+pilot,regular,0.0,vbm,0,1e-05,ok,pilot/regular-u0.0-vbm-n0-t1e-05.json,1.7880040415391978,,,,2,0.0005640340968966484,0.00043504987843334675,,,,
+sweep,asymmetric,0.0,algebraic,0,1e-07,ok,sweep/asymmetric-u0.0-algebraic-n0-t1e-07.json,2.944315377680794,True,8.46497952653602e-08,converged,3,0.145604991,0.14471302349999998,0,13659,2586,449
+sweep,asymmetric,0.0,flood,128,1e-05,ok,sweep/asymmetric-u0.0-flood-n128-t1e-05.json,2.9445129356103745,False,0.001380240438567363,triple finite-source cartesian image-plane inverse ray,3,0.020369748,0.005282583,0,0,0,0
+sweep,asymmetric,0.0,flood,64,1e-05,ok,sweep/asymmetric-u0.0-flood-n64-t1e-05.json,2.9448773415106193,False,0.0027608225076662055,triple finite-source cartesian image-plane inverse ray,3,0.015247603,0.0047596340000000004,0,0,0,0
+sweep,asymmetric,0.0,prepared,0,1e-07,ok,sweep/asymmetric-u0.0-prepared-n0-t1e-07.json,2.944315377680794,True,8.46497952653602e-08,converged,3,0.104123109,0.104900413,0.040741963,13659,2586,449
+sweep,asymmetric,0.0,vbm,0,1e-07,ok,sweep/asymmetric-u0.0-vbm-n0-t1e-07.json,2.9443153777319333,,,,3,0.004279945977032185,0.00399753509555012,,,,
+sweep,asymmetric,0.5,algebraic,0,1e-07,ok,sweep/asymmetric-u0.5-algebraic-n0-t1e-07.json,2.954211765340161,True,5.23255897502466e-08,converged,3,0.14977335,0.154062937,0,14139,2931,449
+sweep,asymmetric,0.5,flood,128,1e-05,ok,sweep/asymmetric-u0.5-flood-n128-t1e-05.json,2.954324835127917,False,0.0013848397664662112,triple finite-source cartesian image-plane inverse ray,3,0.016359273,0.0051633575,0,0,0,0
+sweep,asymmetric,0.5,flood,64,1e-05,ok,sweep/asymmetric-u0.5-flood-n64-t1e-05.json,2.9544893161992434,False,0.0027698337339367904,triple finite-source cartesian image-plane inverse ray,3,0.015481528,0.003964531,0,0,0,0
+sweep,asymmetric,0.5,prepared,0,1e-07,ok,sweep/asymmetric-u0.5-prepared-n0-t1e-07.json,2.954211765340161,True,5.23255897502466e-08,converged,3,0.111359459,0.112910855,0.039501194,14139,2931,449
+sweep,asymmetric,0.5,vbm,0,1e-07,ok,sweep/asymmetric-u0.5-vbm-n0-t1e-07.json,2.9542051906972917,,,,3,0.3651804239489138,0.36593241954687983,,,,
+sweep,contact,0.0,algebraic,0,1e-07,ok,sweep/contact-u0.0-algebraic-n0-t1e-07.json,8.39837719640876,True,8.939533536895786e-08,converged,3,0.20389648,0.2001735385,0,36646,1179,1177
+sweep,contact,0.0,flood,128,1e-05,ok,sweep/contact-u0.0-flood-n128-t1e-05.json,8.39865770371557,False,0.003936870798616673,triple finite-source cartesian image-plane inverse ray,3,0.018531245,0.007328355,0,0,0,0
+sweep,contact,0.0,flood,64,1e-05,ok,sweep/contact-u0.0-flood-n64-t1e-05.json,8.398709120648414,False,0.007873789800607888,triple finite-source cartesian image-plane inverse ray,3,0.020689795,0.0054542775,0,0,0,0
+sweep,contact,0.0,prepared,0,1e-07,ok,sweep/contact-u0.0-prepared-n0-t1e-07.json,8.39837719640876,True,8.939533536895786e-08,converged,3,0.141481508,0.13437500349999998,0.059287636,36646,1179,1177
+sweep,contact,0.0,vbm,0,1e-07,ok,sweep/contact-u0.0-vbm-n0-t1e-07.json,8.398377194759348,,,,3,0.012331170029938221,0.012457382981665432,,,,
+sweep,contact,0.5,algebraic,0,1e-07,ok,sweep/contact-u0.5-algebraic-n0-t1e-07.json,8.630749933898125,True,6.063929489335207e-08,converged,3,0.222005945,0.21933474,0,48906,1654,1177
+sweep,contact,0.5,flood,128,1e-05,ok,sweep/contact-u0.5-flood-n128-t1e-05.json,8.630947130905202,False,0.004045756467611813,triple finite-source cartesian image-plane inverse ray,3,0.019705241,0.009075948,0,0,0,0
+sweep,contact,0.5,flood,64,1e-05,ok,sweep/contact-u0.5-flood-n64-t1e-05.json,8.630999514826103,False,0.008091562045149471,triple finite-source cartesian image-plane inverse ray,3,0.016382076,0.005176081,0,0,0,0
+sweep,contact,0.5,prepared,0,1e-07,ok,sweep/contact-u0.5-prepared-n0-t1e-07.json,8.630749933898125,True,6.063929489335207e-08,converged,3,0.162116041,0.1556293045,0.05989218,48906,1654,1177
+sweep,contact,0.5,vbm,0,1e-07,ok,sweep/contact-u0.5-vbm-n0-t1e-07.json,8.630756718995205,,,,3,1.2764501669444144,1.2772672014543787,,,,
+sweep,far,0.0,algebraic,0,1e-07,ok,sweep/far-u0.0-algebraic-n0-t1e-07.json,1.031108411632763,True,3.313869626409934e-09,converged,3,0.056324593,0.058107252,0,1860,1860,209
+sweep,far,0.0,flood,128,1e-05,ok,sweep/far-u0.0-flood-n128-t1e-05.json,1.0311933729747023,False,0.00013322070385024531,triple finite-source cartesian image-plane inverse ray,3,0.013312901,0.001203963,0,0,0,0
+sweep,far,0.0,flood,64,1e-05,ok,sweep/far-u0.0-flood-n64-t1e-05.json,1.031060152270852,False,2.4965100326304385e-05,triple finite-source cartesian image-plane inverse ray,3,0.012113391,0.0009018730000000001,0,0,0,0
+sweep,far,0.0,prepared,0,1e-07,ok,sweep/far-u0.0-prepared-n0-t1e-07.json,1.031108411632763,True,3.313869626409934e-09,converged,3,0.035966382,0.036217874,0.022178081,1860,1860,209
+sweep,far,0.0,vbm,0,1e-07,ok,sweep/far-u0.0-vbm-n0-t1e-07.json,1.0311084131295056,,,,3,0.0010983478277921677,0.00100450508762151,,,,
+sweep,far,0.5,algebraic,0,1e-07,ok,sweep/far-u0.5-algebraic-n0-t1e-07.json,1.0311082062424628,True,3.976643551691921e-09,converged,3,0.056055476,0.0574488115,0,1860,1860,209
+sweep,far,0.5,flood,128,1e-05,ok,sweep/far-u0.5-flood-n128-t1e-05.json,1.0311610044046748,False,7.098024069418507e-05,triple finite-source cartesian image-plane inverse ray,3,0.012419596,0.0013734915,0,0,0,0
+sweep,far,0.5,flood,64,1e-05,ok,sweep/far-u0.5-flood-n64-t1e-05.json,1.0310900241639807,False,2.9958120391565264e-05,triple finite-source cartesian image-plane inverse ray,3,0.013922143,0.0010298945000000001,0,0,0,0
+sweep,far,0.5,prepared,0,1e-07,ok,sweep/far-u0.5-prepared-n0-t1e-07.json,1.0311082062424628,True,3.976643551691921e-09,converged,3,0.035448351,0.035774235,0.02195651,1860,1860,209
+sweep,far,0.5,vbm,0,1e-07,ok,sweep/far-u0.5-vbm-n0-t1e-07.json,1.0311082341593338,,,,3,0.0033393860794603825,0.0031704248394817114,,,,
+sweep,large,0.0,algebraic,0,1e-07,ok,sweep/large-u0.0-algebraic-n0-t1e-07.json,5.742464202408288,True,9.796809310553596e-08,converged,3,0.440924226,0.43650058950000004,0,224675,8485,1398
+sweep,large,0.0,flood,128,1e-05,ok,sweep/large-u0.0-flood-n128-t1e-05.json,5.742812504778181,False,0.002691943361614772,triple finite-source cartesian image-plane inverse ray,3,0.017698569,0.0066887535,0,0,0,0
+sweep,large,0.0,flood,64,1e-05,ok,sweep/large-u0.0-flood-n64-t1e-05.json,5.743649839606801,False,0.005384671724631376,triple finite-source cartesian image-plane inverse ray,3,0.018084696,0.004978154,0,0,0,0
+sweep,large,0.0,prepared,0,1e-07,ok,sweep/large-u0.0-prepared-n0-t1e-07.json,5.742464202408288,True,9.796809310553596e-08,converged,3,0.370586046,0.369045772,0.069014508,224675,8485,1398
+sweep,large,0.0,vbm,0,1e-07,ok,sweep/large-u0.0-vbm-n0-t1e-07.json,5.742464200399585,,,,3,0.011869088979437947,0.012175058596767485,,,,
+sweep,large,0.5,algebraic,0,1e-07,ok,sweep/large-u0.5-algebraic-n0-t1e-07.json,5.946865971979277,True,7.408685135924612e-08,converged,3,0.443538855,0.43432750600000003,0,227362,8489,1398
+sweep,large,0.5,flood,128,1e-05,ok,sweep/large-u0.5-flood-n128-t1e-05.json,5.947099197051465,False,0.002787702748617874,triple finite-source cartesian image-plane inverse ray,3,0.018664768,0.008943086999999999,0,0,0,0
+sweep,large,0.5,flood,64,1e-05,ok,sweep/large-u0.5-flood-n64-t1e-05.json,5.947631909794641,False,0.005575904915432476,triple finite-source cartesian image-plane inverse ray,3,0.016563627,0.0052214900000000005,0,0,0,0
+sweep,large,0.5,prepared,0,1e-07,ok,sweep/large-u0.5-prepared-n0-t1e-07.json,5.946865971979277,True,7.408685135924612e-08,converged,3,0.373076981,0.3642330265,0.071715716,227362,8489,1398
+sweep,large,0.5,vbm,0,1e-07,ok,sweep/large-u0.5-vbm-n0-t1e-07.json,5.946895863580121,,,,3,1.252706540049985,1.2633031968725845,,,,
+sweep,planet,0.0,algebraic,0,1e-07,ok,sweep/planet-u0.0-algebraic-n0-t1e-07.json,8.891362053608344,True,8.710704970478347e-08,converged,3,1.639548892,1.6314897030000002,0,1500,765,2737
+sweep,planet,0.0,flood,128,1e-05,ok,sweep/planet-u0.0-flood-n128-t1e-05.json,8.89134217933759,False,0.0001846033172474735,triple finite-source cartesian image-plane inverse ray,3,0.02060209,0.007844246,0,0,0,0
+sweep,planet,0.0,flood,64,1e-05,ok,sweep/planet-u0.0-flood-n64-t1e-05.json,8.89131236202218,False,0.000738073277351209,triple finite-source cartesian image-plane inverse ray,3,0.017586788,0.0052774365,0,0,0,0
+sweep,planet,0.0,prepared,0,1e-07,ok,sweep/planet-u0.0-prepared-n0-t1e-07.json,8.891362053608344,True,8.710704970478347e-08,converged,3,0.028439043,0.028112124500000002,1.676754558,1500,765,2737
+sweep,planet,0.0,vbm,0,1e-07,ok,sweep/planet-u0.0-vbm-n0-t1e-07.json,8.891362053640467,,,,3,0.004828095901757479,0.0046561299823224545,,,,
+sweep,planet,0.5,algebraic,0,1e-07,ok,sweep/planet-u0.5-algebraic-n0-t1e-07.json,8.890883315540794,True,5.8320048699057904e-08,converged,3,1.641493648,1.645180884,0,2988,1125,2737
+sweep,planet,0.5,flood,128,1e-05,ok,sweep/planet-u0.5-flood-n128-t1e-05.json,8.890871973606995,True,5.017189605993622e-06,triple finite-source cartesian image-plane inverse ray,3,0.020209176,0.0089834565,0,0,0,0
+sweep,planet,0.5,flood,64,1e-05,ok,sweep/planet-u0.5-flood-n64-t1e-05.json,8.890866956417389,False,0.0008856879328214507,triple finite-source cartesian image-plane inverse ray,3,0.016321745,0.004707312,0,0,0,0
+sweep,planet,0.5,prepared,0,1e-07,ok,sweep/planet-u0.5-prepared-n0-t1e-07.json,8.890883315540794,True,5.8320048699057904e-08,converged,3,0.039162522,0.0390017525,1.614024548,2988,1125,2737
+sweep,planet,0.5,vbm,0,1e-07,ok,sweep/planet-u0.5-vbm-n0-t1e-07.json,8.890883461921565,,,,3,0.2739364330191165,0.2765655724797398,,,,
+sweep,regular,0.0,algebraic,0,1e-07,ok,sweep/regular-u0.0-algebraic-n0-t1e-07.json,1.7880039306814723,True,4.531235748074039e-09,converged,3,0.070521146,0.0676740555,0,2790,1155,291
+sweep,regular,0.0,flood,128,1e-05,ok,sweep/regular-u0.0-flood-n128-t1e-05.json,1.787916782459262,False,1.4018583816497283e-05,triple finite-source cartesian image-plane inverse ray,3,0.012756667,0.001572198,0,0,0,0
+sweep,regular,0.0,flood,64,1e-05,ok,sweep/regular-u0.0-flood-n64-t1e-05.json,1.7884224179494048,False,5.6329328995002935e-05,triple finite-source cartesian image-plane inverse ray,3,0.012306777,0.001045622,0,0,0,0
+sweep,regular,0.0,prepared,0,1e-07,ok,sweep/regular-u0.0-prepared-n0-t1e-07.json,1.7880039306814723,True,4.531235748074039e-09,converged,3,0.045036472,0.0430086405,0.023139552,2790,1155,291
+sweep,regular,0.0,vbm,0,1e-07,ok,sweep/regular-u0.0-vbm-n0-t1e-07.json,1.7880039312611116,,,,3,0.0015424489974975586,0.001405880437232554,,,,
+sweep,regular,0.5,algebraic,0,1e-07,ok,sweep/regular-u0.5-algebraic-n0-t1e-07.json,1.7879215393524441,True,5.437482897688846e-09,converged,3,0.072969136,0.06547407699999999,0,2790,1155,291
+sweep,regular,0.5,flood,128,1e-05,ok,sweep/regular-u0.5-flood-n128-t1e-05.json,1.7878625761235154,False,1.682230057979674e-05,triple finite-source cartesian image-plane inverse ray,3,0.013663256,0.0021061265,0,0,0,0
+sweep,regular,0.5,flood,64,1e-05,ok,sweep/regular-u0.5-flood-n64-t1e-05.json,1.7882004841279955,False,6.759519479400351e-05,triple finite-source cartesian image-plane inverse ray,3,0.012529863,0.001133538,0,0,0,0
+sweep,regular,0.5,prepared,0,1e-07,ok,sweep/regular-u0.5-prepared-n0-t1e-07.json,1.7879215393524441,True,5.437482897688846e-09,converged,3,0.050060377,0.044998951,0.026688385,2790,1155,291
+sweep,regular,0.5,vbm,0,1e-07,ok,sweep/regular-u0.5-vbm-n0-t1e-07.json,1.7879216001873055,,,,3,0.05694363615475595,0.05458583903964609,,,,
+refinement,asymmetric,0.0,algebraic,0,1e-09,ok,refinement/asymmetric-u0.0-algebraic-n0-t1e-09.json,2.94431537768085,True,5.970904658810796e-10,converged,2,0.179382064,0.179203175,0,20091,3745,449
+refinement,asymmetric,0.0,flood,1024,1e-05,ok,refinement/asymmetric-u0.0-flood-n1024-t1e-05.json,2.944315827092305,False,0.00017251850549368974,triple finite-source cartesian image-plane inverse ray,2,0.080512571,0.073147228,0,0,0,0
+refinement,asymmetric,0.0,flood,256,1e-05,ok,refinement/asymmetric-u0.0-flood-n256-t1e-05.json,2.9442356312731324,False,0.0006900552260796403,triple finite-source cartesian image-plane inverse ray,2,0.019501416,0.008017604,0,0,0,0
+refinement,asymmetric,0.0,flood,512,1e-05,ok,refinement/asymmetric-u0.0-flood-n512-t1e-05.json,2.944294296225603,False,0.00034503448783893784,triple finite-source cartesian image-plane inverse ray,2,0.031603044,0.022376557,0,0,0,0
+refinement,asymmetric,0.0,vbm,0,1e-06,ok,refinement/asymmetric-u0.0-vbm-n0-t1e-06.json,2.9443153790889194,,,,2,0.002054844982922077,0.0019135929178446531,,,,
+refinement,asymmetric,0.0,vbm,0,1e-08,ok,refinement/asymmetric-u0.0-vbm-n0-t1e-08.json,2.944315377678704,,,,2,0.012310066958889365,0.011539379833266139,,,,
+refinement,asymmetric,0.5,algebraic,0,1e-09,ok,refinement/asymmetric-u0.5-algebraic-n0-t1e-09.json,2.9542117653401982,True,7.165085590572955e-10,converged,2,0.18122105,0.177984071,0,20091,3745,449
+refinement,asymmetric,0.5,flood,1024,1e-05,ok,refinement/asymmetric-u0.5-flood-n1024-t1e-05.json,2.9542118802036987,False,0.00017309835235568546,triple finite-source cartesian image-plane inverse ray,2,0.108221033,0.097206363,0,0,0,0
+refinement,asymmetric,0.5,flood,256,1e-05,ok,refinement/asymmetric-u0.5-flood-n256-t1e-05.json,2.954163341292415,False,0.0006923820331154098,triple finite-source cartesian image-plane inverse ray,2,0.021040939,0.009679003,0,0,0,0
+refinement,asymmetric,0.5,flood,512,1e-05,ok,refinement/asymmetric-u0.5-flood-n512-t1e-05.json,2.9541987809970234,False,0.00034619516964808864,triple finite-source cartesian image-plane inverse ray,2,0.039380819,0.027469186,0,0,0,0
+refinement,asymmetric,0.5,vbm,0,1e-06,ok,refinement/asymmetric-u0.5-vbm-n0-t1e-06.json,2.954205192361794,,,,2,0.1701104249805212,0.17034667008556426,,,,
+refinement,asymmetric,0.5,vbm,0,1e-08,ok,refinement/asymmetric-u0.5-vbm-n0-t1e-08.json,2.9542051906170013,,,,2,0.8131852222140878,0.8235061420127749,,,,
+refinement,contact,0.0,algebraic,0,1e-09,ok,refinement/contact-u0.0-algebraic-n0-t1e-09.json,8.3983771964088,True,6.576699527171014e-10,converged,2,0.252551148,0.250884256,0,61610,2664,1177
+refinement,contact,0.0,flood,1024,1e-05,ok,refinement/contact-u0.0-flood-n1024-t1e-05.json,8.398389877368041,False,0.0004920931568770337,triple finite-source cartesian image-plane inverse ray,2,0.219245871,0.209616152,0,0,0,0
+refinement,contact,0.0,flood,256,1e-05,ok,refinement/contact-u0.0-flood-n256-t1e-05.json,8.3983491659384,False,0.0019683630857668124,triple finite-source cartesian image-plane inverse ray,2,0.028947286,0.016785885,0,0,0,0
+refinement,contact,0.0,flood,512,1e-05,ok,refinement/contact-u0.0-flood-n512-t1e-05.json,8.398372544770146,False,0.0009841842825902515,triple finite-source cartesian image-plane inverse ray,2,0.068442309,0.060300377,0,0,0,0
+refinement,contact,0.0,vbm,0,1e-06,ok,refinement/contact-u0.0-vbm-n0-t1e-06.json,8.398377186320518,,,,2,0.00723317707888782,0.007314407965168357,,,,
+refinement,contact,0.0,vbm,0,1e-08,ok,refinement/contact-u0.0-vbm-n0-t1e-08.json,8.398377194759348,,,,2,0.014889942016452551,0.014129900140687823,,,,
+refinement,contact,0.5,algebraic,0,1e-09,ok,refinement/contact-u0.5-algebraic-n0-t1e-09.json,8.630749933898175,True,7.891218229828412e-10,converged,2,0.252025943,0.255772103,0,62293,2664,1177
+refinement,contact,0.5,flood,1024,1e-05,ok,refinement/contact-u0.5-flood-n1024-t1e-05.json,8.630757386057192,False,0.0005057084405892886,triple finite-source cartesian image-plane inverse ray,2,0.287786123,0.274496937,0,0,0,0
+refinement,contact,0.5,flood,256,1e-05,ok,refinement/contact-u0.5-flood-n256-t1e-05.json,8.630735663823502,False,0.0020228286712086333,triple finite-source cartesian image-plane inverse ray,2,0.035433918,0.024961114,0,0,0,0
+refinement,contact,0.5,flood,512,1e-05,ok,refinement/contact-u0.5-flood-n512-t1e-05.json,8.630746363016023,False,0.0010114155894159402,triple finite-source cartesian image-plane inverse ray,2,0.084695281,0.071242016,0,0,0,0
+refinement,contact,0.5,vbm,0,1e-06,ok,refinement/contact-u0.5-vbm-n0-t1e-06.json,8.630756711359883,,,,2,0.8982704849913716,0.8802962030749768,,,,
+refinement,contact,0.5,vbm,0,1e-08,timeout,refinement/contact-u0.5-vbm-n0-t1e-08.json,,,,,0,,,,,,
+refinement,far,0.0,algebraic,0,1e-09,ok,refinement/far-u0.0-algebraic-n0-t1e-09.json,1.031108411630934,True,1.936416677971866e-10,converged,2,0.067389396,0.067793217,0,3348,3348,209
+refinement,far,0.0,flood,1024,1e-05,ok,refinement/far-u0.0-flood-n1024-t1e-05.json,1.031105457253039,True,6.092949597968911e-06,triple finite-source cartesian image-plane inverse ray,2,0.034388323,0.023377552,0,0,0,0
+refinement,far,0.0,flood,256,1e-05,ok,refinement/far-u0.0-flood-n256-t1e-05.json,1.0311405809580798,False,5.279201662244937e-05,triple finite-source cartesian image-plane inverse ray,2,0.01352308,0.002296659,0,0,0,0
+refinement,far,0.0,flood,512,1e-05,ok,refinement/far-u0.0-flood-n512-t1e-05.json,1.031099364303441,False,4.121665463885371e-05,triple finite-source cartesian image-plane inverse ray,2,0.017814217,0.006846518,0,0,0,0
+refinement,far,0.0,vbm,0,1e-06,ok,refinement/far-u0.0-vbm-n0-t1e-06.json,1.0311084238646278,,,,2,0.0006522869225591421,0.0005850850138813257,,,,
+refinement,far,0.0,vbm,0,1e-08,ok,refinement/far-u0.0-vbm-n0-t1e-08.json,1.0311084117770328,,,,2,0.0020395522005856037,0.0019658091478049755,,,,
+refinement,far,0.5,algebraic,0,1e-09,ok,refinement/far-u0.5-algebraic-n0-t1e-09.json,1.0311082062413648,True,2.3237000135662394e-10,converged,2,0.069522995,0.066409424,0,3348,3348,209
+refinement,far,0.5,flood,1024,1e-05,ok,refinement/far-u0.5-flood-n1024-t1e-05.json,1.0311064535908732,True,4.50798545825748e-06,triple finite-source cartesian image-plane inverse ray,2,0.043678278,0.03265262,0,0,0,0
+refinement,far,0.5,flood,256,1e-05,ok,refinement/far-u0.5-flood-n256-t1e-05.json,1.031129836734104,False,3.116767057087522e-05,triple finite-source cartesian image-plane inverse ray,2,0.01414869,0.002872423,0,0,0,0
+refinement,far,0.5,flood,512,1e-05,ok,refinement/far-u0.5-flood-n512-t1e-05.json,1.031101945605415,False,2.7891128689061517e-05,triple finite-source cartesian image-plane inverse ray,2,0.020877649,0.010370184,0,0,0,0
+refinement,far,0.5,vbm,0,1e-06,ok,refinement/far-u0.5-vbm-n0-t1e-06.json,1.0311084238646278,,,,2,0.0005824309773743153,0.000532947015017271,,,,
+refinement,far,0.5,vbm,0,1e-08,ok,refinement/far-u0.5-vbm-n0-t1e-08.json,1.0311082103561475,,,,2,0.016527066007256508,0.016301149036735296,,,,
+refinement,large,0.0,algebraic,0,1e-09,ok,refinement/large-u0.0-algebraic-n0-t1e-09.json,5.742464202403391,True,8.775169090761662e-10,converged,2,0.618110418,0.617785149,0,375888,9868,1398
+refinement,large,0.0,flood,1024,1e-05,ok,refinement/large-u0.0-flood-n1024-t1e-05.json,5.742480193368076,False,0.0003364734488301607,triple finite-source cartesian image-plane inverse ray,2,0.148943946,0.136849841,0,0,0,0
+refinement,large,0.0,flood,256,1e-05,ok,refinement/large-u0.0-flood-n256-t1e-05.json,5.742574139661263,False,0.0013459158139831086,triple finite-source cartesian image-plane inverse ray,2,0.024382874,0.013055443,0,0,0,0
+refinement,large,0.0,flood,512,1e-05,ok,refinement/large-u0.0-flood-n512-t1e-05.json,5.742465166777405,False,0.0006729451367317272,triple finite-source cartesian image-plane inverse ray,2,0.051967561,0.039463823,0,0,0,0
+refinement,large,0.0,vbm,0,1e-06,ok,refinement/large-u0.0-vbm-n0-t1e-06.json,5.742464184067499,,,,2,0.006123000988736749,0.006001244066283107,,,,
+refinement,large,0.0,vbm,0,1e-08,ok,refinement/large-u0.0-vbm-n0-t1e-08.json,5.742464200399585,,,,2,0.012029950972646475,0.011535523924976587,,,,
+refinement,large,0.5,algebraic,0,1e-09,ok,refinement/large-u0.5-algebraic-n0-t1e-09.json,5.946865971977119,True,9.991783010958269e-10,converged,2,0.634766819,0.622902332,0,380120,9869,1398
+refinement,large,0.5,flood,1024,1e-05,ok,refinement/large-u0.5-flood-n1024-t1e-05.json,5.9468755820380705,True,8.851736839510238e-06,triple finite-source cartesian image-plane inverse ray,2,0.199678655,0.185815964,0,0,0,0
+refinement,large,0.5,flood,256,1e-05,ok,refinement/large-u0.5-flood-n256-t1e-05.json,5.946932455305318,False,0.0013938122942121838,triple finite-source cartesian image-plane inverse ray,2,0.02852585,0.01704901,0,0,0,0
+refinement,large,0.5,flood,512,1e-05,ok,refinement/large-u0.5-flood-n512-t1e-05.json,5.946866730301231,False,0.0006968984449571755,triple finite-source cartesian image-plane inverse ray,2,0.061900378,0.054393578,0,0,0,0
+refinement,large,0.5,vbm,0,1e-06,ok,refinement/large-u0.5-vbm-n0-t1e-06.json,5.946895849632322,,,,2,0.7578856910113245,0.7865784680470824,,,,
+refinement,large,0.5,vbm,0,1e-08,timeout,refinement/large-u0.5-vbm-n0-t1e-08.json,5.946881217010572,,,,1,41.9636006988585,,,,,
+refinement,planet,0.0,algebraic,0,1e-09,ok,refinement/planet-u0.0-algebraic-n0-t1e-09.json,8.891362053623379,True,3.013037697933407e-10,converged,2,1.65673795,1.664321269,0,4596,1589,2737
+refinement,planet,0.0,flood,1024,1e-05,ok,refinement/planet-u0.0-flood-n1024-t1e-05.json,8.8913621437854,True,2.887901216413325e-06,triple finite-source cartesian image-plane inverse ray,2,0.219780338,0.21018178,0,0,0,0
+refinement,planet,0.0,flood,256,1e-05,ok,refinement/planet-u0.0-flood-n256-t1e-05.json,8.891359513612187,False,4.6189913172119e-05,triple finite-source cartesian image-plane inverse ray,2,0.0321159,0.017437083,0,0,0,0
+refinement,planet,0.0,flood,512,1e-05,ok,refinement/planet-u0.0-flood-n512-t1e-05.json,8.891362590513465,True,3.076901277765387e-06,triple finite-source cartesian image-plane inverse ray,2,0.068484444,0.057397232,0,0,0,0
+refinement,planet,0.0,vbm,0,1e-06,ok,refinement/planet-u0.0-vbm-n0-t1e-06.json,8.891362053959117,,,,2,0.0022592239547520876,0.002146463142707944,,,,
+refinement,planet,0.0,vbm,0,1e-08,ok,refinement/planet-u0.0-vbm-n0-t1e-08.json,8.891362053620458,,,,2,0.010540837189182639,0.009829869959503412,,,,
+refinement,planet,0.5,algebraic,0,1e-09,ok,refinement/planet-u0.5-algebraic-n0-t1e-09.json,8.890883315586025,True,3.6156452375200887e-10,converged,2,1.64818506,1.650232393,0,4596,1589,2737
+refinement,planet,0.5,flood,1024,1e-05,ok,refinement/planet-u0.5-flood-n1024-t1e-05.json,8.890883187424658,True,3.46548145969599e-06,triple finite-source cartesian image-plane inverse ray,2,0.302250876,0.289551531,0,0,0,0
+refinement,planet,0.5,flood,256,1e-05,ok,refinement/planet-u0.5-flood-n256-t1e-05.json,8.89088589577733,False,5.5427895806542805e-05,triple finite-source cartesian image-plane inverse ray,2,0.035356923,0.023271277,0,0,0,0
+refinement,planet,0.5,flood,512,1e-05,ok,refinement/planet-u0.5-flood-n512-t1e-05.json,8.890884029565397,True,1.8662119334322824e-06,triple finite-source cartesian image-plane inverse ray,2,0.090232503,0.079026923,0,0,0,0
+refinement,planet,0.5,vbm,0,1e-06,ok,refinement/planet-u0.5-vbm-n0-t1e-06.json,8.890883931353681,,,,2,0.06522399908863008,0.06615620292723179,,,,
+refinement,planet,0.5,vbm,0,1e-08,ok,refinement/planet-u0.5-vbm-n0-t1e-08.json,8.890883357434962,,,,2,0.9895782899111509,0.9821372418664396,,,,
+refinement,regular,0.0,algebraic,0,1e-09,ok,refinement/regular-u0.0-algebraic-n0-t1e-09.json,1.7880039306827462,True,8.644643878034725e-10,converged,2,0.075794134,0.074832884,0,4278,1719,291
+refinement,regular,0.0,flood,1024,1e-05,ok,refinement/regular-u0.0-flood-n1024-t1e-05.json,1.7880003969411489,False,2.8149863731650846e-05,triple finite-source cartesian image-plane inverse ray,2,0.053347288,0.045454353,0,0,0,0
+refinement,regular,0.0,flood,256,1e-05,ok,refinement/regular-u0.0-flood-n256-t1e-05.json,1.788013822645449,False,9.704018618683641e-05,triple finite-source cartesian image-plane inverse ray,2,0.014917705,0.00357854,0,0,0,0
+refinement,regular,0.0,flood,512,1e-05,ok,refinement/regular-u0.0-flood-n512-t1e-05.json,1.7880156510840335,True,1.8284385845390716e-06,triple finite-source cartesian image-plane inverse ray,2,0.022277585,0.011857037,0,0,0,0
+refinement,regular,0.0,vbm,0,1e-06,ok,refinement/regular-u0.0-vbm-n0-t1e-06.json,1.788003939125096,,,,2,0.000947602791711688,0.0008207380305975676,,,,
+refinement,regular,0.0,vbm,0,1e-08,ok,refinement/regular-u0.0-vbm-n0-t1e-08.json,1.7880039307218503,,,,2,0.0030613469425588846,0.0029422971419990063,,,,
+refinement,regular,0.5,algebraic,0,1e-09,ok,refinement/regular-u0.5-algebraic-n0-t1e-09.json,1.7879215393535384,True,4.709708087671882e-10,converged,2,0.090815571,0.092351254,0,5766,2815,291
+refinement,regular,0.5,flood,1024,1e-05,ok,refinement/regular-u0.5-flood-n1024-t1e-05.json,1.7879192400312398,True,8.907565140603424e-06,triple finite-source cartesian image-plane inverse ray,2,0.076790489,0.060848177,0,0,0,0
+refinement,regular,0.5,flood,256,1e-05,ok,refinement/regular-u0.5-flood-n256-t1e-05.json,1.787928269356594,False,6.569323307870079e-05,triple finite-source cartesian image-plane inverse ray,2,0.016535676,0.005074778,0,0,0,0
+refinement,regular,0.5,flood,512,1e-05,ok,refinement/regular-u0.5-flood-n512-t1e-05.json,1.7879281475963804,True,1.217602136893703e-07,triple finite-source cartesian image-plane inverse ray,2,0.029900956,0.015363105,0,0,0,0
+refinement,regular,0.5,vbm,0,1e-06,ok,refinement/regular-u0.5-vbm-n0-t1e-06.json,1.787922062294686,,,,2,0.01080581801943481,0.009782217210158706,,,,
+refinement,regular,0.5,vbm,0,1e-08,ok,refinement/regular-u0.5-vbm-n0-t1e-08.json,1.7879215523284888,,,,2,0.22288864688016474,0.22147452109493315,,,,
+matched,asymmetric,0.0,flood,1024,1e-07,ok,matched/asymmetric-u0.0-flood-n1024-t1e-07.json,2.944315827092305,False,0.00017251850549368974,triple finite-source cartesian image-plane inverse ray,3,0.081696875,0.0708930155,0,0,0,0
+matched,asymmetric,0.0,flood,2048,1e-07,ok,matched/asymmetric-u0.0-flood-n2048-t1e-07.json,2.944315735849322,True,9.124298294693745e-08,triple finite-source cartesian image-plane inverse ray,3,0.280271244,0.270941773,0,0,0,0
+matched,asymmetric,0.5,flood,1024,1e-07,ok,matched/asymmetric-u0.5-flood-n1024-t1e-07.json,2.9542118802036987,False,0.00017309835235568546,triple finite-source cartesian image-plane inverse ray,3,0.107850904,0.0971537015,0,0,0,0
+matched,asymmetric,0.5,flood,2048,1e-07,ok,matched/asymmetric-u0.5-flood-n2048-t1e-07.json,2.9542117818922446,True,9.831145408867314e-08,triple finite-source cartesian image-plane inverse ray,3,0.385271897,0.375004929,0,0,0,0
+matched,contact,0.0,flood,1024,1e-07,ok,matched/contact-u0.0-flood-n1024-t1e-07.json,8.398389877368041,False,0.0004920931568770337,triple finite-source cartesian image-plane inverse ray,3,0.207830734,0.19640203150000002,0,0,0,0
+matched,contact,0.0,flood,2048,1e-07,ok,matched/contact-u0.0-flood-n2048-t1e-07.json,8.398375111501968,False,0.0002460461458447842,triple finite-source cartesian image-plane inverse ray,3,0.770372897,0.80457014,0,0,0,0
+matched,contact,0.5,flood,1024,1e-07,ok,matched/contact-u0.5-flood-n1024-t1e-07.json,8.630757386057192,False,0.0005057084405892886,triple finite-source cartesian image-plane inverse ray,3,0.293231517,0.271620255,0,0,0,0
+matched,contact,0.5,flood,2048,1e-07,ok,matched/contact-u0.5-flood-n2048-t1e-07.json,8.63074832332831,False,0.00025285395478500907,triple finite-source cartesian image-plane inverse ray,3,1.086144863,1.0717734700000001,0,0,0,0
+matched,far,0.0,flood,1024,1e-07,ok,matched/far-u0.0-flood-n1024-t1e-07.json,1.031105457253039,False,1.2824622936254622e-05,triple finite-source cartesian image-plane inverse ray,3,0.039539367,0.023359089,0,0,0,0
+matched,far,0.0,flood,2048,1e-07,ok,matched/far-u0.0-flood-n2048-t1e-07.json,1.0311082067306219,False,6.417489861330682e-06,triple finite-source cartesian image-plane inverse ray,3,0.102948519,0.092950586,0,0,0,0
+matched,far,0.5,flood,1024,1e-07,ok,matched/far-u0.5-flood-n1024-t1e-07.json,1.0311064535908732,False,1.5389547523505546e-05,triple finite-source cartesian image-plane inverse ray,3,0.049132306,0.032563444999999996,0,0,0,0
+matched,far,0.5,flood,2048,1e-07,ok,matched/far-u0.5-flood-n2048-t1e-07.json,1.0311080291879944,False,7.700987833596818e-06,triple finite-source cartesian image-plane inverse ray,3,0.142961293,0.12900107849999998,0,0,0,0
+matched,large,0.0,flood,1024,1e-07,ok,matched/large-u0.0-flood-n1024-t1e-07.json,5.742480193368076,False,0.0003364734488301607,triple finite-source cartesian image-plane inverse ray,3,0.148032405,0.1361350395,0,0,0,0
+matched,large,0.0,flood,2048,1e-07,ok,matched/large-u0.0-flood-n2048-t1e-07.json,5.742468011318789,False,0.00016823636751910515,triple finite-source cartesian image-plane inverse ray,3,0.530858343,0.5207300605,0,0,0,0
+matched,large,0.5,flood,1024,1e-07,ok,matched/large-u0.5-flood-n1024-t1e-07.json,5.9468755820380705,False,0.00034844974113504317,triple finite-source cartesian image-plane inverse ray,3,0.205478794,0.188082163,0,0,0,0
+matched,large,0.5,flood,2048,1e-07,ok,matched/large-u0.5-flood-n2048-t1e-07.json,5.946868134078803,False,0.00017422465236558994,triple finite-source cartesian image-plane inverse ray,3,0.748090628,0.726499174,0,0,0,0
+matched,planet,0.0,flood,1024,1e-07,ok,matched/planet-u0.0-flood-n1024-t1e-07.json,8.8913621437854,False,2.887901216413325e-06,triple finite-source cartesian image-plane inverse ray,3,0.221005667,0.2097825985,0,0,0,0
+matched,planet,0.0,flood,2048,1e-07,ok,matched/planet-u0.0-flood-n2048-t1e-07.json,8.891362440612417,False,7.221352275950171e-07,triple finite-source cartesian image-plane inverse ray,3,0.8139979,0.8048804005000001,0,0,0,0
+matched,planet,0.5,flood,1024,1e-07,ok,matched/planet-u0.5-flood-n1024-t1e-07.json,8.890883187424658,False,3.46548145969599e-06,triple finite-source cartesian image-plane inverse ray,3,0.305958687,0.2943219715,0,0,0,0
+matched,planet,0.5,flood,2048,1e-07,ok,matched/planet-u0.5-flood-n2048-t1e-07.json,8.890883160867592,True,2.6557065879728725e-08,triple finite-source cartesian image-plane inverse ray,3,1.154574381,1.130073862,0,0,0,0
+matched,regular,0.0,flood,1024,1e-07,ok,matched/regular-u0.0-flood-n1024-t1e-07.json,1.7880003969411489,False,2.8149863731650846e-05,triple finite-source cartesian image-plane inverse ray,3,0.053459282,0.041094687500000004,0,0,0,0
+matched,regular,0.0,flood,2048,1e-07,ok,matched/regular-u0.0-flood-n2048-t1e-07.json,1.7880053375544431,False,1.4075567566340555e-05,triple finite-source cartesian image-plane inverse ray,3,0.170311814,0.1605831035,0,0,0,0
+matched,regular,0.5,flood,1024,1e-07,ok,matched/regular-u0.5-flood-n1024-t1e-07.json,1.7879192400312398,False,3.3779836477981014e-05,triple finite-source cartesian image-plane inverse ray,3,0.068364869,0.0605733845,0,0,0,0
+matched,regular,0.5,flood,2048,1e-07,ok,matched/regular-u0.5-flood-n2048-t1e-07.json,1.787922344187545,False,1.6890681079608665e-05,triple finite-source cartesian image-plane inverse ray,3,0.235609924,0.2250879905,0,0,0,0
+stress,collinear,0.0,algebraic,0,1e-07,ok,stress/collinear-u0.0-algebraic-n0-t1e-07.json,6.810138403908477,True,9.698790197408876e-08,converged,2,0.158666116,0.156806516,0,26717,1032,1239
+stress,collinear,0.0,flood,1024,1e-07,ok,stress/collinear-u0.0-flood-n1024-t1e-07.json,6.810135350930641,False,0.0003990313682185922,triple finite-source cartesian image-plane inverse ray,2,0.169898583,0.158045076,0,0,0,0
+stress,collinear,0.0,vbm,0,1e-07,ok,stress/collinear-u0.0-vbm-n0-t1e-07.json,6.810138403867336,,,,2,0.01154061104170978,0.012430006172508001,,,,
+stress,collinear,0.5,algebraic,0,1e-07,ok,stress/collinear-u0.5-algebraic-n0-t1e-07.json,6.958131956096927,True,5.7898002439276184e-08,converged,2,0.162582752,0.163251335,0,28654,1110,1239
+stress,collinear,0.5,flood,1024,1e-07,ok,stress/collinear-u0.5-flood-n1024-t1e-07.json,6.958129779870146,False,0.0004077029167892663,triple finite-source cartesian image-plane inverse ray,2,0.234055639,0.222717319,0,0,0,0
+stress,collinear,0.5,vbm,0,1e-07,ok,stress/collinear-u0.5-vbm-n0-t1e-07.json,6.958142105321248,,,,2,1.1691164700314403,1.164107218850404,,,,
+stress,contact_rotated,0.0,algebraic,0,1e-07,ok,stress/contact_rotated-u0.0-algebraic-n0-t1e-07.json,8.39837719640876,True,8.939533297991198e-08,converged,2,0.196831853,0.196353529,0,36646,1179,1177
+stress,contact_rotated,0.0,flood,1024,1e-07,ok,stress/contact_rotated-u0.0-flood-n1024-t1e-07.json,8.39837646743118,False,0.0004920923711385457,triple finite-source cartesian image-plane inverse ray,2,0.208395067,0.197944664,0,0,0,0
+stress,contact_rotated,0.0,vbm,0,1e-07,ok,stress/contact_rotated-u0.0-vbm-n0-t1e-07.json,8.398377194550786,,,,2,0.013059099903330207,0.01354667916893959,,,,
+stress,contact_rotated,0.5,algebraic,0,1e-07,ok,stress/contact_rotated-u0.5-algebraic-n0-t1e-07.json,8.630749933898123,True,6.063929141405133e-08,converged,2,0.221526201,0.218634266,0,48906,1654,1177
+stress,contact_rotated,0.5,flood,1024,1e-07,ok,stress/contact_rotated-u0.5-flood-n1024-t1e-07.json,8.630749115500077,False,0.0005057079559863326,triple finite-source cartesian image-plane inverse ray,2,0.287210016,0.273704702,0,0,0,0
+stress,contact_rotated,0.5,vbm,0,1e-07,ok,stress/contact_rotated-u0.5-vbm-n0-t1e-07.json,8.63075518854098,,,,2,1.3000092857982963,1.3149277700576931,,,,
+stress,symmetric,0.0,algebraic,0,1e-07,ok,stress/symmetric-u0.0-algebraic-n0-t1e-07.json,,False,,lens_radius_event,2,0.026634981,0.026537679,0,0,0,267
+stress,symmetric,0.0,flood,1024,1e-07,ok,stress/symmetric-u0.0-flood-n1024-t1e-07.json,1.3350409450754157,False,7.822505537551264e-05,triple finite-source cartesian image-plane inverse ray,2,0.047294681,0.033180926,0,0,0,0
+stress,symmetric,0.0,vbm,0,1e-07,ok,stress/symmetric-u0.0-vbm-n0-t1e-07.json,1.335045925155549,,,,2,0.0021368139423429966,0.0020253180991858244,,,,
+stress,symmetric,0.5,algebraic,0,1e-07,ok,stress/symmetric-u0.5-algebraic-n0-t1e-07.json,,False,,lens_radius_event,2,0.026628411,0.027579237,0,0,0,267
+stress,symmetric,0.5,flood,1024,1e-07,ok,stress/symmetric-u0.5-flood-n1024-t1e-07.json,1.3330266436793348,False,7.810702990308602e-05,triple finite-source cartesian image-plane inverse ray,2,0.054068372,0.044624131,0,0,0,0
+stress,symmetric,0.5,vbm,0,1e-07,ok,stress/symmetric-u0.5-vbm-n0-t1e-07.json,1.3330301071598714,,,,2,0.17311931704171002,0.17402186314575374,,,,

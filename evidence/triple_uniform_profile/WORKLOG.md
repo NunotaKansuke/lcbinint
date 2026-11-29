@@ -1,0 +1,19 @@
+# Active profile-driven optimization
+
+Canonical checkout /rogue1_8/nunota/lcbinint/experiments/algebraic_boundary, branch experiment/algebraic_boundary, HEAD 50d5073e. Baseline ../triple_lens_coefficients/kernel.so and point-final. Prior goal turn was progress (geometry-only 80-bit basis). Existing dirty work preserved.
+
+Profile evidence changed the next action: ordinary uniform leaf samples spent ~19% in hypot/wrapper and ~11% in generic interval Jet multiplication, so the remaining cost was not just continued-root guesses. Adopted candidates: regular_support complex fast_abs in ordinary range with robust extreme fallback; one Newton step-length evaluation; event_detail::physical now selects existing Ray::event_jet for double intervals as well as scalar double. Quad remains generic. New magnitude test and CMake target added.
+
+Final pipeline session 18056 completed exit 0, native 21/21 and current Debug physical/integrator/magnitude 3/3. Direct 324, heldout 72, contact 48, LD extremes 16, public API and both gradient conventions passed, plus all phase/matched VBM timing protocols. The earlier script failed due to a copied CMake target name; it was corrected before the successful run. No numerical failure occurred there.
+
+Final nearby regular phase speedups: U 1e-3 1.4422x (~31% less time), U 1e-4 1.3634x (~27%); LD 1e-3 1.3901x, LD 1e-4 1.3508x. Representative contact gains ~3–6% in exact-source pairs; no universal improvement claim. After profile binary/data built and recorded separately under completed session 97234. Profiling binary and timings are diagnostic, not final kernel benchmark.
+
+Cumulative comparisons against pre-angular kernel-origin.so are attached under session 75005; monitor that exact handle before finalization. Source is frozen. No other process remains active. Remaining: finalize report/scoped patch/source archive/provenance/hashes, inspect final VBM table and cold/heldout outcomes, then perform a requirement-based completion audit of requested angle/root/adaptive work. Do not infer an all-geometry 30% guarantee; the user's requested numerical/algorithmic work must be distinguished from optional future research ideas. Do not automatically continue unbounded optimization solely because future algorithms might exist.
+
+## Completion audit and delivered state
+
+All requested optimization directions have now been exercised: nested/local angular work reduces representative contact LD samples 1338->1238 and 2206->1810 while retaining samples; independent-root/pair predictors were implemented and tested but rejected on performance, with faster shared proof/coefficient paths selected instead; value/parameter-gradient paths remain separate. The current profile-driven changes reduce ordinary-case time by about 26–31% in the matched phase study, with all tolerances and completeness gates retained. Cold ordinary queries also improve around 29–30%.
+
+Sessions 18056 (complete verification), 97234 (after diagnostic profile), and 75005 (cumulative comparisons) all completed exit 0. No process remains active. Native 21, selected Debug 3, independent changed-primitive/interval checks, direct/heldout/contact/LD/public matrices, both gradient conventions, and matched VBM three-method protocols pass. completion-audit.json maps requirements to current code and evidence and records no remaining required implementation/verification item. This is completion of the requested practical optimization work, not a claim of a globally optimal algorithm or universal speed guarantee. Uniform contact at rtol=1e-3 still trails Singlepoly and remains a documented performance limitation for possible future work.
+
+REPORT.md, ALGORITHM.md, source.patch, final-source.tar.gz, provenance.json and SHA256SUMS form the delivered review/reproduction artifacts. Existing dirty work is preserved; no commit/push/branch/worktree creation or memory write was performed.

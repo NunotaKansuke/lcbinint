@@ -1,0 +1,749 @@
+diff --git a/docs/python/AccuracyControl.md b/docs/python/AccuracyControl.md
+index c5a35893..9a919430 100644
+--- a/docs/python/AccuracyControl.md
++++ b/docs/python/AccuracyControl.md
+@@ -110,6 +110,20 @@ failure retains the exact-separation fallback. Unsorted dynamic input is
+ processed in an order that reuses geometry, then restored to input order. Nearby
+ sources retain the existing geometry checks and topology guards.
+ 
++For varying separation, a hierarchy of continuous critical-phase enclosures
++can certify that the source disk is separated from every caustic. Each enclosure
++also covers a small interval of separations. Its polynomial reconstruction
++error allows root centres from the previous separation to be reused; roots are
++recomputed when those centres make the enclosure too loose. A failed proof
++uses the boundary integral, with the full caustic geometry retained for seed
++completion when a source disk can intersect a caustic. Constant separation and
++already available exact geometry retain the cached-geometry selector.
++
++The algebraic route's `caustic_distance` diagnostic may be a conservative lower
++bound. Zero means no positive clearance was established by the shortcut; it
++does not locate the source centre on a caustic. Magnification tolerances and
++the point/hex error checks still apply independently of this topology test.
++
+ With `with_gradient=True`, the fused native pass computes the five local
+ lens derivatives once. A cached JAX trajectory Jacobian maps them to model
+ parameters without repeating lens integration. Static curves keep their fixed
+diff --git a/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp b/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
+index 46e15218..011a3cfd 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
+@@ -2,6 +2,7 @@
+ 
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
++#include "lcbinint/magnification/binary_caustic_tree.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/seeded_radial_frontier.hpp"
+ 
+ #include <limits>
+@@ -36,10 +37,14 @@ inline CausticAwareBinarySeeds make_caustic_aware_binary_seeds(
+         }
+     }
+ 
+-    const auto positions = finite.cached_binary_image_seeds(
++    const bool regular=!finite.has_binary_caustic_geometry(separation,mass_ratio) &&
++        magnification::detail::binary_caustic_disk_clearance(
++        separation,mass_ratio,source,source_radius,source_radius)>source_radius;
++    const auto positions = regular ? result.center_images : finite.cached_binary_image_seeds(
+         point, separation, mass_ratio, source, source_radius,
+         std::numeric_limits<double>::infinity(), &result.center_images,
+         &result.support_proven, true);
++    if(regular)result.support_proven=true;
+     result.radial_seeds.reserve(positions.size());
+     const double frame_shift = mass_ratio < 1.0 ? separation : 0.0;
+     for (const auto& image : positions) {
+diff --git a/src/lcbinint/magnification/binary_caustic_enclosure.hpp b/src/lcbinint/magnification/binary_caustic_enclosure.hpp
+index 766ee471..9ffa6207 100644
+--- a/src/lcbinint/magnification/binary_caustic_enclosure.hpp
++++ b/src/lcbinint/magnification/binary_caustic_enclosure.hpp
+@@ -71,10 +71,13 @@ inline double binary_caustic_radial_clearance(
+ // The resulting source-plane disks cover the whole continuous caustic. Root
+ // factorisation error and generous double-roundoff padding enter the upper
+ // bound. If any interval cannot be covered, discard the entire enclosure.
+-inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+-    double separation, double mass_ratio, int max_depth = 4, int initial_intervals = 32,
+-    double separation_half_width = 0.0)
++inline std::vector<CausticEnclosureDisk> cover_binary_caustic_phase(
++    double separation, double mass_ratio, double phase_center, double phase_half_width,
++    double separation_half_width, std::vector<Complex>* root_centers = nullptr,
++    bool reuse_centers = true)
+ {
++    if (!std::isfinite(phase_center) || !(phase_half_width >= 0.0 &&
++        phase_half_width <= 3.14159265358979323846)) return {};
+     const double s = std::abs(separation);
+     const double q_input = std::abs(mass_ratio);
+     if (!(s > 0.0 && q_input > 0.0) || !std::isfinite(s) || !std::isfinite(q_input)) {
+@@ -87,113 +90,138 @@ inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
+     const double a = q_input < 1.0 ? -s : s;
+     const double m1 = 1.0 / (1.0 + q);
+     const double m2 = q * m1;
+-    constexpr double pi = 3.14159265358979323846;
+     constexpr double padding = 256.0 * std::numeric_limits<double>::epsilon();
+-    struct Interval { double center, half_width; int depth; };
+-    std::vector<Interval> pending;
+-    // Real lens positions/masses imply Q(conj(z), conj(phase))=conj(Q(z,phase)).
+-    // Prove the upper half of the phase circle once and reflect its disks to
+-    // cover the lower half. The lens map has the same conjugation symmetry.
+-    for (int k = initial_intervals/2 - 1; k >= 0; --k) {
+-        pending.push_back({2.0*pi*(k+0.5)/initial_intervals, pi/initial_intervals, 0});
+-    }
+-    std::vector<CausticEnclosureDisk> cover;
+-    cover.reserve(256);
+     math::PolynomialRootSolver solver;
+-    while (!pending.empty()) {
+-        const auto interval = pending.back();
+-        pending.pop_back();
+-        const Complex phase = std::polar(1.0, interval.center);
+-        const std::vector<Complex> coefficients {
+-            m2*a*a, -2.0*m2*a, 1.0-phase*a*a, 2.0*phase*a, -phase,
+-        };
+-        const auto solved = solver.solve(coefficients);
+-        if (solved.status != math::RootSolverStatus::ok || solved.roots.size() != 4) return {};
++    const Complex phase = std::polar(1.0, phase_center);
++    const std::array<Complex,5> coefficients {
++        m2*a*a, -2.0*m2*a, 1.0-phase*a*a, 2.0*phase*a, -phase,
++    };
++    const bool cached = reuse_centers && root_centers != nullptr && root_centers->size() == 4;
++    std::vector<Complex> local_roots;
++    if (!cached) {
++        local_roots=solver.solve(std::vector<Complex>(coefficients.begin(),coefficients.end())).roots;
++        if(root_centers!=nullptr)*root_centers=std::move(local_roots);
++    }
++    const auto& roots=root_centers!=nullptr?*root_centers:local_roots;
++    if (roots.size()!=4) return {};
+ 
+-        // Reconstruct the polynomial represented by these numerical roots.
+-        // The absolute-value product bounds coefficient-formation roundoff,
+-        // including cancellation in the reconstructed coefficients.
+-        std::array<Complex, 5> reconstructed {};
+-        std::array<double, 5> envelope {};
+-        reconstructed[0] = -phase;
+-        envelope[0] = std::abs(phase);
+-        int degree = 0;
+-        for (const auto root : solved.roots) {
+-            if (!std::isfinite(root.real()) || !std::isfinite(root.imag())) return {};
+-            for (int j = degree + 1; j >= 0; --j) {
+-                reconstructed[j] = (j > 0 ? reconstructed[j-1] : Complex{}) -
+-                    (j <= degree ? root * reconstructed[j] : Complex{});
+-                envelope[j] = (j > 0 ? envelope[j-1] : 0.0) +
+-                    (j <= degree ? std::abs(root)*envelope[j] : 0.0);
+-            }
+-            ++degree;
++    // Reconstruct the polynomial represented by these numerical roots.
++    // The absolute-value product bounds coefficient-formation roundoff,
++    // including cancellation in the reconstructed coefficients.
++    std::array<Complex, 5> reconstructed {};
++    std::array<double, 5> envelope {};
++    reconstructed[0] = -phase;
++    envelope[0] = std::abs(phase);
++    int degree = 0;
++    for (const auto root : roots) {
++        if (!std::isfinite(root.real()) || !std::isfinite(root.imag())) {
++            if(cached)return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
++                phase_half_width,separation_half_width,root_centers,false);
++            return {};
+         }
+-        std::array<double, 5> errors {};
+-        for (int j = 0; j < 5; ++j) {
+-            errors[j] = std::abs(coefficients[j]-reconstructed[j]) +
+-                padding*(1.0 + std::abs(coefficients[j]) + envelope[j]);
++        for (int j = degree + 1; j >= 0; --j) {
++            reconstructed[j] = (j > 0 ? reconstructed[j-1] : Complex{}) -
++                (j <= degree ? root * reconstructed[j] : Complex{});
++            envelope[j] = (j > 0 ? envelope[j-1] : 0.0) +
++                (j <= degree ? std::abs(root)*envelope[j] : 0.0);
+         }
+-        const double delta = 2.0*std::sin(interval.half_width/2.0) + padding;
+-        std::array<CausticEnclosureDisk, 4> disks;
+-        bool enclosed = true;
+-        for (int i = 0; i < 4; ++i) {
+-            const auto root = solved.roots[i];
+-            const double d1 = std::abs(root-a), d2 = std::abs(root);
+-            std::array<double, 3> separations;
+-            int n = 0;
+-            for (int j = 0; j < 4; ++j) if (j != i) {
+-                separations[n++] = std::abs(root-solved.roots[j]);
+-            }
+-            const double limit = 0.45*std::min({d1-da, d2,
+-                separations[0], separations[1], separations[2]});
+-            const double derivative = std::abs(phase)*
+-                separations[0]*separations[1]*separations[2];
+-            if (!(limit > 0.0 && derivative > 0.0)) { enclosed = false; break; }
+-            double coefficient_error = errors[4];
+-            for (int j = 3; j >= 0; --j) coefficient_error = coefficient_error*d2 + errors[j];
+-            double radius = std::max(padding*(1.0+d2),
+-                1.25*(delta*d2*d2*(d1+da)*(d1+da) +
+-                    (m2+d2*d2)*(2.0*da*d1+da*da) + coefficient_error)/derivative);
+-            bool proved = false;
+-            for (; radius <= limit; radius *= 1.25) {
+-                const double upper_z = d2+radius, upper_a = d1+radius;
+-                double error_bound = errors[4];
+-                for (int j = 3; j >= 0; --j) error_bound = error_bound*upper_z + errors[j];
+-                const double lower = std::abs(phase)*radius*
+-                    (separations[0]-radius)*(separations[1]-radius)*(separations[2]-radius);
+-                // Q(z,a+da)-Q(z,a)=(m2-phase*z^2)*(-2*da*(z-a)+da^2).
+-                // Bound this over the whole separation interval, then add
+-                // the independent critical-phase perturbation at the moved pole.
+-                const double parameter_error = (m2+upper_z*upper_z)*
+-                    (2.0*da*upper_a+da*da);
+-                const double upper = delta*upper_z*upper_z*(upper_a+da)*(upper_a+da)
+-                    + parameter_error + error_bound;
+-                if (std::isfinite(lower) && std::isfinite(upper) &&
+-                    lower*(1.0-padding) > upper*(1.0+padding)) {
+-                    proved = true;
+-                    break;
+-                }
+-            }
+-            if (!proved) { enclosed = false; break; }
+-            const auto mapped = root - m1/(std::conj(root)-a) - m2/std::conj(root) - a*m1;
+-            const double map_radius = radius +
+-                m1*(radius+da)/(d1*(d1-radius-da)) +
+-                m2*radius/(d2*(d2-radius)) + m1*da;
+-            const double roundoff = padding*(1.0+std::abs(root)+std::abs(mapped)+
+-                m1/(d1-radius-da) + m2/(d2-radius) + m1*da);
+-            if (!std::isfinite(map_radius) || !std::isfinite(roundoff)) return {};
+-            disks[i] = {{mapped.real(), mapped.imag()}, map_radius*(1.0+padding)+roundoff};
++        ++degree;
++    }
++    std::array<double, 5> errors {};
++    for (int j = 0; j < 5; ++j) {
++        errors[j] = std::abs(coefficients[j]-reconstructed[j]) +
++            padding*(1.0 + std::abs(coefficients[j]) + envelope[j]);
++    }
++    const double delta = 2.0*std::sin(phase_half_width/2.0) + padding;
++    std::array<CausticEnclosureDisk, 4> disks;
++    bool enclosed = true;
++    for (int i = 0; i < 4; ++i) {
++        const auto root = roots[i];
++        const double d1 = std::abs(root-a), d2 = std::abs(root);
++        std::array<double, 3> separations;
++        int n = 0;
++        for (int j = 0; j < 4; ++j) if (j != i) {
++            separations[n++] = std::abs(root-roots[j]);
+         }
+-        if (enclosed) {
+-            cover.insert(cover.end(), disks.begin(), disks.end());
+-            for (const auto& disk : disks) {
+-                cover.push_back({{disk.first.x, -disk.first.y}, disk.second});
++        const double limit = 0.45*std::min({d1-da, d2,
++            separations[0], separations[1], separations[2]});
++        const double derivative = std::abs(phase)*
++            separations[0]*separations[1]*separations[2];
++        if (!(limit > 0.0 && derivative > 0.0)) { enclosed = false; break; }
++        double coefficient_error = errors[4];
++        for (int j = 3; j >= 0; --j) coefficient_error = coefficient_error*d2 + errors[j];
++        // Root centres may belong to a nearby separation. Reconstruction
++        // error accounts for that drift in the Rouché inequality below.
++        const double phase_error = delta*d2*d2*(d1+da)*(d1+da);
++        if (cached && coefficient_error > 0.25*phase_error)
++            return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
++                phase_half_width,separation_half_width,root_centers,false);
++        double radius = std::max(padding*(1.0+d2),
++            1.25*(delta*d2*d2*(d1+da)*(d1+da) +
++                (m2+d2*d2)*(2.0*da*d1+da*da) + coefficient_error)/derivative);
++        bool proved = false;
++        for (; radius <= limit; radius *= 1.25) {
++            const double upper_z = d2+radius, upper_a = d1+radius;
++            double error_bound = errors[4];
++            for (int j = 3; j >= 0; --j) error_bound = error_bound*upper_z + errors[j];
++            const double lower = std::abs(phase)*radius*
++                (separations[0]-radius)*(separations[1]-radius)*(separations[2]-radius);
++            // Q(z,a+da)-Q(z,a)=(m2-phase*z^2)*(-2*da*(z-a)+da^2).
++            // Bound this over the whole separation interval, then add
++            // the independent critical-phase perturbation at the moved pole.
++            const double parameter_error = (m2+upper_z*upper_z)*
++                (2.0*da*upper_a+da*da);
++            const double upper = delta*upper_z*upper_z*(upper_a+da)*(upper_a+da)
++                + parameter_error + error_bound;
++            if (std::isfinite(lower) && std::isfinite(upper) &&
++                lower*(1.0-padding) > upper*(1.0+padding)) {
++                proved = true;
++                break;
+             }
+-        } else {
+-            if (interval.depth >= max_depth) return {};
+-            const double half = interval.half_width/2.0;
+-            pending.push_back({interval.center+half, half, interval.depth+1});
+-            pending.push_back({interval.center-half, half, interval.depth+1});
++        }
++        if (!proved) { enclosed = false; break; }
++        const auto mapped = root - m1/(std::conj(root)-a) - m2/std::conj(root) - a*m1;
++        const double map_radius = radius +
++            m1*(radius+da)/(d1*(d1-radius-da)) +
++            m2*radius/(d2*(d2-radius)) + m1*da;
++        const double roundoff = padding*(1.0+std::abs(root)+std::abs(mapped)+
++            m1/(d1-radius-da) + m2/(d2-radius) + m1*da);
++        if (!std::isfinite(map_radius) || !std::isfinite(roundoff)) return {};
++        disks[i] = {{mapped.real(), mapped.imag()}, map_radius*(1.0+padding)+roundoff};
++    }
++    if (!enclosed) {
++        if (cached) return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
++            phase_half_width,separation_half_width,root_centers,false);
++        return {};
++    }
++    std::vector<CausticEnclosureDisk> cover;
++    cover.reserve(8);
++    cover.insert(cover.end(),disks.begin(),disks.end());
++    for (const auto& disk:disks) cover.push_back({{disk.first.x,-disk.first.y},disk.second});
++    return cover;
++}
++
++inline std::vector<CausticEnclosureDisk> build_binary_caustic_enclosure(
++    double separation, double mass_ratio, int max_depth = 4, int initial_intervals = 32,
++    double separation_half_width = 0.0)
++{
++    if(initial_intervals<2 || initial_intervals%2!=0 || max_depth<0) return {};
++    constexpr double pi=3.14159265358979323846;
++    struct Interval {double center,half_width;int depth;};
++    std::vector<Interval> pending;
++    for(int k=initial_intervals/2-1;k>=0;--k)
++        pending.push_back({2.0*pi*(k+0.5)/initial_intervals,pi/initial_intervals,0});
++    std::vector<CausticEnclosureDisk> cover;
++    while(!pending.empty()) {
++        const auto interval=pending.back();pending.pop_back();
++        const auto disks=cover_binary_caustic_phase(separation,mass_ratio,
++            interval.center,interval.half_width,separation_half_width);
++        if(!disks.empty()) cover.insert(cover.end(),disks.begin(),disks.end());
++        else {
++            if(interval.depth>=max_depth)return {};
++            const double half=interval.half_width/2.0;
++            pending.push_back({interval.center+half,half,interval.depth+1});
++            pending.push_back({interval.center-half,half,interval.depth+1});
+         }
+     }
+     return cover;
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 07aede27..1c75bb52 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -6,6 +6,7 @@
+ #include "lcbinint/magnification/cartesian_run_fill.hpp"
+ #include "lcbinint/magnification/component_certificate.hpp"
+ #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
++#include "lcbinint/magnification/binary_caustic_tree.hpp"
+ 
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/probe_diagnostics.hpp"
+@@ -6880,6 +6881,9 @@ std::vector<SourcePosition> FiniteSourceMagnifier::cached_binary_image_seeds(
+ void FiniteSourceMagnifier::clear_binary_epoch_caches() const
+ {
+     algebraic_boundary::source_disk_detail::clear_epoch_cache();
++    detail::clear_binary_caustic_tree_cache();
++    binary_separation_seen_ = false;
++    binary_separation_changes_ = false;
+     caustic_enclosure_attempted_ = false;
+     caustic_enclosure_half_width_ = 0.0;
+     caustic_interval_disabled_ = false;
+@@ -8281,6 +8285,11 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
+     autodiff::AlgebraicBoundaryJacobian* jacobian_out,
+     std::array<std::vector<BinaryImage>, 13>* image_stencil) const
+ {
++    if (binary_separation_seen_ && separation != binary_last_separation_)
++        binary_separation_changes_ = true;
++    binary_separation_seen_ = true;
++    binary_last_separation_ = separation;
++
+     const double default_algebraic_boundary_atol =
+         has_explicit_finite_source_tolerance(settings_)
+         ? settings_.finite_source_tol
+@@ -8412,106 +8421,108 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
+         }
+     }
+ 
+-    // Fast PS exit for sources outside the caustic bounding box by kinji_threshold·ρ.
+-    // The caustic cache is built (or validated) inside binary_sampled_caustic_distance,
+-    // making the bbox members available immediately after the call.
+-    const double bbox_margin = settings_.kinji_threshold * source_radius;
+-    constexpr bool adaptive_ir_requested = false;
+-    const double adaptive_bbox_margin = adaptive_ir_requested
+-        ? std::max(bbox_margin, 60.0 * source_radius)
+-        : bbox_margin;
+-    const double topology_margin = binary_topology_boundary_margin(
+-        separation, mass_ratio);
+-    const double caustic_reuse_tolerance = std::min(
+-        0.25 * source_radius, 0.02 * topology_margin);
+-    double sampled_dist = binary_sampled_caustic_distance(
+-        separation, mass_ratio, source, adaptive_bbox_margin,
+-        caustic_reuse_tolerance);
+-    bool reused_caustic_geometry = caustic_cache_separation_ != separation;
+-    if (point_safety.point_source_safe() &&
+-        !reused_caustic_geometry &&
+-        (source.x < caustic_cache_min_x_ - adaptive_bbox_margin ||
+-        source.x > caustic_cache_max_x_ + adaptive_bbox_margin ||
+-        source.y < caustic_cache_min_y_ - adaptive_bbox_margin ||
+-        source.y > caustic_cache_max_y_ + adaptive_bbox_margin)) {
+-        FiniteSourceDecision decision {
+-            FiniteSourceMethod::point_source,
+-            settings_.caustic_bins * 4,
+-            "source outside caustic bounding box",
+-        };
+-        const double estimated_error =
+-            (point_safety.diagnostic.quadrupole_indicator +
+-                point_safety.diagnostic.cusp_indicator) *
+-            source_radius * source_radius;
+-        return cache_and_return({
+-            point_source_magnification,
+-            point_safety.diagnostic.image_count,
+-            std::move(decision),
+-            estimated_error,
+-            0,
+-            finite_source_error_within_budget(
+-                settings_, point_source_magnification, estimated_error),
+-        });
+-    }
++    const double required=std::max(10.0,settings_.hex_threshold)*source_radius;
++    double refined_dist=0.0;
++    bool topology_certified=false;
++    if(use_algebraic_boundary && binary_separation_changes_ &&
++       !has_binary_caustic_geometry(separation,mass_ratio)) {
++        refined_dist=detail::binary_caustic_disk_clearance(
++            separation,mass_ratio,source,required,source_radius);
++        if(!(refined_dist>required)) {
++            const double near_required=std::max(3.0,settings_.hex_threshold)*source_radius;
++            refined_dist=detail::binary_caustic_disk_clearance(
++                separation,mass_ratio,source,near_required,source_radius);
++            topology_certified=refined_dist>near_required;
++        } else topology_certified=true;
++        if(!topology_certified)refined_dist=0.0;
++    } else {
++        // Fast PS exit for sources outside the caustic bounding box by kinji_threshold·ρ.
++        // The caustic cache is built (or validated) inside binary_sampled_caustic_distance,
++        // making the bbox members available immediately after the call.
++        const double bbox_margin = settings_.kinji_threshold * source_radius;
++        constexpr bool adaptive_ir_requested = false;
++        const double adaptive_bbox_margin = adaptive_ir_requested
++            ? std::max(bbox_margin, 60.0 * source_radius)
++            : bbox_margin;
++        const double topology_margin = binary_topology_boundary_margin(
++            separation, mass_ratio);
++        const double caustic_reuse_tolerance = std::min(
++            0.25 * source_radius, 0.02 * topology_margin);
++        double sampled_dist = binary_sampled_caustic_distance(
++            separation, mass_ratio, source, adaptive_bbox_margin,
++            caustic_reuse_tolerance);
++        bool reused_caustic_geometry = caustic_cache_separation_ != separation;
++        if (point_safety.point_source_safe() &&
++            !reused_caustic_geometry &&
++            (source.x < caustic_cache_min_x_ - adaptive_bbox_margin ||
++            source.x > caustic_cache_max_x_ + adaptive_bbox_margin ||
++            source.y < caustic_cache_min_y_ - adaptive_bbox_margin ||
++            source.y > caustic_cache_max_y_ + adaptive_bbox_margin)) {
++            FiniteSourceDecision decision {
++                FiniteSourceMethod::point_source,
++                settings_.caustic_bins * 4,
++                "source outside caustic bounding box",
++            };
++            const double estimated_error =
++                (point_safety.diagnostic.quadrupole_indicator +
++                    point_safety.diagnostic.cusp_indicator) *
++                source_radius * source_radius;
++            return cache_and_return({
++                point_source_magnification,
++                point_safety.diagnostic.image_count,
++                std::move(decision),
++                estimated_error,
++                0,
++                finite_source_error_within_budget(
++                    settings_, point_source_magnification, estimated_error),
++            });
++        }
+ 
+-    // VBM-style adaptive mode selection.  When the source center is far enough
+-    // from the caustic the hexadecapole approximation is tried first; its
+-    // self-consistency error estimate (|a4 correction| / |magnification|) then
+-    // determines whether hex is accurate enough or IR is needed.
+-    //
+-    // When the source is close to the caustic (sampled_dist < hex_threshold·ρ)
+-    // the hex Taylor expansion can give a misleadingly small a4 term even when
+-    // the result is wrong (e.g. a4≈0 when a1_plus and a1_cross both happen to
+-    // be large and cancel through a2rho2).  Skip hex and go straight to IR.
+-    // Use segment-based (refined) caustic distance for accurate near-caustic detection.
+-    // The sampled distance uses only discrete caustic points and can badly overestimate
+-    // the true distance (e.g. 7x rho) when the caustic is sparsely sampled; the segment
+-    // distance queries the actual line segments between consecutive points and returns the
+-    // correct distance.  We pass sampled_dist as a hint to skip the O(N) point scan.
+-    double refined_dist = binary_caustic_distance(
+-        separation, mass_ratio, source, sampled_dist,
+-        caustic_reuse_tolerance);
+-    // Approximate anchor geometry is only a far-field routing accelerator.
+-    // Rebuild at the exact epoch near the caustic and around the measured
+-    // 20-rho topology-release boundary.  This also guarantees that any later
+-    // inverse-ray seed request, which asks for exact branches, cannot inherit
+-    // an approximate caustic.
+-    if (reused_caustic_geometry && std::isfinite(refined_dist)) {
+-        const double distance_ratio = refined_dist / source_radius;
+-        if (distance_ratio < 6.0 ||
+-            std::abs(distance_ratio - 20.0) < 2.0) {
+-            sampled_dist = binary_sampled_caustic_distance(
+-                separation, mass_ratio, source, adaptive_bbox_margin, 0.0);
+-            refined_dist = binary_caustic_distance(
+-                separation, mass_ratio, source, sampled_dist, 0.0);
+-            reused_caustic_geometry = false;
++        // VBM-style adaptive mode selection.  When the source center is far enough
++        // from the caustic the hexadecapole approximation is tried first; its
++        // self-consistency error estimate (|a4 correction| / |magnification|) then
++        // determines whether hex is accurate enough or IR is needed.
++        //
++        // When the source is close to the caustic (sampled_dist < hex_threshold·ρ)
++        // the hex Taylor expansion can give a misleadingly small a4 term even when
++        // the result is wrong (e.g. a4≈0 when a1_plus and a1_cross both happen to
++        // be large and cancel through a2rho2).  Skip hex and go straight to IR.
++        // Use segment-based (refined) caustic distance for accurate near-caustic detection.
++        // The sampled distance uses only discrete caustic points and can badly overestimate
++        // the true distance (e.g. 7x rho) when the caustic is sparsely sampled; the segment
++        // distance queries the actual line segments between consecutive points and returns the
++        // correct distance.  We pass sampled_dist as a hint to skip the O(N) point scan.
++        refined_dist = binary_caustic_distance(
++            separation, mass_ratio, source, sampled_dist,
++            caustic_reuse_tolerance);
++        // Approximate anchor geometry is only a far-field routing accelerator.
++        // Rebuild at the exact epoch near the caustic and around the measured
++        // 20-rho topology-release boundary.  This also guarantees that any later
++        // inverse-ray seed request, which asks for exact branches, cannot inherit
++        // an approximate caustic.
++        if (reused_caustic_geometry && std::isfinite(refined_dist)) {
++            const double distance_ratio = refined_dist / source_radius;
++            if (distance_ratio < 6.0 ||
++                std::abs(distance_ratio - 20.0) < 2.0) {
++                sampled_dist = binary_sampled_caustic_distance(
++                    separation, mass_ratio, source, adaptive_bbox_margin, 0.0);
++                refined_dist = binary_caustic_distance(
++                    separation, mass_ratio, source, sampled_dist, 0.0);
++                reused_caustic_geometry = false;
++            }
+         }
+     }
+     caustic_distance_out = refined_dist;
+ 
+-    // The ghost and planetary checks are inexpensive local-topology proxies.
+-    // They are deliberately conservative close to a caustic, but disconnected
+-    // binary caustics can make them veto a broad region even when the source is
+-    // far from every actual caustic segment.  Once the refined segment distance
+-    // reaches the same calibrated 20-rho point-source boundary used by the
+-    // triple-lens selector, the measured geometry supersedes those proxies.
+-    // Point-source acceptance still has to pass the tolerance-aware derivative
+-    // check below; otherwise the independently checked hexadecapole route is
+-    // tried before inverse rays.
+-    // The local ghost/planetary topology proxies are intentionally
+-    // conservative, but keeping their veto all the way to the point-source
+-    // boundary sends a broad, demonstrably smooth 10--20 rho annulus to
+-    // inverse rays without even trying the independently error-checked
+-    // hexadecapole approximation.  Once the nearest caustic segment has been
+-    // measured at ten source radii, that geometry is a stronger topology
+-    // discriminator than the local proxy.  Hexadecapole still has to pass its
+-    // own tolerance-aware self-consistency check before it is accepted.
++    // A continuous caustic exclusion certifies topology without sampling.
++    // The standard router retains its measured ten-rho release. Both routes
++    // still apply the distance-dependent point/hex error safety factor.
+     constexpr double kMeasuredTopologyReleaseDistance = 10.0;
+     const bool measured_topology_safe =
+         std::isfinite(refined_dist) &&
+         refined_dist >= kMeasuredTopologyReleaseDistance * source_radius;
+     const bool effective_topology_safe =
+-        point_safety.topology_safe() || measured_topology_safe;
++        point_safety.topology_safe() || measured_topology_safe || topology_certified;
+     const bool effective_point_source_safe =
+         point_safety.quadrupole_cusp_safe && effective_topology_safe;
+     const double hex_dist_threshold = settings_.hex_threshold * source_radius;
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.hpp b/src/lcbinint/magnification/finite_source_magnifier.hpp
+index ffbd1c44..0ba623a0 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.hpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.hpp
+@@ -163,6 +163,11 @@ public:
+ 
+     const FiniteSourceSettings& settings() const { return settings_; }
+ 
++    bool has_binary_caustic_geometry(double separation, double mass_ratio) const {
++        return caustic_cache_valid_ && caustic_cache_separation_ == separation &&
++            caustic_cache_mass_ratio_ == mass_ratio;
++    }
++
+     FiniteSourceResult binary_mag(
+         double separation,
+         double mass_ratio,
+@@ -318,6 +323,9 @@ private:
+         double caustic_distance) const;
+ 
+     FiniteSourceSettings settings_;
++    mutable bool binary_separation_seen_ = false;
++    mutable bool binary_separation_changes_ = false;
++    mutable double binary_last_separation_ = 0.0;
+     mutable bool caustic_cache_valid_ = false;
+     mutable double caustic_cache_separation_ = 0.0;
+     mutable double caustic_cache_mass_ratio_ = 0.0;
+diff --git a/tests/unit/test_core.cpp b/tests/unit/test_core.cpp
+index 3513deb3..0cd1936c 100644
+--- a/tests/unit/test_core.cpp
++++ b/tests/unit/test_core.cpp
+@@ -1,6 +1,7 @@
+ #include "lcbinint/lcbinint.h"
+ #include "lcbinint/magnification/cartesian_run_fill.hpp"
+ #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
++#include "lcbinint/magnification/binary_caustic_tree.hpp"
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/probe_diagnostics.hpp"
+@@ -918,5 +919,41 @@ int main()
+         }
+     }
+ 
++    int tree_accepts = 0;
++    lcbinint::magnification::detail::BinaryCausticTree tree;
++    for (double s : {0.3, 0.7, 1.0, 1.2, 2.0, 3.0}) {
++        for (double q_input : {1e-4, 0.01, 1.0, 10.0, 1e4}) {
++            const double width = 1e-4*std::min(s, 1.0);
++            tree.clearance(s, q_input, {3.0, 2.0}, 1e-4, width);
++            for (double offset : {-2.0, -0.9, 0.0, 0.9, 2.0}) {
++                const double current = s+offset*width;
++                const double q = std::min(q_input, 1.0/q_input);
++                const double a = q_input < 1.0 ? -current : current;
++                const double m1 = 1.0/(1.0+q), m2 = 1.0-m1;
++                for (int k = 0; k < 17; ++k) {
++                    const auto phase = std::polar(1.0, 6.283185307179586*(k+0.371)/17);
++                    const auto roots = solver.solve({m2*a*a, -2.0*m2*a,
++                        1.0-phase*a*a, 2.0*phase*a, -phase});
++                    for (const auto z : roots.roots) {
++                        const auto w = z-m1/(std::conj(z)-a)-m2/std::conj(z)-a*m1;
++                        for (double radius : {1e-4, 0.01, 0.1}) {
++                            const lcbinint::SourcePosition source {
++                                w.real()+0.7*radius, w.imag()+0.2*radius};
++                            if (tree.clearance(current, q_input, source, radius, width)>radius)
++                                return 100;
++                        }
++                    }
++                }
++                tree_accepts += tree.clearance(current, q_input, {3.0, 2.0}, 1e-4, width)>1e-4;
++            }
++        }
++    }
++    if (tree_accepts == 0) return 101;
++    lcbinint::magnification::detail::clear_binary_caustic_tree_cache();
++    if (lcbinint::magnification::detail::binary_caustic_disk_clearance(
++            1.2, 0.01, {3.0, 2.0}, 0.001, 0.001)<=0.001) return 102;
++    if (lcbinint::magnification::detail::binary_caustic_disk_clearance(
++            1.2, 0.01, {NAN, 2.0}, 0.001, 0.001)!=0.0) return 103;
++
+     return 0;
+ }
+diff --git a/src/lcbinint/magnification/binary_caustic_tree.hpp b/src/lcbinint/magnification/binary_caustic_tree.hpp
+new file mode 100644
+index 00000000..5e1cd221
+--- /dev/null
++++ b/src/lcbinint/magnification/binary_caustic_tree.hpp
+@@ -0,0 +1,117 @@
++#pragma once
++#include "lcbinint/magnification/binary_caustic_enclosure.hpp"
++
++namespace lcbinint::magnification::detail {
++
++// Each node covers a continuous phase interval and a separation interval.
++// Refine only intervals whose source-plane disks cannot clear the query disk.
++// Budget exhaustion refuses the shortcut and retains the full solver.
++class BinaryCausticTree {
++    struct Node {
++        double center=0.0, half_width=0.0;
++        int depth=0, left=-1, right=-1;
++        unsigned long long generation=0;
++        std::vector<CausticEnclosureDisk> disks;
++        std::vector<Complex> root_centers;
++    };
++    double separation_=0.0,q_=0.0,width_=0.0;
++    std::vector<Node> nodes_;
++    unsigned long long generation_=0;
++    SourcePosition witness_source_{};
++    double witness_clearance_=0.0;
++
++    double visit(int index,SourcePosition source,double required,int& budget) {
++        if(nodes_[index].generation!=generation_) {
++            if(budget--<=0)return 0.0;
++            const auto center=nodes_[index].center,half=nodes_[index].half_width;
++            nodes_[index].disks=cover_binary_caustic_phase(
++                separation_,q_,center,half,width_,&nodes_[index].root_centers);
++            nodes_[index].generation=generation_;
++        }
++        if(!nodes_[index].disks.empty()) {
++            const double lower=binary_caustic_enclosure_clearance(nodes_[index].disks,source);
++            if(lower>required)return lower;
++            // This is only a conservative refusal, never an acceptance test.
++            // It avoids refining a phase whose anchor already enters the disk.
++            for(const auto& disk:nodes_[index].disks)
++                if(std::hypot(source.x-disk.first.x,source.y-disk.first.y)<required)
++                    return 0.0;
++        }
++        if(nodes_[index].depth>=12)return 0.0;
++        if(nodes_[index].left<0) {
++            if(nodes_.size()+2>8192)return 0.0;
++            const auto center=nodes_[index].center,half=nodes_[index].half_width/2.0;
++            const int depth=nodes_[index].depth+1,left=static_cast<int>(nodes_.size());
++            const auto centers=nodes_[index].root_centers;
++            Node first{center-half,half,depth},second{center+half,half,depth};
++            first.root_centers=centers;second.root_centers=centers;
++            nodes_.push_back(std::move(first));nodes_.push_back(std::move(second));
++            nodes_[index].left=left;nodes_[index].right=left+1;
++        }
++        const int left=nodes_[index].left,right=nodes_[index].right;
++        const double first=visit(left,source,required,budget);
++        if(!(first>required))return 0.0;
++        return std::min(first,visit(right,source,required,budget));
++    }
++public:
++    void clear() {nodes_.clear();witness_clearance_=0.0;}
++
++    double clearance(double separation,double q,SourcePosition source,
++                     double required,double width) {
++        if(!(separation>0.0 && q>0.0 && required>=0.0 && width>=0.0 && width<separation) ||
++           !std::isfinite(separation+q+required+width+source.x+source.y))return 0.0;
++        constexpr double padding=512.0*std::numeric_limits<double>::epsilon();
++        const double drift=std::abs(separation-separation_)+
++            padding*(1.0+separation+separation_);
++        if(q_!=q || nodes_.empty() || !(separation==separation_ || drift<=width_)) {
++            if(q_!=q || nodes_.empty()) {
++                nodes_.clear();
++                constexpr double pi=3.14159265358979323846;
++                for(int k=0;k<16;++k)nodes_.push_back({2.0*pi*(k+0.5)/32.0,pi/32.0,0});
++            }
++            separation_=separation;q_=q;width_=width;witness_clearance_=0.0;
++            if(++generation_==0) {
++                generation_=1;
++                for(auto& node:nodes_)node.generation=0;
++            }
++        }
++        const double moved=std::hypot(source.x-witness_source_.x,source.y-witness_source_.y);
++        const double available=witness_clearance_-moved-
++            padding*(1.0+witness_clearance_+moved+std::abs(source.x)+std::abs(source.y));
++        if(available>required)return available;
++        int budget=128;
++        double lower=std::numeric_limits<double>::infinity();
++        for(int k=0;k<16;++k) {
++            lower=std::min(lower,visit(k,source,required,budget));
++            if(!(lower>required))return 0.0;
++        }
++        witness_source_=source;witness_clearance_=lower;
++        return lower;
++    }
++};
++
++struct BinaryCausticTrees {BinaryCausticTree moving,exact;};
++inline BinaryCausticTrees& binary_caustic_trees() {
++    static thread_local BinaryCausticTrees cache;
++    return cache;
++}
++inline void clear_binary_caustic_tree_cache() {
++    auto& cache=binary_caustic_trees();cache.moving.clear();cache.exact.clear();
++}
++
++inline double binary_caustic_disk_clearance(
++    double separation,double mass_ratio,SourcePosition source,double required,double source_radius)
++{
++    if(!(required>=0.0 && source_radius>=0.0) ||
++       !std::isfinite(required+source_radius+source.x+source.y))return 0.0;
++    double lower=std::max(binary_caustic_strip_clearance(separation,mass_ratio,source),
++                         binary_caustic_radial_clearance(separation,mass_ratio,source));
++    if(lower>required)return lower;
++    auto& cache=binary_caustic_trees();
++    const double width=std::min(0.125*source_radius,0.0005*std::abs(separation));
++    lower=std::max(lower,cache.moving.clearance(separation,mass_ratio,source,required,width));
++    if(lower>required)return lower;
++    return std::max(lower,cache.exact.clearance(separation,mass_ratio,source,required,0.0));
++}
++
++} // namespace lcbinint::magnification::detail

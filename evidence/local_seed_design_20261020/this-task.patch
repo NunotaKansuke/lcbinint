@@ -1,0 +1,293 @@
+--- before/src/lcbinint/magnification/binary_caustic_enclosure.hpp
++++ after/src/lcbinint/magnification/binary_caustic_enclosure.hpp
+@@ -74,7 +74,8 @@
+ inline std::vector<CausticEnclosureDisk> cover_binary_caustic_phase(
+     double separation, double mass_ratio, double phase_center, double phase_half_width,
+     double separation_half_width, std::vector<Complex>* root_centers = nullptr,
+-    bool reuse_centers = true, bool polish_centers = true)
++    bool reuse_centers = true, bool polish_centers = true,
++    std::vector<double>* image_radii = nullptr)
+ {
+ 
+     if (!std::isfinite(phase_center) || !(phase_half_width >= 0.0 &&
+@@ -120,10 +121,10 @@
+                 z=next;
+             }
+             return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
+-                phase_half_width,separation_half_width,root_centers,true,false);
++                phase_half_width,separation_half_width,root_centers,true,false,image_radii);
+         }
+         return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
+-            phase_half_width,separation_half_width,root_centers,false,false);
++            phase_half_width,separation_half_width,root_centers,false,false,image_radii);
+     };
+     const auto& roots=root_centers!=nullptr?*root_centers:local_roots;
+     if (roots.size()!=4) return {};
+@@ -156,6 +157,7 @@
+     }
+     const double delta = 2.0*std::sin(phase_half_width/2.0) + padding;
+     std::array<CausticEnclosureDisk, 4> disks;
++    std::array<double,4> certified_radii {};
+     bool enclosed = true;
+     for (int i = 0; i < 4; ++i) {
+         const auto root = roots[i];
+@@ -201,6 +203,7 @@
+             }
+         }
+         if (!proved) { enclosed = false; break; }
++        certified_radii[i]=radius;
+         const auto mapped = root - m1/(std::conj(root)-a) - m2/std::conj(root) - a*m1;
+         const double map_radius = radius +
+             m1*(radius+da)/(d1*(d1-radius-da)) +
+@@ -214,6 +217,7 @@
+     // accurate centres cannot remove that perturbation. Coefficient-dominated
+     // centre errors already trigger the guarded retry above.
+     if (!enclosed) return {};
++    if(image_radii != nullptr)image_radii->assign(certified_radii.begin(),certified_radii.end());
+     std::vector<CausticEnclosureDisk> cover;
+     cover.reserve(8);
+     cover.insert(cover.end(),disks.begin(),disks.end());
+--- before/src/lcbinint/magnification/binary_caustic_tree.hpp
++++ after/src/lcbinint/magnification/binary_caustic_tree.hpp
+@@ -13,6 +13,7 @@
+         unsigned long long generation=0;
+         std::vector<CausticEnclosureDisk> disks;
+         std::vector<Complex> root_centers;
++        std::vector<double> image_radii;
+     };
+     double separation_=0.0,q_=0.0,width_=0.0;
+     std::vector<Node> nodes_;
+@@ -25,7 +26,7 @@
+             if(budget--<=0)return 0.0;
+             const auto center=nodes_[index].center,half=nodes_[index].half_width;
+             nodes_[index].disks=cover_binary_caustic_phase(
+-                separation_,q_,center,half,width_,&nodes_[index].root_centers);
++                separation_,q_,center,half,width_,&nodes_[index].root_centers,true,true,&nodes_[index].image_radii);
+             nodes_[index].generation=generation_;
+         }
+         if(!nodes_[index].disks.empty()) {
+@@ -54,6 +55,28 @@
+         return std::min(first,visit(right,source,required,budget));
+     }
+ public:
++    bool enclosure_at(double separation,double q,double phase,double half,
++        std::vector<CausticEnclosureDisk>& disks,std::vector<Complex>& roots,
++        std::vector<double>& radii) const {
++        if(separation_!=separation || q_!=q || width_!=0 || nodes_.empty())return false;
++        constexpr double pi=3.14159265358979323846;
++        int index=std::min(15,std::max(0,int(phase*16/pi)));
++        const double tolerance=32*std::numeric_limits<double>::epsilon();
++        while(index>=0) {
++            const auto& node=nodes_[index];
++            if(std::abs(node.center-phase)<tolerance &&
++               std::abs(node.half_width-half)<tolerance) {
++                if(node.generation!=generation_ || node.disks.empty() ||
++                   node.image_radii.size()!=4)return false;
++                disks=node.disks;roots=node.root_centers;radii=node.image_radii;
++                return true;
++            }
++            if(node.half_width<=half || node.left<0)return false;
++            index=phase<node.center?node.left:node.right;
++        }
++        return false;
++    }
++
+     void clear() {nodes_.clear();witness_clearance_=0.0;}
+ 
+     double clearance(double separation,double q,SourcePosition source,
+--- before/src/lcbinint/magnification/binary_local_seeds.hpp
++++ after/src/lcbinint/magnification/binary_local_seeds.hpp
+@@ -0,0 +1,107 @@
++#pragma once
++#include "lcbinint/magnification/binary_caustic_tree.hpp"
++
++namespace lcbinint::magnification::detail {
++
++struct BinaryLocalSeedResult {
++    std::vector<SourcePosition> seeds;
++    bool completed = false;
++    int nodes = 0, monotone_arcs = 0, interior_arcs = 0;
++};
++
++// Enumerate critical-curve arcs inside the source disk without constructing
++// global caustic polylines. Unknown enclosures or turning points fail closed.
++inline BinaryLocalSeedResult binary_local_image_seeds(
++    double separation, double mass_ratio, SourcePosition source, double rho,
++    int maximum_nodes = 192, int maximum_depth = 18)
++{
++    BinaryLocalSeedResult out;
++    if(!(separation>0 && mass_ratio>0 && rho>0) ||
++       !std::isfinite(separation+mass_ratio+rho+source.x+source.y))return out;
++    const double q=std::min(mass_ratio,1.0/mass_ratio);
++    const double a=mass_ratio<1 ? -separation : separation;
++    const double m1=1/(1+q),m2=q*m1;
++    constexpr double pi=3.14159265358979323846;
++    constexpr double eps=2048*std::numeric_limits<double>::epsilon();
++    const Complex target(source.x,source.y);
++    struct Node {double phase,half;int depth;};
++    std::vector<Node> pending;
++    for(int k=15;k>=0;--k)pending.push_back({pi*(k+.5)/16,pi/32,0});
++    auto inside=[&](const CausticEnclosureDisk& d) {
++        return std::hypot(d.first.x-source.x,d.first.y-source.y)+d.second <
++            rho-eps*(1+rho+std::abs(source.x)+std::abs(source.y));
++    };
++    auto outside=[&](const CausticEnclosureDisk& d) {
++        return std::hypot(d.first.x-source.x,d.first.y-source.y)-d.second >
++            rho+eps*(1+rho+std::abs(source.x)+std::abs(source.y));
++    };
++    auto append=[&](Complex z) {
++        // Return an image in the point solver's barycentric frame.
++        out.seeds.push_back({z.real(),z.imag()});
++    };
++    while(!pending.empty()) {
++        if(++out.nodes>maximum_nodes)return out;
++        const Node node=pending.back();pending.pop_back();
++        std::vector<Complex> roots;
++        std::vector<double> radii;
++        std::vector<CausticEnclosureDisk> disks;
++        if(!binary_caustic_trees().exact.enclosure_at(
++            separation,mass_ratio,node.phase,node.half,disks,roots,radii))
++            disks=cover_binary_caustic_phase(separation,mass_ratio,
++                node.phase,node.half,0,&roots,true,true,&radii);
++        bool resolved=!disks.empty();
++        std::vector<Complex> accepted;
++        if(resolved)for(int side:{1,-1})for(int i=0;i<4;++i) {
++            const int di=i+(side<0?4:0);
++            if(outside(disks[di]))continue;
++            const Complex z=side>0?roots[i]:std::conj(roots[i]);
++            if(inside(disks[di])) {accepted.push_back(z);++out.interior_arcs;continue;}
++            // k(z)=exp(i*phase), z'=i*exp(i*phase)/k'(z).
++            // A root disk bounds k', then z', the mapped tangent, and g'.
++            const double radius=radii[i];
++            const double d1=std::abs(z-a),d2=std::abs(z);
++            const Complex kprime=-2.0*m1/std::pow(z-a,3)-2.0*m2/std::pow(z,3);
++            const double error=6*radius*(m1/std::pow(d1-radius,4)+m2/std::pow(d2-radius,4))+
++                eps*(1+std::abs(kprime)+2*m1/std::pow(d1-radius,3)+2*m2/std::pow(d2-radius,3));
++            const double lower=std::abs(kprime)-error;
++            if(!(lower>0)) {resolved=false;break;}
++            const Complex phase=std::polar(1.0,side*node.phase);
++            const double phase_error=2*std::sin(node.half/2)+eps;
++            const Complex velocity=Complex(0,1)*phase/kprime;
++            const double velocity_error=phase_error/lower+error/(std::abs(kprime)*lower)+eps*(1+std::abs(velocity));
++            const Complex tangent=velocity+std::conj(phase)*std::conj(velocity);
++            const double tangent_error=2*velocity_error+phase_error*std::abs(velocity)+eps*(1+std::abs(tangent));
++            const Complex mapped(disks[di].first.x,disks[di].first.y);
++            const double derivative=2*std::real(std::conj(mapped-target)*tangent);
++            const double derivative_error=2*(disks[di].second*std::abs(tangent)+
++                (std::abs(mapped-target)+disks[di].second)*tangent_error)+eps*(1+std::abs(derivative));
++            if(!(std::abs(derivative)>derivative_error)) {resolved=false;break;}
++            // The minimum-distance endpoint decides whether this monotone
++            // arc enters the disk. Certify that endpoint in the same root disk.
++            const double endpoint=side*node.phase-(derivative>0?1:-1)*node.half;
++            std::vector<Complex> end_roots;
++            std::vector<double> end_radii;
++            const auto end_disks=cover_binary_caustic_phase(separation,mass_ratio,
++                endpoint,0,0,&end_roots,true,true,&end_radii);
++            if(end_disks.empty()) {resolved=false;break;}
++            int match=-1;
++            for(int j=0;j<4;++j)
++                if(std::abs(end_roots[j]-z)+end_radii[j]<radius) {
++                    if(match!=-1){match=-2;break;}match=j;
++                }
++            if(match<0) {resolved=false;break;}
++            if(inside(end_disks[match]))accepted.push_back(end_roots[match]);
++            else if(!outside(end_disks[match])) {resolved=false;break;}
++            ++out.monotone_arcs;
++        }
++        if(resolved) {for(auto z:accepted)append(z);continue;}
++        if(node.depth>=maximum_depth)return out;
++        const double half=node.half/2;
++        pending.push_back({node.phase+half,half,node.depth+1});
++        pending.push_back({node.phase-half,half,node.depth+1});
++    }
++    out.completed=true;
++    return out;
++}
++
++} // namespace lcbinint::magnification::detail
+--- before/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
+@@ -4,6 +4,8 @@
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/binary_caustic_tree.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/seeded_radial_frontier.hpp"
++
++#include "lcbinint/magnification/binary_local_seeds.hpp"
+ 
+ #include <limits>
+ #include <vector>
+@@ -40,10 +42,23 @@
+     const bool regular=!finite.has_binary_caustic_geometry(separation,mass_ratio) &&
+         magnification::detail::binary_caustic_disk_clearance(
+         separation,mass_ratio,source,source_radius,source_radius)>source_radius;
+-    const auto positions = regular ? result.center_images : finite.cached_binary_image_seeds(
++    const auto positions = [&]() {
++        if(regular)return result.center_images;
++        if(!finite.has_binary_caustic_geometry(separation,mass_ratio)) {
++            auto local=magnification::detail::binary_local_image_seeds(
++                separation,mass_ratio,source,source_radius);
++            if(local.completed) {
++                auto positions=result.center_images;
++                positions.insert(positions.end(),local.seeds.begin(),local.seeds.end());
++                result.support_proven=true;
++                return positions;
++            }
++        }
++        return finite.cached_binary_image_seeds(
+         point, separation, mass_ratio, source, source_radius,
+         std::numeric_limits<double>::infinity(), &result.center_images,
+         &result.support_proven, true);
++    }();
+     if(regular)result.support_proven=true;
+     result.radial_seeds.reserve(positions.size());
+     const double frame_shift = mass_ratio < 1.0 ? separation : 0.0;
+--- before/tests/unit/test_core.cpp
++++ after/tests/unit/test_core.cpp
+@@ -2,6 +2,7 @@
+ #include "lcbinint/magnification/cartesian_run_fill.hpp"
+ #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
+ #include "lcbinint/magnification/binary_caustic_tree.hpp"
++#include "lcbinint/magnification/binary_local_seeds.hpp"
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/probe_diagnostics.hpp"
+@@ -977,5 +978,39 @@
+     if (lcbinint::magnification::detail::binary_caustic_disk_clearance(
+             1.2, 0.01, {NAN, 2.0}, 0.001, 0.001)!=0.0) return 103;
+ 
++    // A source disk containing a critical point must not be classified as
++    // having no critical arcs. Verify returned seeds through the lens map,
++    // independently of the phase enclosure's source-plane disk centres.
++    int local_completed = 0;
++    for(double separation : {0.5, 1.0, 1.7, 3.0})
++      for(double mass_ratio : {1e-3, 0.1, 1.0, 10.0, 1e3}) {
++        const double q=std::min(mass_ratio,1.0/mass_ratio);
++        const double a=mass_ratio<1 ? -separation : separation;
++        const double m1=1/(1+q),m2=q*m1;
++        const auto phase=std::polar(1.0,0.731);
++        const auto critical=solver.solve({m2*a*a,-2*m2*a,
++            1.0-phase*a*a,2.0*phase*a,-phase});
++        for(auto z:critical.roots)for(double rho : {1e-4, 0.01, 0.3}) {
++            const auto w=z-m1/(std::conj(z)-a)-m2/std::conj(z)-a*m1;
++            const lcbinint::SourcePosition source{w.real()+0.5*rho,w.imag()+0.2*rho};
++            auto local=lcbinint::magnification::detail::binary_local_image_seeds(
++                separation,mass_ratio,source,rho,1024);
++            if(local.completed) {
++                ++local_completed;
++                if(local.seeds.empty())return 104;
++                for(auto seed:local.seeds) {
++                    const lcbinint::Complex image(seed.x,seed.y);
++                    const auto mapped=image-m1/(std::conj(image)-a)-m2/std::conj(image)-a*m1;
++                    if(!(std::abs(mapped-lcbinint::Complex(source.x,source.y))<rho))return 105;
++                }
++            }
++        }
++      }
++    if(local_completed==0)return 106;
++    if(lcbinint::magnification::detail::binary_local_image_seeds(
++        1.2,0.01,{0.0,0.0},0.001,0).completed)return 107;
++    if(lcbinint::magnification::detail::binary_local_image_seeds(
++        1.2,0.01,{NAN,0.0},0.001).completed)return 108;
++
+     return 0;
+ }

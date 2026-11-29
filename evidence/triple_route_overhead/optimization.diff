@@ -1,0 +1,97 @@
+diff --git a/evidence/triple_route_overhead/before-regular_support.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
+index 61fc6cce..d2483f2e 100644
+--- a/evidence/triple_route_overhead/before-regular_support.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
+@@ -33,11 +33,11 @@ using Poly=std::vector<Complex>;
+ inline Poly mul(const Poly&a,const Poly&b){Poly c(a.size()+b.size()-1);for(size_t i=0;i<a.size();++i)for(size_t j=0;j<b.size();++j)c[i+j]+=a[i]*b[j];return c;}
+ inline Poly critical(const Geometry&p,double phi){auto l=p.lenses();auto m=p.masses();Poly all{1};for(auto z:l)all=mul(all,{z*z,-2.*z,1.});Poly c=all;for(auto&v:c)v*=-std::polar(1.,phi);for(int j=0;j<3;++j){Poly a{1};for(int k=0;k<3;++k)if(k!=j)a=mul(a,{l[k]*l[k],-2.*l[k],1.});for(size_t k=0;k<a.size();++k)c[k]+=m[j]*a[k];}return c;}
+ inline std::pair<Complex,Complex> kappa(Complex z,const Geometry&p){Complex k{},d{};auto l=p.lenses();auto m=p.masses();for(int j=0;j<3;++j){auto inv=1./(z-l[j]);k+=m[j]*inv*inv;d-=2.*m[j]*inv*inv*inv;}return {k,d};}
+-inline std::vector<Disk> cover(const Geometry&p,double phi,double half,std::vector<Complex>&roots){
++inline std::vector<Disk> cover(const Geometry&p,double phi,double half,std::vector<Complex>&roots,bool polish=true){
+  const auto l=p.lenses();const auto m=p.masses();const auto phase=std::polar(1.,phi);
+  if(roots.size()!=6){auto coefficients=critical(p,phi);for(auto c:coefficients)if(!std::isfinite(c.real()) || !std::isfinite(c.imag()))return {};lcbinint::math::PolynomialRootSolver solver;roots=solver.solve(coefficients).roots;}
+  if(roots.size()!=6)return {};
+- for(auto&z:roots)for(int i=0;i<8;++i){auto[k,d]=kappa(z,p);if(fast_abs(d)==0)return {};auto step=(k-phase)/d;z-=step;if(fast_abs(step)<8e-16*(1+fast_abs(z)))break;}
++ if(polish)for(auto&z:roots)for(int i=0;i<8;++i){auto[k,d]=kappa(z,p);if(fast_abs(d)==0)return {};auto step=(k-phase)/d;z-=step;if(fast_abs(step)<8e-16*(1+fast_abs(z)))break;}
+  std::vector<Disk> out;
+  for(int i=0;i<6;++i){auto z=roots[i];auto[k,d]=kappa(z,p);double deriv=fast_abs(d);if(!(deriv>0&&std::isfinite(deriv)))return {};
+   double limit=INFINITY,condition=1,dc=0;for(int j=0;j<3;++j){double a=fast_abs(z-l[j]);limit=std::min(limit,.45*a);condition+=(m[j]+.01)/(a*a);dc+=2*(m[j]+.01)/(a*a*a);}
+@@ -53,7 +53,7 @@ inline std::vector<Disk> cover(const Geometry&p,double phi,double half,std::vect
+  }
+  return out;
+ }
+-struct Node {double phi,half;int depth,left=-1;bool ready=false;std::vector<Complex> roots;std::vector<Disk> disks,ends[2];};
++struct Node {double phi,half;int depth,left=-1;bool ready=false;std::vector<Complex> roots;std::vector<Disk> disks,ends[2];bool old_proposal=false,had_cover=false;};
+ class Tree {
+  Geometry geometry_;std::vector<Node> nodes_;
+  Complex witness_source_{};double witness_clearance_=0;int witness_count_=-1;std::size_t witness_hits_=0;
+@@ -61,7 +61,26 @@ class Tree {
+  std::optional<std::array<double,3>> refused_query_;
+  std::size_t refusal_hits_=0;
+  bool visit(int id,Complex source,double rho,int&budget,double&angle,double&uncertainty,double&clearance){
+-  if(!nodes_[id].ready){if(--budget<0)return false;auto&n=nodes_[id];n.disks=cover(geometry_,n.phi,n.half,n.roots);n.ready=true;}
++  if(!nodes_[id].ready){
++   if(--budget<0)return false;
++   auto&n=nodes_[id];
++   // The new residual enters beta and the new derivative/contraction proof
++   // is evaluated in full. A nearby old root need not be polished first.
++   n.disks=cover(geometry_,n.phi,n.half,n.roots,!n.old_proposal);
++   if(n.old_proposal && n.disks.empty())
++    n.disks=cover(geometry_,n.phi,n.half,n.roots);
++   if(n.old_proposal && n.disks.empty()) {
++    // A wide phase interval can fail even with all six correct roots.
++    // Certify the phase centre before deciding to repeat the polynomial
++    // solve: a proved centre needs subdivision, not another root solve.
++    auto roots=n.roots;
++    if(cover(geometry_,n.phi,0,roots).size()!=6) {
++     n.roots.clear();n.disks=cover(geometry_,n.phi,n.half,n.roots);
++    } else n.roots=std::move(roots);
++   }
++   n.old_proposal=false;n.had_cover=!n.disks.empty();
++   n.ready=true;
++  }
+   auto&n=nodes_[id];bool clear=n.disks.size()==6;
+   if(clear)for(auto d:n.disks){double distance=fast_abs(d.w-source);if(distance-d.h<=rho+eps*(1+distance+rho)){clear=false;break;}}
+   if(clear){
+@@ -93,6 +112,24 @@ class Tree {
+  }
+ public:
+  explicit Tree(const Geometry&p):geometry_(p){for(int j=0;j<32;++j)nodes_.push_back({2*pi*(j+.5)/32,pi/32,0});}
++ // Keep phase subdivisions and root proposals across a nearby lens update,
++ // exactly as the binary tree does. All geometry-dependent certificates and
++ // both positive and negative source witnesses are invalidated first.
++ void update_geometry(const Geometry& p) {
++  geometry_=p;
++  witness_clearance_=0;witness_count_=-1;
++  interior_witnesses_.clear();refused_query_.reset();
++  for(auto& n:nodes_) {
++   n.old_proposal=n.roots.size()==6;
++   // Children partition a failed parent cover, so reprove them directly.
++   // Retain revalidation of successful parent covers: their critical-point
++   // anchors can cheaply refuse a source before visiting fine descendants.
++   // Skipping a failed parent is only a subdivision choice, never reuse of
++   // a certificate across geometries.
++   n.ready=n.left>=0 && !n.had_cover;
++   n.disks.clear();n.ends[0].clear();n.ends[1].clear();
++  }
++ }
+  int count(Complex source,double rho,int budget=256){
+   if(!(rho>0) || !std::isfinite(rho+source.real()+source.imag()))return -1;
+   // The same witness-clearance reuse as BinaryCausticTree. This caches
+@@ -479,7 +516,15 @@ public:
+ private:
+     void prepare_lens(const Geometry& p) {
+         const std::array<double,5> identity{p.m1,p.m2,p.a,p.bx,p.by};
+-        if(!identity_ || *identity_!=identity){tree_.emplace(p);identity_=identity;image_seeds_.clear();refused_partial_.reset();event_seeds_.clear();event_seed_geometry_.reset();}
++        if(!identity_ || *identity_!=identity){
++            // Large topology changes start afresh. Nearby updates retain only
++            // Newton proposals, never old disks, counts, events or fluxes.
++            double movement=0,scale=1;
++            if(identity_)for(int j=0;j<5;++j){movement=std::max(movement,std::abs(identity[j]-(*identity_)[j]));scale=std::max(scale,std::abs((*identity_)[j]));}
++            if(tree_ && movement<=.01*scale)tree_->update_geometry(p);
++            else tree_.emplace(p);
++            identity_=identity;image_seeds_.clear();refused_partial_.reset();event_seeds_.clear();event_seed_geometry_.reset();
++        }
+     }
+     RadialEventPlan plan_impl(const Geometry& p,double relative_tolerance,int event_budget,bool allow_omission) {
+         RadialEventPlan out;

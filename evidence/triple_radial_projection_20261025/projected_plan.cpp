@@ -1,0 +1,6 @@
+#include <chrono>
+#include "projected_plan.hpp"
+#include <iostream>
+#include <iomanip>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){Geometry p;std::cin>>p.X>>p.Y>>p.rho>>p.m1>>p.m2>>p.a>>p.bx>>p.by;auto t=std::chrono::steady_clock::now();auto old=radial_event_plan(p,1000000,1e-5);double olddt=std::chrono::duration<double>(std::chrono::steady_clock::now()-t).count();if(!old.completed)return 1;t=std::chrono::steady_clock::now();auto r=projected_trial::plan(p,old.rmin,old.rmax,1e-5);double dt=std::chrono::duration<double>(std::chrono::steady_clock::now()-t).count();std::cout<<std::setprecision(17)<<"{\"old_seconds\":"<<olddt<<",\"seconds\":"<<dt<<",\"coefficient_seconds\":"<<r.coefficient_seconds<<",\"old_events\":"<<old.events.size()<<",\"events\":"<<r.plan.events.size()<<",\"complete\":"<<r.plan.completed<<",\"tested\":"<<r.tested<<",\"solves\":"<<r.solves<<",\"proofs\":"<<r.proofs<<",\"unresolved\":"<<r.unresolved.size()<<",\"rmin\":"<<old.rmin<<",\"rmax\":"<<old.rmax<<",\"radii\":[";for(std::size_t i=0;i<r.plan.events.size();++i){if(i)std::cout<<",";std::cout<<r.plan.events[i].radius;}std::cout<<"]}\n";if(r.plan.completed&&r.plan.events.size()!=old.events.size())return 2;}

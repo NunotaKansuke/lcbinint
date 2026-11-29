@@ -1,0 +1,11 @@
+#include <bits/stdc++.h>
+#define private public
+#include "lcbinint/magnification/finite_source_magnifier.hpp"
+#undef private
+#include "moment_trial.hpp"
+using namespace lcbinint;
+int main(){std::vector<std::array<double,4>> cases;std::ifstream in("evidence/algebraic_lom_profile_20261019/geometry.txt");double s,q,x,y;while(in>>s>>q>>x>>y)cases.push_back({s,q,x,y});
+for(double limb:{0.,.5281}){magnification::FiniteSourceSettings settings;settings.limb_darkening_c=limb;settings.finite_source_tol=settings.finite_source_reltol=1e-3;magnification::FiniteSourceMagnifier finite(settings);magnification::PointSourceMagnifier point;magnification::AlgebraicBoundarySettings opts;opts.absolute_tolerance=opts.relative_tolerance=1e-3;double oldtime=0,newtime=0,maxvalue=0,maxgrad=0;int n=0,accepted=0;
+for(auto g:cases){s=g[0];q=g[1];x=g[2];y=g[3];const double rho=.001249456839;magnification::FiniteSourceResult v;finite.algebraic_boundary_binary_mag(s,q,{x,y},rho,opts,&v,nullptr,true);if(v.decision.method!=magnification::FiniteSourceMethod::algebraic_boundary)continue;if(!(magnification::detail::binary_caustic_disk_clearance(s,q,{x,y},4*rho,rho)>4*rho))continue;
+std::vector<SourcePosition> centers;for(const auto& im:point.binary_images(s,q,{x,y}))centers.push_back(im.position);magnification::autodiff::AlgebraicBoundaryJacobian jac;auto start=std::chrono::steady_clock::now();auto baseline=finite.algebraic_boundary_deep_solve(point,s,q,{x,y},rho,centers,opts,true,&jac);oldtime+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();algebraic_boundary::FusedGradientResult result;int images=0;start=std::chrono::steady_clock::now();bool ok=algebraic_boundary::source_disk_moment_trial::evaluate({x,y,rho,q,s,true},limb,{1e-3,1e-3},finite,point,result,images,true);newtime+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();n++;accepted+=ok;if(ok){maxvalue=std::max(maxvalue,std::abs(result.mu-baseline.magnification)/std::abs(baseline.magnification));for(int k=0;k<5;++k)maxgrad=std::max(maxgrad,std::abs(result.grad_mu[k]-jac.jacobian[k])/std::max(1.,std::abs(jac.jacobian[k])));}if(n>=32)break;}
+std::cout<<"limb "<<limb<<" n "<<n<<" accepted "<<accepted<<" old_seconds "<<oldtime<<" candidate_seconds "<<newtime<<" max_value_relative "<<maxvalue<<" max_gradient_scaled "<<maxgrad<<'\n';}}

@@ -1,0 +1,6 @@
+#include "lcbinint/magnification/triple_approximation.hpp"
+#include <iostream>
+#include <iomanip>
+#include <cmath>
+using namespace lcbinint;
+int main(){int id,j;double s,q,sep,ang,q2,X,Y,rho;std::cout<<std::setprecision(17);while(std::cin>>id>>j>>s>>q>>sep>>ang>>q2>>X>>Y>>rho){double off=q*s/(1+q),den=1+q+q2;model::TripleLensGeometry g;g.masses={1/den,q/den,q2/den};g.lens_positions={SourcePosition{off,0},SourcePosition{-s/(1+q),0},SourcePosition{off-sep*std::cos(ang),-sep*std::sin(ang)}};magnification::PointSourceMagnifier solver;for(int k=0;k<13;++k){double a=k<1?0:2*std::acos(-1.)*((k-1)%4)/4+(k>8?std::acos(-1.)/4:0);double r=k<1?0:k<5?rho:k<9?rho*.5:rho;SourcePosition w{X+r*std::cos(a),Y+r*std::sin(a)};auto z=magnification::triple_approximation::point<true>(solver,g,w,4);std::cout<<"case "<<id<<" sample "<<k<<" mu "<<z.mu<<" images "<<z.images<<" valid "<<z.valid<<"\n";for(const auto& v:solver.triple_image_candidates_cached(g,w,4))if(v.physical)std::cout<<" root "<<v.position.x<<" "<<v.position.y<<" det "<<v.jacobian_determinant<<" residual "<<v.residual<<" local "<<v.local_origin<<"\n";}}}

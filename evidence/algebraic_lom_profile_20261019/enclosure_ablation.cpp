@@ -1,0 +1,5 @@
+#include <bits/stdc++.h>
+#include "lcbinint/magnification/binary_caustic_enclosure.hpp"
+using namespace lcbinint;
+int main(){struct Geo{double s,q,x,y;};std::vector<Geo> rows;std::ifstream in("evidence/algebraic_lom_profile_20261019/geometry.txt");Geo g;while(in>>g.s>>g.q>>g.x>>g.y)if(std::abs(g.x)<.5&&std::abs(g.y)<.5)rows.push_back(g);
+for(int intervals:{32,128,512}){double anchor=0;std::vector<magnification::detail::CausticEnclosureDisk> disks;long builds=0,failures=0,clear1=0,clear10=0;auto start=std::chrono::steady_clock::now();for(auto g:rows){if(disks.empty()||std::abs(g.s-anchor)>0.000312364){anchor=g.s;disks=magnification::detail::build_binary_caustic_enclosure(g.s,g.q,4,intervals,.000312364);builds++;failures+=disks.empty();}auto d=magnification::detail::binary_caustic_enclosure_clearance(disks,{g.x,g.y});clear1+=d>.00124945684;clear10+=d>.0124945684;}std::cout<<intervals<<" n "<<rows.size()<<" builds "<<builds<<" failures "<<failures<<" clear_rho "<<clear1<<" clear_10rho "<<clear10<<" seconds "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<'\n';}}

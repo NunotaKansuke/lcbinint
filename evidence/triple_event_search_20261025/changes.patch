@@ -1,0 +1,84 @@
+--- before/src/lcbinint/magnification/algebraic_boundary/triple/event_surface.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/event_surface.hpp
+@@ -178,6 +178,33 @@
+     }
+     return positive || negative;
+ }
++// Search-order heuristic only: every split retains both children. Tensor
++// differences already include each box's coordinate widths. Balance the
++// directional variation of F and F_t separately, so a large row scale does
++// not hide the other equation. Midpoints choose work; interval coefficients
++// and the existing inclusion/exclusion proofs still certify every decision.
++inline bool prefer_radial_split(const Tensor& t,double rw,double tw) {
++    if(rw<tw/16)return false;
++    if(rw>tw)return true;
++    // Every subsequently accessed entry is filled below.
++    std::array<std::array<double,7>,9> c,dt;
++    for(int i=0;i<=t.nr;++i)for(int j=0;j<=t.nt;++j)
++        c[i][j]=t.b[i][j].lo+(t.b[i][j].hi-t.b[i][j].lo)*.5;
++    double ar=0,at=0,br=0,bt=0;
++    for(int i=0;i<=t.nr;++i)for(int j=0;j<t.nt;++j) {
++        dt[i][j]=c[i][j+1]-c[i][j];at=std::max(at,std::abs(dt[i][j]));
++    }
++    for(int i=0;i<t.nr;++i)for(int j=0;j<=t.nt;++j)
++        ar=std::max(ar,std::abs(c[i+1][j]-c[i][j]));
++    for(int i=0;i<t.nr;++i)for(int j=0;j<t.nt;++j)
++        br=std::max(br,std::abs(dt[i+1][j]-dt[i][j]));
++    for(int i=0;i<=t.nr;++i)for(int j=0;j<t.nt-1;++j)
++        bt=std::max(bt,std::abs(dt[i][j+1]-dt[i][j]));
++    ar*=t.nr;at*=t.nt;br*=t.nr;bt*=t.nt-1;
++    const double a=ar+at,b=br+bt;
++    if(!(a>0 && b>0 && std::isfinite(a) && std::isfinite(b)))return 4*rw>tw;
++    return ar/a+br/b>1;
++}
+ inline I hull(const Tensor& t){
+     I out=t.b[0][0];
+     for(int i=0;i<=t.nr;++i)for(int j=0;j<=t.nt;++j){
+--- before/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+@@ -604,11 +604,9 @@
+             ++out.contractions;continue;
+         }
+         const double rw=(box.rhi-box.rlo)/(1+box.rhi),tw=box.thi-box.tlo;
+-        // Boundary images form thin radial bands. A square box in these
+-        // projective coordinates oversubdivides t before resolving that band.
+-        // Bias the radial split by four; this changes only the search order,
+-        // never its domain, exclusion proofs, or enclosure targets.
+-        if(4*rw>tw) {
++        // Use retained coefficient variation to balance the two equations,
++        // instead of imposing one aspect ratio on every image branch.
++        if(surface_detail::prefer_radial_split(node.polynomial,rw,tw)) {
+             const double mid=box.rlo+(box.rhi-box.rlo)*.5;
+             if(!(mid>box.rlo && mid<box.rhi)){out.reason="degenerate_radial_event";return out;}
+             auto halves=surface_detail::split(node.polynomial,0,
+--- before/tests/triple_algebraic/test_events.cpp
++++ after/tests/triple_algebraic/test_events.cpp
+@@ -16,6 +16,28 @@
+   check(before.completed && after.completed,"event side topology");
+   check(std::abs(int(before.roots.size())-int(after.roots.size()))==2,"simple fold changes root count by two");
+  }
++ // Check coverage through independent full angular isolation, including
++ // a source-limb crossing where the number of radial events changes.
++ for(const auto& fixture:std::array<std::pair<Geometry,int>,3>{{
++       {p,12},
++       {{-.087243824247718094,-.52604606110908503,.03,.2,.08,1.,-.4,.6},10},
++       {{-.087211699298757425,-.5259953857930596,.03,.2,.08,1.,-.4,.6},12}}}) {
++  const auto packet=radial_event_plan(fixture.first,200000);
++  check(packet.completed && int(packet.events.size())==fixture.second,"limb crossing event coverage");
++  for(std::size_t band=0;band<=packet.events.size();++band) {
++   const double lo=band?packet.events[band-1].radius_hi:packet.rmin;
++   const double hi=band<packet.events.size()?packet.events[band].radius_lo:packet.rmax;
++   if(!(hi>lo))continue;
++   int expected=-1;
++   for(double fraction:{.2,.5,.8}) {
++    const auto topology=angular_topology(lo+(hi-lo)*fraction,fixture.first);
++    check(topology.completed,"independent inter-event angular isolation");
++    const int count=int(topology.roots.size());
++    if(expected<0)expected=count;
++    check(count==expected,"no unreported root-count change inside event band");
++   }
++  }
++ }
+  auto budget=radial_event_plan(p,1);check(!budget.completed,"event budget fails closed");
+  std::cout<<"PASS: global interval event coverage, "<<plan.events.size()<<" physical folds; boxes="<<plan.boxes<<"\n";
+ }

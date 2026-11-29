@@ -1,0 +1,268 @@
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 4da96fc4..9fcb8bc3 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -7989,10 +7989,27 @@ template<bool Gradient> auto triple_algebraic_epoch(
+             const double complete_error=6*complete_safety.quadrupole_indicator*rho*rho;
+             if(p.valid && std::isfinite(complete_error) && complete_error<=budget(p.mu)) {
+                 out.point_magnification=p.mu;
++                // A positive-radius finite-source query must retain the
++                // radius dependence in both its value and its tangent.
++                // The point curvature screen certifies value accuracy only;
++                // differentiating that approximation would erase dmu/drho.
++                // Use the same joint hex packet in both public API modes.
++                if(finite.adaptive_hex_threshold>0) {
++                    const auto hex=triple_approximation::hex<Gradient>(point,geometry,source,rho,
++                        limb_darkening_gamma(finite),clear.second);
++                    if(hex.valid && hex.error<=budget(hex.mu)) {
++                        accept(hex.mu,hex.error,FiniteSourceMethod::hexadecapole,13,
++                            "triple finite-source hexadecapole and certified point clearance");
++                        out.value.caustic_distance=clear.first;out.value.center_image_count=clear.second;
++                        if constexpr(Gradient){out.gradient=hex.gradient;out.gradient_valid=hex.gradient_valid;}
++                        return out;
++                    }
++                } else {
+                 accept(p.mu,complete_error,FiniteSourceMethod::point_source,1,"triple point-source curvature and certified caustic clearance");
+                 out.value.caustic_distance=clear.first;out.value.center_image_count=p.images;
+                 if constexpr(Gradient){out.gradient=p.gradient;out.gradient_valid=p.gradient_valid;}
+                 return out;
++                }
+             }
+         }
+     }
+@@ -8197,7 +8214,7 @@ template<bool Gradient> auto triple_algebraic_epoch(
+         const auto clear=triple_continue_caustic_clearance(geometry,source,rho,
+             canonical.geometry,hex_distance,prepared);
+         if(clear.first>hex_distance) {
+-            if(clear.first>point_distance) {
++            if(clear.first>point_distance && finite.adaptive_hex_threshold<=0) {
+                 const auto packet=triple_approximation::point<Gradient>(point,geometry,source,clear.second);
+                 const auto safety=point.triple_safety_diagnostic(geometry,source);
+                 const double estimate=6*safety.quadrupole_indicator*rho*rho;
+diff --git a/src/lcbinint/magnification/point_source_magnifier.cpp b/src/lcbinint/magnification/point_source_magnifier.cpp
+index e78af084..557c58f9 100644
+--- a/src/lcbinint/magnification/point_source_magnifier.cpp
++++ b/src/lcbinint/magnification/point_source_magnifier.cpp
+@@ -1941,15 +1941,27 @@ std::vector<TripleImageCandidate> PointSourceMagnifier::triple_image_candidates(
+     }
+     for (int i = 0; i < physical_count; ++i)
+         positive_count += images[static_cast<std::size_t>(i)].jacobian_determinant > 0.0;
++    bool unfinished_newton=false;
++    for(int i=0;i<physical_count;++i) {
++        const auto& image=images[static_cast<std::size_t>(i)];
++        const double det=image.jacobian_determinant;
++        // ||J^-1|| = (1+|shear|)/|det J|. A source residual
++        // alone can hide a spatially unfinished bright image. In particular,
++        // a duplicate negative image can replace a missing pole image while
++        // preserving BOTH the independent total and the signed index.
++        const double correction=image.residual*(1+std::sqrt(std::max(0.,1-det)))/std::abs(det);
++        unfinished_newton=unfinished_newton || correction>
++            1e-11*(1+std::hypot(image.position.x,image.position.y));
++    }
+     if(distinct_positive_lenses &&
+-       ((expected_images>=4 && physical_count>expected_images) ||
++       (unfinished_newton || (expected_images>=4 && physical_count>expected_images) ||
+         physical_count!=2*positive_count+2)) {
+         // An unfinished Newton iterate can pass the source residual floor
+         // while lying near an already accepted bright image. Continue from
+         // the retained iterate, not its distant polynomial seed, then apply
+         // the same physical residual and spatial duplicate tests again.
+-        // An independent count or the necessary physical index triggers
+-        // repair; neither selects a prefix of the requested size or licenses
++        // A Newton correction, independent count or necessary index triggers
++        // repair; none selects a prefix of the requested size or licenses
+         // dropping a distinct valid root.
+         std::vector<TripleImageCandidate> repaired;
+         repaired.reserve(images.size());
+diff --git a/tests/regression/test_triple_caustic_progress.py b/tests/regression/test_triple_caustic_progress.py
+index 9763cf19..3f03d4b3 100644
+--- a/tests/regression/test_triple_caustic_progress.py
++++ b/tests/regression/test_triple_caustic_progress.py
+@@ -133,6 +133,25 @@ CASES = [{'name': 'near_collinear_or_clustered-0400',
+                  '3': 4.555555496060232,
+                  '4': 1.3380949901159684}}]
+ 
++# Hex promotion exposed a duplicate that preserves both count and index.
++CASES.append({'case': 1848,
++ 'epochs': [-1.0, -0.2, 0.0, 0.2, 1.0],
++ 'family': 'near-515',
++ 'limb': 0.0,
++ 'name': 'critical-progress-holdout-515-0',
++ 'params': {'alpha': -0.45834950099374794,
++            'ang': -6.3601796963176e-12,
++            'q': 10822.69862065665,
++            'q2': 8.672217693889778e-08,
++            'rho': 0.00010893355442672599,
++            's': 0.01,
++            'sep2': 0.01001,
++            't0': 0.0,
++            'tE': 1.0,
++            'u0': 0.0065568600773687055},
++ 'references': {'2': 152.51974011677714},
++ 'rtol': 0.001})
++
+ def curve(c):
+     return lc.LightCurve(lens="triple",param_type="vbm",ld_c=c["limb"],
+         options=lc.Options(finite_source_tol=0.,finite_source_reltol=c["rtol"]))
+@@ -158,9 +177,8 @@ def test_cold_and_retained_caustic_proof_agree(case):
+     assert np.max(np.abs(warm.magnifications/cold.magnifications-1))<=case["rtol"]
+     assert np.max(np.abs(warm.gradients-cold.gradients)/(1+np.abs(cold.gradients)))<=1e-4
+ 
+-# Hex routes retain a finite-source rho derivative. Point routes deliberately
+-# differentiate the point approximation; their zero rho derivative is not
+-# certified against the full finite-source model by a value tolerance.
++# Positive-radius default queries retain finite-source radius dependence.
++# Independent references also cover cases previously accepted as point sources.
+ HEX_REFERENCES = [(403, 't0', -1028197.9808499109),
+  (403, 'u0', -552515.4778095641),
+  (403, 'tE', 0.0),
+@@ -192,7 +210,48 @@ HEX_REFERENCES = [(403, 't0', -1028197.9808499109),
+  (484, 'q2', 15588.174655199777),
+  (484, 'ang', 206.07434180590295)]
+ 
+-@pytest.mark.parametrize("case_id,name,reference",HEX_REFERENCES)
++FINITE_RADIUS_REFERENCES = [(400, 't0', -0.3676591309031182),
++ (400, 'u0', -1000036.4493604209),
++ (400, 'tE', 0.0),
++ (400, 'alpha', -0.0003676591309031182),
++ (400, 'rho', 2500.185908509485),
++ (400, 's', 7.111081756119779e-06),
++ (400, 'q', 2.374967627885453),
++ (400, 'sep2', -0.06778906931771272),
++ (400, 'q2', -3390.0465077457848),
++ (400, 'ang', 0.00036760067302662867),
++ (433, 't0', 15806.602614639645),
++ (433, 'u0', -253114.2571684074),
++ (433, 'tE', 0.0),
++ (433, 'alpha', 15.806602614639646),
++ (433, 'rho', 318.8947948487861),
++ (433, 's', -25.584068199391528),
++ (433, 'q', -2504675.5195082417),
++ (433, 'sep2', 9.020477652906045e-05),
++ (433, 'q2', -15288.019924866645),
++ (433, 'ang', -0.0001028262086479039),
++ (460, 't0', 46016.892944468564),
++ (460, 'u0', 16381.275995694292),
++ (460, 'tE', 0.0),
++ (460, 'alpha', 46.016892944468566),
++ (460, 'rho', 26.988970108204114),
++ (460, 's', 0.0004747814605597588),
++ (460, 'q', 477.13285302536343),
++ (460, 'sep2', -47478.20795834935),
++ (460, 'q2', -0.023504810455218135),
++ (460, 'ang', -46.01689386480402),
++ (515, 't0', 3.5320794675095032e-06),
++ (515, 'u0', -99.62616941964967),
++ (515, 'tE', 0.0),
++ (515, 'alpha', 3.5320794675095033e-07),
++ (515, 'rho', 0.0023085445104083766),
++ (515, 's', 9.822053038770092e-06),
++ (515, 'q', -3.70530067789393e-12),
++ (515, 'sep2', 6.729852320820453e-10),
++ (515, 'q2', 7.402398807702044e-08),
++ (515, 'ang', 7.351902727746382e-12)]
++
++@pytest.mark.parametrize("case_id,name,reference",HEX_REFERENCES+FINITE_RADIUS_REFERENCES)
+ def test_hex_tangents_against_independent_disk_differences(case_id,name,reference):
+     case=next(c for c in CASES if c["case"]==case_id)
+     result=curve(case).magnification([0.],case["params"],with_gradient=True)
+diff --git a/tests/regression/test_triple_default_pipeline.py b/tests/regression/test_triple_default_pipeline.py
+index 77e73721..f277e000 100644
+--- a/tests/regression/test_triple_default_pipeline.py
++++ b/tests/regression/test_triple_default_pipeline.py
+@@ -31,7 +31,7 @@ def test_default_and_explicit_backend_agree(limb):
+ 
+ 
+ @pytest.mark.parametrize('limb',[0.,.5])
+-@pytest.mark.parametrize('x,y,rho,method',[(3.,.8,.001,0),(.5,.3,.01,1),(.1,.15,.15,7)])
++@pytest.mark.parametrize('x,y,rho,method',[(3.,.8,.001,1),(.5,.3,.01,1),(.1,.15,.15,7)])
+ def test_routes_and_tangents(limb,x,y,rho,method):
+     model=curve(limb);p=parameters(x,y,rho)
+     value=model.info([0.],p)
+@@ -97,12 +97,21 @@ def test_approximation_pullback_in_both_coordinate_conventions(param_type,x,y,rh
+         np.testing.assert_allclose(result.gradients[0,j],fd,rtol=2e-4,atol=1e-5,err_msg=param_type+' '+name)
+ 
+ 
+-def test_point_pullback_with_secondary_dominant_mass():
++def test_finite_source_pullback_with_secondary_dominant_mass():
+     model=curve(.5);p=parameters(3.,.8,.001);p.update(q=4.,q2=5/3,s=1.1)
+     out=model.info([0.],p,with_gradient=True)
+     assert out.status.tolist()==[0]
+-    assert out.diagnostics['finite_source_method'].tolist()==[0]
++    assert out.diagnostics['finite_source_method'].tolist()==[1]
+     for j,name in enumerate(out.gradient_parameters):
+         h=1e-5;pp=dict(p);pm=dict(p);pp[name]+=h;pm[name]-=h
+         fd=(model.magnification([0.],pp).magnifications[0]-model.magnification([0.],pm).magnifications[0])/(2*h)
+         np.testing.assert_allclose(out.gradients[0,j],fd,rtol=2e-4,atol=1e-5,err_msg=name)
++
++
++@pytest.mark.parametrize("options",[dict(mode=0),dict(adaptive_hex_threshold=0.)])
++def test_explicit_point_approximation_retains_its_contract(options):
++    model=curve(**options);p=parameters(3.,.8,.001)
++    result=model.info([0.],p,with_gradient=True)
++    assert result.status.tolist()==[0]
++    assert result.diagnostics['finite_source_method'].tolist()==[0]
++    assert result.gradients[0,list(result.gradient_parameters).index('rho')]==0.
+diff --git a/tests/regression/test_triple_local_images.py b/tests/regression/test_triple_local_images.py
+index cc12c68a..378da764 100644
+--- a/tests/regression/test_triple_local_images.py
++++ b/tests/regression/test_triple_local_images.py
+@@ -43,7 +43,7 @@ POINT_CASES = [({'alpha': -3.02576713601945,
+   0.001)]
+ 
+ @pytest.mark.parametrize("params,times,limb,rtol", POINT_CASES)
+-def test_local_faint_images_enable_certified_point_route(params,times,limb,rtol):
++def test_local_faint_images_enable_certified_finite_source_route(params,times,limb,rtol):
+     model=lc.LightCurve(lens="triple",param_type="vbm",ld_c=limb,
+         options=lc.Options(finite_source_tol=0.,finite_source_reltol=rtol))
+     values=[]
+@@ -54,7 +54,7 @@ def test_local_faint_images_enable_certified_point_route(params,times,limb,rtol)
+         assert np.all(result.gradient_valid)
+         assert np.all(np.isfinite(result.gradients))
+         assert np.all(np.asarray(result.diagnostics['center_image_count'])==4)
+-        assert np.all(np.asarray(result.diagnostics['finite_source_method'])==0)
++        assert np.all(np.asarray(result.diagnostics['finite_source_method'])==1)
+         values.append(result.magnifications)
+     np.testing.assert_allclose(values[0],values[1],rtol=1e-11,atol=0.)
+ 
+diff --git a/tests/triple_algebraic/test_local_images.cpp b/tests/triple_algebraic/test_local_images.cpp
+index 461e7a44..1e136b2d 100644
+--- a/tests/triple_algebraic/test_local_images.cpp
++++ b/tests/triple_algebraic/test_local_images.cpp
+@@ -145,5 +145,36 @@ int main() {
+     }
+     check_six(model::make_triple_lens_geometry_vbm(1.2725950334694136,28.452407713501238,0.15575480539239409,-0.30732930862308194,9.810429332179342e-07),{0.49640501183679264,0.11943708241206857},6.444764519040969);
+     check_six(model::make_triple_lens_geometry_vbm(1.0,1.0,1.7,1.0471975511965976,1e-07),{0.22354679077699266,-0.0051799935624929905},8.096020451794297);
++    // Independent 70-digit roots at the exact interleaved hex sample
++    // coordinates. A duplicate bright negative root used to replace the
++    // faint pole root, passing both total=4 and the signed-index check.
++    {
++        const auto g=model::make_triple_lens_geometry_vbm(.01,10822.69862065665,
++            .01001,-6.3601796963176e-12,8.672217693889778e-8);
++        const std::array<std::array<double,3>,13> samples{{
++            {{0.002901204496815435,0.005880087290325666,152.51447754963286}},
++            {{0.003010138051242161,0.005880087290325666,151.38500023132116}},
++            {{0.002955671274028798,0.005880087290325666,151.95179396130115}},
++            {{0.0029782321518493264,0.005957114945359558,150.15012899972743}},
++            {{0.002901204496815435,0.0059890208447523925,150.27167156417627}},
++            {{0.002901204496815435,0.005934554067539029,151.3857603023157}},
++            {{0.002824176841781543,0.005957114945359558,151.6862618485235}},
++            {{0.0027922709423887086,0.005880087290325666,153.62657965843118}},
++            {{0.0028467377196020717,0.005880087290325666,153.07281816939113}},
++            {{0.002824176841781543,0.005803059635291774,154.94999655872257}},
++            {{0.002901204496815435,0.00577115373589894,154.81675486217594}},
++            {{0.002901204496815435,0.005825620513112304,153.65806180649102}},
++            {{0.0029782321518493264,0.005803059635291774,153.31363210666092}},
++        }};
++        for(int expected:{0,4}) {
++            PointSourceMagnifier solver;
++            for(int repeat=0;repeat<3;++repeat)for(const auto& a:samples) {
++                const auto packet=triple_approximation::point<true>(solver,g,{a[0],a[1]},expected);
++                if(!packet.valid || !packet.gradient_valid || packet.images!=4 ||
++                   std::abs(packet.mu/a[2]-1)>1e-10)
++                    throw std::runtime_error("index-preserving unfinished duplicate");
++            }
++        }
++    }
+     std::cout<<"PASS: pole-local roots, original residuals and physical tangents\n";
+ }

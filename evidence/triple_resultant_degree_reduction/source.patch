@@ -1,0 +1,684 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include "coefficient_ball.hpp"
+ #include "event_surface.hpp"
++#include "resultant_matrix_terms.hpp"
+ #include <memory>
+ #if defined(__GNUC__)
+ #pragma GCC push_options
+@@ -54,25 +55,43 @@
+  explicit MatrixBasis(const Geometry&p):identity{p.m1,p.m2,p.a,p.bx,p.by} {
+   const LensBasis base(p);
+   const std::array<const std::array<Poly,7>*,4> q{{&base.constant,&base.x,&base.y,&base.disk}};
+-  std::array<std::array<Poly,6>,4>u{},v{};
+-  for(int h=0;h<4;++h)for(int i=0;i<6;++i){u[h][i]=Poly(i+1)*(*q[h])[i+1];v[h][i]=Poly(6-i)*(*q[h])[i];}
+-  constexpr int valuation[5]={2,1,0,0,0},weight[5]={2,3,4,3,2};
+-  int phase[5][5];for(auto&row:phase)for(auto&x:row)x=-1;
+-  phase[0][0]=phase[4][0]=phase[1][1]=phase[3][1]=phase[2][2]=0;
+-  phase[0][4]=phase[1][3]=1;phase[4][4]=phase[3][3]=3;
++  int degrees[4][7];
++  for(int h=0;h<4;++h)for(int i=0;i<7;++i){
++   int degree=(*q[h])[i].degree;
++   while(degree>=0 && (*q[h])[i].c[degree].re.zero() && (*q[h])[i].c[degree].im.zero())--degree;
++   degrees[h][i]=degree;
++  }
++  constexpr int weight[5]={2,3,4,3,2};
+   int term=0;
+   for(int a=0;a<4;++a)for(int b=a;b<4;++b,++term){
+-   std::array<std::array<Poly,5>,5>bezout{};
+-   for(int i=1;i<=5;++i)for(int j=0;j<i;++j){
+-    Poly d=u[a][i]*v[b][j]-u[a][j]*v[b][i];
+-    if(a!=b)d=d+u[b][i]*v[a][j]-u[b][j]*v[a][i];
+-    for(int k=0;k<i-j;++k)bezout[i-1-k][j+k]=bezout[i-1-k][j+k]+d;
+-   }
+-   for(int i=0;i<5;++i)for(int j=i;j<5;++j){
++   std::array<Poly,49> products;std::array<bool,49> valid{};
++   auto multiply=[&](int h,int i,int k,int j) {
++    Poly result;const int da=degrees[h][i],db=degrees[k][j];
++    if(da<0 || db<0)return result;
++    result.degree=da+db;
++    if(result.degree>8)throw std::logic_error("resultant basis product degree");
++    for(int x=0;x<=da;++x)for(int y=0;y<=db;++y)
++     result.c[x+y]=result.c[x+y]+(*q[h])[i].c[x]*(*q[k])[j].c[y];
++    return result;
++   };
++   auto product=[&](int i,int j)->const Poly& {
++    const int index=7*i+j;
++    if(!valid[index]){
++     products[index]=multiply(a,i,b,j);
++     if(a!=b)products[index]=products[index]+multiply(b,i,a,j);
++     valid[index]=true;
++    }
++    return products[index];
++   };
++   int entry=0;
++   for(int i=0;i<5;++i)for(int j=i;j<5;++j,++entry){
+     auto&raw=coefficients[term][i][j];const int degree=weight[i]+weight[j];
+-    for(int k=0;k<5;++k)if(phase[k][i]>=0)for(int l=0;l<5;++l)if(phase[l][j]>=0){
+-     const int shift=valuation[k]+valuation[l],ph=(phase[k][i]+phase[l][j])%4;
+-     for(int n=0;n<=degree;++n){const C z=bezout[k][l].c[n+shift];Ball value=ph==0?z.re:ph==1?-z.im:ph==2?-z.re:z.im;raw[n]=raw[n]+value;}
++    for(int k=matrix_term_starts[entry];k<matrix_term_starts[entry+1];++k){
++     const auto&t=matrix_terms[k];const auto&value=product(t.a,t.b);
++     const Ball scale(t.coefficient);const int last=std::min(degree,value.degree-t.shift);
++     for(int n=0;n<=last;++n){const auto&z=value.c[n+t.shift];
++      raw[n]=raw[n]+scale*(t.imaginary?z.im:z.re);
++     }
+     }
+    }
+   }
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp
+@@ -105,34 +105,48 @@
+ }
+ 
+ namespace lcbinint::algebraic_boundary::triple {
++namespace projected_event_detail {
++struct NoComponents {PartialComponents operator()()const{return {};}};
++}
+ // The degree-28 support resultant supplies completeness over the full angle
+ // circle. A one-variation positive cell has exactly one discriminant zero,
+ // counted with multiplicity. A simple discriminant zero can contain only one
+ // repeated projective sextic root. One local physical inclusion therefore
+ // assigns that entire radial cell, not merely a small angular neighbourhood.
++template<class ComponentFactory=projected_event_detail::NoComponents>
+ inline RadialEventPlan projected_radial_event_plan(const Geometry&p,int max_boxes,
+         double flux_tolerance,const PartialComponents* components=nullptr,
+-        const std::vector<projected_event_detail::Guess>* previous_events=nullptr) {
++        const std::vector<projected_event_detail::Guess>* previous_events=nullptr,
++        ComponentFactory make_components={}) {
+     using namespace projected_event_detail;
+     // The measured coefficient tier is the hardware extended significand.
+     // Keep the incumbent planner on platforms with software quad or no
+     // extended significand; the physical/integration work remains double.
+-    if constexpr(std::numeric_limits<long double>::digits!=64)
+-        return radial_event_plan(p,max_boxes,flux_tolerance,components);
++    if constexpr(std::numeric_limits<long double>::digits!=64) {
++        auto late=components?PartialComponents{}:make_components();
++        return radial_event_plan(p,max_boxes,flux_tolerance,components?components:&late);
++    }
+     CertifiedRadialCover cover;auto&out=cover.prepared;p.validate();
+     out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
+     if(!interval_detail::environment_ok()){out.reason="floating_environment";return out;}
+     if(max_boxes<1){out.reason="event_box_budget";return out;}
+     if(!event_detail::radial_domain(p,out))return out;
+     const bool partial=components && components->identity==out.identity && !components->images.empty();
++    // Geometry-only projection may finish without any image seeds. Build
++    // partial components only if unresolved coverage actually needs them.
++    std::optional<PartialComponents> late_components;
++    auto fallback_components=[&]() {
++        if(!components){late_components.emplace(make_components());components=&*late_components;}
++        return components;
++    };
+     const double lo=interval_detail::down(out.rmin*out.rmin),hi=interval_detail::up(out.rmax*out.rmax);
+     if(!(std::isfinite(lo) && std::isfinite(hi) && lo>=0 && hi>lo))
+-        return radial_event_plan(p,max_boxes,flux_tolerance,components);
++        return radial_event_plan(p,max_boxes,flux_tolerance,fallback_components());
+     auto coefficients=resultant_detail::bernstein(p,lo,hi);
+     bool bounded=true;
+     for(auto c:coefficients)if(!c.valid() || std::max(std::abs(c.lo),std::abs(c.hi))>
+             std::numeric_limits<double>::max()/4)bounded=false;
+-    if(!bounded){cover.unresolved={{out.rmin,out.rmax}};return radial_event_plan(p,max_boxes,flux_tolerance,components,&cover);}
++    if(!bounded){cover.unresolved={{out.rmin,out.rmax}};return radial_event_plan(p,max_boxes,flux_tolerance,fallback_components(),&cover);}
+     struct Node {unsigned index;int depth;Coefficients coefficients;};
+     std::vector<Node> pending{{0,0,coefficients}};
+     std::vector<std::pair<double,double>> unresolved_s;
+@@ -147,7 +161,10 @@
+         ++out.resultant_nodes;
+         if(resultant_detail::excludes(n.coefficients))continue;
+         const int count=variations(n.coefficients);
+-        if(count==1 && n.coefficients.front().sign()!=0 && n.coefficients.back().sign()!=0 && n.depth>=6) {
++        // One variation already certifies the whole-circle count. Try a
++        // physical inclusion now; a fixed subdivision depth adds no proof.
++        // Failed Newton proposals are retained for the child intervals.
++        if(count==1 && n.coefficients.front().sign()!=0 && n.coefficients.back().sign()!=0) {
+             bool assigned=false;
+             if(partial)for(auto e:components->events) {
+                 const I square=I(e.radius_lo,e.radius_hi)*I(e.radius_lo,e.radius_hi);
+@@ -179,6 +196,7 @@
+     if(cover.unresolved.empty() && out.events.empty() && (!partial || components->events.empty())) {
+         out.reason="resultant_empty_events";return out;
+     }
+-    return radial_event_plan(p,max_boxes-out.resultant_nodes,flux_tolerance,components,&cover);
+-}
+-}
++    return radial_event_plan(p,max_boxes-out.resultant_nodes,flux_tolerance,
++        cover.unresolved.empty()?components:fallback_components(),&cover);
++}
++}
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
+@@ -218,12 +218,24 @@
+  return std::make_pair((coefficient_detail::conj(offset)*wp).re,(coefficient_detail::conj(offset)*wpp+C<T>{T(2)}*coefficient_detail::conj(third*coefficient_detail::conj(zp))*wp).re);
+ }
+ inline std::optional<std::pair<I,I>> interval_arc_motion(const Disk&d,double phi,double half,const Geometry&p){const double delta=2*std::sin(half*.5)+eps;const auto e=std::polar(1.,phi);const C<I>z{{d.z.real()-d.r,d.z.real()+d.r},{d.z.imag()-d.r,d.z.imag()+d.r}};return stationary_motion(z,I(e.real()-delta,e.real()+delta),I(e.imag()-delta,e.imag()+delta),p);}
+-inline std::optional<std::pair<I,I>> arc_motion(const Disk& disk,double phi,double half,const Geometry&p){
+- const auto z=disk.z;const double r=disk.r;auto l=p.lenses();auto m=p.masses();Complex k{},U{},third{};double dk=0,dU=0,dT=0,kc=0,uc=0,tc=0;
+- for(int j=0;j<3;++j){double distance=fast_abs(z-l[j]),lower=distance-r;if(!(lower>0))return std::nullopt;auto v=inverse_conjugate(z-l[j]);k+=m[j]*v*v;dk+=2*(m[j]+dm)*r/(lower*lower*lower);kc+=(m[j]+.01)/(lower*lower);if(j){auto weight=m[j]*std::conj(l[j]);U+=weight*v*v;third+=weight*v*v*v;dU+=2*m[j]*fast_abs(l[j])*r/(lower*lower*lower);dT+=3*m[j]*fast_abs(l[j])*r/(lower*lower*lower*lower);uc+=m[j]*fast_abs(l[j])/(lower*lower);tc+=m[j]*fast_abs(l[j])/(lower*lower*lower);}}
+- dk+=eps*(1+kc);dU+=eps*(1+uc);dT+=eps*(1+tc);
+- const double det=1-std::norm(k),normA=(1+fast_abs(k))/fast_abs(det),q=normA*dk;
+- if(!(q<.9))return interval_arc_motion(disk,phi,half,p);
++// Prepare the image-disk invariants once when several source arcs share
++// the same certified disk. The enclosure arithmetic is unchanged.
++struct ArcMotionModel {
++ Disk disk;const Geometry* geometry;
++ Complex k{},U{},third{};double dk=0,dU=0,dT=0,det=0,normA=0,q=INFINITY;
++ bool domain=false,ready=false;
++ ArcMotionModel(const Disk&input,const Geometry&p):disk(input),geometry(&p) {
++ const auto z=disk.z;const double r=disk.r;auto l=p.lenses();auto m=p.masses();double kc=0,uc=0,tc=0;
++ for(int j=0;j<3;++j){double distance=fast_abs(z-l[j]),lower=distance-r;if(!(lower>0))return;auto v=inverse_conjugate(z-l[j]);k+=m[j]*v*v;dk+=2*(m[j]+dm)*r/(lower*lower*lower);kc+=(m[j]+.01)/(lower*lower);if(j){auto weight=m[j]*std::conj(l[j]);U+=weight*v*v;third+=weight*v*v*v;dU+=2*m[j]*fast_abs(l[j])*r/(lower*lower*lower);dT+=3*m[j]*fast_abs(l[j])*r/(lower*lower*lower*lower);uc+=m[j]*fast_abs(l[j])/(lower*lower);tc+=m[j]*fast_abs(l[j])/(lower*lower*lower);}}
++ domain=true;dk+=eps*(1+kc);dU+=eps*(1+uc);dT+=eps*(1+tc);
++ det=1-std::norm(k);normA=(1+fast_abs(k))/fast_abs(det);q=normA*dk;
++ ready=q<.9;
++
++ }
++ std::optional<std::pair<I,I>> evaluate(double phi,double half)const {
++  const auto&p=*geometry;
++  if(!domain)return std::nullopt;
++  if(!ready)return interval_arc_motion(disk,phi,half,p);
+  auto inv=[&](Complex v){return (v-k*std::conj(v))/det;};const Complex phase=std::polar(1.,phi),wp=Complex(0,p.rho)*phase,wpp=-p.rho*phase;
+  const double de=2*std::sin(half*.5)+eps;const Complex v=inv(wp),offset=Complex(p.X,p.Y)-U;
+  const double ev=normA*(p.rho*de+dk*fast_abs(v))/(1-q)+eps*(1+normA)*(1+fast_abs(v));
+@@ -233,13 +245,18 @@
+  const double error=common+eps*(1+fast_abs(g));
+  const double error2=common+2*p.rho*((fast_abs(W)+eW)*de+eW)+eps*(1+fast_abs(gg));
+  return std::make_pair(I(interval_detail::down(g-error),interval_detail::up(g+error)),I(interval_detail::down(gg-error2),interval_detail::up(gg+error2)));
++ }
++};
++inline std::optional<std::pair<I,I>> arc_motion(const Disk&disk,double phi,double half,const Geometry&p){
++ return ArcMotionModel(disk,p).evaluate(phi,half);
+ }
+ inline bool parent_contains(const Disk&parent,const Disk&child){return fast_abs(parent.z-child.z)+child.r<parent.r*(1-eps);}
+-inline std::optional<RadialEvent> event_from_arc(const Disk&parent,double phi,double half,const Geometry&p,double relative_tolerance=0,int* quad_events=nullptr){
++inline std::optional<RadialEvent> event_from_arc(const Disk&parent,double phi,double half,const Geometry&p,double relative_tolerance=0,int* quad_events=nullptr,const std::pair<I,I>* supplied_motion=nullptr){
+  double angle=phi;Complex z=parent.z;
+  for(int j=0;j<12;++j){auto image=branch_at(angle,z,p);if(!image || !parent_contains(parent,*image))return std::nullopt;z=image->z;auto e=std::polar(1.,angle);auto f=stationary_motion(C<double>{z.real(),z.imag()},e.real(),e.imag(),p);if(!f || f->second==0)return std::nullopt;double step=f->first/f->second;if(!std::isfinite(step))return std::nullopt;double next=angle-step;if(!(next>phi-half && next<phi+half))return std::nullopt;angle=next;if(fast_abs(step)<1e-13)break;}
+  if(relative_tolerance>0) {
+-  auto point=branch_at(angle,z,p);auto whole=arc_motion(parent,phi,half,p);
++  auto point=branch_at(angle,z,p);
++  auto whole=supplied_motion?std::optional<std::pair<I,I>>(*supplied_motion):arc_motion(parent,phi,half,p);
+   if(point && whole && fast_abs(whole->second.sign())==1) {
+    auto value=arc_motion(*point,angle,0,p);
+    double slope=std::min(fast_abs(whole->second.lo),fast_abs(whole->second.hi));
+@@ -281,21 +298,43 @@
+ }
+ inline RadialEventPlan event_plan(const Geometry&p,const std::vector<Complex>&proposals,int max_nodes=256,double omission_budget=0,bool allow_omission=true,const Disk* component=nullptr){
+  RadialEventPlan out;out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};out.rmin=INFINITY;out.rmax=0;out.expected_images=int(proposals.size());
+- std::vector<Complex> retained;
++ std::vector<Complex> retained;std::vector<Disk> verified_images;
+  for(auto z:proposals) {
+   auto ball=component?std::optional<Disk>(*component):image_ball(z,p);double bound=INFINITY,value=0;
+   if(ball && allow_omission){auto range=component_magnification_bounds(*ball,p);if(range){value=(range->first+range->second)*.5;bound=std::nextafter(std::max(value-range->first,range->second-value),INFINITY);}}
+   if(allow_omission && ball && bound<=omission_budget-out.bounded_component_error) {
+    out.excluded_images.push_back({ball->z,ball->r});out.bounded_component_error=std::nextafter(out.bounded_component_error+bound,INFINITY);out.bounded_component_value+=value;out.bounded_component_error=std::nextafter(out.bounded_component_error+eps*fast_abs(value),INFINITY);
+-  } else {retained.push_back(z);if(ball)out.component_images.push_back({ball->z,ball->r});}
+- }
+-
+- struct Arc{double phi,half;int depth;};struct Branch{Arc arc;Disk ball;};std::vector<Arc>pending;std::vector<Branch>branches;
++  } else {retained.push_back(z);if(ball){out.component_images.push_back({ball->z,ball->r});verified_images.push_back(*ball);}}
++ }
++
++ // Disjoint full-source IFT disks already cover all of their image
++ // branches. Reuse them instead of proving eight new source-arc disks.
++ // Overlap or an unproved disk retains the original initial-cover route.
++ bool full_cover=!component && !retained.empty() && verified_images.size()==retained.size();
++ if(full_cover)for(std::size_t i=0;i<verified_images.size();++i){
++  const auto&ball=verified_images[i];
++  for(std::size_t j=0;j<i;++j)if(!(fast_abs(ball.z-verified_images[j].z)>
++      ball.r+verified_images[j].r+eps*(1+fast_abs(ball.z)+fast_abs(verified_images[j].z))))full_cover=false;
++  for(auto omitted:out.excluded_images)if(!(fast_abs(ball.z-omitted.center)>
++      ball.r+omitted.radius+eps*(1+fast_abs(ball.z)+fast_abs(omitted.center))))full_cover=false;
++ }
++ std::vector<ArcMotionModel> full_models;
++ if(full_cover){
++  full_models.reserve(verified_images.size());
++  for(auto ball:verified_images){full_models.emplace_back(ball,p);if(!full_models.back().ready)full_cover=false;}
++ }
++ std::optional<ArcMotionModel> component_model;if(component)component_model.emplace(*component,p);
++ struct Arc{double phi,half;int depth;};
++ struct Branch{Arc arc;Disk ball;const ArcMotionModel* model=nullptr;bool reused=false;};std::vector<Arc>pending;std::vector<Branch>branches;
+  for(int j=0;j<8;++j) {
+   Arc arc{.137+2*pi*(j+.5)/8,pi/8,0};
+-  if(component)branches.push_back({arc,*component});else pending.push_back(arc);
++  if(component)branches.push_back({arc,*component,&*component_model});
++  else if(full_cover)for(std::size_t k=0;k<verified_images.size();++k)
++   branches.push_back({arc,verified_images[k],&full_models[k],true});
++  else pending.push_back(arc);
+  }
+  if(component){out.rmin=fast_abs(component->z)-component->r;out.rmax=fast_abs(component->z)+component->r;}
++ if(full_cover)for(auto ball:verified_images){out.rmin=std::min(out.rmin,fast_abs(ball.z)-ball.r);out.rmax=std::max(out.rmax,fast_abs(ball.z)+ball.r);}
+  auto ball_for=[&](Arc a,Complex anchor)->std::optional<Disk>{Geometry local=p;auto target=Complex(p.X,p.Y)+std::polar(p.rho,a.phi);local.X=target.real();local.Y=target.imag();local.rho=2*p.rho*std::sin(a.half*.5)+eps*(1+fast_abs(target)+p.rho);return image_ball(solve_image(anchor,target,p),local);};
+  while(!pending.empty()){
+   if(++out.boxes>max_nodes){out.reason="regular_arc_budget";return out;}auto a=pending.back();pending.pop_back();
+@@ -317,7 +356,7 @@
+  }
+  while(!branches.empty()){
+   if(++out.boxes>max_nodes){out.reason="regular_branch_budget";return out;}auto branch=branches.back();branches.pop_back();auto a=branch.arc;auto ball=branch.ball;bool resolved=false;
+-  auto f=arc_motion(ball,a.phi,a.half,p);
++  auto f=branch.model?branch.model->evaluate(a.phi,a.half):arc_motion(ball,a.phi,a.half,p);
+   if(f && fast_abs(f->first.sign())==1)continue;
+   if(f && fast_abs(f->second.sign())==1){
+    auto left=branch_at(a.phi-a.half,ball.z,p),right=branch_at(a.phi+a.half,ball.z,p);
+@@ -325,16 +364,24 @@
+     auto lo=arc_motion(*left,a.phi-a.half,0,p),hi=arc_motion(*right,a.phi+a.half,0,p);
+     if(lo && hi && fast_abs(lo->first.sign())==1 && fast_abs(hi->first.sign())==1){
+      if(lo->first.sign()==hi->first.sign())continue;
+-     auto event=event_from_arc(ball,a.phi,a.half,p,omission_budget*8,&out.quad_refinements);if(event){out.events.push_back(*event);resolved=true;}
++     auto event=event_from_arc(ball,a.phi,a.half,p,omission_budget*8,&out.quad_refinements,&*f);if(event){out.events.push_back(*event);resolved=true;}
+     }
+    }
+   }
+   if(resolved)continue;
++  // A broad full-source ball may be too pessimistic for this one arc.
++  // Tighten that arc only, keeping every other certified branch intact.
++  if(branch.reused){
++   auto local=ball_for(a,ball.z);bool same=local && parent_contains(ball,*local);
++   if(local && !same){auto witness=branch_at(a.phi,local->z,p);
++    same=witness && parent_contains(ball,*witness) && parent_contains(*local,*witness);}
++   if(same){branches.push_back({a,*local});continue;}
++  }
+   if(a.depth>=18){out.reason="regular_branch_unresolved";return out;}
+   for(int side:{-1,1}) {
+    Arc child{a.phi+side*a.half*.5,a.half*.5,a.depth+1};auto b=ball_for(child,ball.z);auto witness=branch_at(child.phi,ball.z,p);
+    if(b && witness && parent_contains(ball,*witness) && parent_contains(*b,*witness))branches.push_back({child,*b});
+-   else branches.push_back({child,ball});
++   else branches.push_back({child,ball,branch.model});
+   }
+  }
+  std::sort(out.events.begin(),out.events.end(),[](auto a,auto b){return a.radius<b.radius;});out.rmin=std::max(0.,out.rmin-eps*(1+out.rmax));out.rmax+=eps*(1+out.rmax);out.completed=!out.events.empty()&&out.rmin>0;out.reason=out.completed?"regular_source_boundary":"regular_empty_events";return out;
+@@ -361,8 +408,8 @@
+         const auto* previous=event_seed_geometry_ && event_seed_geometry_->rho==p.rho &&
+             std::hypot(p.X-event_seed_geometry_->X,p.Y-event_seed_geometry_->Y)<=p.rho*.75
+             ?&event_seeds_:nullptr;
+-        auto projected=[&](const PartialComponents* known) {
+-            auto result=projected_radial_event_plan(p,budget,tolerance*.1,known,previous);
++        auto projected=[&](auto make_components) {
++            auto result=projected_radial_event_plan(p,budget,tolerance*.1,nullptr,previous,make_components);
+             if(result.completed && result.resultant_nodes>0 && result.events.size()<=64) {
+                 event_seeds_.clear();
+                 for(auto event:result.events)
+@@ -373,32 +420,35 @@
+         };
+         if(refused_partial_ && refused_partial_->rho==p.rho &&
+             std::hypot(p.X-refused_partial_->X,p.Y-refused_partial_->Y)<=p.rho*.5)
+-            return projected(nullptr);
+-        std::vector<Complex> proposals;
+-        if(!image_seeds_.empty()) {
+-            for(auto z:image_seeds_)proposals.push_back(regular_support_detail::solve_image(z,{p.X,p.Y},p));
+-        } else {
+-            model::TripleLensGeometry geometry;geometry.masses=p.masses();auto lenses=p.lenses();
+-            for(int j=0;j<3;++j)geometry.lens_positions[j]={lenses[j].real(),lenses[j].imag()};
+-            ++native_solves_;
+-            for(auto image:point_.triple_images(geometry,{p.X,p.Y}))proposals.push_back({image.position.x,image.position.y});
+-        }
+-        image_seeds_=proposals;seed_source_={p.X,p.Y};
+-        PartialComponents known;known.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
+-        bool any_ball=false;
+-        for(auto z:proposals) {
+-            auto ball=regular_support_detail::image_ball(z,p);if(!ball)continue;any_ball=true;
+-            bool disjoint=true;for(auto old:known.images)if(regular_support_detail::fast_abs(old.center-ball->z)<=old.radius+ball->r+regular_support_detail::eps*(1+regular_support_detail::fast_abs(old.center)+regular_support_detail::fast_abs(ball->z)))disjoint=false;
+-            if(!disjoint)continue;
+-            auto branch=regular_support_detail::event_plan(p,{z},64,tolerance/8,false,&*ball);
+-            if(!branch.completed || branch.events.size()!=2)continue;
+-            bool interior=true;
+-            for(auto e:branch.events)if(!event_detail::inside_component({e.radius_lo,e.radius_hi,e.coordinate_lo,e.coordinate_hi,e.reciprocal},{{ball->z,ball->r}}))interior=false;
+-            if(!interior)continue;
+-            known.images.push_back({ball->z,ball->r});known.events.insert(known.events.end(),branch.events.begin(),branch.events.end());
+-        }
+-        if(!any_ball)refused_partial_=p;
+-        return projected(known.images.empty()?nullptr:&known);
++            return projected(projected_event_detail::NoComponents{});
++        auto make_components=[&]() {
++            std::vector<Complex> proposals;
++            if(!image_seeds_.empty()) {
++                for(auto z:image_seeds_)proposals.push_back(regular_support_detail::solve_image(z,{p.X,p.Y},p));
++            } else {
++                model::TripleLensGeometry geometry;geometry.masses=p.masses();auto lenses=p.lenses();
++                for(int j=0;j<3;++j)geometry.lens_positions[j]={lenses[j].real(),lenses[j].imag()};
++                ++native_solves_;
++                for(auto image:point_.triple_images(geometry,{p.X,p.Y}))proposals.push_back({image.position.x,image.position.y});
++            }
++            image_seeds_=proposals;seed_source_={p.X,p.Y};
++            PartialComponents known;known.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
++            bool any_ball=false;
++            for(auto z:proposals) {
++                auto ball=regular_support_detail::image_ball(z,p);if(!ball)continue;any_ball=true;
++                bool disjoint=true;for(auto old:known.images)if(regular_support_detail::fast_abs(old.center-ball->z)<=old.radius+ball->r+regular_support_detail::eps*(1+regular_support_detail::fast_abs(old.center)+regular_support_detail::fast_abs(ball->z)))disjoint=false;
++                if(!disjoint)continue;
++                auto branch=regular_support_detail::event_plan(p,{z},64,tolerance/8,false,&*ball);
++                if(!branch.completed || branch.events.size()!=2)continue;
++                bool interior=true;
++                for(auto e:branch.events)if(!event_detail::inside_component({e.radius_lo,e.radius_hi,e.coordinate_lo,e.coordinate_hi,e.reciprocal},{{ball->z,ball->r}}))interior=false;
++                if(!interior)continue;
++                known.images.push_back({ball->z,ball->r});known.events.insert(known.events.end(),branch.events.begin(),branch.events.end());
++            }
++            if(!any_ball)refused_partial_=p;
++            return known;
++        };
++        return projected(make_components);
+     }
+ public:
+     std::size_t native_seed_solves() const{return native_solves_;}
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
+@@ -28,6 +28,17 @@
+     double f0=0,fh=0,angular_error=0,endpoint_error=0;
+     std::array<double,8> df0{},dfh{},gradient_error{};
+ };
++namespace radius_value_detail {
++// These magnitudes enter roundoff bounds only. Reuse the squared
++// norm already needed by the value kernel; retain scaled hypot when
++// squaring could underflow or overflow. Four ulps of relative padding
++// cover the normal-range norm and square-root rounding.
++inline double bound_magnitude(Complex z,double norm) {
++    if(norm>=32*std::numeric_limits<double>::min() && std::isfinite(norm))
++        return std::sqrt(norm)*(1+4*std::numeric_limits<double>::epsilon());
++    return std::abs(z);
++}
++}
+ template<bool Gradient=false> class RadiusWorkspace {
+     Geometry geometry_{};
+     double radius_=0;
+@@ -46,9 +57,10 @@
+         for(int j=0;j<2;++j) {
+             if(masses[j]==0)continue; // Removable zero-mass poles.
+             const auto inverse=inverse_conjugate(z-lenses[j]);
+-            g-=masses[j]*inverse;deflection+=masses[j]*std::abs(inverse);shear+=masses[j]*std::norm(inverse);
+-        }
+-        const double rho2=geometry_.rho*geometry_.rho,norm=std::norm(g),size=std::abs(g);
++            const double inverse_norm=std::norm(inverse);
++            g-=masses[j]*inverse;deflection+=masses[j]*radius_value_detail::bound_magnitude(inverse,inverse_norm);shear+=masses[j]*inverse_norm;
++        }
++        const double rho2=geometry_.rho*geometry_.rho,norm=std::norm(g),size=radius_value_detail::bound_magnitude(g,norm);
+         const double eps=std::numeric_limits<double>::epsilon();
+         const double delta=32*eps*(radius_+source_norm_+deflection+radius_*shear);
+         return {1-norm/rho2,(2*size*delta+delta*delta)/rho2+16*eps*(1+norm/rho2),
+--- a/tests/triple_algebraic/test_regular.cpp
++++ b/tests/triple_algebraic/test_regular.cpp
+@@ -124,8 +124,12 @@
+       {.1,.15,.15,.2,.08,1.,-.4,.6},
+       {-.087243824247718094,-.52604606110908503,.03,.2,.08,1.,-.4,.6},
+       {-.087211699298757425,-.5259953857930596,.03,.2,.08,1.,-.4,.6}}}) {
+-  auto projected=tr::projected_radial_event_plan(p,1000000,1e-5);
++  int component_calls=0;
++  auto projected=tr::projected_radial_event_plan(p,1000000,1e-5,nullptr,nullptr,[&]() {
++   ++component_calls;return tr::PartialComponents{};
++  });
+   auto full=tr::radial_event_plan(p,1000000,1e-5);
++  require(component_calls==(p.rho==.15?0:1),"partial components must be built only for unresolved coverage");
+   require(projected.completed && full.completed && projected.events.size()==full.events.size(),"projected coverage");
+   require(projected.resultant_nodes>0 && projected.resultant_events>0,"projected route exercised");
+   if(p.rho==.15)require(projected.boxes==0 && projected.resultant_events==12,"full 1D contact coverage");
+@@ -146,6 +150,7 @@
+  {
+   tr::Geometry p{.1,.15,.15,.2,.08,1.,-.4,.6};tr::PreparedRegularSupport carried;
+   auto cold=carried.plan(p,1e-4),warm=carried.plan(p,1e-4);
++  require(carried.native_seed_solves()==0,"complete projection must avoid centre-image construction");
+   require(cold.completed && warm.completed && cold.resultant_solves>0 && warm.resultant_solves==0,
+           "event positions should replace repeated polynomial proposals");
+   require(warm.resultant_nodes>0 && warm.events.size()==cold.events.size(),"event proposals retain full resultant proof");
+--- a/tests/triple_algebraic/test_magnitude.cpp
++++ b/tests/triple_algebraic/test_magnitude.cpp
+@@ -1,4 +1,5 @@
+ #include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp"
+ #include <quadmath.h>
+ #include <random>
+ #include <iostream>
+@@ -6,11 +7,17 @@
+ void check(bool b,const char*s){if(!b)throw std::runtime_error(s);}
+ int main(){std::mt19937_64 rng(9237624);std::uniform_real_distribution<double> u(-1,1);int n=0;
+  auto test=[&](Complex z){const double value=regular_support_detail::fast_abs(z),original=std::abs(z);
+-  if(std::isnan(original)){check(std::isnan(value),"nan magnitude");return;}
+-  if(std::isinf(original)){check(std::isinf(value),"infinite magnitude");return;}
++  const double norm=std::norm(z),upper=radius_value_detail::bound_magnitude(z,norm);
++  if(std::isnan(original)){check(std::isnan(value)&&std::isnan(upper),"nan magnitude");return;}
++  if(std::isinf(original)){check(std::isinf(value)&&std::isinf(upper),"infinite magnitude");return;}
+   const __float128 x=z.real(),y=z.imag(),reference=sqrtq(x*x+y*y);
+   const __float128 bound=__float128(4*std::numeric_limits<double>::epsilon())*reference+std::numeric_limits<double>::denorm_min();
+-  check(fabsq(__float128(value)-reference)<=bound,"magnitude roundoff exceeds planner margin");++n;
++  check(fabsq(__float128(value)-reference)<=bound,"magnitude roundoff exceeds planner margin");
++  if(norm>=32*std::numeric_limits<double>::min() && std::isfinite(norm)){
++   check(__float128(upper)>=reference,"value magnitude must round upward conservatively");
++   check(__float128(upper)-reference<=2*bound,"value magnitude padding exceeds roundoff margin");
++  }else check(fabsq(__float128(upper)-reference)<=bound,"scaled value magnitude fallback");
++  ++n;
+  };
+  for(int i=0;i<24000;++i){int e=int(std::floor(-1070+2090*std::abs(u(rng))));test({std::ldexp(u(rng),e),std::ldexp(u(rng),e)});}
+  for(double a:{0.,std::numeric_limits<double>::denorm_min(),std::numeric_limits<double>::min(),std::sqrt(32*std::numeric_limits<double>::min()),1.,1e150,1e300,std::numeric_limits<double>::max()})for(double b:{0.,a,-a})test({a,b});
+--- /dev/null
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/resultant_matrix_terms.hpp
+@@ -0,0 +1,105 @@
++#pragma once
++namespace lcbinint::algebraic_boundary::triple::resultant_detail {
++// Generated by tests/triple_algebraic/generate_resultant_matrix_terms.py.
++struct MatrixTerm {int a,b,shift,imaginary,coefficient;};
++inline constexpr MatrixTerm matrix_terms[] = {
++ {0,2,4,0,12},
++ {0,6,2,0,72},
++ {1,1,4,0,-5},
++ {1,5,2,0,-2},
++ {4,6,0,0,12},
++ {5,5,0,0,-5},
++ {0,3,3,0,18},
++ {0,5,2,0,30},
++ {1,2,3,0,-4},
++ {1,4,2,0,-2},
++ {1,6,1,0,30},
++ {2,5,1,0,-2},
++ {3,6,0,0,18},
++ {4,5,0,0,-4},
++ {0,4,2,0,24},
++ {1,3,2,0,-3},
++ {2,6,0,0,24},
++ {3,5,0,0,-3},
++ {0,3,3,1,-18},
++ {0,5,2,1,30},
++ {1,2,3,1,4},
++ {1,4,2,1,-2},
++ {1,6,1,1,-30},
++ {2,5,1,1,2},
++ {3,6,0,1,18},
++ {4,5,0,1,-4},
++ {0,2,4,1,-12},
++ {1,1,4,1,5},
++ {4,6,0,1,12},
++ {5,5,0,1,-5},
++ {0,4,2,0,24},
++ {0,6,1,0,72},
++ {1,3,2,0,12},
++ {1,5,1,0,48},
++ {2,2,2,0,-8},
++ {2,4,1,0,-8},
++ {2,6,0,0,24},
++ {3,5,0,0,12},
++ {4,4,0,0,-8},
++ {0,5,1,0,30},
++ {1,4,1,0,18},
++ {1,6,0,0,30},
++ {2,3,1,0,-6},
++ {2,5,0,0,18},
++ {3,4,0,0,-6},
++ {0,4,2,1,-24},
++ {1,3,2,1,-12},
++ {2,2,2,1,8},
++ {2,6,0,1,24},
++ {3,5,0,1,12},
++ {4,4,0,1,-8},
++ {0,3,3,1,-18},
++ {0,5,2,1,-30},
++ {1,2,3,1,4},
++ {1,4,2,1,2},
++ {1,6,1,1,30},
++ {2,5,1,1,-2},
++ {3,6,0,1,18},
++ {4,5,0,1,-4},
++ {0,6,0,0,36},
++ {1,5,0,0,24},
++ {2,4,0,0,12},
++ {3,3,0,0,-9},
++ {0,5,1,1,-30},
++ {1,4,1,1,-18},
++ {1,6,0,1,30},
++ {2,3,1,1,6},
++ {2,5,0,1,18},
++ {3,4,0,1,-6},
++ {0,4,2,1,-24},
++ {1,3,2,1,3},
++ {2,6,0,1,24},
++ {3,5,0,1,-3},
++ {0,4,2,0,-24},
++ {0,6,1,0,72},
++ {1,3,2,0,-12},
++ {1,5,1,0,48},
++ {2,2,2,0,8},
++ {2,4,1,0,-8},
++ {2,6,0,0,-24},
++ {3,5,0,0,-12},
++ {4,4,0,0,8},
++ {0,3,3,0,-18},
++ {0,5,2,0,30},
++ {1,2,3,0,4},
++ {1,4,2,0,-2},
++ {1,6,1,0,30},
++ {2,5,1,0,-2},
++ {3,6,0,0,-18},
++ {4,5,0,0,4},
++ {0,2,4,0,-12},
++ {0,6,2,0,72},
++ {1,1,4,0,5},
++ {1,5,2,0,-2},
++ {4,6,0,0,-12},
++ {5,5,0,0,5},
++};
++inline constexpr int matrix_term_starts[16] = {0,6,14,18,26,30,39,45,51,59,63,69,73,82,90,96};
++
++}
+--- /dev/null
++++ b/tests/triple_algebraic/generate_resultant_matrix_terms.py
+@@ -0,0 +1,124 @@
++"""Generate the exact integer contraction from sextic products to real Bezout entries."""
++import argparse
++from collections import defaultdict
++from pathlib import Path
++import random
++
++WEIGHT = [2, 3, 4, 3, 2]
++VALUATION = [2, 1, 0, 0, 0]
++PHASE = [[-1] * 5 for _ in range(5)]
++for row, column in [(0, 0), (4, 0), (1, 1), (3, 1), (2, 2)]:
++    PHASE[row][column] = 0
++PHASE[0][4] = PHASE[1][3] = 1
++PHASE[4][4] = PHASE[3][3] = 3
++
++
++def generate():
++    bezout = [[defaultdict(int) for _ in range(5)] for _ in range(5)]
++    for i in range(1, 6):
++        for j in range(i):
++            # B(Q', 6Q-zQ'): each coefficient is a product of two Q entries.
++            terms = [(tuple(sorted((j, i + 1))), (i + 1) * (6 - j)),
++                     (tuple(sorted((j + 1, i))), -(j + 1) * (6 - i))]
++            for k in range(i - j):
++                for key, coefficient in terms:
++                    bezout[i - 1 - k][j + k][key] += coefficient
++    entries = []
++    for i in range(5):
++        for j in range(i, 5):
++            terms = defaultdict(int)
++            for k in range(5):
++                if PHASE[k][i] < 0:
++                    continue
++                for l in range(5):
++                    if PHASE[l][j] < 0:
++                        continue
++                    phase = (PHASE[k][i] + PHASE[l][j]) % 4
++                    for (a, b), coefficient in bezout[k][l].items():
++                        key = a, b, VALUATION[k] + VALUATION[l], phase % 2
++                        terms[key] += coefficient * (1 if phase in (0, 3) else -1)
++            entries.append((i, j, [(*key, c) for key, c in sorted(terms.items()) if c]))
++    return entries
++
++
++def render(entries):
++    lines = ['#pragma once',
++             'namespace lcbinint::algebraic_boundary::triple::resultant_detail {',
++             '// Generated by tests/triple_algebraic/generate_resultant_matrix_terms.py.',
++             'struct MatrixTerm {int a,b,shift,imaginary,coefficient;};',
++             'inline constexpr MatrixTerm matrix_terms[] = {']
++    starts = [0]
++    for _, _, terms in entries:
++        lines.extend(' {' + ','.join(map(str, term)) + '},' for term in terms)
++        starts.append(starts[-1] + len(terms))
++    lines += ['};', 'inline constexpr int matrix_term_starts[16] = {' +
++              ','.join(map(str, starts)) + '};', '', '}']
++    return '\n'.join(lines) + '\n'
++
++
++def exact_check(entries):
++    """Compare with the unsimplified construction using Gaussian integers."""
++    def add(a, b):
++        return a[0] + b[0], a[1] + b[1]
++
++    def scale(a, c):
++        return a[0] * c, a[1] * c
++
++    def multiply(a, b):
++        result = [(0, 0)] * 9
++        for i, x in enumerate(a):
++            for j, y in enumerate(b):
++                result[i + j] = add(result[i + j],
++                                    (x[0] * y[0] - x[1] * y[1],
++                                     x[0] * y[1] + x[1] * y[0]))
++        return result
++
++    rng = random.Random(814693)
++    checks = 0
++    for _ in range(50):
++        q = [[(rng.randrange(-9, 10), rng.randrange(-9, 10))
++              for _ in range(5)] for _ in range(7)]
++        u = [[scale(x, i + 1) for x in q[i + 1]] for i in range(6)]
++        v = [[scale(x, 6 - i) for x in q[i]] for i in range(6)]
++        bezout = [[[(0, 0)] * 9 for _ in range(5)] for _ in range(5)]
++        for i in range(1, 6):
++            for j in range(i):
++                plus, minus = multiply(u[i], v[j]), multiply(u[j], v[i])
++                difference = [add(x, scale(y, -1)) for x, y in zip(plus, minus)]
++                for k in range(i - j):
++                    cell = bezout[i - 1 - k][j + k]
++                    for n in range(9):
++                        cell[n] = add(cell[n], difference[n])
++        for i, j, terms in entries:
++            products = {(a, b): multiply(q[a], q[b]) for a, b, *_ in terms}
++            for n in range(WEIGHT[i] + WEIGHT[j] + 1):
++                expected = 0
++                for k in range(5):
++                    if PHASE[k][i] < 0:
++                        continue
++                    for l in range(5):
++                        if PHASE[l][j] < 0:
++                            continue
++                        phase = (PHASE[k][i] + PHASE[l][j]) % 4
++                        z = bezout[k][l][n + VALUATION[k] + VALUATION[l]]
++                        expected += z[phase % 2] * (1 if phase in (0, 3) else -1)
++                actual = sum(c * products[a, b][n + shift][imaginary]
++                             for a, b, shift, imaginary, c in terms)
++                assert actual == expected, (i, j, n, actual, expected)
++                checks += 1
++    return checks
++
++
++if __name__ == '__main__':
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument('--check', action='store_true')
++    args = parser.parse_args()
++    entries = generate()
++    checks = exact_check(entries)
++    path = Path(__file__).resolve().parents[2] / 'src/lcbinint/magnification/algebraic_boundary/triple/resultant_matrix_terms.hpp'
++    generated = render(entries)
++    if args.check:
++        assert path.read_text() == generated, f'{path} is stale'
++    else:
++        path.write_text(generated)
++    print(f'PASS: {checks} exact Gaussian-integer matrix coefficients; 96 terms, 24 products')

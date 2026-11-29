@@ -1,0 +1,64 @@
+--- before/integrator.hpp
++++ after/integrator.hpp
+@@ -222,6 +222,13 @@
+                     }
+                 } else proposal_valid=false;
+             }
++            // Zero certified crossings plus one negative membership witness
++            // proves this whole band empty. Zero crossings alone can also
++            // describe a full circle, so keep the membership test.
++            if constexpr(!Gradient)if(proposal_valid && crossing_count==0 &&
++                    angular_membership(radius,.123,p,options.angular)<0) {
++                occupied[j-1]=false;proposals=AngularTopology{};continue;
++            }
+             auto workspace=std::make_shared<RadiusWorkspace<Gradient>>();
+             if(!workspace->initialize(radius,p,options.angular,limb==0,repair_relative*.2,shared->coefficients.get(),
+                     proposal_valid?&proposals:nullptr,proposal_valid?crossing_count:-1)) {
+@@ -255,7 +262,9 @@
+                 (j+1==unique.size() || !occupied[j]);
+             Panel panel;panel.lo=lo;panel.hi=hi;panel.shared=shared;panel.angular=options.angular;
+             if(isolated){panel.radial_level=2;panel.angular_level=3;}
+-            if(loose_value)panel.angular_level=2;
++            // Start the independent value controller with a nested 1/3-point
++            // estimate; failed estimates add nodes to the same workspace.
++            if(loose_value){panel.radial_level=2;panel.angular_level=2;}
+             panel.workspace=std::make_unique<RadialPanel<Gradient>>(p,lo,hi,true,true,options.angular,shared,repair_absolute,repair_relative,limb==0,isolated,loose_value?limb:-1);
+             double safe_lo=lo,safe_hi=hi;
+             for(auto event:domain.events) {
+--- before/radial_panel.hpp
++++ after/radial_panel.hpp
+@@ -110,7 +110,7 @@
+         const bool angular_changed=angular_target>angular_level_;
+         // Rebuild the adjacent coarse estimate after an angular refinement;
+         // geometry and sample caches remain intact.
+-        const int minimum=weighted_?1:2;
++        const int minimum=(weighted_ || !Gradient)?1:2;
+         const int first=angular_changed?std::max(minimum,level_-1):std::max(minimum,level_+1);
+         RadiusIntegral<Gradient> previous=accepted_;
+         bool have_previous=!angular_changed && level_>0;
+@@ -190,7 +190,7 @@
+             }
+             // Both uniform and limb components need radial error estimates.
+             const double detail0=panel_detail::interpolation_detail(rule,integrands,[](const auto& a){return a.f0;});
+-            const double detailh=panel_detail::interpolation_detail(limb_rule,integrands,[](const auto& a){return a.fh;});
++            const double detailh=uniform_source_?0:panel_detail::interpolation_detail(limb_rule,integrands,[](const auto& a){return a.fh;});
+             const double detail_scale=QuadratureErrorPolicy::weighted_detail_floor/QuadratureErrorPolicy::difference_safety;
+             radial_error_=have_previous?std::max(
+                 error_uniform_weight_*std::abs(next.f0-previous.f0)+error_limb_weight_*std::abs(next.fh-previous.fh),
+--- before/radial_events.hpp
++++ after/radial_events.hpp
+@@ -455,13 +455,13 @@
+         auto node=std::move(pending.back());pending.pop_back();const auto box=node.box;
+         out.last_box={box.rlo,box.rhi,box.tlo,box.thi};
+         if(++out.boxes>max_boxes){out.reason="event_box_budget";return out;}
+-        if(partial && inside_component(box,components->images))continue;
+         if(std::any_of(covered.begin(),covered.end(),[&](const auto& known){return contains(known,box);}))continue;
+         // Exclude an empty node before subtracting covered rectangles: its
+         // retained tensor already certifies every point, so restrictions
+         // and child tensors cannot add useful information.
+         auto proof=prove_surface(box,node.polynomial,p);
+         if(proof.kind==1)continue;
++        if(partial && inside_component(box,components->images))continue;
+         // Remove certified regions exactly instead of bisecting down to
+         // their scale again. Restrict the retained tensor to each uncovered
+         // rectangle; no previously certified space is revisited.

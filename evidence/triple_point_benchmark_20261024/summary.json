@@ -1,0 +1,58 @@
+{
+  "jobs": 192,
+  "timed_calls": 465,
+  "process_failures": [
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "phase": "refinement",
+      "engine": "vbm",
+      "status": "timeout",
+      "tolerance": 1e-08
+    },
+    {
+      "case": "large",
+      "limb": 0.5,
+      "phase": "refinement",
+      "engine": "vbm",
+      "status": "timeout",
+      "tolerance": 1e-08
+    }
+  ],
+  "algebraic_unsupported_stress": [
+    {
+      "case": "symmetric",
+      "limb": 0.0,
+      "stop": "lens_radius_event"
+    },
+    {
+      "case": "symmetric",
+      "limb": 0.5,
+      "stop": "lens_radius_event"
+    }
+  ],
+  "matched_flood_converged": 3,
+  "matched_flood_total": 24,
+  "max_uniform_algebraic_vbm_difference": 2.0087034258153835e-09,
+  "max_algebraic_tolerance_change": 4.523137420164858e-11,
+  "nonoverlapping_converged_estimates": [
+    {
+      "case": "asymmetric",
+      "limb": 0.0,
+      "algebraic": 2.944315377680794,
+      "flood": 2.944315735849322,
+      "difference": 3.5816852772541097e-07,
+      "algebraic_estimate": 8.46497952653602e-08,
+      "flood_estimate": 9.124298294693745e-08
+    },
+    {
+      "case": "planet",
+      "limb": 0.5,
+      "algebraic": 8.890883315540794,
+      "flood": 8.890883160867592,
+      "difference": 1.5467320224615833e-07,
+      "algebraic_estimate": 5.8320048699057904e-08,
+      "flood_estimate": 2.6557065879728725e-08
+    }
+  ]
+}

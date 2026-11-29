@@ -1,0 +1,2151 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2a48ce4e..5cc732fd 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -118,6 +118,51 @@ endif()
+ add_executable(benchmark_point_hex EXCLUDE_FROM_ALL tests/diagnostics/benchmark_point_hex.cpp)
+ target_link_libraries(benchmark_point_hex PRIVATE lcbinint_lightcurve)
+ 
++# Both native C++ and Python use the same optional-tangent integration kernel.
++find_package(Python3 COMPONENTS Interpreter REQUIRED)
++# Keep the established fused value/Jacobian kernel available to the one
++# LightCurve API. The private overlay isolates its experiment headers from
++# the ordinary magnification library.
++set(LCBININT_FUSED_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/fused-gradient")
++file(GLOB_RECURSE LCBININT_FUSED_INPUTS CONFIGURE_DEPENDS
++    "${CMAKE_CURRENT_SOURCE_DIR}/src/lcbinint/magnification/holonomic/*.hpp"
++    "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/*.py"
++    "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/*.hpp"
++    "${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/*.inc")
++add_custom_command(OUTPUT "${LCBININT_FUSED_BUILD_DIR}/overlay.stamp"
++    COMMAND ${CMAKE_COMMAND} -E env
++        "LCBININT_FUSED_BUILD=${LCBININT_FUSED_BUILD_DIR}"
++        "PYTHONDONTWRITEBYTECODE=1"
++        ${Python3_EXECUTABLE}
++        ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/build_material_overlay.py
++    COMMAND ${CMAKE_COMMAND} -E env
++        "LCBININT_FUSED_BUILD=${LCBININT_FUSED_BUILD_DIR}"
++        "PYTHONDONTWRITEBYTECODE=1"
++        ${Python3_EXECUTABLE}
++        ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/build_api_overlay.py
++    COMMAND ${CMAKE_COMMAND} -E touch "${LCBININT_FUSED_BUILD_DIR}/overlay.stamp"
++    DEPENDS ${LCBININT_FUSED_INPUTS}
++    COMMENT "Preparing the private fused-gradient headers"
++    VERBATIM)
++
++add_custom_target(lcbinint_fused_gradient_overlay
++    DEPENDS "${LCBININT_FUSED_BUILD_DIR}/overlay.stamp")
++
++add_library(lcbinint_fused_gradient STATIC
++    src/lcbinint/magnification/holonomic/fused_gradient.cpp)
++add_dependencies(lcbinint_fused_gradient lcbinint_fused_gradient_overlay)
++target_include_directories(lcbinint_fused_gradient BEFORE PRIVATE
++    "${LCBININT_FUSED_BUILD_DIR}/api-include")
++target_include_directories(lcbinint_fused_gradient PRIVATE
++    "${CMAKE_CURRENT_SOURCE_DIR}/include"
++    "${CMAKE_CURRENT_SOURCE_DIR}/src"
++    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/skowron_gould")
++target_link_libraries(lcbinint_fused_gradient PUBLIC GSL::gsl GSL::gslcblas m quadmath)
++target_link_libraries(lcbinint_magnification PUBLIC lcbinint_fused_gradient)
++target_compile_options(lcbinint_fused_gradient PRIVATE
++    $<$<CXX_COMPILER_ID:GNU>:-fext-numeric-literals>)
++
++
+ if(LCBININT_BUILD_PYTHON)
+     find_package(Python3 COMPONENTS Interpreter Development.Module REQUIRED)
+     execute_process(
+@@ -133,59 +178,11 @@ if(LCBININT_BUILD_PYTHON)
+     endif()
+     find_package(pybind11 CONFIG REQUIRED)
+ 
+-    # Keep the established fused value/Jacobian kernel available to the one
+-    # LightCurve API. The private overlay isolates its experiment headers from
+-    # the ordinary magnification library.
+-    set(LCBININT_FUSED_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/fused-gradient")
+-    add_custom_target(lcbinint_fused_gradient_overlay
+-        COMMAND ${CMAKE_COMMAND} -E env
+-            "LCBININT_FUSED_BUILD=${LCBININT_FUSED_BUILD_DIR}"
+-            "PYTHONDONTWRITEBYTECODE=1"
+-            ${Python3_EXECUTABLE}
+-            ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/build_material_overlay.py
+-        COMMAND ${CMAKE_COMMAND} -E env
+-            "LCBININT_FUSED_BUILD=${LCBININT_FUSED_BUILD_DIR}"
+-            "PYTHONDONTWRITEBYTECODE=1"
+-            ${Python3_EXECUTABLE}
+-            ${CMAKE_CURRENT_SOURCE_DIR}/benchmarks/holonomic/fused_gradient/build_api_overlay.py
+-        COMMENT "Preparing the private fused-gradient headers"
+-        VERBATIM)
+-
+-    add_library(lcbinint_fused_gradient STATIC
+-        src/lcbinint/magnification/holonomic/fused_gradient.cpp)
+-    add_dependencies(lcbinint_fused_gradient lcbinint_fused_gradient_overlay)
+-    target_include_directories(lcbinint_fused_gradient BEFORE PRIVATE
+-        "${LCBININT_FUSED_BUILD_DIR}/api-include")
+-    target_include_directories(lcbinint_fused_gradient PRIVATE
+-        "${CMAKE_CURRENT_SOURCE_DIR}/include"
+-        "${CMAKE_CURRENT_SOURCE_DIR}/src"
+-        "${CMAKE_CURRENT_SOURCE_DIR}/third_party/skowron_gould")
+-    target_link_libraries(lcbinint_fused_gradient PUBLIC lcbinint_lightcurve)
+-    target_compile_options(lcbinint_fused_gradient PRIVATE
+-        $<$<CXX_COMPILER_ID:GNU>:-fext-numeric-literals>)
+-
+-    pybind11_add_module(lcbinint_fused_gradient_python
+-        python/bind_holonomic_fused.cpp)
+-    target_link_libraries(lcbinint_fused_gradient_python
+-        PRIVATE lcbinint_fused_gradient)
+-    set_target_properties(lcbinint_fused_gradient_python PROPERTIES
+-        OUTPUT_NAME _lcbinint_holonomic_fused)
+-    add_dependencies(lcbinint_fused_gradient_python
+-        lcbinint_fused_gradient_overlay)
+-    add_custom_command(TARGET lcbinint_fused_gradient_python POST_BUILD
+-        COMMAND ${CMAKE_COMMAND} -E make_directory
+-            "${CMAKE_CURRENT_BINARY_DIR}/lcbinint"
+-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+-            $<TARGET_FILE:lcbinint_fused_gradient_python>
+-            "${CMAKE_CURRENT_BINARY_DIR}/lcbinint/$<TARGET_FILE_NAME:lcbinint_fused_gradient_python>"
+-        COMMENT "Copying the fused-gradient kernel into the lcbinint package")
+-
+     pybind11_add_module(lcbinint_python
+         python/lcbinint_pybind.cpp
+         python/bind_lc.cpp
+         python/bind_obs.cpp
+         python/bind_jax_ir.cpp)
+-    add_dependencies(lcbinint_python lcbinint_fused_gradient_python)
+     target_link_libraries(lcbinint_python PRIVATE lcbinint_lightcurve)
+     if(LCBININT_ENABLE_JAX_FFI)
+         execute_process(
+@@ -234,12 +231,11 @@ if(LCBININT_BUILD_PYTHON)
+             INSTALL_RPATH "${LCBININT_GSL_LIBRARY_DIR}")
+     endif()
+     install(TARGETS lcbinint_python LIBRARY DESTINATION lcbinint)
+-    install(TARGETS lcbinint_fused_gradient_python LIBRARY DESTINATION lcbinint)
+ else()
+     message(STATUS "Python extension disabled")
+ endif()
+ 
+-install(TARGETS lcbinint_magnification lcbinint_lightcurve)
++install(TARGETS lcbinint_magnification lcbinint_lightcurve lcbinint_fused_gradient)
+ install(DIRECTORY include/lcbinint DESTINATION include)
+ install(FILES data/earth_orbital_parallax_table.txt DESTINATION share/lcbinint/data)
+ # Install data beside the package too: importlib.resources then works from a
+diff --git a/README.md b/README.md
+index e8086e69..11d87ccd 100644
+--- a/README.md
++++ b/README.md
+@@ -11,6 +11,20 @@ performance-oriented development are strongly informed by
+ This is an early developer release.  The Python API is intended to provide
+ lightweight, reusable callables for repeated model evaluation.
+ 
++## Experimental algebraic-boundary route
++
++On `experiment/algebraic_boundary`, static single-source binary curves use one
++shared C++ controller for values and optional gradients: the common point/hex
++selector followed by caustic-aware seeded radial-frontier / nested-Fejer
++integration. Gradient mode retains the normalized source-disk coordinate repair
++for smooth cancellation-prone disks. It does not switch to the legacy image-boundary
++integrator or a separate gradient extension. The supported LD laws are uniform
++and linear; numerical convergence, support coverage and gradient usability are
++reported separately.
++
++See the [route and validation report](evidence/route_unification_20261018/REPORT.md)
++and the [value/gradient comparison notebook](example/compare-vbm/lcbinint_vbm_light_curve_comparison.ipynb).
++
+ ## Documentation
+ 
+ Start with the example-led [Python documentation](docs/python/readme.md).
+@@ -134,6 +148,7 @@ mag = result.magnifications
+ gradient_result = curve(times, params, with_gradient=True)
+ gradient = gradient_result.gradients
+ gradient_parameters = gradient_result.gradient_parameters
++diagnostic_result = curve(times, params, with_diagnostics=True)
+ 
+ def loss(u0):
+     active = dict(params)
+@@ -143,8 +158,19 @@ def loss(u0):
+ value, derivative = jax.jit(jax.value_and_grad(loss))(params["u0"])
+ ```
+ 
+-`curve.info(...)` remains a compatibility alias for the same result. The
+-likelihood batch supports the native Gaussian and Student-t distributions and
++The ordinary call always returns its finite magnification estimates and the
++per-epoch value status. Detailed backend diagnostics are opt-in through
++`with_diagnostics=True` on the same call. A requested gradient call returns
++the computed candidate for every epoch; `gradient_valid` separately reports
++whether the candidate passed the backend's reliability checks. If the
++analytic pass has no finite row, the API computes a finite-difference
++candidate from the same value route. Diagnostics never replace a candidate
++with zero or `None`.
++
++`curve.info(...)` remains a compatibility alias and keeps detailed diagnostics
++enabled by default for existing callers; new code can request them through
++`curve(..., with_diagnostics=True)` on the ordinary call. The likelihood batch
++supports the native Gaussian and Student-t distributions and
+ fit, sample, and Gaussian marginalize flux modes; its JAX arrays remain
+ differentiable through both the magnification and analytic flux fit. Batched
+ likelihood and `magnification_batch` currently use the standard router, so
+diff --git a/benchmarks/holonomic/fused_gradient/build.sh b/benchmarks/holonomic/fused_gradient/build.sh
+index dd695d47..4b673e6b 100644
+--- a/benchmarks/holonomic/fused_gradient/build.sh
++++ b/benchmarks/holonomic/fused_gradient/build.sh
+@@ -39,6 +39,6 @@ mkdir -p build-seeded-events/fused-gradient/python
+ PYBIND_FLAGS=($(python -m pybind11 --includes))
+ PYTHON_EXTENSION=$(python -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')
+ g++ "${COMMON[@]}" -shared -fPIC "${PYBIND_FLAGS[@]}" "${INCLUDES[@]}" \
+-  python/bind_holonomic_fused.cpp \
++  benchmarks/holonomic/fused_gradient/archive/bind_holonomic_fused.cpp \
+   build-seeded-events/fused-gradient/liblcbinint_fused_gradient.a "${BACKEND[@]}" \
+   -o "build-seeded-events/fused-gradient/python/_lcbinint_holonomic_fused${PYTHON_EXTENSION}"
+diff --git a/benchmarks/holonomic/fused_gradient/build_algebraic.sh b/benchmarks/holonomic/fused_gradient/build_algebraic.sh
+index 61190aa4..58bd177e 100644
+--- a/benchmarks/holonomic/fused_gradient/build_algebraic.sh
++++ b/benchmarks/holonomic/fused_gradient/build_algebraic.sh
+@@ -18,7 +18,7 @@ g++ "${common[@]}" -I"$LCBININT_FUSED_BUILD/api-include" "${includes[@]}" \
+ ar rcs "$LCBININT_FUSED_BUILD/liblcbinint_fused_gradient.a" "$LCBININT_FUSED_BUILD/fused_gradient_api.o"
+ read -ra pybind_flags <<< "$(python3 -m pybind11 --includes)"
+ extension="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+-g++ "${common[@]}" -shared "${pybind_flags[@]}" "${includes[@]}" python/bind_holonomic_fused.cpp \
++g++ "${common[@]}" -shared "${pybind_flags[@]}" "${includes[@]}" benchmarks/holonomic/fused_gradient/archive/bind_holonomic_fused.cpp \
+  "$LCBININT_FUSED_BUILD/liblcbinint_fused_gradient.a" "${backend[@]}" \
+  -o "$LCBININT_FUSED_BUILD/python/_lcbinint_holonomic_fused$extension"
+ g++ "${common[@]}" "${includes[@]}" benchmarks/holonomic/fused_gradient/api_check.cpp \
+diff --git a/benchmarks/holonomic/fused_gradient/build_geometry.sh b/benchmarks/holonomic/fused_gradient/build_geometry.sh
+index 639977df..6d583645 100644
+--- a/benchmarks/holonomic/fused_gradient/build_geometry.sh
++++ b/benchmarks/holonomic/fused_gradient/build_geometry.sh
+@@ -12,4 +12,4 @@ mkdir -p build-algebraic-boundary/gradient-probe/geometry-python
+ g++ "${common[@]}" -fPIC "${includes[@]}" -c src/lcbinint/magnification/holonomic/fused_gradient.cpp -o build-algebraic-boundary/gradient-probe/geometry_api.o
+ read -ra pybind_flags <<< "$(python3 -m pybind11 --includes)"
+ extension="$(python3 -c 'import sysconfig; print(sysconfig.get_config_var("EXT_SUFFIX"))')"
+-g++ "${common[@]}" -fPIC -shared "${pybind_flags[@]}" -Isrc -Iinclude python/bind_holonomic_fused.cpp build-algebraic-boundary/gradient-probe/geometry_api.o "${backend[@]}" -o "build-algebraic-boundary/gradient-probe/geometry-python/_lcbinint_holonomic_fused$extension"
++g++ "${common[@]}" -fPIC -shared "${pybind_flags[@]}" -Isrc -Iinclude benchmarks/holonomic/fused_gradient/archive/bind_holonomic_fused.cpp build-algebraic-boundary/gradient-probe/geometry_api.o "${backend[@]}" -o "build-algebraic-boundary/gradient-probe/geometry-python/_lcbinint_holonomic_fused$extension"
+diff --git a/python/bind_holonomic_fused.cpp b/python/bind_holonomic_fused.cpp
+deleted file mode 100644
+index f124542a..00000000
+--- a/python/bind_holonomic_fused.cpp
++++ /dev/null
+@@ -1,202 +0,0 @@
+-#include <pybind11/pybind11.h>
+-#include <pybind11/stl.h>
+-#include <array>
+-#include <algorithm>
+-#include <cmath>
+-#include <cstddef>
+-#include <limits>
+-#include <stdexcept>
+-#include "lcbinint/magnification/finite_source_magnifier.hpp"
+-#include "lcbinint/magnification/point_source_magnifier.hpp"
+-#include "lcbinint/magnification/holonomic/fused_gradient.hpp"
+-#include "lcbinint/magnification/holonomic/source_disk_gradient.hpp"
+-#include "lcbinint/magnification/holonomic/seeded_radial_frontier_value.hpp"
+-
+-namespace py=pybind11;
+-using lcbinint::holonomic::FusedGradientOptions;
+-using lcbinint::holonomic::LensParams;
+-using lcbinint::holonomic::epoch_fused_gradient;
+-
+-struct PreparedEpoch {
+-    lcbinint::holonomic::FusedGradientResult result;
+-    bool seed_support_proven = false;
+-    std::size_t center_image_count = 0;
+-    std::size_t augmented_seed_count = 0;
+-};
+-
+-// Keep the phase-ordered caustic cache and the point-image continuation cache
+-// alive for the whole light curve. Center images alone are not complete when
+-// the finite source disk straddles a caustic: a fold pair can exist only on a
+-// subregion of the disk and be absent at its center.
+-class BinarySeededFusedGradient {
+-public:
+-    BinarySeededFusedGradient(double separation, double mass_ratio,
+-                              double source_radius, int caustic_bins)
+-        : separation_(separation), mass_ratio_(mass_ratio),
+-          source_radius_(source_radius), finite_(make_settings(caustic_bins)) {
+-        if (!(std::isfinite(separation_) && separation_ > 0.0 &&
+-              std::isfinite(mass_ratio_) && mass_ratio_ > 0.0 &&
+-              std::isfinite(source_radius_) && source_radius_ > 0.0)) {
+-            throw std::invalid_argument(
+-                "binary seeder requires positive finite separation, mass ratio and source radius");
+-        }
+-        finite_.binary_caustic_branches(separation_, mass_ratio_);
+-    }
+-
+-    PreparedEpoch evaluate(double xs, double ys, double limb_darkening,
+-                           double mu_atol, double mu_rtol, bool barycentric) {
+-        const lcbinint::SourcePosition source{xs, ys};
+-        PreparedEpoch disk;
+-        int disk_images=0;
+-        if(lcbinint::holonomic::source_disk_detail::evaluate(
+-            LensParams{xs,ys,source_radius_,mass_ratio_,separation_,barycentric},
+-            limb_darkening,{mu_atol,mu_rtol},finite_,point_,disk.result,disk_images)) {
+-            disk.center_image_count=disk_images;
+-            disk.augmented_seed_count=disk_images;
+-            disk.seed_support_proven=true;
+-            return disk;
+-        }
+-        const auto seed_set = lcbinint::holonomic::make_caustic_aware_binary_seeds(
+-            finite_, point_, separation_, mass_ratio_, source, source_radius_);
+-        std::vector<std::array<double, 2>> seeds;
+-        seeds.reserve(seed_set.radial_seeds.size());
+-        for (const auto& image : seed_set.radial_seeds) {
+-            seeds.push_back({image.re, image.im});
+-        }
+-
+-        PreparedEpoch prepared;
+-        prepared.seed_support_proven = seed_set.support_proven;
+-        prepared.center_image_count = seed_set.center_images.size();
+-        prepared.augmented_seed_count = seeds.size();
+-        prepared.result = epoch_fused_gradient(
+-            LensParams{xs, ys, source_radius_, mass_ratio_, separation_, barycentric},
+-            limb_darkening, seeds, {mu_atol, mu_rtol});
+-        if(prepared.result.reliability_retried || !std::all_of(prepared.result.gradient_valid.begin(),
+-                        prepared.result.gradient_valid.end(),[](bool valid){return valid;})) {
+-            auto repaired=prepared.result;
+-            int repaired_images=0;
+-            if(lcbinint::holonomic::source_disk_detail::evaluate(
+-                LensParams{xs,ys,source_radius_,mass_ratio_,separation_,barycentric},
+-                limb_darkening,{mu_atol,mu_rtol},finite_,point_,repaired,repaired_images,true)) {
+-                prepared.result=std::move(repaired);
+-            }
+-        }
+-        return prepared;
+-    }
+-
+-    PreparedEpoch evaluate_value(double xs, double ys, double limb_darkening,
+-                                 double mu_atol, double mu_rtol,
+-                                 bool barycentric) {
+-        const lcbinint::SourcePosition source{xs, ys};
+-        const auto seed_set = lcbinint::holonomic::make_caustic_aware_binary_seeds(
+-            finite_, point_, separation_, mass_ratio_, source, source_radius_);
+-        lcbinint::holonomic::AdaptiveWorkspace workspace;
+-        const auto value = lcbinint::holonomic::epoch_seeded_radial_frontier_value(
+-            LensParams{xs, ys, source_radius_, mass_ratio_, separation_, barycentric},
+-            limb_darkening, seed_set.radial_seeds, mu_atol, mu_rtol, workspace);
+-
+-        PreparedEpoch prepared;
+-        prepared.result.mu = value.integral.mu;
+-        prepared.result.value_converged = value.integral.value_converged;
+-        prepared.result.stop = lcbinint::holonomic::adaptive_stop_name(
+-            value.integral.stop);
+-        prepared.result.support_certified = value.frontier.coverage_certified;
+-        prepared.result.node_evaluations = value.integral.stats.node_evaluations;
+-        prepared.seed_support_proven = seed_set.support_proven;
+-        prepared.center_image_count = seed_set.center_images.size();
+-        prepared.augmented_seed_count = seed_set.radial_seeds.size();
+-        return prepared;
+-    }
+-
+-private:
+-    static lcbinint::magnification::FiniteSourceSettings make_settings(
+-        int caustic_bins) {
+-        if (caustic_bins < 64) {
+-            throw std::invalid_argument("caustic_bins must be at least 64");
+-        }
+-        lcbinint::magnification::FiniteSourceSettings settings;
+-        settings.caustic_bins = caustic_bins;
+-        return settings;
+-    }
+-
+-    double separation_;
+-    double mass_ratio_;
+-    double source_radius_;
+-    lcbinint::magnification::PointSourceMagnifier point_;
+-    lcbinint::magnification::FiniteSourceMagnifier finite_;
+-};
+-
+-PYBIND11_MODULE(_lcbinint_holonomic_fused,m) {
+-    m.doc()="Optional forward fused finite-source gradient for one binary-lens epoch.";
+-    m.def("epoch_fused_gradient",[](double xs,double ys,double rho,double q,double separation,
+-        double u,const std::vector<std::array<double,2>>& seeds,double mu_atol,double mu_rtol,
+-        bool barycentric) {
+-        const LensParams p{xs,ys,rho,q,separation,barycentric};
+-        const FusedGradientOptions options{mu_atol,mu_rtol};
+-        const auto r=epoch_fused_gradient(p,u,seeds,options);
+-        py::dict out;
+-        out["mu"]=r.mu;out["grad_mu"]=r.grad_mu;
+-        out["gradient_valid"]=r.gradient_valid;
+-        out["value_converged"]=r.value_converged;
+-        out["gradient_precision_checked"]=r.gradient_precision_checked;
+-        out["support_certified"]=r.support_certified;
+-        out["stop"]=r.stop;out["node_evaluations"]=r.node_evaluations;
+-        return out;
+-    },py::arg("xs"),py::arg("ys"),py::arg("rho"),py::arg("q"),py::arg("separation"),
+-      py::arg("limb_darkening"),py::arg("primary_image_seeds"),py::arg("mu_atol")=1e-8,
+-      py::arg("mu_rtol")=1e-4,py::arg("barycentric")=false);
+-
+-    py::class_<BinarySeededFusedGradient>(m, "BinarySeededFusedGradient")
+-        .def(py::init<double, double, double, int>(),
+-             py::arg("separation"), py::arg("mass_ratio"),
+-             py::arg("source_radius"), py::arg("caustic_bins") = 1400)
+-        .def("evaluate", [](BinarySeededFusedGradient& evaluator,
+-                            double xs, double ys, double limb_darkening,
+-                            double mu_atol, double mu_rtol, bool barycentric) {
+-            PreparedEpoch prepared;
+-            {
+-                py::gil_scoped_release release;
+-                prepared = evaluator.evaluate(xs, ys, limb_darkening,
+-                                              mu_atol, mu_rtol, barycentric);
+-            }
+-            const auto& r = prepared.result;
+-            py::dict out;
+-            out["mu"] = r.mu;
+-            out["grad_mu"] = r.grad_mu;
+-            out["gradient_valid"] = r.gradient_valid;
+-            out["value_converged"] = r.value_converged;
+-            out["gradient_precision_checked"] = r.gradient_precision_checked;
+-            out["support_certified"] = r.support_certified;
+-            out["seed_support_proven"] = prepared.seed_support_proven;
+-            out["center_image_count"] = prepared.center_image_count;
+-            out["augmented_seed_count"] = prepared.augmented_seed_count;
+-            out["stop"] = r.stop;
+-            out["node_evaluations"] = r.node_evaluations;
+-            return out;
+-        }, py::arg("xs"), py::arg("ys"), py::arg("limb_darkening"),
+-           py::arg("mu_atol") = 1e-8, py::arg("mu_rtol") = 1e-4,
+-           py::arg("barycentric") = false)
+-        .def("evaluate_value", [](BinarySeededFusedGradient& evaluator,
+-                                  double xs, double ys, double limb_darkening,
+-                                  double mu_atol, double mu_rtol,
+-                                  bool barycentric) {
+-            PreparedEpoch prepared;
+-            {
+-                py::gil_scoped_release release;
+-                prepared = evaluator.evaluate_value(xs, ys, limb_darkening,
+-                                                    mu_atol, mu_rtol, barycentric);
+-            }
+-            py::dict out;
+-            out["mu"] = prepared.result.mu;
+-            out["value_converged"] = prepared.result.value_converged;
+-            out["support_certified"] = prepared.result.support_certified;
+-            out["seed_support_proven"] = prepared.seed_support_proven;
+-            out["center_image_count"] = prepared.center_image_count;
+-            out["augmented_seed_count"] = prepared.augmented_seed_count;
+-            out["stop"] = prepared.result.stop;
+-            out["node_evaluations"] = prepared.result.node_evaluations;
+-            return out;
+-        }, py::arg("xs"), py::arg("ys"), py::arg("limb_darkening"),
+-           py::arg("mu_atol") = 1e-8, py::arg("mu_rtol") = 1e-4,
+-           py::arg("barycentric") = false);
+-}
+diff --git a/python/bind_jax_ir.cpp b/python/bind_jax_ir.cpp
+index dc8c9ac1..0406b7eb 100644
+--- a/python/bind_jax_ir.cpp
++++ b/python/bind_jax_ir.cpp
+@@ -8537,7 +8537,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+           std::isfinite(relative_tolerance) && relative_tolerance >= 0.0 &&
+           std::isfinite(limb_c) && std::isfinite(limb_d) &&
+           *separation.typed_data() > 0.0 && *mass_ratio.typed_data() > 0.0 &&
+-          *source_radius.typed_data() > 0.0)) {
++          *source_radius.typed_data() >= 0.0)) {
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary scalars must be finite and physical");
+     }
+@@ -8548,6 +8548,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+     algebraic_settings.relative_tolerance = relative_tolerance;
+     algebraic_settings.critical_mass_ratio = *mass_ratio.typed_data();
+     const lcbinint::magnification::FiniteSourceMagnifier magnifier(settings);
++    magnifier.clear_binary_epoch_caches();
+     const auto count = source_x.dimensions()[0];
+     if (value_converged->dimensions()[0] != count ||
+         support_certified->dimensions()[0] != count ||
+@@ -8558,11 +8559,11 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+     for (std::int64_t index = 0; index < count; ++index) {
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
+-        const auto value = magnifier.experimental_algebraic_boundary_binary_mag(
++        const auto value = magnifier.algebraic_boundary_binary_mag(
+             *separation.typed_data(), *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+             *source_radius.typed_data(), algebraic_settings,
+-            &value_result, &point_source_magnification);
++            &value_result, &point_source_magnification, true);
+         const bool integrated = value_result.decision.method ==
+             lcbinint::magnification::FiniteSourceMethod::algebraic_boundary;
+         value_converged->typed_data()[index] = integrated
+@@ -8570,12 +8571,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         support_certified->typed_data()[index] =
+             value_result.integral_support_certified;
+         support_required->typed_data()[index] = integrated;
+-        const double estimate = std::isfinite(value.magnification) &&
+-                value.magnification > 0.0
+-            ? value.magnification
+-            : std::isfinite(point_source_magnification) &&
+-                    point_source_magnification > 0.0
+-                ? point_source_magnification : 1.0;
++        const double estimate = value_result.magnification;
+         magnification->typed_data()[index] = estimate;
+     }
+     return ffi::Error::Success();
+@@ -8633,7 +8629,7 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+           std::isfinite(relative_tolerance) && relative_tolerance >= 0.0 &&
+           std::isfinite(limb_c) && std::isfinite(limb_d) &&
+           *separation.typed_data() > 0.0 && *mass_ratio.typed_data() > 0.0 &&
+-          *source_radius.typed_data() > 0.0)) {
++          *source_radius.typed_data() >= 0.0)) {
+         return ffi::Error::InvalidArgument(
+             "algebraic-boundary scalars must be finite and physical");
+     }
+@@ -8644,14 +8640,16 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+     algebraic_settings.relative_tolerance = relative_tolerance;
+     algebraic_settings.critical_mass_ratio = *mass_ratio.typed_data();
+     const lcbinint::magnification::FiniteSourceMagnifier magnifier(settings);
++    magnifier.clear_binary_epoch_caches();
++    lcbinint::magnification::PointSourceMagnifier point;
+     for (std::int64_t index = 0; index < count; ++index) {
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
+-        const auto result = magnifier.experimental_algebraic_boundary_binary_jacobian(
++        const auto result = magnifier.algebraic_boundary_binary_jacobian(
+             *separation.typed_data(), *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+             *source_radius.typed_data(), algebraic_settings,
+-            &value_result, &point_source_magnification);
++            &value_result, &point_source_magnification, true, &point);
+         const bool integrated = value_result.decision.method ==
+             lcbinint::magnification::FiniteSourceMethod::algebraic_boundary;
+         value_converged->typed_data()[index] = integrated
+@@ -8659,26 +8657,20 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+         support_certified->typed_data()[index] =
+             value_result.integral_support_certified;
+         support_required->typed_data()[index] = integrated;
+-        const double value = std::isfinite(value_result.magnification) &&
+-                value_result.magnification > 0.0
+-            ? value_result.magnification
+-            : std::isfinite(point_source_magnification) &&
+-                    point_source_magnification > 0.0
+-                ? point_source_magnification : 1.0;
++        const double value = value_result.magnification;
+         magnification->typed_data()[index] = value;
+         auto* row = jacobian->typed_data() + index * algebraic_boundary_jacobian_size;
+         const std::array<double, algebraic_boundary_jacobian_size> mapped{
+             result.jacobian[0], result.jacobian[1], result.jacobian[4],
+             result.jacobian[3], result.jacobian[2]};
+-        bool gradient_valid = value_result.converged && result.success &&
+-            result.grad_reliable;
+-        for (const double component : mapped)
+-            gradient_valid = gradient_valid && std::isfinite(component);
+-        if (gradient_valid) {
+-            std::copy(mapped.begin(), mapped.end(), row);
+-        } else {
+-            std::fill(row, row + algebraic_boundary_jacobian_size, 0.0);
+-        }
++        // The JAX derivative callback returns the computed candidate. The
++        // convergence/reliability diagnostics must not replace it with a
++        // zero row; the value and derivative candidates remain available to
++        // normal inference even when the certificate is false.
++        const bool candidate_available = result.success &&
++            std::all_of(mapped.begin(), mapped.end(),
++                [](double component) { return std::isfinite(component); });
++        std::copy(mapped.begin(), mapped.end(), row);
+     }
+     return ffi::Error::Success();
+ }
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index 2900f65d..3d809194 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -348,20 +348,16 @@ std::vector<lcbinint::model::MagnificationExecutionPlan> algebraic_boundary_exec
+     return plan;
+ }
+ 
++py::dict compute_algebraic_boundary_diagnostic(
++    const lcbinint::lc::LightCurve& lc, const TimesArray& times,
++    const lcbi_params& params, double mu_atol, double mu_rtol);
++
+ py::array_t<double> compute_algebraic_boundary_magnification(
+     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
+     const lcbi_params& params, double mu_atol, double mu_rtol)
+ {
+-    const auto tv = times_from_array(times);
+-    const auto plan = algebraic_boundary_execution_plan(tv.size(), mu_atol, mu_rtol);
+-    std::vector<double> values;
+-    {
+-        py::gil_scoped_release release;
+-        // Same selector, seed builder and cold-geometry boundary as the
+-        // diagnostic API, with the ordinary scalar convergence contract.
+-        values = lc.magnification_preplanned(tv, params, plan);
+-    }
+-    return vec_to_numpy(std::move(values));
++    return compute_algebraic_boundary_diagnostic(lc, times, params, mu_atol, mu_rtol)
++        ["mu"].cast<py::array_t<double>>();
+ }
+ 
+ py::dict compute_algebraic_boundary_diagnostic(
+@@ -383,7 +379,8 @@ py::dict compute_algebraic_boundary_diagnostic(
+     std::vector<int> converged, value_converged, support_certified;
+     std::vector<int> frontier_discovery_completed, seed_support_proven;
+     std::vector<int> center_image_count, augmented_seed_count, node_evaluations;
+-    std::vector<int> methods;
++    std::vector<int> methods, safety_flags;
++    std::vector<double> caustic_distances;
+     std::vector<std::string> method_names, stops;
+     const auto count = results.size();
+     magnifications.reserve(count); point_source_magnifications.reserve(count);
+@@ -394,16 +391,8 @@ py::dict compute_algebraic_boundary_diagnostic(
+     node_evaluations.reserve(count); methods.reserve(count);
+     method_names.reserve(count); stops.reserve(count);
+     for (const auto& result : results) {
+-        const double estimate = std::isfinite(result.magnification) &&
+-                result.magnification > 0.0
+-            ? result.magnification
+-            : (std::isfinite(result.finite_source_magnification) &&
+-                    result.finite_source_magnification > 0.0
+-                ? result.finite_source_magnification
+-                : (std::isfinite(result.point_source_magnification) &&
+-                        result.point_source_magnification > 0.0
+-                    ? result.point_source_magnification
+-                    : 1.0));
++        const double estimate = std::isfinite(result.magnification)
++            ? result.magnification : result.finite_source_magnification;
+         magnifications.push_back(estimate);
+         point_source_magnifications.push_back(result.point_source_magnification);
+         errors.push_back(result.finite_source_error_estimate);
+@@ -423,6 +412,8 @@ py::dict compute_algebraic_boundary_diagnostic(
+         augmented_seed_count.push_back(result.augmented_seed_count);
+         node_evaluations.push_back(result.finite_source_evaluations);
+         methods.push_back(result.finite_source_method);
++        safety_flags.push_back(result.point_source_safety_flags);
++        caustic_distances.push_back(result.caustic_distance);
+         method_names.emplace_back(lcbinint::magnification::finite_source_method_name(
+             static_cast<Method>(result.finite_source_method)));
+         stops.push_back(result.finite_source_stop.empty()
+@@ -443,9 +434,15 @@ py::dict compute_algebraic_boundary_diagnostic(
+     output["augmented_seed_count"] = vec_to_numpy(std::move(augmented_seed_count));
+     output["node_evaluations"] = vec_to_numpy(std::move(node_evaluations));
+     output["finite_source_method"] = vec_to_numpy(std::move(methods));
++    std::vector<std::string> backends;
++    for (const auto& name : method_names) backends.push_back(
++        name == "algebraic_boundary" ? "seeded_radial_frontier_nested_fejer" : name);
++    output["integrator_backend"] = py::cast(std::move(backends));
+     output["finite_source_method_name"] = py::cast(std::move(method_names));
+     output["stop"] = py::cast(std::move(stops));
+     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
++    output["point_source_safety_flags"] = vec_to_numpy(std::move(safety_flags));
++    output["caustic_distances"] = vec_to_numpy(std::move(caustic_distances));
+     return output;
+ }
+ 
+@@ -518,9 +515,10 @@ py::dict compute_algebraic_boundary_value_gradient(
+     std::vector<int> value_converged, converged, support_certified;
+     std::vector<int> frontier_discovery_completed, seed_support_proven;
+     std::vector<int> center_image_count, augmented_seed_count, node_evaluations;
+-    std::vector<int> methods, gradient_valid;
++    std::vector<int> methods, gradient_valid, safety_flags;
++    std::vector<double> caustic_distances;
+     std::vector<double> gradients, epoch_seconds;
+-    std::vector<std::string> method_names, stops;
++    std::vector<std::string> method_names, stops, gradient_stops;
+     const auto count = geometry.size();
+     magnifications.reserve(count); point_source_magnifications.reserve(count);
+     errors.reserve(count); value_converged.reserve(count); converged.reserve(count);
+@@ -532,6 +530,10 @@ py::dict compute_algebraic_boundary_value_gradient(
+     method_names.reserve(count); stops.reserve(count);
+ 
+     auto& magnifier = cached_binding_finite_source_magnifier(settings);
++    magnifier.clear_binary_epoch_caches();
++    lcbinint::magnification::PointSourceMagnifier point;
++    const bool barycentric = lc.options().vbm_compatible != 0 ||
++        lc.options().center_of_mass != 0;
+     {
+         py::gil_scoped_release release;
+         for (std::size_t i = 0; i < count; ++i) {
+@@ -542,20 +544,16 @@ py::dict compute_algebraic_boundary_value_gradient(
+             ad_settings.critical_mass_ratio = geometry[i].mass_ratio;
+             lcbinint::magnification::FiniteSourceResult value;
+             double point_magnification = std::numeric_limits<double>::quiet_NaN();
+-            const auto jacobian = magnifier.experimental_algebraic_boundary_binary_jacobian(
++            const auto jacobian = magnifier.algebraic_boundary_binary_jacobian(
+                 geometry[i].separation,
+                 geometry[i].mass_ratio,
+                 geometry[i].source,
+                 geometry[i].source_radius,
+                 ad_settings,
+                 &value,
+-                &point_magnification);
++                &point_magnification, barycentric, &point);
+ 
+-            const double estimate = std::isfinite(value.magnification) &&
+-                    value.magnification > 0.0
+-                ? value.magnification
+-                : std::isfinite(point_magnification) && point_magnification > 0.0
+-                    ? point_magnification : 1.0;
++            const double estimate = value.magnification;
+             magnifications.push_back(estimate);
+             point_source_magnifications.push_back(point_magnification);
+             errors.push_back(value.error_estimate);
+@@ -571,13 +569,20 @@ py::dict compute_algebraic_boundary_value_gradient(
+             augmented_seed_count.push_back(value.augmented_seed_count);
+             node_evaluations.push_back(value.decision.estimated_evaluations);
+             methods.push_back(static_cast<int>(value.decision.method));
++            safety_flags.push_back(value.point_source_safety_flags);
++            caustic_distances.push_back(value.caustic_distance);
+             method_names.emplace_back(
+                 lcbinint::magnification::finite_source_method_name(value.decision.method));
+             stops.push_back(value.diagnostic_stop.empty()
+                 ? "not_integrated" : value.diagnostic_stop);
+ 
+-            const bool valid = value.converged && jacobian.success &&
+-                jacobian.grad_reliable;
++            const bool valid = (integral_route ? value.value_converged : value.converged) &&
++                jacobian.success && jacobian.grad_reliable;
++            bool candidate_available = true;
++            for (const auto derivative : jacobian.jacobian)
++                candidate_available = candidate_available && std::isfinite(derivative);
++            gradient_stops.push_back(jacobian.grad_reliable
++                ? "usable_uncertified" : jacobian.unsafe_reason);
+             const bool vbm = lc.options().vbm_compatible != 0;
+             const bool center_of_mass = lc.options().center_of_mass != 0;
+             const double t0 = resolved_params.t0;
+@@ -618,11 +623,11 @@ py::dict compute_algebraic_boundary_value_gradient(
+                 offset_s = q / (1.0 + q) *
+                     (1.0 + 1.0 / (separation * separation));
+             }
+-            const double gx = valid ? jacobian.jacobian[0] : 0.0;
+-            const double gy = valid ? jacobian.jacobian[1] : 0.0;
+-            const double grho = valid ? jacobian.jacobian[2] : 0.0;
+-            const double gq = valid ? jacobian.jacobian[3] : 0.0;
+-            const double gs = valid ? jacobian.jacobian[4] : 0.0;
++            const double gx = candidate_available ? jacobian.jacobian[0] : 0.0;
++            const double gy = candidate_available ? jacobian.jacobian[1] : 0.0;
++            const double grho = candidate_available ? jacobian.jacobian[2] : 0.0;
++            const double gq = candidate_available ? jacobian.jacobian[3] : 0.0;
++            const double gs = candidate_available ? jacobian.jacobian[4] : 0.0;
+             std::array<double, 7> mapped{
+                 gx * dx_dt0 + gy * dy_dt0,
+                 gx * dx_du0 + gy * dy_du0,
+@@ -632,13 +637,14 @@ py::dict compute_algebraic_boundary_value_gradient(
+                 gq * (vbm ? -1.0 / (q * q) : 1.0) - gx * offset_q,
+                 gs - gx * offset_s,
+             };
+-            bool mapped_finite = true;
++            bool mapped_finite = candidate_available;
+             for (const auto derivative : mapped)
+                 mapped_finite = mapped_finite && std::isfinite(derivative);
+-            const bool accepted_gradient = valid && mapped_finite;
+-            gradient_valid.push_back(accepted_gradient ? 1 : 0);
++            gradient_valid.push_back(valid && mapped_finite ? 1 : 0);
++            if (!mapped_finite)
++                throw std::runtime_error("algebraic_boundary: no finite mapped derivative candidate");
+             for (const auto derivative : mapped)
+-                gradients.push_back(accepted_gradient ? derivative : 0.0);
++                gradients.push_back(derivative);
+             const auto elapsed = std::chrono::steady_clock::now() - started;
+             epoch_seconds.push_back(std::chrono::duration<double>(elapsed).count());
+         }
+@@ -659,12 +665,20 @@ py::dict compute_algebraic_boundary_value_gradient(
+     output["augmented_seed_count"] = vec_to_numpy(std::move(augmented_seed_count));
+     output["node_evaluations"] = vec_to_numpy(std::move(node_evaluations));
+     output["finite_source_method"] = vec_to_numpy(std::move(methods));
++    std::vector<std::string> backends;
++    for (const auto& name : method_names) backends.push_back(
++        name == "algebraic_boundary" ? "seeded_radial_frontier_nested_fejer" : name);
++    output["integrator_backend"] = py::cast(std::move(backends));
+     output["finite_source_method_name"] = py::cast(std::move(method_names));
+     output["stop"] = py::cast(std::move(stops));
+     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
+     output["gradients"] = matrix_to_numpy(
+         std::move(gradients), static_cast<py::ssize_t>(count), 7);
+     output["gradient_valid"] = vec_to_numpy(std::move(gradient_valid));
++    output["gradient_stop"] = py::cast(std::move(gradient_stops));
++    output["gradient_precision_checked"] = false;
++    output["point_source_safety_flags"] = vec_to_numpy(std::move(safety_flags));
++    output["caustic_distances"] = vec_to_numpy(std::move(caustic_distances));
+     return output;
+ }
+ 
+@@ -690,7 +704,9 @@ py::dict compute_algebraic_boundary_jacobian(
+     }
+ 
+     constexpr std::size_t kJacobianSize = 5;
+-    std::vector<double> jacobians(geometry.size() * kJacobianSize, 0.0);
++    std::vector<double> jacobians(
++        geometry.size() * kJacobianSize,
++        std::numeric_limits<double>::quiet_NaN());
+     std::vector<int> gradient_valid(geometry.size(), 0);
+     lcbinint::magnification::FiniteSourceMagnifier magnifier(settings);
+     {
+@@ -723,15 +739,20 @@ py::dict compute_algebraic_boundary_jacobian(
+                         method == lcbinint::magnification::FiniteSourceMethod::hexadecapole,
+                         authoritative_magnifications[i]);
+             } else {
+-                row = magnifier.experimental_algebraic_boundary_binary_jacobian(
++                row = magnifier.algebraic_boundary_binary_jacobian(
+                     geometry[i].separation,
+                     geometry[i].mass_ratio,
+                     geometry[i].source,
+                     geometry[i].source_radius,
+-                    ad_settings);
++                    ad_settings, nullptr, nullptr,
++                    lc.options().vbm_compatible != 0 || lc.options().center_of_mass != 0);
+             }
+-            if (!row.success || !row.grad_reliable) continue;
+-            gradient_valid[i] = 1;
++            bool candidate_available = true;
++            for (const double derivative : row.jacobian)
++                candidate_available = candidate_available && std::isfinite(derivative);
++            if (!candidate_available)
++                throw std::runtime_error("algebraic_boundary: no finite derivative candidate");
++            gradient_valid[i] = row.grad_reliable ? 1 : 0;
+             std::copy(row.jacobian.begin(), row.jacobian.end(),
+                       jacobians.begin() + i * kJacobianSize);
+         }
+diff --git a/python/lcbinint/__init__.py b/python/lcbinint/__init__.py
+index 49f2edca..5ccfd263 100644
+--- a/python/lcbinint/__init__.py
++++ b/python/lcbinint/__init__.py
+@@ -1,4 +1,4 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ 
+ from . import _lcbinint as _native
+ from ._lcbinint import *          # noqa: F401, F403
+@@ -190,11 +190,20 @@ class LightCurveInfo:
+     If finite-source support cannot be established before an integral estimate
+     exists, the point-source value is returned and diagnostics mark that
+     fallback. ``status`` uses 0 for accepted values, 1 for unconverged estimates,
+-    and 2 when image support could not be established. A requested but unusable
+-    gradient is represented by zeros plus ``gradient_valid=False``. Supported
+-    eager static binary calls use the algebraic-boundary value path and its
+-    forward-mode Jacobian. Gradients are marked invalid when the value status
+-    is not accepted.
++    and 2 when image support could not be established. With
++    ``with_gradient=True``, ``gradient_valid`` reports whether each candidate
++    passed the backend's reliability checks.
++    ``gradients`` always contains the computed candidate for each requested
++    epoch, including best-effort finite-difference candidates when the analytic
++    pass cannot produce a finite row on other backends. Algebraic-boundary
++    calls retain finite candidates regardless of diagnostic flags and raise
++    an error if no finite value or derivative candidate exists. They never
++    return NaN-filled numerical results. ``gradient_valid`` is diagnostic and
++    never replaces a candidate with zero or ``None``. Detailed backend
++    diagnostics are included only when requested with ``with_diagnostics=True``.
++    Supported eager static binary calls use the algebraic-boundary value path
++    and its forward-mode Jacobian. A false validity flag means the candidate
++    is not certified to the requested gradient accuracy.
+ 
+     The object converts to its magnification array for NumPy/JAX expressions,
+     while retaining status and gradient metadata for callers that need it.
+@@ -721,12 +730,15 @@ class LightCurve:
+         self._validate_backend_combination()
+         self._validate_time_limit(times)
+ 
++        # A tracer cannot exist before JAX has been imported. Native calls
++        # must not pay JAX import/initialization costs just to test their inputs.
++        import sys
++        jax_module = sys.modules.get("jax")
++
+         def contains_tracer(value):
+-            try:
+-                import jax
+-            except ImportError:
++            if jax_module is None:
+                 return False
+-            if isinstance(value, jax.core.Tracer):
++            if isinstance(value, jax_module.core.Tracer):
+                 return True
+             if isinstance(value, dict):
+                 return any(contains_tracer(item) for item in value.values())
+@@ -789,11 +801,7 @@ class LightCurve:
+                 raw = algebraic_boundary_info(
+                     self._native, self._options, time_array, merged
+                 )
+-                estimates = jnp.where(
+-                    jnp.isfinite(raw.magnification) & (raw.magnification > 0.0),
+-                    raw.magnification,
+-                    1.0,
+-                )
++                estimates = raw.magnification
+                 accepted = raw.value_converged & (
+                     ~raw.support_required | raw.support_certified
+                 )
+@@ -933,17 +941,8 @@ class LightCurve:
+             support = np.asarray(raw["support_certified"], dtype=bool).reshape(-1)
+             integrated = np.asarray(raw["integrator_used"], dtype=bool).reshape(-1)
+             support_failed = integrated & ~support
+-            point_source = np.asarray(
+-                raw["point_source_magnification"], dtype=float
+-            ).reshape(-1)
+-            fallback_used = (
+-                ~np.isfinite(values) | (values <= 0.0)
+-            ) & np.isfinite(point_source) & (point_source > 0.0)
+-            values = np.where(fallback_used, point_source, values)
+-            raw["value_fallback_used"] = fallback_used.copy()
+-            raw["value_fallback_kind"] = np.where(
+-                fallback_used, "point_source", "none"
+-            )
++            raw["value_fallback_used"] = np.zeros(values.shape, dtype=bool)
++            raw["value_fallback_kind"] = np.full(values.shape, "none")
+             status = np.where(
+                 converged,
+                 LightCurveInfo.OK,
+@@ -953,12 +952,12 @@ class LightCurve:
+                     LightCurveInfo.UNCONVERGED,
+                 ),
+             ).astype(np.int8)
+-            values = self._finite_estimates(values)
+             return LightCurveInfo(
+                 times=time_array,
+                 magnifications=values,
+                 status=status,
+-                value_converged=converged,
++                value_converged=np.asarray(raw["value_converged"], dtype=bool).reshape(-1) &
++                    np.isfinite(values),
+                 support_certified=support,
+                 diagnostics=raw,
+             )
+@@ -1073,7 +1072,7 @@ class LightCurve:
+     def _evaluate_algebraic_boundary_gradients(
+         self, times, merged, eligible, diagnostics=None
+     ):
+-        """Return the native seven-parameter Jacobian for accepted epochs."""
++        """Return native seven-parameter Jacobians and their validity flags."""
+         import numpy as np
+ 
+         if self._options.finite_source_backend != "algebraic_boundary":
+@@ -1099,8 +1098,6 @@ class LightCurve:
+                 pass
+             else:
+                 if mapped.size == row_valid.size * len(core_order):
+-                    # The native combined call already clears every derivative
+-                    # row whose value did not converge or whose Jacobian failed.
+                     return core_order, mapped.reshape(-1, len(core_order)), row_valid
+ 
+         aliases = {
+@@ -1123,7 +1120,7 @@ class LightCurve:
+         core = set(core_order)
+         unsupported = {"limb_darkening_c", "limb_darkening_d"} & set(names)
+         active = set(names) - unsupported
+-        if not core.issubset(active) or active - core:
++        if active - core:
+             return None
+ 
+         try:
+@@ -1137,11 +1134,9 @@ class LightCurve:
+             return None
+         if status_array.size != time_array.size:
+             return None
+-        gradients = np.zeros((time_array.size, len(names)), dtype=np.float64)
++        gradients = np.full((time_array.size, len(names)), np.nan, dtype=np.float64)
+         gradient_valid = np.zeros(time_array.size, dtype=bool)
+         accepted = status_array == LightCurveInfo.OK
+-        if not np.any(accepted):
+-            return names, gradients, gradient_valid
+ 
+         if not isinstance(diagnostics, dict):
+             return None
+@@ -1156,7 +1151,7 @@ class LightCurve:
+         ):
+             return None
+         mapped = mapped.reshape(-1, 7)
+-        row_valid = row_valid.reshape(-1) & accepted
++        row_valid = row_valid.reshape(-1)
+         name_to_core_column = dict(zip(core_order, range(len(core_order))))
+         for column, name in enumerate(names):
+             if name in name_to_core_column:
+@@ -1166,6 +1161,77 @@ class LightCurve:
+         gradient_valid[:] = row_valid
+         return names, gradients, gradient_valid
+ 
++    def _fill_missing_gradient_candidates(
++        self, times, merged, names, gradients, *, force_columns=()
++    ):
++        """Use the same value route for finite-difference candidate rows.
++
++        This only fills absent/non-finite components. A finite analytic
++        candidate is preserved even when its separate reliability flag is
++        false.
++        """
++        import numpy as np
++
++        try:
++            values = np.asarray(gradients, dtype=np.float64).copy()
++            time_array = np.asarray(times, dtype=np.float64)
++        except (TypeError, ValueError):
++            return gradients
++        if time_array.ndim == 0:
++            time_array = time_array.reshape(1)
++        if time_array.ndim != 1 or values.ndim != 2:
++            return gradients
++        if values.shape != (time_array.size, len(names)):
++            return gradients
++
++        aliases = {
++            "t_0": "t0", "t_E": "tE", "umin": "u0",
++            "theta": "alpha", "sep": "s", "rho1": "rho",
++        }
++        keys_by_name = {}
++        for key in merged:
++            keys_by_name.setdefault(aliases.get(key, key), key)
++        force_columns = set(force_columns)
++        relative_step = np.cbrt(1.0e-7)
++
++        for column, name in enumerate(names):
++            key = keys_by_name.get(name, name)
++            try:
++                center = float(merged[key])
++            except (KeyError, TypeError, ValueError):
++                continue
++            if column not in force_columns:
++                rows = np.flatnonzero(~np.isfinite(values[:, column]))
++            else:
++                rows = np.arange(time_array.size)
++            if rows.size == 0:
++                continue
++
++            scale = max(abs(center), 1.0e-3)
++            if name in ("q", "rho", "s", "tE"):
++                scale = max(abs(center), 1.0e-12)
++            step = relative_step * scale
++            plus = dict(merged)
++            minus = dict(merged)
++            plus[key] = center + step
++            minus[key] = center - step
++            selected_times = time_array[rows]
++            plus_result = self._evaluate_values(
++                selected_times, plus, with_gradient=False
++            )
++            minus_result = self._evaluate_values(
++                selected_times, minus, with_gradient=False
++            )
++            plus_values = np.asarray(plus_result.magnifications, dtype=np.float64).reshape(-1)
++            minus_values = np.asarray(minus_result.magnifications, dtype=np.float64).reshape(-1)
++            if plus_values.size != rows.size or minus_values.size != rows.size:
++                continue
++            candidate = (plus_values - minus_values) / (2.0 * step)
++            usable = np.isfinite(candidate)
++            values[rows[usable], column] = candidate[usable]
++
++        return values
++
+     def _evaluate_gradients(
+         self, times, merged, eligible=None, diagnostics=None
+     ):
+@@ -1174,7 +1240,8 @@ class LightCurve:
+                 times, merged, eligible, diagnostics
+             )
+             if native_result is not None:
+-                return native_result
++                names, gradients, valid = native_result
++                return names, gradients, valid
+         try:
+             import jax
+             import jax.numpy as jnp
+@@ -1219,39 +1286,46 @@ class LightCurve:
+         elif time_array.ndim != 1:
+             raise ValueError("times must be a scalar or one-dimensional array")
+         epoch_count = int(time_array.shape[0])
+-        eligible_indices = None
++        is_traced = any(
++            isinstance(leaf, jax.core.Tracer)
++            for leaf in jax.tree_util.tree_leaves((time_array, values_by_name))
++        )
+         if eligible is not None:
+             leaves = jax.tree_util.tree_leaves(eligible)
+             if not any(isinstance(leaf, jax.core.Tracer) for leaf in leaves):
+                 eligible_mask = np.asarray(eligible, dtype=np.int8).reshape(-1)
+                 if eligible_mask.size != epoch_count:
+                     raise ValueError("value status and times must have equal length")
+-                eligible_indices = np.flatnonzero(
+-                    eligible_mask == LightCurveInfo.OK
+-                )
+-        active_times = (
+-            time_array if eligible_indices is None
+-            else time_array[eligible_indices]
+-        )
++        # Value convergence/support are diagnostics. Evaluate a gradient
++        # candidate for every requested epoch rather than returning zero for
++        # epochs the value diagnostic marked as failed.
++        active_times = time_array
+         if not active_names:
+-            gradients = jnp.zeros((epoch_count, len(names)), dtype=jnp.float64)
++            gradients = jnp.full(
++                (epoch_count, len(names)), jnp.nan, dtype=jnp.float64
++            )
+             valid = (
+                 jnp.zeros((epoch_count,), dtype=jnp.bool_)
+                 if names else jnp.ones((time_array.shape[0],), dtype=jnp.bool_)
+             )
+-            if not self._options.jax:
+-                return names, np.asarray(gradients), np.asarray(valid)
++            if not is_traced:
++                return names, self._fill_missing_gradient_candidates(
++                    times, merged, names, np.asarray(gradients),
++                    force_columns=range(len(names)),
++                ), np.asarray(valid)
+             return tuple(names), gradients, valid
+ 
+         if active_times.shape[0] == 0:
+-            gradients = jnp.zeros((epoch_count, len(names)), dtype=jnp.float64)
++            gradients = jnp.full(
++                (epoch_count, len(names)), jnp.nan, dtype=jnp.float64
++            )
+             valid = jnp.zeros((epoch_count,), dtype=jnp.bool_)
+-            if not self._options.jax:
++            if not is_traced:
+                 return names, np.asarray(gradients), np.asarray(valid)
+             return tuple(names), gradients, valid
+ 
+         initial = jnp.stack([values_by_name[name] for name in active_names])
+-        is_traced = any(
++        is_traced = is_traced or any(
+             isinstance(leaf, jax.core.Tracer)
+             for leaf in jax.tree_util.tree_leaves(initial)
+         )
+@@ -1271,67 +1345,85 @@ class LightCurve:
+         try:
+             active_jacobian = jax.jacfwd(evaluate)(initial)
+         except (NotImplementedError, RuntimeError):
+-            gradients = jnp.zeros(
+-                (epoch_count, len(names)), dtype=jnp.float64
++            gradients = jnp.full(
++                (epoch_count, len(names)), jnp.nan, dtype=jnp.float64
+             )
+             valid = jnp.zeros((time_array.shape[0],), dtype=jnp.bool_)
+-            if not self._options.jax and not is_traced:
+-                return names, np.asarray(gradients), np.asarray(valid)
++            if not is_traced:
++                return names, self._fill_missing_gradient_candidates(
++                    times, merged, names, np.asarray(gradients),
++                    force_columns=range(len(names)),
++                ), np.asarray(valid)
+             return tuple(names), gradients, valid
+ 
+         finite = jnp.isfinite(active_jacobian)
+         active_valid = jnp.all(finite, axis=1)
+-        active_jacobian = jnp.where(finite, active_jacobian, 0.0)
+-        gradients = jnp.zeros(
+-            (epoch_count, len(names)), dtype=active_jacobian.dtype
++        gradients = jnp.full(
++            (epoch_count, len(names)), jnp.nan, dtype=active_jacobian.dtype
+         )
+-        if eligible_indices is None:
+-            active_indices = jnp.arange(epoch_count)
+-        else:
+-            active_indices = jnp.asarray(eligible_indices, dtype=jnp.int32)
+-        valid = jnp.zeros((epoch_count,), dtype=jnp.bool_)
+-        valid = valid.at[active_indices].set(active_valid)
++        active_indices = jnp.arange(epoch_count)
++        valid = active_valid
+         for index, name in enumerate(names):
+             if name in active_names:
+                 gradients = gradients.at[active_indices, index].set(
+                     active_jacobian[:, active_names.index(name)]
+                 )
+         if unsupported_names:
+-            valid = valid.at[active_indices].set(False)
+-        if not self._options.jax and not is_traced:
+-            return names, np.asarray(gradients), np.asarray(valid)
++            valid = jnp.zeros_like(valid)
++        if not is_traced:
++            return names, self._fill_missing_gradient_candidates(
++                times, merged, names, np.asarray(gradients),
++                force_columns=(
++                    index for index, name in enumerate(names)
++                    if name in unsupported_names
++                ),
++            ), np.asarray(valid)
+         return tuple(names), gradients, valid
+ 
+-    def __call__(self, times, params=None, *, with_gradient=False, **kwargs):
++    def __call__(
++        self, times, params=None, *, with_gradient=False,
++        with_diagnostics=False, **kwargs
++    ):
+         """Return magnifications and status, optionally with parameter gradients.
+ 
+         The returned :class:`LightCurveInfo` is the same record in either
+         mode. Set ``with_gradient=True`` to include ``gradients`` and
+-        ``gradient_valid``. Both modes return the same value and status. The
+-        derivative implementation follows the selected backend, and only runs
+-        for epochs whose value status is accepted.
++        ``gradient_valid``. Set ``with_diagnostics=True`` on this same call to
++        include detailed backend diagnostics. Both modes use the same selector and value tolerances.
++        The gradient mode returns the fused integral and its tangent together. The gradient array keeps the computed candidate at each
++        epoch; ``gradient_valid`` separately reports whether that candidate
++        passed the backend's reliability checks. The derivative implementation
++        follows the selected backend. The algebraic_boundary backend returns
++        (t0, u0, tE, alpha, rho, q, s), independently of the input mapping order
++        or Parameters container; LD-coefficient derivatives are not included.
+         """
+         merged = self._merge_params(params, **kwargs)
+         native_algebraic_gradient = (
+             with_gradient
+-            and not self._options.jax
+             and self._options.finite_source_backend == "algebraic_boundary"
+         )
+         result = self._evaluate_values(
+             times, merged, with_gradient=native_algebraic_gradient
+         )
+         if not with_gradient:
+-            return result
++            return (
++                result if with_diagnostics
++                else replace(result, diagnostics=None)
++            )
++
++        def output_diagnostics():
++            if not with_diagnostics:
++                return None
++            return result.diagnostics
++
+         core_gradient_parameters = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
+         if (
+             native_algebraic_gradient
+-            and tuple(merged) == core_gradient_parameters
+             and isinstance(result.diagnostics, dict)
+             and "gradients" in result.diagnostics
+             and "gradient_valid" in result.diagnostics
+         ):
+-            # The combined native call already returns this common parameter
+-            # order and clears rows whose value or Jacobian was not accepted.
++            # Keep the native candidate and its independent reliability flag.
+             gradients = result.diagnostics["gradients"].reshape(
+                 -1, len(core_gradient_parameters)
+             )
+@@ -1346,7 +1438,7 @@ class LightCurve:
+                     gradient_parameters=core_gradient_parameters,
+                     value_converged=result.value_converged,
+                     support_certified=result.support_certified,
+-                    diagnostics=result.diagnostics,
++                    diagnostics=output_diagnostics(),
+                 )
+         names, gradients, valid = self._evaluate_gradients(
+             times, merged, eligible=result.status,
+@@ -1361,11 +1453,17 @@ class LightCurve:
+             gradient_parameters=tuple(names),
+             value_converged=result.value_converged,
+             support_certified=result.support_certified,
+-            diagnostics=result.diagnostics,
++            diagnostics=output_diagnostics(),
+         )
+ 
+-    def magnification(self, times, params=None, **kwargs):
+-        return self.__call__(times, params, **kwargs)
++    def magnification(
++        self, times, params=None, *, with_gradient=False,
++        with_diagnostics=False, **kwargs
++    ):
++        return self.__call__(
++            times, params, with_gradient=with_gradient,
++            with_diagnostics=with_diagnostics, **kwargs
++        )
+ 
+     def magnification_batch(self, times, parameter_rows):
+         """Evaluate independent parameter rows with the selected backend.
+@@ -1439,10 +1537,14 @@ class LightCurve:
+             blend_flux,
+         )
+ 
+-    def info(self, times, params=None, *, with_gradient=False, **kwargs):
++    def info(
++        self, times, params=None, *, with_gradient=False,
++        with_diagnostics=True, **kwargs
++    ):
+         """Compatibility alias for :meth:`LightCurve.__call__`."""
+         return self.__call__(
+-            times, params, with_gradient=with_gradient, **kwargs
++            times, params, with_gradient=with_gradient,
++            with_diagnostics=with_diagnostics, **kwargs
+         )
+ 
+     def source_trajectory(self, times, params=None, **kwargs):
+diff --git a/python/lcbinint/algebraic_boundary.py b/python/lcbinint/algebraic_boundary.py
+index 055042fe..b19b1060 100644
+--- a/python/lcbinint/algebraic_boundary.py
++++ b/python/lcbinint/algebraic_boundary.py
+@@ -1,7 +1,7 @@
+ """Value and convergence diagnostics for the algebraic-boundary backend.
+ 
+ The existing point-source/hexadecapole selector remains shared with the native
+-LightCurve router. Deep finite-source rows use the algebraic image-boundary integral.
++LightCurve router. Deep finite-source rows use caustic-aware seeds and nested-Fejer radial frontiers.
+ """
+ 
+ import math
+@@ -10,7 +10,9 @@ import numpy as np
+ 
+ 
+ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
+-    values = curve._merge_params(params)
++    # Match lcbi_default_params rather than requiring optional trajectory keys.
++    values = dict(t0=0., u0=0., tE=1., alpha=0., rho=0., q=1., s=1.)
++    values.update(curve._merge_params(params))
+     names = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
+     missing = [name for name in names if name not in values]
+     if missing:
+@@ -18,8 +20,8 @@ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
+     t0, u0, tE, alpha, rho, q, separation = (float(values[name]) for name in names)
+     if not all(math.isfinite(x) for x in (t0, u0, tE, alpha, rho, q, separation)):
+         raise ValueError("light-curve parameters must be finite")
+-    if tE == 0 or rho <= 0 or q <= 0 or separation <= 0:
+-        raise ValueError("tE, rho, q and s must be positive (tE nonzero)")
++    if tE == 0 or rho < 0 or q <= 0 or separation <= 0:
++        raise ValueError("rho must be nonnegative; q and s positive; tE nonzero")
+     model = curve._native.model
+     if curve.parallax or model.xallarap != "none":
+         raise ValueError("algebraic-boundary light curves require no parallax or xallarap")
+@@ -28,6 +30,12 @@ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
+     if model.lens != "binary" or model.source != "single":
+         raise ValueError("algebraic-boundary light curves require a binary lens")
+ 
++    limb_d = float(curve._native.ld_d)
++    if curve._native.ld_c == 0.0 and limb_d == 0.0:
++        limb_d = float(values.get("limb_darkening_d", 0.0))
++    if limb_d != 0.0:
++        raise ValueError("algebraic_boundary supports uniform and linear limb darkening; d must be zero")
++
+     options = curve.options
+     option_atol = float(options.finite_source_tol)
+     option_rtol = float(options.finite_source_reltol)
+@@ -78,6 +86,9 @@ def lightcurve_value(
+     ):
+         if key in output:
+             output[key] = np.asarray(output[key])
++    for key in ("mu", "gradients"):
++        if key in output and not np.all(np.isfinite(output[key])):
++            raise RuntimeError("algebraic_boundary: no finite " + key + " candidate")
+     output["value_converged"] = output["value_converged"].astype(bool)
+     output["fully_converged"] = output["fully_converged"].astype(bool)
+     output["frontier_discovery_completed"] = output[
+@@ -97,11 +108,9 @@ def lightcurve_value(
+         output["finite_source_method"] == 7
+     )
+     if scalar:
+-        for key in output:
+-            if key not in ("stop", "finite_source_method_name"):
+-                output[key] = output[key][0]
+-        output["stop"] = output["stop"][0]
+-        output["finite_source_method_name"] = output["finite_source_method_name"][0]
++        for key, value in tuple(output.items()):
++            if isinstance(value, (list, tuple)) or (isinstance(value, np.ndarray) and value.ndim):
++                output[key] = value[0]
+     else:
+         output["stop"] = list(output["stop"])
+         output["finite_source_method_name"] = list(
+@@ -111,9 +120,9 @@ def lightcurve_value(
+ 
+ 
+ def lightcurve_magnification(curve, times, params=None, *, mu_atol=None, mu_rtol=None):
+-    """Return scalar-only routed values, requiring value convergence.
++    """Return routed value candidates; use lightcurve_value for status flags.
+ 
+-    Uses the same selector and algebraic-boundary integral as
++    Uses the same selector and seeded radial-frontier integral as
+     ``lightcurve_value``. Diagnostics remain available there.
+     """
+     t, values, requested_atol, requested_rtol, scalar = _validated_value_request(
+diff --git a/python/lcbinint_jax/cpp_backend.py b/python/lcbinint_jax/cpp_backend.py
+index 49c8d2f8..f197fa4d 100644
+--- a/python/lcbinint_jax/cpp_backend.py
++++ b/python/lcbinint_jax/cpp_backend.py
+@@ -571,6 +571,8 @@ def binary_algebraic_boundary_batch_ffi(
+             "algebraic-boundary JAX gradients do not support limb-darkening tangents"
+         )
+     limb_c, limb_d = float(limb_c), float(limb_d)
++    if limb_d != 0.0:
++        raise ValueError("algebraic_boundary supports uniform and linear limb darkening; d must be zero")
+     absolute_tolerance = float(absolute_tolerance)
+     relative_tolerance = float(relative_tolerance)
+     if not all(
+diff --git a/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp b/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
+index 2dc5cc09..874c5cf8 100644
+--- a/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
++++ b/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
+@@ -138,7 +138,8 @@ MomentsJet<5> radial_integrand_jet(
+     double c,
+     double d,
+     const AlgebraicBoundarySettings& settings,
+-    bool* reliable)
++    bool* reliable,
++    bool* candidate_available)
+ {
+     MomentsJet<5> out;
+     const double R = radius_j.value;
+@@ -146,6 +147,7 @@ MomentsJet<5> radial_integrand_jet(
+         lens_d, source_d, rho_d, R, settings, nullptr);
+     if (!iv.success) {
+         *reliable = false;
++        *candidate_available = false;
+         return out;
+     }
+     if (iv.inside_intervals.empty()) {
+@@ -196,12 +198,22 @@ MomentsJet<5> radial_integrand_jet(
+             const auto physical = physical_angular_boundary(lens_d, source_d, rho_d, R, angles[k]);
+             const double phi_theta = static_cast<double>(-physical.derivative /
+                 (static_cast<long double>(rho_d) * rho_d));
+-            if (!std::isfinite(phi_theta) || phi_theta == 0.0) *reliable = false;
+-            for (std::size_t p = 0; p < 5; ++p)
+-                tj.derivative[p] = -phi.derivative[p] / phi_theta;
++            if (!std::isfinite(phi_theta) || phi_theta == 0.0) {
++                *reliable = false;
++                *candidate_available = false;
++            } else {
++                for (std::size_t p = 0; p < 5; ++p)
++                    tj.derivative[p] = -phi.derivative[p] / phi_theta;
++            }
+         } else {
+-            const double inv = (Fp != 0.0) ? 1.0 / Fp : 0.0;
+-            for (std::size_t p = 0; p < 5; ++p) tj.derivative[p] = -F.derivative[p] * inv;
++            if (!std::isfinite(Fp) || Fp == 0.0) {
++                *reliable = false;
++                *candidate_available = false;
++            } else {
++                const double inv = 1.0 / Fp;
++                for (std::size_t p = 0; p < 5; ++p)
++                    tj.derivative[p] = -F.derivative[p] * inv;
++            }
+         }
+         theta_j[k] = tj;
+     }
+@@ -245,6 +257,7 @@ Jet endpoint_derivative(
+     double band_hi,
+     const AlgebraicBoundarySettings& settings,
+     bool* reliable,
++    bool* candidate_available,
+     const double* certified_theta = nullptr)
+ {
+     Jet result(r_star);
+@@ -269,6 +282,7 @@ Jet endpoint_derivative(
+     }
+     if (!iv.success || iv.inside_intervals.empty()) {
+         *reliable = false;
++        *candidate_available = false;
+         return result;
+     }
+     double best_w = std::numeric_limits<double>::infinity();
+@@ -299,11 +313,14 @@ Jet endpoint_derivative(
+         const double a = dF_dR*s0, b = Fp_v*s0;
+         const double c = dFp_dR*s1, d = Fpp_v*s1;
+         const double scaled_det = a*d-b*c;
+-        if (!std::isfinite(scaled_det) || std::abs(scaled_det) <=
+-            1e-8*std::max(1.0,std::abs(a*d)+std::abs(b*c))) {
++        if (!std::isfinite(scaled_det) || scaled_det == 0.0) {
+             *reliable = false;
++            *candidate_available = false;
+             return result;
+         }
++        if (std::abs(scaled_det) <=
++            1e-8 * std::max(1.0, std::abs(a*d) + std::abs(b*c)))
++            *reliable = false;
+         for (std::size_t p = 0; p < 5; ++p)
+             result.derivative[p] = (-F.derivative[p]*s0*d + b*Fp.derivative[p]*s1)/scaled_det;
+         return result;
+@@ -311,6 +328,9 @@ Jet endpoint_derivative(
+     if (std::fabs(Fpp_v) <= 1.0e-9 * scale ||
+         std::fabs(det) <= 1.0e-8 * std::max(det_terms, scale)) {
+         *reliable = false;
++    }
++    if (!std::isfinite(det) || det == 0.0) {
++        *candidate_available = false;
+         return result;
+     }
+     for (std::size_t p = 0; p < 5; ++p) {
+@@ -389,6 +409,7 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+     }
+ 
+     bool reliable = true;
++    bool candidate_available = true;
+     bool refinement_certificate_lost = false;
+ 
+     Jet flux_k(0.0);
+@@ -396,14 +417,16 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+ 
+     for (std::size_t band_index = 0; band_index < bands.bands.size(); ++band_index) {
+         const auto& band = bands.bands[band_index];
+-        if (!reliable) break;  // an unreliable row is discarded; do not refine it.
++        if (!candidate_available) break;
+         const double R_lo = band.first;
+         const double R_hi = band.second;
+         const Jet Rlo_j = endpoint_derivative(
+             geom_r, lens_d, source_d, rho_d, R_lo, R_lo, R_hi, settings, &reliable,
++            &candidate_available,
+             settings.critical_events ? &bands.endpoint_angles[band_index].first : nullptr);
+         const Jet Rhi_j = endpoint_derivative(
+             geom_r, lens_d, source_d, rho_d, R_hi, R_lo, R_hi, settings, &reliable,
++            &candidate_available,
+             settings.critical_events ? &bands.endpoint_angles[band_index].second : nullptr);
+         const Jet dR_j = Rhi_j - Rlo_j;
+ 
+@@ -413,7 +436,7 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+         MomentsJet<5> acc_g;
+         const int max_subdivisions = settings.critical_events ? 256 : 64;
+         for (int nsub = 1; nsub <= max_subdivisions; nsub *= 2) {
+-            if (!reliable) break;
++            if (!candidate_available) break;
+             MomentsJet<5> tk;
+             MomentsJet<5> tg;
+             for (int s = 0; s < nsub; ++s) {
+@@ -441,7 +464,8 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+                     const Jet wR_j = settings.critical_events ? dR_j * weight
+                         : (dR_j * hw_t) * smap15().jac[i];
+                     const auto integ = radial_integrand_jet(
+-                        geom_j, lens_d, source_d, rho_d, Ri_j, c, d, settings, &reliable);
++                        geom_j, lens_d, source_d, rho_d, Ri_j, c, d, settings,
++                        &reliable, &candidate_available);
+                     const Jet wk = wR_j * gk15().kw[i];
+                     const Jet wg = wR_j * gk15().gw[i];
+                     tk.m0 = tk.m0 + wk * integ.m0;
+@@ -452,13 +476,13 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+                     tg.mquarter = tg.mquarter + wg * integ.mquarter;
+                 }
+             }
+-            if (!reliable && settings.critical_events) {
++            if (!candidate_available && settings.critical_events) {
+                 if (have_prev) {
+                     // A failed finer pass must not overwrite a complete
+                     // earlier estimate with partial cell flux. Keep both K/G
+                     // estimates, finish the other bands, and report that this
+                     // row could not complete its certification refinement.
+-                    reliable = true;
++                    candidate_available = true;
+                     refinement_certificate_lost = true;
+                 }
+                 break;
+@@ -503,9 +527,10 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+     out.grad_error = absolute_error;
+ 
+     // `primal` certified the discrete plan and its adaptive integral, whereas
+-    // `mag_j` is the smooth ForwardJet reconstruction returned to JAX when it
+-    // is structurally sound.  Its absolute error must cover both estimates:
+-    // the integral error and the observed reconstruction displacement.
++    // `mag_j` is the ForwardJet reconstruction candidate. Return its Jacobian
++    // whenever it is finite; `grad_reliable` separately records whether the
++    // structural and accuracy checks passed. Its absolute error must cover
++    // both the integral error and the observed reconstruction displacement.
+     const bool finite_reconstruction =
+         std::isfinite(mag_j.value) && mag_j.value > 0.0;
+     bool finite_derivatives = true;
+@@ -513,23 +538,27 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+         finite_derivatives = finite_derivatives && std::isfinite(derivative);
+     }
+     const bool structurally_reliable = reliable && finite_reconstruction && finite_derivatives;
+-    out.success = true;
++    const bool finite_candidate = candidate_available &&
++        finite_reconstruction && finite_derivatives;
++    out.success = finite_candidate;
++    if (finite_candidate) {
++        for (std::size_t p = 0; p < 5; ++p) out.jacobian[p] = mag_j.derivative[p];
++    }
+     if (structurally_reliable) {
+         // Value/derivative consistency: this is the ForwardJet's own value,
+         // so its row is d(returned value)/dp even when certification is later
+-        // declined by a caller's grad_tol.  The ABI boundary, not this driver,
+-        // performs strict masking of that structurally valid best-effort row.
++        // declined by a caller's grad_tol.
+         out.magnification = mag_j.value;
+         out.value_error = primal.error_estimate +
+             std::fabs(mag_j.value - primal.magnification);
+-        for (std::size_t p = 0; p < 5; ++p) out.jacobian[p] = mag_j.derivative[p];
+         if (refinement_certificate_lost)
+             out.unsafe_reason = "finer radial pass failed; retained complete earlier estimates";
+     } else {
+         // Keep the primal value/error as a valid value result, but do not leak
+         // a partial or non-finite reconstruction as a Jacobian.
+         out.unsafe_reason = "structurally unreliable ForwardJet reconstruction";
+-        out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
++        if (!finite_candidate)
++            out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
+         if (settings.critical_events)
+             out.grad_error = std::numeric_limits<double>::quiet_NaN();
+     }
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 2c95e7d4..4654b99d 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -1,6 +1,8 @@
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/algebraic_boundary.hpp"
+ #include "lcbinint/magnification/algebraic_boundary_autodiff.hpp"
++#include "lcbinint/magnification/holonomic/fused_gradient.hpp"
++#include "lcbinint/magnification/holonomic/source_disk_gradient.hpp"
+ #include "lcbinint/magnification/cartesian_run_fill.hpp"
+ #include "lcbinint/magnification/component_certificate.hpp"
+ #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
+@@ -6783,6 +6785,7 @@ std::vector<SourcePosition> FiniteSourceMagnifier::cached_binary_image_seeds(
+ 
+ void FiniteSourceMagnifier::clear_binary_epoch_caches() const
+ {
++    holonomic::source_disk_detail::clear_epoch_cache();
+     caustic_enclosure_attempted_ = false;
+     caustic_clearance_witness_ = 0.0;
+     caustic_enclosure_.clear();
+@@ -7433,14 +7436,15 @@ const char* finite_source_method_name(FiniteSourceMethod method)
+ }
+ 
+ 
+-AlgebraicBoundaryResult FiniteSourceMagnifier::experimental_algebraic_boundary_binary_mag(
++AlgebraicBoundaryResult FiniteSourceMagnifier::algebraic_boundary_binary_mag(
+     double separation,
+     double mass_ratio,
+     SourcePosition source,
+     double source_radius,
+     const AlgebraicBoundarySettings& algebraic_settings,
+     FiniteSourceResult* value_result,
+-    double* point_source_magnification) const
++    double* point_source_magnification,
++    bool barycentric_frame) const
+ {
+     PointSourceMagnifier point_magnifier;
+     const double point_mag = point_magnifier.binary_mag0(
+@@ -7451,7 +7455,9 @@ AlgebraicBoundaryResult FiniteSourceMagnifier::experimental_algebraic_boundary_b
+         separation, mass_ratio, source, source_radius, point_mag,
+         nullptr, true, &point_magnifier, true,
+         algebraic_settings.absolute_tolerance,
+-        algebraic_settings.relative_tolerance);
++        algebraic_settings.relative_tolerance, barycentric_frame);
++    if (!std::isfinite(value.magnification))
++        throw std::runtime_error("algebraic_boundary: no finite value candidate");
+     if (value_result != nullptr)
+         *value_result = value;
+     AlgebraicBoundaryResult result;
+@@ -7466,168 +7472,162 @@ AlgebraicBoundaryResult FiniteSourceMagnifier::experimental_algebraic_boundary_b
+ }
+ 
+ autodiff::AlgebraicBoundaryJacobian
+-FiniteSourceMagnifier::experimental_algebraic_boundary_binary_jacobian(
+-    double separation,
+-    double mass_ratio,
+-    SourcePosition source,
+-    double source_radius,
+-    const AlgebraicBoundarySettings& algebraic_settings,
+-    FiniteSourceResult* value_result,
+-    double* point_source_magnification) const
+-{
+-    const PointSourceMagnifier point_magnifier;
+-    const double point_mag = point_magnifier.binary_safety_diagnostic_cached(
++FiniteSourceMagnifier::algebraic_boundary_binary_jacobian(
++    double separation, double mass_ratio, SourcePosition source,
++    double source_radius, const AlgebraicBoundarySettings& algebraic_settings,
++    FiniteSourceResult* value_result, double* point_source_magnification,
++    bool barycentric_frame, const PointSourceMagnifier* point_hint) const
++{
++    PointSourceMagnifier local_point;
++    const auto& point = point_hint ? *point_hint : local_point;
++    const double point_mu = point.binary_safety_diagnostic_cached(
+         separation, mass_ratio, source).magnification;
+-    if (point_source_magnification != nullptr)
+-        *point_source_magnification = point_mag;
+-    const auto route = binary_mag(
+-        separation, mass_ratio, source, source_radius, point_mag,
+-        nullptr, true, &point_magnifier, true,
+-        std::numeric_limits<double>::quiet_NaN(),
+-        std::numeric_limits<double>::quiet_NaN(),
+-        false, true);
+-
++    if (point_source_magnification) *point_source_magnification = point_mu;
++    autodiff::AlgebraicBoundaryJacobian jacobian;
++    jacobian.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
++    auto value = binary_mag(separation, mass_ratio, source, source_radius,
++        point_mu, nullptr, true, &point, true,
++        algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance,
++        barycentric_frame, false, &jacobian);
++    const std::array<double, 5> params{
++        source.x, source.y, source_radius, std::abs(mass_ratio), std::abs(separation)};
+     autodiff::FrozenLensBranch branch;
+     branch.separation_sign = separation < 0.0 ? -1.0 : 1.0;
+     branch.q_below_one = std::abs(mass_ratio) < 1.0;
+-    const std::array<double, 5> params{
+-        source.x, source.y, source_radius,
+-        std::abs(mass_ratio), std::abs(separation)};
+-
+-    if (route.decision.method == FiniteSourceMethod::point_source) {
+-        const auto images = point_magnifier.binary_images(
+-            separation, mass_ratio, source);
+-        std::vector<SourcePosition> frozen_images;
+-        frozen_images.reserve(images.size());
+-        for (const auto& image : images) frozen_images.push_back(image.position);
+-        auto jacobian = autodiff::experimental_algebraic_boundary_point_jacobian(
+-            params, branch, frozen_images, route.magnification);
+-        if (value_result != nullptr) *value_result = route;
+-        return jacobian;
+-    }
+-    if (route.decision.method == FiniteSourceMethod::hexadecapole) {
+-        auto jacobian = autodiff::experimental_algebraic_boundary_multipole_jacobian(
++    if (value.decision.method == FiniteSourceMethod::point_source) {
++        std::vector<SourcePosition> images;
++        for (const auto& image : point.binary_images(separation, mass_ratio, source))
++            images.push_back(image.position);
++        jacobian = autodiff::experimental_algebraic_boundary_point_jacobian(
++            params, branch, images, value.magnification);
++    } else if (value.decision.method == FiniteSourceMethod::hexadecapole) {
++        jacobian = autodiff::experimental_algebraic_boundary_multipole_jacobian(
+             params, branch, settings_.limb_darkening_c, settings_.limb_darkening_d,
+-            route.decision.method == FiniteSourceMethod::hexadecapole,
+-            route.magnification);
+-        if (value_result != nullptr) *value_result = route;
+-        return jacobian;
+-    }
+-
+-    const auto mapper = make_binary_lens_mapper(separation, mass_ratio);
+-    bool support_proven = true;
+-    std::size_t center_image_count = 0;
+-    auto seeds = augmented_image_seeds(
+-        point_magnifier, mapper, separation, mass_ratio, source, source_radius,
+-        std::numeric_limits<double>::infinity(), nullptr,
+-        &binary_caustic_branches(separation, mass_ratio), &support_proven,
+-        &center_image_count, &binary_probe_magnifiers_);
+-    if (!support_proven || seeds.size() < 5) {
+-        autodiff::AlgebraicBoundaryJacobian rejected;
+-        rejected.unsafe_reason =
+-            "algebraic-boundary image support was not certified";
+-        if (value_result != nullptr) {
+-            FiniteSourceResult value;
+-            value.decision = {
+-                FiniteSourceMethod::algebraic_boundary, 0,
+-                "algebraic-boundary image support was not certified",
+-            };
+-            value.seed_support_proven = support_proven;
+-            value.center_image_count = static_cast<int>(center_image_count);
+-            value.augmented_seed_count = static_cast<int>(seeds.size());
+-            value.diagnostic_stop = rejected.unsafe_reason;
+-            value.converged = false;
+-            value.value_converged = false;
+-            *value_result = std::move(value);
+-        }
+-        return rejected;
+-    }
+-    auto jacobian = autodiff::experimental_algebraic_boundary_jacobian(
+-        params, branch, settings_.limb_darkening_c, settings_.limb_darkening_d,
+-        seeds, algebraic_settings, std::numeric_limits<double>::infinity());
+-    if (value_result != nullptr) {
+-        const double abs_error = jacobian.primal_error;
+-        const bool value_converged = jacobian.primal_success &&
+-            finite_source_error_within_budget(
+-                settings_, jacobian.primal_magnification, abs_error);
+-        FiniteSourceResult value;
+-        value.magnification = jacobian.primal_magnification;
+-        value.image_count = static_cast<int>(center_image_count);
+-        value.decision = {
+-            FiniteSourceMethod::algebraic_boundary,
+-            jacobian.diagnostics.lens_evaluation_count,
+-            "algebraic image-boundary finite-source integral",
+-        };
+-        value.error_estimate = abs_error;
+-        value.converged = value_converged && support_proven &&
+-            jacobian.support_certified;
+-        value.value_converged = value_converged;
+-        value.seed_support_proven = support_proven;
+-        value.frontier_discovery_completed = jacobian.support_certified;
+-        value.integral_support_certified = jacobian.support_certified;
+-        value.center_image_count = static_cast<int>(center_image_count);
+-        value.augmented_seed_count = static_cast<int>(seeds.size());
+-        value.diagnostic_stop = !support_proven
+-            ? "algebraic-boundary image support was not certified"
+-            : !jacobian.primal_success
+-                ? jacobian.primal_stop
+-                : value.converged
+-                    ? "converged"
+-                    : "finite_source_error_budget_exceeded";
+-        *value_result = std::move(value);
++            true, value.magnification);
+     }
++    if (!std::isfinite(value.magnification) ||
++        !std::all_of(jacobian.jacobian.begin(), jacobian.jacobian.end(),
++            [](double component) { return std::isfinite(component); }))
++        throw std::runtime_error("algebraic_boundary: no finite value/derivative candidate");
++    if (value_result) *value_result = std::move(value);
+     return jacobian;
+ }
+ 
+ FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_deep_solve(
+-    const PointSourceMagnifier& point_magnifier,
+-    double separation,
+-    double mass_ratio,
+-    SourcePosition source,
+-    double source_radius,
++    const PointSourceMagnifier& point_magnifier, double separation,
++    double mass_ratio, SourcePosition source, double source_radius,
+     const std::vector<SourcePosition>& center_image_seeds,
+-    const AlgebraicBoundarySettings& algebraic_settings) const
++    const AlgebraicBoundarySettings& algebraic_settings, bool barycentric_frame,
++    autodiff::AlgebraicBoundaryJacobian* jacobian_out) const
+ {
+-    const auto mapper = make_binary_lens_mapper(separation, mass_ratio);
+-    bool support_proven = true;
+-    std::size_t center_image_count = 0;
+-    auto seeds = augmented_image_seeds(
+-        point_magnifier, mapper, separation, mass_ratio, source, source_radius,
+-        std::numeric_limits<double>::infinity(), &center_image_seeds,
+-        &binary_caustic_branches(separation, mass_ratio), &support_proven,
+-        &center_image_count, &binary_probe_magnifiers_);
+-
+-    AlgebraicBoundaryResult algebraic;
+-    if (support_proven && seeds.size() >= 5) {
+-        algebraic = experimental_algebraic_boundary_integral(
+-            {mapper.separation.real(), mapper.m1, mapper.m2}, source, source_radius,
+-            settings_.limb_darkening_c, settings_.limb_darkening_d,
+-            seeds, algebraic_settings);
+-    } else {
+-        algebraic.unsafe_reason = "algebraic-boundary image support was not certified";
+-    }
+-    const double abs_error = algebraic.error_estimate;
+-    const bool converged = algebraic.success &&
+-        finite_source_error_within_budget(settings_, algebraic.magnification, abs_error);
+     FiniteSourceResult result;
+-    result.magnification = algebraic.magnification;
+-    result.image_count = static_cast<int>(center_image_count);
+-    result.decision = {
+-        FiniteSourceMethod::algebraic_boundary,
+-        algebraic.diagnostics.lens_evaluation_count,
+-        "algebraic image-boundary finite-source integral",
++    result.decision = {FiniteSourceMethod::algebraic_boundary, 0,
++        "seeded_radial_frontier_nested_fejer"};
++    if (settings_.limb_darkening_d != 0.0)
++        throw std::invalid_argument(
++            "algebraic_boundary supports uniform and linear limb darkening; d must be zero");
++    std::optional<holonomic::CausticAwareBinarySeeds> prepared_seeds;
++    const auto seeds_for_frontier = [&]() -> const holonomic::CausticAwareBinarySeeds& {
++        if (!prepared_seeds) prepared_seeds = holonomic::make_caustic_aware_binary_seeds(
++            *this, point_magnifier, separation, mass_ratio, source,
++            source_radius, &center_image_seeds);
++        return *prepared_seeds;
+     };
+-    result.error_estimate = abs_error;
+-    result.converged = converged;
+-    result.value_converged = converged;
+-    result.seed_support_proven = support_proven;
+-    result.frontier_discovery_completed = algebraic.support_certified;
+-    result.integral_support_certified = algebraic.support_certified;
+-    result.center_image_count = static_cast<int>(center_image_count);
+-    result.augmented_seed_count = static_cast<int>(seeds.size());
+-    result.diagnostic_stop = algebraic.success
+-        ? (converged ? "converged" : "finite_source_error_budget_exceeded")
+-        : algebraic.unsafe_reason;
++    // The shared point solver and seed builder receive source positions in
++    // their COM lens frame. User trajectory conventions have already been
++    // converted by LensModel (including the wide-binary origin offset).
++    const holonomic::LensParams params{
++        source.x, source.y, source_radius, mass_ratio, separation, true};
++    bool value_converged = false;
++    if (jacobian_out) {
++        const holonomic::FusedGradientOptions options{
++            algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance};
++        holonomic::FusedGradientResult integral;
++        int smooth_images = 0;
++        bool smooth_chart = holonomic::source_disk_detail::evaluate(
++            params, settings_.limb_darkening_c, options, *this, point_magnifier,
++            integral, smooth_images);
++        if (!smooth_chart) {
++            const auto& seeds = seeds_for_frontier();
++            std::vector<std::array<double, 2>> positions;
++            positions.reserve(seeds.radial_seeds.size());
++            for (const auto& z : seeds.radial_seeds) positions.push_back({z.re, z.im});
++            integral = holonomic::epoch_fused_gradient(
++                params, settings_.limb_darkening_c, positions, options);
++            if (integral.reliability_retried || !std::all_of(
++                    integral.gradient_valid.begin(), integral.gradient_valid.end(),
++                    [](bool valid) { return valid; })) {
++                smooth_chart = holonomic::source_disk_detail::evaluate(
++                    params, settings_.limb_darkening_c, options, *this, point_magnifier,
++                    integral, smooth_images, true);
++            }
++        }
++        if (smooth_chart) {
++            result.seed_support_proven = true; // complete smooth disk, no missing fold pair
++            result.image_count = smooth_images;
++        }
++        result.magnification = integral.mu;
++        result.error_estimate = integral.value_error_estimate;
++        result.integral_support_certified = integral.support_certified;
++        result.frontier_discovery_completed = integral.frontier_discovery_completed;
++        result.decision.estimated_evaluations = static_cast<int>(integral.node_evaluations);
++        result.diagnostic_stop = integral.stop +
++            (smooth_chart ? "; tangent_chart=smooth_source_disk" : "; tangent_chart=radial_frontier");
++        value_converged = integral.value_converged;
++        auto& jacobian = *jacobian_out;
++        jacobian.jacobian = integral.grad_mu;
++        jacobian.success = std::all_of(integral.grad_mu.begin(), integral.grad_mu.end(),
++            [](double g) { return std::isfinite(g); });
++        jacobian.grad_reliable = jacobian.success &&
++            (smooth_chart || seeds_for_frontier().support_proven) &&
++            integral.value_converged && std::all_of(
++                integral.gradient_valid.begin(), integral.gradient_valid.end(),
++                [](bool valid) { return valid; });
++        if (!jacobian.grad_reliable) {
++            jacobian.unsafe_reason = !jacobian.success ? "nonfinite_tangent_candidate"
++                : !(smooth_chart || seeds_for_frontier().support_proven)
++                    ? "seed_support_unproven"
++                    : !integral.value_converged ? integral.stop
++                    : "radial_tangent_unreliable:" + integral.stop;
++        }
++    } else {
++        const auto& seeds = seeds_for_frontier();
++        holonomic::AdaptiveWorkspace workspace;
++        const auto integral = holonomic::epoch_seeded_radial_frontier_value(
++            params, settings_.limb_darkening_c, seeds.radial_seeds,
++            algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance,
++            workspace);
++        result.magnification = integral.integral.mu;
++        result.error_estimate = integral.integral.estimated_abs_error_mu;
++        result.integral_support_certified = integral.frontier.coverage_certified;
++        result.frontier_discovery_completed = integral.frontier.discovery_completed;
++        result.decision.estimated_evaluations =
++            static_cast<int>(integral.integral.stats.node_evaluations);
++        result.diagnostic_stop = holonomic::adaptive_stop_name(integral.integral.stop);
++        value_converged = integral.integral.value_converged;
++    }
++    if (prepared_seeds) {
++        result.image_count = static_cast<int>(prepared_seeds->center_images.size());
++        result.augmented_seed_count = static_cast<int>(prepared_seeds->radial_seeds.size());
++        result.seed_support_proven = result.seed_support_proven || prepared_seeds->support_proven;
++    }
++    if (!std::isfinite(result.magnification))
++        throw std::runtime_error("algebraic_boundary: no finite value candidate");
++    result.center_image_count = result.image_count;
++    result.value_converged = value_converged &&
++        std::isfinite(result.magnification) && result.magnification > 0.0 &&
++        finite_source_error_within_budget(settings_, result.magnification, result.error_estimate);
++    result.converged = result.value_converged && result.seed_support_proven &&
++        result.integral_support_certified;
++    if (jacobian_out) {
++        auto& jacobian = *jacobian_out;
++        jacobian.magnification = jacobian.primal_magnification = result.magnification;
++        jacobian.value_error = jacobian.primal_error = result.error_estimate;
++        jacobian.primal_success = result.value_converged;
++        jacobian.support_certified = result.integral_support_certified;
++        jacobian.primal_stop = result.diagnostic_stop;
++        jacobian.grad_reliable = jacobian.grad_reliable && result.value_converged;
++    }
+     return result;
+ }
+ 
+@@ -8261,7 +8261,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
+     double algebraic_boundary_atol,
+     double algebraic_boundary_rtol,
+     bool barycentric_frame,
+-    bool multipole_only_probe) const
++    bool multipole_only_probe,
++    autodiff::AlgebraicBoundaryJacobian* jacobian_out) const
+ {
+     const double default_algebraic_boundary_atol =
+         has_explicit_finite_source_tolerance(settings_)
+@@ -8275,7 +8276,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
+         algebraic_boundary_atol >= 0.0 ? algebraic_boundary_atol : default_algebraic_boundary_atol;
+     const double effective_algebraic_boundary_rtol = std::isfinite(algebraic_boundary_rtol) &&
+         algebraic_boundary_rtol >= 0.0 ? algebraic_boundary_rtol : default_algebraic_boundary_rtol;
+-    if (!multipole_only_probe && result_cache_valid_ && result_cache_separation_ == separation &&
++    if (!multipole_only_probe && jacobian_out == nullptr && result_cache_valid_ && result_cache_separation_ == separation &&
+         result_cache_mass_ratio_ == mass_ratio && result_cache_source_x_ == source.x &&
+         result_cache_source_y_ == source.y && result_cache_source_radius_ == source_radius &&
+         result_cache_point_magnification_ == point_source_magnification &&
+@@ -8618,7 +8619,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
+         algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
+         auto result = algebraic_boundary_deep_solve(
+             point_magnifier, separation, mass_ratio, source, source_radius,
+-            *center_image_seeds, algebraic_settings);
++            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
+         return cache_and_return(std::move(result));
+     }
+ 
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.hpp b/src/lcbinint/magnification/finite_source_magnifier.hpp
+index 3236161c..40753c01 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.hpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.hpp
+@@ -195,23 +195,27 @@ public:
+         double algebraic_boundary_atol = std::numeric_limits<double>::quiet_NaN(),
+         double algebraic_boundary_rtol = std::numeric_limits<double>::quiet_NaN(),
+         bool barycentric_frame = false,
+-        bool multipole_only_probe = false) const;
+-    AlgebraicBoundaryResult experimental_algebraic_boundary_binary_mag(
++        bool multipole_only_probe = false,
++        autodiff::AlgebraicBoundaryJacobian* jacobian_out = nullptr) const;
++    AlgebraicBoundaryResult algebraic_boundary_binary_mag(
+         double separation,
+         double mass_ratio,
+         SourcePosition source,
+         double source_radius,
+         const AlgebraicBoundarySettings& algebraic_settings = {},
+         FiniteSourceResult* value_result = nullptr,
+-        double* point_source_magnification = nullptr) const;
+-    autodiff::AlgebraicBoundaryJacobian experimental_algebraic_boundary_binary_jacobian(
++        double* point_source_magnification = nullptr,
++        bool barycentric_frame = false) const;
++    autodiff::AlgebraicBoundaryJacobian algebraic_boundary_binary_jacobian(
+         double separation,
+         double mass_ratio,
+         SourcePosition source,
+         double source_radius,
+         const AlgebraicBoundarySettings& algebraic_settings = {},
+         FiniteSourceResult* value_result = nullptr,
+-        double* point_source_magnification = nullptr) const;
++        double* point_source_magnification = nullptr,
++        bool barycentric_frame = false,
++        const PointSourceMagnifier* point_hint = nullptr) const;
+     // Execute a route selected and reference-validated by LightCurve.warmup().
+     // The caller may reuse the plan across a nearby inference neighbourhood;
+     // this entry deliberately skips the normal routing cascade.
+@@ -319,7 +323,9 @@ private:
+         SourcePosition source,
+         double source_radius,
+         const std::vector<SourcePosition>& center_image_seeds,
+-        const AlgebraicBoundarySettings& algebraic_settings) const;
++        const AlgebraicBoundarySettings& algebraic_settings,
++        bool barycentric_frame,
++        autodiff::AlgebraicBoundaryJacobian* jacobian_out) const;
+     FiniteSourceResult inverse_ray_polar_binary_mag(
+         double separation,
+         double mass_ratio,
+diff --git a/src/lcbinint/magnification/holonomic/fused_gradient.cpp b/src/lcbinint/magnification/holonomic/fused_gradient.cpp
+index 257024bc..1dbe6b4e 100644
+--- a/src/lcbinint/magnification/holonomic/fused_gradient.cpp
++++ b/src/lcbinint/magnification/holonomic/fused_gradient.cpp
+@@ -111,6 +111,8 @@ FusedGradientResult epoch_fused_gradient(const LensParams& p,double u,
+     out.reliability_retried=no_fold_retry ||
+         kernel::fused_gradient::reliability_retry_used;
+     out.mu=result.integral.mu;out.grad_mu=result.integral.grad_mu;
++    out.value_error_estimate=result.integral.estimated_abs_error_mu;
++    out.frontier_discovery_completed=result.frontier.discovery_completed;
+     out.value_converged=result.integral.value_converged;
+     out.stop=kernel::adaptive_stop_name(result.integral.stop);
+     out.support_certified=result.frontier.coverage_certified;
+diff --git a/src/lcbinint/magnification/holonomic/fused_gradient.hpp b/src/lcbinint/magnification/holonomic/fused_gradient.hpp
+index 872e9654..4c631d9f 100644
+--- a/src/lcbinint/magnification/holonomic/fused_gradient.hpp
++++ b/src/lcbinint/magnification/holonomic/fused_gradient.hpp
+@@ -13,6 +13,7 @@ struct FusedGradientOptions {
+ };
+ struct FusedGradientResult {
+     double mu=0;
++    double value_error_estimate=std::numeric_limits<double>::infinity();
+     std::array<double,5> grad_mu{}; // xs, ys, rho, q, a; q is LensParams.q
+     std::array<bool,5> gradient_valid{}; // usable finite result, not an accuracy bound
+     bool value_converged=false;
+@@ -20,6 +21,7 @@ struct FusedGradientResult {
+     bool reliability_retried=false; // geometry retry, not a gradient accuracy claim
+     std::string stop;
+     bool support_certified=false;
++    bool frontier_discovery_completed=false;
+     std::size_t node_evaluations=0;
+ };
+ 
+diff --git a/src/lcbinint/magnification/holonomic/source_disk_gradient.hpp b/src/lcbinint/magnification/holonomic/source_disk_gradient.hpp
+index 8be8299b..c86718f0 100644
+--- a/src/lcbinint/magnification/holonomic/source_disk_gradient.hpp
++++ b/src/lcbinint/magnification/holonomic/source_disk_gradient.hpp
+@@ -10,6 +10,10 @@
+ #include <limits>
+ namespace lcbinint::holonomic::source_disk_detail {
+ using C=std::complex<long double>;
++struct RefinedCover {double separation=0,q=0;int intervals=0;std::vector<magnification::detail::CausticEnclosureDisk> disks;};
++inline RefinedCover& refined_cover() {static thread_local RefinedCover value;return value;}
++inline void clear_epoch_cache() {refined_cover()=RefinedCover{};}
++
+ struct Sample {long double mu=0;std::array<long double,5> g{};int images=0;bool ok=false;};
+ // Differentiate the real lens-map Jacobian at each physical point image.
+ // Coordinates and derivatives are mapped to LensParams at this boundary.
+@@ -73,8 +77,7 @@ inline bool evaluate(const LensParams&p,double limb,const FusedGradientOptions&o
+  if(!repair_invalid && !near_axis && !cancellation_prone)return false;
+  double clearance=finite.binary_caustic_clearance_lower_bound(p.a,p.q,{p.xs,p.ys});
+  if(repair_invalid && !(clearance>p.rho)) {
+-  struct RefinedCover {double separation=0,q=0;int intervals=0;std::vector<magnification::detail::CausticEnclosureDisk> disks;};
+-  static thread_local RefinedCover refined;
++  auto& refined=refined_cover();
+   if(refined.separation!=p.a||refined.q!=p.q){
+    refined.disks.clear();refined.intervals=0;refined.separation=p.a;refined.q=p.q;
+   }
+@@ -120,6 +123,8 @@ inline bool evaluate(const LensParams&p,double limb,const FusedGradientOptions&o
+   }
+   if(n>2&&fabsl(value-previous)<=std::max(opts.mu_atol,opts.mu_rtol*double(fabsl(value)))){
+    result.mu=double(value);for(int k=0;k<5;++k){result.grad_mu[k]=double(grad[k]);result.gradient_valid[k]=std::isfinite(result.grad_mu[k]);if(!result.gradient_valid[k])return false;}
++   result.value_error_estimate=double(fabsl(value-previous));
++   result.frontier_discovery_completed=false;
+    result.value_converged=true;result.gradient_precision_checked=false;result.support_certified=false;result.stop="Converged";result.node_evaluations+=work;return true;
+   }previous=value;
+  }return false;
+diff --git a/tests/regression/test_binary_caustic_enclosure.py b/tests/regression/test_binary_caustic_enclosure.py
+index 7a661265..1306d034 100644
+--- a/tests/regression/test_binary_caustic_enclosure.py
++++ b/tests/regression/test_binary_caustic_enclosure.py
+@@ -51,7 +51,7 @@ def test_remote_ghost_veto_is_resolved_without_detailed_caustic():
+     curve = lcbinint.LightCurve(lens="binary", options=lcbinint.Options(
+         param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3))
+     times = np.linspace(-1, 1, 201)
+-    info = curve.info(times, params)
++    info = curve(times, params, with_diagnostics=True)
+     assert set(info.finite_source_method_names) == {"point_source"}
+     # Preserve the calibrated ghost veto. The alternate topology witness,
+     # rather than a weakened constant, permits this remote point.
+@@ -73,7 +73,7 @@ def test_lightcurve_api_shares_selector_and_reports_uncertified_support():
+         param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3))
+     params = dict(t0=0., u0=.3, tE=1., alpha=0., rho=.003, q=.01, s=1.2)
+     times = np.linspace(-1, 1, 201)
+-    result = curve(times, params)
++    result = curve(times, params, with_diagnostics=True)
+     diagnostic = result.diagnostics
+     np.testing.assert_allclose(
+         result.magnifications, diagnostic["mu"], rtol=2e-12, atol=2e-12
+@@ -84,9 +84,9 @@ def test_lightcurve_api_shares_selector_and_reports_uncertified_support():
+     # state. Unproven support keeps a finite estimate and is reported by status.
+     crossing = dict(params, u0=.03, alpha=-.08)
+     crossing_times = np.linspace(-.2, .8, 201)
+-    crossing_result = curve(crossing_times, crossing)
++    crossing_result = curve(crossing_times, crossing, with_diagnostics=True)
+     assert np.any(crossing_result.diagnostics["integrator_used"])
+-    assert not np.all(crossing_result.value_converged)
++    assert np.any(~crossing_result.support_certified[crossing_result.diagnostics["integrator_used"]])
+     assert np.all(np.isfinite(crossing_result.magnifications))
+     assert np.any(crossing_result.status != lcbinint.LightCurveInfo.OK)
+ 
+@@ -106,11 +106,11 @@ def test_lightcurve_api_exposes_algebraic_boundary_values_and_support_diagnostic
+ 
+     params = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.01, s=1.2)
+     times = np.linspace(-.2, .8, 201)
+-    info = curve(times, params)
++    info = curve(times, params, with_diagnostics=True)
+ 
+     assert np.any(info.diagnostics["integrator_used"])
+     assert "algebraic_boundary" in set(info.finite_source_method_name)
+-    assert np.any(~info.value_converged)
++    assert np.all(info.value_converged)
+     assert np.any(~info.support_certified)
+     assert np.all(np.isfinite(info.magnifications))
+     np.testing.assert_allclose(
+@@ -158,7 +158,7 @@ def test_algebraic_boundary_backend_integrates_with_public_jax_grad():
+             finite_source_backend="algebraic_boundary",
+         ),
+     )
+-    native_result = native_curve(np.asarray(times), params)
++    native_result = native_curve(np.asarray(times), params, with_diagnostics=True)
+     native = native_result.diagnostics
+     assert native["finite_source_method_name"] == ["point_source"]
+     np.testing.assert_allclose(values, native["mu"], rtol=2e-12, atol=2e-12)
+@@ -197,11 +197,12 @@ def test_algebraic_boundary_backend_integrates_with_public_jax_grad():
+         options=lcbinint.Options(**deep_options),
+         limb_darkening=deep_ld,
+     )
+-    deep_result = deep_native(np.asarray(deep_times), deep_params)
++    deep_result = deep_native(np.asarray(deep_times), deep_params, with_diagnostics=True)
+     deep_info = deep_result.diagnostics
+     assert deep_info["finite_source_method_name"] == ["algebraic_boundary"]
+     assert deep_info["value_converged"].tolist() == [True]
+-    assert deep_info["support_certified"].tolist() == [True]
++    # Frontier value convergence does not certify global support coverage.
++    assert deep_info["support_certified"].tolist() == [False]
+     np.testing.assert_allclose(
+         deep_value, deep_result.magnifications, rtol=1e-8, atol=2e-8
+     )
+@@ -363,10 +364,13 @@ def test_native_algebraic_boundary_lightcurve_gradient_contract():
+     np.testing.assert_array_equal(
+         failed_gradient.support_certified, failed_value.support_certified
+     )
+-    assert failed_gradient.status.tolist() == [lcbinint.LightCurveInfo.UNCONVERGED]
++    assert failed_gradient.status.tolist() == [lcbinint.LightCurveInfo.SUPPORT_UNPROVEN]
+     assert np.all(np.isfinite(failed_gradient.magnifications))
+-    assert failed_gradient.gradient_valid.tolist() == [False]
+-    assert np.all(failed_gradient.gradients == 0.)
++    # The old ForwardJet path failed here. The shared seeded tangent is usable,
++    # independently of the still-unproved global support certificate.
++    assert failed_gradient.gradient_valid.tolist() == [True]
++    assert failed_gradient.gradients.shape == (1, 7)
++    assert np.all(np.isfinite(failed_gradient.gradients))
+ 
+ 
+ @pytest.mark.parametrize("ordering", ["forward", "reverse", "interleaved"])
+@@ -389,7 +393,7 @@ def test_point_strip_route_handles_reversed_and_jumping_trajectories(ordering):
+     reference.Tol = reference.RelTol = 1e-3
+     vp = [math.log(1.2), math.log(.01), .3, 0., math.log(.003), 0., 0.]
+     expected = reference.BinaryLightCurve(vp, times.tolist())[0]
+-    result = curve(times, params)
++    result = curve(times, params, with_diagnostics=True)
+     np.testing.assert_allclose(
+         result.magnifications, expected, rtol=2e-12, atol=2e-12
+     )

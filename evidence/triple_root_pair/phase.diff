@@ -1,0 +1,187 @@
+--- before/gradient_replay.hpp
++++ after/gradient_replay.hpp
+@@ -3,6 +3,7 @@
+ #include "gradient_angular_chart.hpp"
+ #include "gradient_radial_chart.hpp"
+ #include "gradient_hermite.hpp"
++#include "root_pair_angular.hpp"
+ 
+ namespace lcbinint::algebraic_boundary::triple {
+ // The primal frontier owns discovery, root-count proofs and its requested
+@@ -31,6 +32,7 @@
+     double uniform_flux=0,limb_flux=0;
+     std::size_t evaluations=0,quad_samples=0,continued_radii=0,global_radii=0;
+     std::size_t reused_gradient_panels=0,reused_gradient_radii=0,geometry_checked_panels=0;
++    std::size_t paired_arcs=0,paired_declines=0,paired_uniform_arcs=0,critical_pairs=0,wide_coefficient_packets=0,quad_coefficient_packets=0;
+     bool completed=false;
+     const char* reason="gradient_replay_incomplete";
+ };
+@@ -153,12 +155,13 @@
+ };
+ struct RadiusResult {std::array<double,8> uniform{},limb{};double f0=0,fh=0;};
+ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
+-                   bool with_limb,int level,const std::array<double,8>& motion,RadiusResult& out,ShapeGradientResult& work,double seed_radius,RadiusAnchor* anchor=nullptr) {
++                   bool with_limb,int level,const std::array<double,8>& motion,RadiusResult& out,ShapeGradientResult& work,double seed_radius,RadiusAnchor* anchor=nullptr,std::unique_ptr<root_pair_detail::RadialCache<8>>* pair_table=nullptr) {
+     const bool full=topology.roots.empty();Ray ray(p,R);
+     RadiusAnchor next_anchor;next_anchor.radius=R;
+     const bool nearby=anchor && anchor->count==topology.arcs.size() &&
+         std::abs(R-anchor->radius)<std::abs(R-seed_radius);
+     std::array<AngularArc,3> resolved_arcs{};std::size_t resolved_count=0;
++    std::optional<root_pair_detail::Coefficients<8>> coefficients;
+     for(const auto& arc:topology.arcs) {
+         Endpoint lo,hi;lo.theta=arc.lo;hi.theta=arc.hi;
+         if(!full) {
+@@ -200,8 +203,13 @@
+         const double f0=R*(hi.theta-lo.theta);out.f0+=f0;
+         for(int j=0;j<8;++j)out.uniform[j]+=motion[j]*f0/R;
+         if(!with_limb)continue;
++        std::optional<AngularChart> retained;
++        if(const auto pair=critical_arc<8>(ray,R,p,lo.theta,hi.theta,!full,motion,work,coefficients,pair_table,retained)) {
++            ++work.paired_arcs;out.fh+=pair->flux;for(int j=0;j<8;++j)out.limb[j]+=pair->gradient[j];continue;
++        }
++        ++work.paired_declines;
+         const double half=(hi.theta-lo.theta)*.5,mid=lo.theta+half;
+-        if(const auto chart=complex_arc_chart(ray,R,p,lo.theta,hi.theta,!full,motion,work)) {
++        if(const auto chart=complex_arc_chart(ray,R,p,lo.theta,hi.theta,!full,motion,work,&retained)) {
+             if(!chart->valid){work.reason="gradient_replay_angular_chart";return false;}
+             out.fh+=chart->flux;
+             for(int j=0;j<8;++j)out.limb[j]+=chart->gradient[j];
+@@ -280,6 +288,7 @@
+         for(int j=0;j<8;++j)record.dp[j]=-jet.dp[j]/jet.dR;
+         record.position=std::polar(event.radius,theta);events.push_back(record);
+     }
++    std::unique_ptr<root_pair_detail::RadialCache<8>> pair_table;
+     for(const auto& ptr:trace.panels) {
+         const auto& panel=*ptr.primal;const auto& map=panel.radial_map();
+         const bool weighted=panel.weighted_radial();
+@@ -435,7 +444,7 @@
+             const bool retained_band=panel.band_topology() && R>panel.safe_lo() && R<panel.safe_hi();
+             bool completed=false;
+             if(distance==0 || retained_band)
+-                completed=shape_gradient_detail::radius(R,p,seed->topology,limb>0,angular_level,motion,value,out,seed->radius(),&anchor);
++                completed=shape_gradient_detail::radius(R,p,seed->topology,limb>0,angular_level,motion,value,out,seed->radius(),&anchor,&pair_table);
+             if(!completed) {
+                 auto topology=continued_topology(R,p,seed->topology,ptr.angular_options(),-1,panel.coefficient_cache());
+                 // Match RadiusWorkspace's local repair: an inherited root
+@@ -447,7 +456,7 @@
+                 } else ++out.continued_radii;
+                 if(!topology.completed){out.reason="gradient_replay_topology";return out;}
+                 value={};
+-                if(!shape_gradient_detail::radius(R,p,topology,limb>0,angular_level,motion,value,out,R,&anchor)) {
++                if(!shape_gradient_detail::radius(R,p,topology,limb>0,angular_level,motion,value,out,R,&anchor,&pair_table)) {
+                     return out;
+                 }
+             }
+--- before/gradient_angular_chart.hpp
++++ after/gradient_angular_chart.hpp
+@@ -7,18 +7,45 @@
+ // Tight endpoint roots are handled separately. Only a sample whose estimated
+ // phi roundoff exceeds this fraction needs promoted tangent arithmetic.
+ inline constexpr double tangent_phi_roundoff=1e-5;
+-struct AngularChart {struct Node {double theta,jac,weight;};std::vector<Node> nodes;bool valid=true;};
+-struct ChartIntegral {double flux=0;std::array<double,8> gradient{};bool valid=true;};
++struct AngularChart {struct Node {double theta,jac,weight;};struct Minimum {double center,scale,phi=0,error=0;};std::vector<Minimum> minima;std::vector<Node> nodes;bool valid=true;};
++inline void render_angular_chart(AngularChart& out,double lo,double hi,bool physical_ends,
++        int endpoint_order=16,int interior_order=12) {
++    const auto& minima=out.minima;out.nodes.clear();
++    for(std::size_t index=0;index<minima.size();++index) {
++        const auto minimum=minima[index];
++        const double lower=index?(minima[index-1].center+minimum.center)*.5:lo;
++        const double upper=index+1<minima.size()?(minimum.center+minima[index+1].center)*.5:hi;
++        const double tlo=std::asinh((lower-minimum.center)/minimum.scale),thi=std::asinh((upper-minimum.center)/minimum.scale);
++        if(!std::isfinite(thi-tlo) || thi-tlo>64){out.valid=false;return;}
++        const int cells=std::max(1,int(std::ceil(thi-tlo)));
++        if(cells>64){out.valid=false;return;}
++        for(int cell=0;cell<cells;++cell) {
++            const double a=tlo+(thi-tlo)*cell/cells,b=tlo+(thi-tlo)*(cell+1)/cells;
++            const FoldRadialMap map{a,b,physical_ends&&index==0&&cell==0,
++                physical_ends&&index+1==minima.size()&&cell+1==cells};
++            // Physical ends retain the incumbent order. Interior cells in
++            // the hyperbolic chart have no remaining square-root endpoint.
++            const auto& rule=gauss_rule(map.left || map.right ? endpoint_order : interior_order);
++            for(std::size_t k=0;k<rule.x.size();++k) {
++                const double x=rule.x[k];
++                const auto mapped=map(x);const double t=mapped[0];
++                const double theta=minimum.center+minimum.scale*std::sinh(t),jac=minimum.scale*std::cosh(t)*mapped[1];
++                out.nodes.push_back({theta,jac,rule.w[k]});
++            }
++        }
++    }
++    return;
++}struct ChartIntegral {double flux=0;std::array<double,8> gradient{};bool valid=true;};
+ // A small positive angular minimum is a nearby complex root pair. As in
+ // binary tangent replay, resolve that pair with a separate coordinate chart
+ // instead of demanding relative error convergence of eight final gradients.
+ // theta=c+s*sinh(t) removes the narrow 1/sqrt(phi) peak of the shape derivative.
+ template<class Ray,class Work> std::optional<AngularChart> complex_arc_geometry(
+     const Ray& ray,double R,const Geometry& p,double lo,double hi,bool physical_ends,
+-    Work& work) {
++    Work& work,int endpoint_order=16,int interior_order=12,bool render=true) {
+     
+     if(ray.strictly_concave(lo,hi))return std::nullopt;
+-    struct Minimum {double center,scale;};std::vector<Minimum> minima;
++    std::vector<AngularChart::Minimum> minima;
+     double unused=0,left=lo,previous=ray.template sample<false>(lo,unused).dtheta;
+     const int scans=32;
+     for(int k=1;k<=scans;++k) {
+@@ -38,48 +65,32 @@
+             double phi=jet.phi;
+             if(!(phi>0) || error>1e-5*phi) {
+                 const auto q=local_precision::evaluate<false>(local_precision::Q(R),local_precision::Q(c),p);
+-                phi=double(q.phi);++work.quad_samples;
++                phi=double(q.phi);error=64*std::numeric_limits<double>::epsilon()*std::abs(phi);++work.quad_samples;
+             }
+             if(phi>0 && curvature>0) {
+                 const double scale=std::sqrt(2*phi/curvature);
+-                if(scale<(hi-lo)*.15 && std::isfinite(scale))minima.push_back({c,scale});
++                if(scale<(hi-lo)*.15 && std::isfinite(scale))minima.push_back({c,scale,phi,error});
+             }
+         }
+         left=right;previous=current;
+     }
+     if(minima.empty())return std::nullopt;
+-    AngularChart out;
+-    for(std::size_t index=0;index<minima.size();++index) {
+-        const auto minimum=minima[index];
+-        const double lower=index?(minima[index-1].center+minimum.center)*.5:lo;
+-        const double upper=index+1<minima.size()?(minimum.center+minima[index+1].center)*.5:hi;
+-        const double tlo=std::asinh((lower-minimum.center)/minimum.scale),thi=std::asinh((upper-minimum.center)/minimum.scale);
+-        if(!std::isfinite(thi-tlo) || thi-tlo>64){out.valid=false;return out;}
+-        const int cells=std::max(1,int(std::ceil(thi-tlo)));
+-        if(cells>64){out.valid=false;return out;}
+-        for(int cell=0;cell<cells;++cell) {
+-            const double a=tlo+(thi-tlo)*cell/cells,b=tlo+(thi-tlo)*(cell+1)/cells;
+-            const FoldRadialMap map{a,b,physical_ends&&index==0&&cell==0,
+-                physical_ends&&index+1==minima.size()&&cell+1==cells};
+-            // Physical ends retain the incumbent order. Interior cells in
+-            // the hyperbolic chart have no remaining square-root endpoint.
+-            const auto& rule=gauss_rule(map.left || map.right ? 16 : 12);
+-            for(std::size_t k=0;k<rule.x.size();++k) {
+-                const double x=rule.x[k];
+-                const auto mapped=map(x);const double t=mapped[0];
+-                const double theta=minimum.center+minimum.scale*std::sinh(t),jac=minimum.scale*std::cosh(t)*mapped[1];
+-                out.nodes.push_back({theta,jac,rule.w[k]});
+-            }
+-        }
+-    }
++    AngularChart out;out.minima=std::move(minima);
++    if(render)render_angular_chart(out,lo,hi,physical_ends,endpoint_order,interior_order);
+     return out;
+ }
++
+ template<class Ray,class Work> std::optional<ChartIntegral> complex_arc_chart(
+     const Ray& ray,double R,const Geometry& p,double lo,double hi,bool physical_ends,
+-    const std::array<double,8>& motion,Work& work) {
+-    const auto geometry=complex_arc_geometry(ray,R,p,lo,hi,physical_ends,work);
++    const std::array<double,8>& motion,Work& work,
++    std::optional<AngularChart>* retained=nullptr) {
++    std::optional<AngularChart> discovered;
++    if(!retained)discovered=complex_arc_geometry(ray,R,p,lo,hi,physical_ends,work);
++    auto& geometry=retained?*retained:discovered;
+     if(!geometry)return std::nullopt;
+     ChartIntegral out;out.valid=geometry->valid;if(!out.valid)return out;
++    if(geometry->nodes.empty())render_angular_chart(*geometry,lo,hi,physical_ends);
++    out.valid=geometry->valid;if(!out.valid)return out;
+     for(const auto& node:geometry->nodes) {
+         const double theta=node.theta,jac=node.jac,weight=node.weight;
+         double error=0;const auto jet=ray.sample(theta,error);++work.evaluations;

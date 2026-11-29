@@ -1,0 +1,7 @@
+# Targeted distance proof for a rejected hex approximation
+
+Existing acceptance is e_hex <= min(adaptive_hex_threshold, requested_relative / S(d)), where S(d)=max(1,30*(hex_threshold*rho/d)^3) for rho>=1e-3. Invert only to choose a useful query radius: required=hex_threshold*rho*max(1,cbrt(30*e_hex/requested_relative)). A returned continuous distance lower bound must exceed required and the existing lower bound. Recompute the original acceptance expression with this lower bound; the inverted formula itself never accepts a value.
+
+Only previously rejected hex candidates which could pass at safety factor1 are queried. The existing point-source preflight and point/hex error tolerances are unchanged. The extra proof uses its own thread-local moving/exact workspace. It is cleared by the same epoch-cache reset, preventing a tighter witness from changing later point-source routing or seed-plan preparation. A refused proof leaves the existing finite-source integration path.
+
+Hypothesis: some of the 104 same-geometry frozen-API hex successes can be accepted with a conservative continuous distance instead of full integration. Value agreement alone is insufficient. Required gates: paired normal API timing, independent VBM values and LD annuli, physical parameter/rho finite differences, q variants, full regression. Candidate not accepted merely because it builds or nominal values look close.

@@ -1,0 +1,4 @@
+from pathlib import Path
+import os,subprocess,sysconfig,json,time
+import pybind11
+p=Path(__file__).resolve().parent;root=p.parents[1];os.environ['TMPDIR']=str(p/'compiler_tmp');cmd=['/usr/bin/c++','-std=gnu++17','-O3','-DNDEBUG','-fPIC','-shared','-fopenmp','-I'+str(root/'include'),'-I'+str(root/'src'),'-I'+str(root/'third_party/skowron_gould'),'-I'+pybind11.get_include(),'-I'+sysconfig.get_path('include'),str(p/'forced.cpp'),str(root/'build-point-selector/liblcbinint_magnification.a'),str(root/'build-point-selector/liblcbinint_fused_gradient.a'),'/home/nunota/.miniconda3/envs/myenv/lib/libgsl.so','/home/nunota/.miniconda3/envs/myenv/lib/libgslcblas.so','-lm','-lquadmath','-Wl,-rpath,/home/nunota/.miniconda3/envs/myenv/lib','-o',str(p/('_boundary_integral_bench'+sysconfig.get_config_var('EXT_SUFFIX')))];(p/'build-command.json').write_text(json.dumps(cmd,indent=2)+'\n');subprocess.run(cmd,check=True);print('BUILD COMPLETE',flush=True)

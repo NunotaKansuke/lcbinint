@@ -1,0 +1,149 @@
+{
+  "status": "correctness_checks_passed_no_material_speedup_added_cost_target_not_met",
+  "goal_maximum_added_percent": 30,
+  "reference_conditions": 110,
+  "reference_components": 880,
+  "max_old_gradient_budget_ratio": 0.9127933669339363,
+  "max_new_gradient_budget_ratio": 0.654478328446252,
+  "value_only_outputs_bitwise_equal_on_timed_fixtures": true,
+  "timings": [
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.6414580000000001,
+        "after_gradient": 1.3495020000000002,
+        "after_value": 0.654631,
+        "before_gradient": 1.3500525
+      },
+      "median_paired_reduction_percent": 0.20029478309858684,
+      "median_added_percent": 104.59642787277717,
+      "range_paired_reduction_percent": [
+        0.04077619203698424,
+        1.3038023981246205
+      ]
+    },
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 0.780025,
+        "after_gradient": 1.1791399999999999,
+        "after_value": 0.805931,
+        "before_gradient": 1.1961825
+      },
+      "median_paired_reduction_percent": 1.424740789971446,
+      "median_added_percent": 46.72207694588293,
+      "range_paired_reduction_percent": [
+        0.24920354563227054,
+        2.6071924934702118
+      ]
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.8067880000000001,
+        "after_gradient": 3.7980275,
+        "after_value": 0.8277525,
+        "before_gradient": 3.8101320000000003
+      },
+      "median_paired_reduction_percent": 0.317692405407477,
+      "median_added_percent": 358.8361255326924,
+      "range_paired_reduction_percent": [
+        -0.9376979904341276,
+        1.0285724982453948
+      ]
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 0.9910405,
+        "after_gradient": 3.5169995,
+        "after_value": 0.996518,
+        "before_gradient": 3.5736295
+      },
+      "median_paired_reduction_percent": 1.584663435311362,
+      "median_added_percent": 252.9288482496051,
+      "range_paired_reduction_percent": [
+        0.7852093299310248,
+        1.791636751987169
+      ]
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.7450345,
+        "after_gradient": 1.7904330000000002,
+        "after_value": 0.754147,
+        "before_gradient": 1.787037
+      },
+      "median_paired_reduction_percent": -0.19003523709917314,
+      "median_added_percent": 137.41167172978214,
+      "range_paired_reduction_percent": [
+        -1.7962531000457416,
+        1.2006065285479983
+      ]
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 0.8457939999999999,
+        "after_gradient": 1.5357219999999998,
+        "after_value": 0.8598490000000001,
+        "before_gradient": 1.553054
+      },
+      "median_paired_reduction_percent": 1.115994678871457,
+      "median_added_percent": 78.68360729093831,
+      "range_paired_reduction_percent": [
+        0.961878272779837,
+        1.2086553440383896
+      ]
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 1.011565,
+        "after_gradient": 6.504668499999999,
+        "after_value": 1.016317,
+        "before_gradient": 6.5675775000000005
+      },
+      "median_paired_reduction_percent": 0.8527423176979188,
+      "median_added_percent": 540.0235851609291,
+      "range_paired_reduction_percent": [
+        0.6475682505386438,
+        0.9578722139175544
+      ]
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 1.6675935,
+        "after_gradient": 6.9013585,
+        "after_value": 1.6783335,
+        "before_gradient": 6.968393
+      },
+      "median_paired_reduction_percent": 0.9619793257929166,
+      "median_added_percent": 309.3872880449565,
+      "range_paired_reduction_percent": [
+        0.22268698056060465,
+        1.2873448052755365
+      ]
+    }
+  ],
+  "native_ctest_passed": 23,
+  "physical_fd_comparisons": 88
+}

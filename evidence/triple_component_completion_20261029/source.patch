@@ -1,0 +1,537 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/fused_integrator.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/fused_integrator.hpp
+index 171011a2..df15e23a 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/fused_integrator.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/fused_integrator.hpp
+@@ -32,7 +32,7 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
+     out.support=supplied_plan?*supplied_plan:radial_event_plan(p,options.event_box_budget,
+         (Gradient || trace)?0:options.relative_tolerance*.1);
+     if(!out.support.completed){out.reason=out.support.reason;return out;}
+-    if constexpr(Gradient)if(!out.support.excluded_images.empty() || (Gradient && out.support.bounded_component_value!=0)) {
++    if constexpr(Gradient)if((!out.support.excluded_images.empty() && !options.complete_partition_member) || out.support.bounded_component_value!=0) {
+         out.reason="gradient_omitted_support";return out;
+     }
+     options.angular.exclusions=out.support.excluded_images.empty()?nullptr:&out.support.excluded_images;
+@@ -220,7 +220,7 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
+         shared->coefficients=coefficients;all_shared.push_back(shared);
+         std::vector<bool> occupied(unique.size()-1);
+         struct OrientedEvent {RadialEvent event;int change;double angle_lo,angle_hi;};
+-        std::vector<OrientedEvent> oriented;bool count_plan=true;int net_change=0;
++        std::vector<OrientedEvent> oriented;bool count_plan=!domain.unisolated_folds;int net_change=0;
+         for(auto e:domain.events) {
+             auto f=event_detail::physical(event_detail::I(e.radius_lo,e.radius_hi),
+                 event_detail::I(e.coordinate_lo,e.coordinate_hi),p,e.reciprocal);
+@@ -329,7 +329,7 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
+                 if(event.radius==hi)safe_hi=std::min(safe_hi,event.radius_lo);
+             }
+             const double midpoint=lo+(hi-lo)*.5;
+-            if(midpoint>safe_lo && midpoint<safe_hi)
++            if(!domain.unisolated_folds && midpoint>safe_lo && midpoint<safe_hi)
+                 panel.workspace->set_certified_band(shared->radii.at(midpoint)->topology,safe_lo,safe_hi);
+             if(!panel.workspace->refine(panel.radial_level,panel.angular_level)) {
+                 out.reason=panel.workspace->reason;return out;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/integration_types.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/integration_types.hpp
+index cdd7dd93..9cc76fca 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/integration_types.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/integration_types.hpp
+@@ -6,6 +6,8 @@ struct IntegrationOptions {
+     double absolute_tolerance=1e-6,relative_tolerance=1e-5;
+     int event_box_budget=1000000,maximum_refinements=160;
+     AngularOptions angular{};
++    // Internal partition member: the owner must integrate all excluded components.
++    bool complete_partition_member=false;
+     bool automatic_endpoint_tolerance=true;
+     bool separate_components=true;
+     bool moving_radial_gradients=true;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+index fe1c6e16..ce8e4114 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+@@ -380,6 +380,8 @@ struct RadialEventPlan {
+     int resultant_nodes=0,resultant_events=0,resultant_solves=0;
+     double bounded_component_value=0,bounded_component_error=0;
+     bool completed=false;
++    // A contraction proof can cover a local component without isolating its folds.
++    bool unisolated_folds=false;
+     const char* reason="not_started";
+     int boxes=0,contractions=0,quad_refinements=0,quad_boxes=0,double_refinements=0;
+     std::array<double,4> last_box{};
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 9fcb8bc3..333b5a3f 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -4,6 +4,7 @@
+ #include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/triple/frame.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/triple/exterior_caustic_bound.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/pole_partition.hpp"
+ #include "lcbinint/magnification/algebraic_boundary_autodiff.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/fused_gradient.hpp"
+ #include "lcbinint/magnification/cartesian_run_fill.hpp"
+@@ -8034,6 +8035,30 @@ template<bool Gradient> auto triple_algebraic_epoch(
+             return out;
+         }
+     }
++    const auto try_pole_partition=[&]() {
++        kernel::IntegrationOptions partition_options;
++        partition_options.absolute_tolerance=accuracy.absolute_tolerance;
++        partition_options.relative_tolerance=accuracy.relative_tolerance;
++        const auto partition=kernel::integrate_pole_partition<Gradient>(lenses,{source.x,source.y},rho,
++            geometry.masses,finite.limb_darkening_c,partition_options);
++        if(!partition.converged || !partition.support_complete || (Gradient && !partition.gradient_valid))return false;
++        out.value.magnification=partition.magnification;out.value.error_estimate=partition.error_estimate;
++        out.value.decision={FiniteSourceMethod::algebraic_boundary,static_cast<int>(partition.value_evaluations),"triple_complete_pole_partition"};
++        out.value.converged=out.value.value_converged=true;
++        out.value.seed_support_proven=out.value.integral_support_certified=out.value.frontier_discovery_completed=true;
++        out.value.diagnostic_stop=partition.reason;
++        if constexpr(Gradient){out.gradient=partition.physical_gradient;out.gradient_valid=partition.gradient_valid;}
++        return true;
++    };
++    if(finite.limb_darkening_c==0 && accuracy.relative_tolerance>=1e-4) {
++        const auto primary=std::max_element(geometry.masses.begin(),geometry.masses.end())-geometry.masses.begin();
++        double distance=INFINITY;
++        for(int j=0;j<3;++j)if(j!=primary)distance=std::min(distance,std::abs(lenses[j]-lenses[primary]));
++        // A work-order screen only. The two local contractions, annular
++        // exclusions and complete complement proof still decide acceptance.
++        if(distance>16*(1+std::sqrt(geometry.masses[primary])+rho+
++            std::abs(kernel::Complex(source.x,source.y)-lenses[primary])) && try_pole_partition())return out;
++    }
+     const auto frame=[&](){
+         if constexpr(Gradient)return kernel::primary_frame<true>(lenses,{source.x,source.y},rho,geometry.masses[1],geometry.masses[2]);
+         else return canonical;
+@@ -8237,6 +8262,9 @@ template<bool Gradient> auto triple_algebraic_epoch(
+             return out;
+         }
+     }
++    if([&]{if constexpr(Gradient)return !out.value.converged || !out.gradient_valid;else return !out.value.converged;}())
++        try_pole_partition();
++
+     return out;
+ }
+ } // namespace
+diff --git a/src/lcbinint/magnification/point_source_magnifier.cpp b/src/lcbinint/magnification/point_source_magnifier.cpp
+index 557c58f9..5357fe36 100644
+--- a/src/lcbinint/magnification/point_source_magnifier.cpp
++++ b/src/lcbinint/magnification/point_source_magnifier.cpp
+@@ -2149,6 +2149,60 @@ PointSourceMagnifier::triple_image_candidates_cached(
+     return triple_candidate_cache_;
+ }
+ 
++const std::vector<TripleImageCandidate>&
++PointSourceMagnifier::triple_image_candidates_continued_cached(
++    const model::TripleLensGeometry& geometry,SourcePosition source,int expected_images) const
++{
++    if(expected_images<4 || expected_images>10 || expected_images%2 ||
++       !triple_candidate_cache_valid_ || !triple_geometry_equals(triple_candidate_cache_geometry_,geometry))
++        return triple_image_candidates_cached(geometry,source,expected_images);
++    if(source.x==triple_candidate_cache_source_.x && source.y==triple_candidate_cache_source_.y)
++        return triple_image_candidates_cached(geometry,source,expected_images);
++    std::vector<TripleImageCandidate> continued;continued.reserve(expected_images);
++    bool valid=true;int positive=0;
++    double maximum_residual=0;
++    for(const auto& old:triple_candidate_cache_)if(old.physical) {
++        TripleImageCandidate image;
++        if(old.jacobian_determinant<0) {
++            int owner=old.local_origin;
++            if(owner<0){owner=0;for(int k=1;k<3;++k)
++                if(std::norm(triple_image_separation(geometry,old,k))<
++                   std::norm(triple_image_separation(geometry,old,owner)))owner=k;}
++            if(!polish_triple_image_root_local(geometry,source,owner,
++                triple_image_separation(geometry,old,owner),1e-7,image)){valid=false;break;}
++        } else {
++            const auto refined=polish_triple_image_root_high_precision(geometry,source,old.position);
++            const Complex z{refined.x,refined.y};
++            image={refined,triple_jacobian_determinant(geometry,z),triple_residual(geometry,source,z),false};
++            if(!(image.jacobian_determinant>0)){valid=false;break;}
++        }
++        const double det=image.jacobian_determinant;
++        const double correction=image.residual*(1+std::sqrt(std::max(0.,1-det)))/std::abs(det);
++        if(!(image.residual<=1e-7) || !std::isfinite(det) || det==0 ||
++           !std::isfinite(correction) || correction>1e-12*(1+std::hypot(image.position.x,image.position.y))) {valid=false;break;}
++        for(const auto& other:continued) {
++            // Compare retained pole offsets before projecting global positions.
++            const int owner=image.local_origin>=0?image.local_origin:0;
++            if(std::norm(triple_image_separation(geometry,image,owner)-
++                         triple_image_separation(geometry,other,owner))<1e-16){valid=false;break;}
++        }
++        if(!valid)break;
++        image.physical=true;positive+=det>0;maximum_residual=std::max(maximum_residual,image.residual);
++        continued.push_back(image);
++    }
++    if(!valid || int(continued.size())!=expected_images || expected_images!=2*positive+2)
++        return triple_image_candidates_cached(geometry,source,expected_images);
++    // Only roots are retained. Every sample recomputes its magnification and
++    // complete implicit tangent; neither flux nor a tangent is cached.
++    triple_candidate_cache_=std::move(continued);triple_candidate_cache_source_=source;
++    triple_candidate_cache_diagnostics_={};
++    triple_candidate_cache_diagnostics_.root_candidate_count=expected_images;
++    triple_candidate_cache_diagnostics_.root_used_warm_start=1;
++    triple_candidate_cache_diagnostics_.root_used_high_precision=1;
++    triple_candidate_cache_diagnostics_.root_max_residual=maximum_residual;
++    return triple_candidate_cache_;
++}
++
+ SourcePosition PointSourceMagnifier::triple_lens_equation(
+     const model::TripleLensGeometry& geometry,
+     SourcePosition image) const
+diff --git a/src/lcbinint/magnification/point_source_magnifier.hpp b/src/lcbinint/magnification/point_source_magnifier.hpp
+index 9fb62b99..0bd3c312 100644
+--- a/src/lcbinint/magnification/point_source_magnifier.hpp
++++ b/src/lcbinint/magnification/point_source_magnifier.hpp
+@@ -133,6 +133,12 @@ public:
+     const std::vector<TripleImageCandidate>& triple_image_candidates_cached(
+         const model::TripleLensGeometry& geometry,
+         SourcePosition source, int expected_images = 0) const;
++    // For a caller with a certified constant physical image count (hex
++    // samples), continue all retained physical branches on the original
++    // equation. Any failed residual/sign/distinctness check uses the full solve.
++    const std::vector<TripleImageCandidate>& triple_image_candidates_continued_cached(
++        const model::TripleLensGeometry& geometry,
++        SourcePosition source, int expected_images) const;
+     SourcePosition triple_lens_equation(
+         const model::TripleLensGeometry& geometry,
+         SourcePosition image) const;
+diff --git a/src/lcbinint/magnification/triple_approximation.hpp b/src/lcbinint/magnification/triple_approximation.hpp
+index 9adc4f43..dc071ca8 100644
+--- a/src/lcbinint/magnification/triple_approximation.hpp
++++ b/src/lcbinint/magnification/triple_approximation.hpp
+@@ -13,11 +13,12 @@ template<> struct PointPacket<true> {
+ };
+ template<bool Gradient> PointPacket<Gradient> point(
+         const PointSourceMagnifier& solver,const model::TripleLensGeometry& geometry,
+-        SourcePosition source,int expected_images=0) {
++        SourcePosition source,int expected_images=0,bool continue_branches=false) {
+     PointPacket<Gradient> out;
+     // The value solve and the implicit tangent consume the same validated
+     // roots. No polynomial is differentiated and no second root solve occurs.
+-    const auto& images=solver.triple_image_candidates_cached(geometry,source,expected_images);
++    const auto& images=continue_branches?solver.triple_image_candidates_continued_cached(geometry,source,expected_images):
++        solver.triple_image_candidates_cached(geometry,source,expected_images);
+     for(const auto& image:images)if(image.physical) {
+         out.mu+=1/std::abs(image.jacobian_determinant);++out.images;
+         if constexpr(Gradient) {
+@@ -68,7 +69,7 @@ template<bool Gradient> HexPacket<Gradient> hex(
+     const std::array<SourcePosition,4> diagonals{{{h,h},{-h,h},{-h,-h},{h,-h}}};
+     const auto add=[&](auto& sum,SourcePosition direction,double scale) {
+         auto p=point<Gradient>(solver,geometry,{source.x+rho*scale*direction.x,
+-            source.y+rho*scale*direction.y},expected_images);
++            source.y+rho*scale*direction.y},expected_images,true);
+         sum.mu+=p.mu;sum.valid=sum.valid&&p.valid&&p.images==expected_images;
+         if constexpr(Gradient) {
+             p.gradient[2]+=scale*(direction.x*p.gradient[0]+direction.y*p.gradient[1]);
+diff --git a/tests/triple_algebraic/CMakeLists.txt b/tests/triple_algebraic/CMakeLists.txt
+index 51f8aaa2..b990e315 100644
+--- a/tests/triple_algebraic/CMakeLists.txt
++++ b/tests/triple_algebraic/CMakeLists.txt
+@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
+ project(triple_algebraic_tests LANGUAGES CXX)
+ enable_testing()
+ find_package(Threads REQUIRED)
+-foreach(component annular_area_bound interval weighted physical promotion geometry angular radius panel events integrator root_pair critical_pair mapped_limb gradient_replay gradient_hermite fused_transport first_order frame reference surface special resultant point_sign lens_coefficients magnitude)
++foreach(component annular_area_bound interval weighted physical promotion geometry angular radius panel events integrator root_pair critical_pair mapped_limb gradient_replay gradient_hermite fused_transport first_order frame reference surface special resultant point_sign lens_coefficients magnitude pole_partition)
+     add_executable(triple_${component} test_${component}.cpp)
+     target_compile_features(triple_${component} PRIVATE cxx_std_17)
+     target_include_directories(triple_${component} PRIVATE ../../src)
+diff --git a/tests/triple_algebraic/test_local_images.cpp b/tests/triple_algebraic/test_local_images.cpp
+index 1e136b2d..7164c197 100644
+--- a/tests/triple_algebraic/test_local_images.cpp
++++ b/tests/triple_algebraic/test_local_images.cpp
+@@ -166,10 +166,10 @@ int main() {
+             {{0.002901204496815435,0.005825620513112304,153.65806180649102}},
+             {{0.0029782321518493264,0.005803059635291774,153.31363210666092}},
+         }};
+-        for(int expected:{0,4}) {
++        for(int expected:{0,4})for(bool continuation:{false,true}) {
+             PointSourceMagnifier solver;
+             for(int repeat=0;repeat<3;++repeat)for(const auto& a:samples) {
+-                const auto packet=triple_approximation::point<true>(solver,g,{a[0],a[1]},expected);
++                const auto packet=triple_approximation::point<true>(solver,g,{a[0],a[1]},expected,continuation);
+                 if(!packet.valid || !packet.gradient_valid || packet.images!=4 ||
+                    std::abs(packet.mu/a[2]-1)>1e-10)
+                     throw std::runtime_error("index-preserving unfinished duplicate");
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/pole_partition.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/pole_partition.hpp
+new file mode 100644
+index 00000000..8ae890fb
+--- /dev/null
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/pole_partition.hpp
+@@ -0,0 +1,120 @@
++#pragma once
++#include "integrator.hpp"
++#include "frame.hpp"
++#include "regular_support.hpp"
++#if defined(__GNUC__)
++#pragma GCC push_options
++#pragma GCC optimize ("no-fast-math","fp-contract=off")
++#endif
++namespace lcbinint::algebraic_boundary::triple {
++struct PolePartitionProof {
++    ImageExclusion region;
++    double radius_lo=0,radius_hi=0,magnification_upper=0;
++};
++// Isolate m/conj(delta), not its singular Jacobian. For every source in
++// the disk the resulting fixed-point map contracts a pole-centred ball.
++// A separate annular inequality excludes every other preimage throughout
++// the larger partition region. The region may contain the lens pole;
++// it is a partition boundary, not an image-space Newton ball.
++inline std::optional<PolePartitionProof> prove_pole_partition(
++        const Geometry& p,int pole,double region_radius) {
++    using B=interval_detail::Interval<double>;
++    using C=coefficient_detail::C<B>;
++    if(pole<0 || pole>2 || !(region_radius>0) || !interval_detail::environment_ok())return std::nullopt;
++    const auto inv=[](B x){return B(interval_detail::down(1/x.hi),interval_detail::up(1/x.lo));};
++    const auto norm=[](C z){
++        const auto square=[](B x){const double a=std::min(std::abs(x.lo),std::abs(x.hi)),b=std::max(std::abs(x.lo),std::abs(x.hi));return B(x.lo<=0 && x.hi>=0?0:interval_detail::down(a*a),interval_detail::up(b*b));};
++        const B n=square(z.re)+square(z.im);
++        return B(interval_detail::down(std::sqrt(std::max(0.,n.lo))),interval_detail::up(std::sqrt(n.hi)));
++    };
++    const auto l=p.lenses();const std::array<B,3> m{B(1)-B(p.m1)-B(p.m2),B(p.m1),B(p.m2)};
++    for(auto a:m)if(!(a.lo>0) || !a.valid())return std::nullopt;
++    C H{B(l[pole].real())-B(p.X),B(l[pole].imag())-B(p.Y)};
++    std::array<B,3> distances{};
++    for(int j=0;j<3;++j)if(j!=pole) {
++        const C d{B(l[pole].real())-B(l[j].real()),B(l[pole].imag())-B(l[j].imag())};
++        distances[j]=norm(d);if(!(distances[j].lo>region_radius))return std::nullopt;
++        const B n=d.re*d.re+d.im*d.im;if(!(n.lo>0))return std::nullopt;
++        H=H-C{m[j]}*d*C{inv(n)};
++    }
++    const B h=norm(H),rho(p.rho),R(region_radius);
++    const auto variation=[&](B r) {
++        B e=r;for(int j=0;j<3;++j)if(j!=pole)e=e+m[j]*r*inv(distances[j]*(distances[j]-r));return e;
++    };
++    const B gap=h-rho-variation(R);if(!(gap.lo>0))return std::nullopt;
++    const B core=B(2)*m[pole]*inv(gap);
++    if(!core.valid() || !(core.hi<region_radius))return std::nullopt;
++    const B c(core.hi),e=variation(c),den=h-rho-e;
++    if(!(den.lo>0))return std::nullopt;
++    B slope(1);for(int j=0;j<3;++j)if(j!=pole){const B d=distances[j]-c;slope=slope+m[j]*inv(d*d);}
++    const B q=m[pole]*slope*inv(den*den),upper=m[pole]*inv(den);
++    if(!q.valid() || !(q.hi<1) || !(upper.hi<c.lo))return std::nullopt;
++    // No source preimage in core <= |delta| <= region_radius.
++    if(!((h-rho-variation(R)-m[pole]*inv(c)).lo>0))return std::nullopt;
++    const B lower=m[pole]*inv(h+rho+e),u(upper.hi);
++    B shear=m[pole]*inv(u*u);
++    for(int j=0;j<3;++j)if(j!=pole){const B d=distances[j]-u;shear=shear-m[j]*inv(d*d);}
++    if(!(lower.lo>0) || !(upper.hi>lower.lo) || !(shear.lo>1))return std::nullopt;
++    const B bound=inv(shear*shear-B(1));if(!bound.valid())return std::nullopt;
++    return PolePartitionProof{{l[pole],region_radius},lower.lo,upper.hi,bound.hi};
++}
++struct PolePartitionResult:IntegrationDiagnostics {std::array<double,11> physical_gradient{};};
++template<bool Gradient> inline PolePartitionResult integrate_pole_partition(
++        const std::array<Complex,3>& lenses,Complex source,double rho,
++        const std::array<double,3>& masses,double limb,const IntegrationOptions& requested) {
++    PolePartitionResult out;
++    int primary=int(std::max_element(masses.begin(),masses.end())-masses.begin());
++    const std::array<int,3> order{primary,(primary+1)%3,(primary+2)%3};
++    const auto frame=primary_frame<Gradient>({lenses[order[0]],lenses[order[1]],lenses[order[2]]},source,rho,masses[order[1]],masses[order[2]]);
++    const auto& p=frame.geometry;const auto ls=p.lenses();
++    PartialComponents components;components.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
++    std::array<PolePartitionProof,2> proofs;
++    for(int j=1;j<3;++j) {
++        double distance=INFINITY;for(int k=0;k<3;++k)if(k!=j)distance=std::min(distance,std::abs(ls[j]-ls[k]));
++        const auto proof=prove_pole_partition(p,j,.001*distance);
++        if(!proof){out.reason="pole_partition_unproved";return out;}
++        proofs[j-1]=*proof;components.images.push_back(proof->region);
++    }
++    if(!(std::abs(components.images[0].center-components.images[1].center)>
++         components.images[0].radius+components.images[1].radius)){out.reason="pole_partition_overlap";return out;}
++    auto support=radial_event_plan(p,std::min(requested.event_box_budget,65536),0.,&components);
++    if(!support.completed){out.reason=support.reason;return out;}
++    support.excluded_images=components.images;support.component_images.clear();
++    auto options=requested;options.relative_tolerance*=.5;options.absolute_tolerance*=.5;
++    options.complete_partition_member=true;options.separate_components=false;
++    const auto main=integrate_coupled<Gradient>(p,limb,options,&support);
++    if(!main.converged || !main.support_complete || (Gradient && !main.gradient_valid)){out.reason=main.reason;return out;}
++    out.magnification=main.magnification;out.error_estimate=main.error_estimate;
++    out.value_evaluations=main.value_evaluations;out.parameter_derivative_evaluations=main.parameter_derivative_evaluations;
++    if constexpr(Gradient)out.physical_gradient=unpermute_physical_gradient(frame.pullback(main.normalized.df0),order);
++    for(int j=1;j<3;++j) {
++        const std::array<int,3> local_order{order[j],order[0],order[3-j]};
++        const auto local=primary_frame<Gradient>({lenses[local_order[0]],lenses[local_order[1]],lenses[local_order[2]]},source,rho,masses[local_order[1]],masses[local_order[2]]);
++        const auto proof=prove_pole_partition(local.geometry,0,proofs[j-1].region.radius);
++        if(!proof){out.reason="local_pole_partition_unproved";return out;}
++        RadialEventPlan plan;const auto& a=local.geometry;
++        plan.identity={a.X,a.Y,a.rho,a.m1,a.m2,a.a,a.bx,a.by};plan.completed=true;
++        plan.unisolated_folds=true;plan.rmin=proof->radius_lo;plan.rmax=proof->radius_hi;
++        plan.included_image=ImageExclusion{{0,0},proofs[j-1].region.radius};
++        options.absolute_tolerance=(requested.absolute_tolerance+requested.relative_tolerance)/64;
++        const auto part=integrate_coupled<Gradient>(a,limb,options,&plan);
++        if(!part.converged || !part.support_complete || (Gradient && !part.gradient_valid)){out.reason=part.reason;return out;}
++        out.magnification+=part.magnification;
++        // Also cover the different rounded physical chart representations.
++        // Every image value and IFT was evaluated; none is replaced by a bound.
++        out.error_estimate+=std::max(part.error_estimate,proofs[j-1].magnification_upper+std::abs(part.magnification));
++        out.value_evaluations+=part.value_evaluations;out.parameter_derivative_evaluations+=part.parameter_derivative_evaluations;
++        if constexpr(Gradient){const auto g=unpermute_physical_gradient(local.pullback(part.normalized.df0),local_order);for(int k=0;k<11;++k)out.physical_gradient[k]+=g[k];}
++    }
++    out.converged=std::isfinite(out.magnification) && out.magnification>0 &&
++        out.error_estimate<=requested.absolute_tolerance+requested.relative_tolerance*std::abs(out.magnification);
++    out.support_complete=out.converged;
++    if constexpr(Gradient)out.gradient_valid=out.converged && std::all_of(out.physical_gradient.begin(),out.physical_gradient.end(),[](double x){return std::isfinite(x);});
++    out.reason=out.converged?"complete_pole_partition":"pole_partition_error_budget";
++    return out;
++}
++}
++
++#if defined(__GNUC__)
++#pragma GCC pop_options
++#endif
+diff --git a/tests/triple_algebraic/test_pole_partition.cpp b/tests/triple_algebraic/test_pole_partition.cpp
+new file mode 100644
+index 00000000..029239a5
+--- /dev/null
++++ b/tests/triple_algebraic/test_pole_partition.cpp
+@@ -0,0 +1,48 @@
++#include "lcbinint/magnification/algebraic_boundary/triple/pole_partition.hpp"
++#include <iostream>
++#include <stdexcept>
++using namespace lcbinint::algebraic_boundary::triple;
++int main() {
++    const Geometry p{.01,.001,.003,1e-4,1e-6,100.,200.,1e-6};
++    using L=std::complex<long double>;
++    const auto lenses=p.lenses();
++    const std::array<long double,3> mass{1.L-p.m1-p.m2,p.m1,p.m2};
++    for(int pole:{1,2}) {
++        const auto proof=prove_pole_partition(p,pole,.1);
++        if(!proof)throw std::runtime_error("wide pole partition refused");
++        if(!(proof->radius_lo>0 && proof->radius_hi<proof->region.radius))
++            throw std::runtime_error("partition domain ordering");
++        for(long double fraction:{0.L,.5L,1.L})for(int k=0;k<64;++k) {
++            const auto source=L(p.X,p.Y)+std::polar(fraction*p.rho,2*acosl(-1.L)*k/64);
++            const L origin(lenses[pole].real(),lenses[pole].imag());L delta{};
++            for(int iteration=0;iteration<30;++iteration) {
++                L H=origin-source+delta;
++                for(int j=0;j<3;++j)if(j!=pole) {
++                    const L lens(lenses[j].real(),lenses[j].imag());
++                    H-=mass[j]/std::conj(origin-lens+delta);
++                }
++                delta=mass[pole]/std::conj(H);
++            }
++            const auto radius=std::abs(delta);
++            if(!(radius>=proof->radius_lo && radius<=proof->radius_hi))
++                throw std::runtime_error("original-equation root outside radial enclosure");
++            L field=origin-source+delta,shear{};
++            for(int j=0;j<3;++j) {
++                const L lens(lenses[j].real(),lenses[j].imag());
++                const auto inverse=1.L/std::conj(origin-lens+delta);
++                field-=mass[j]*inverse;shear+=mass[j]*inverse*inverse;
++            }
++            const auto determinant=1-std::norm(shear);
++            if(!(std::abs(field)<1e-12L && determinant<0 &&
++                 1/std::abs(determinant)<=proof->magnification_upper))
++                throw std::runtime_error("pole branch residual or flux bound");
++        }
++    }
++    if(prove_pole_partition(p,1,100.) || prove_pole_partition(p,1,0.) ||
++       prove_pole_partition(p,-1,.1))throw std::runtime_error("invalid partition accepted");
++    auto contact=p;contact.X=99.990001;contact.Y=0;
++    if(prove_pole_partition(contact,1,.1))throw std::runtime_error("unproved pole contact accepted");
++    auto bad=p;bad.m1=std::nextafter(1.,0.);bad.m2=2e-16;
++    if(prove_pole_partition(bad,1,.1))throw std::runtime_error("nonpositive primary accepted");
++    std::cout<<"PASS: pole contraction, annular complement and original-equation bounds\n";
++}
+diff --git a/tests/regression/test_triple_pole_partition.py b/tests/regression/test_triple_pole_partition.py
+new file mode 100644
+index 00000000..06fc67bc
+--- /dev/null
++++ b/tests/regression/test_triple_pole_partition.py
+@@ -0,0 +1,101 @@
++"""All-image pole partitions, independent 70-digit Green values and tangents."""
++import numpy as np
++import pytest
++import lcbinint as lc
++
++CASES = [{'case': 439,
++  'epochs': [-1.0, -0.2, 0.0, 0.2, 1.0],
++  'family': 'near_collinear_or_clustered',
++  'limb': 0.0,
++  'name': 'near_collinear_or_clustered-0439',
++  'params': {'alpha': 2.912898561527994,
++             'ang': 3.141592643589793,
++             'q': 10000.0,
++             'q2': 0.01,
++             'rho': 0.003,
++             's': 100.0,
++             'sep2': 100.00009999999999,
++             't0': 0.0,
++             'tE': 1.0,
++             'u0': 0.001},
++  'references': [1.3347254921422793,
++                 4.8459560423663355,
++                 103.0663678694944,
++                 5.3267712705734995,
++                 1.3486616843789607],
++  'rtol': 0.0001},
++ {'case': 499,
++  'epochs': [-1.0, -0.2, 0.0, 0.2, 1.0],
++  'family': 'near_collinear_or_clustered',
++  'limb': 0.0,
++  'name': 'near_collinear_or_clustered-0499',
++  'params': {'alpha': -1.239697241437293,
++             'ang': 3.141592643589793,
++             'q': 10000.0,
++             'q2': 1e-07,
++             'rho': 0.1,
++             's': 100.0,
++             'sep2': 100.00009999999999,
++             't0': 0.0,
++             'tE': 1.0,
++             'u0': 0.001},
++  'references': [1.3453506785010318,
++                 5.332826142016287,
++                 19.964142263792183,
++                 5.155227199066124,
++                 1.3406725656344682],
++  'rtol': 0.0001}]
++
++REFERENCES = [(439, 't0', -10665.519813894838),
++ (439, 'u0', 1387.2896225654852),
++ (439, 'tE', 0.0),
++ (439, 'alpha', -10.665519813898076),
++ (439, 'rho', 851.8826650181624),
++ (439, 's', -1.0702335107420184),
++ (439, 'q', 0.010699635762488592),
++ (439, 'q2', 0.00019783160200144458),
++ (439, 'sep2', -2.676195226004392e-07),
++ (439, 'ang', -2.668983876255528e-06),
++ (499, 't0', 3.252600810373537),
++ (499, 'u0', -10.462764906441869),
++ (499, 'tE', 0.0),
++ (499, 'alpha', 0.003252600810373537),
++ (499, 'rho', -197.93796396006704),
++ (499, 's', -0.0010951850392417403),
++ (499, 'q', 1.104812408416322e-05),
++ (499, 'q2', -0.000990113837848104),
++ (499, 'sep2', -2.7377975440616926e-15),
++ (499, 'ang', 8.132977486621895e-15)]
++
++def curve(c):
++    return lc.LightCurve(lens='triple',param_type='vbm',ld_c=c['limb'],
++        options=lc.Options(finite_source_tol=0.,finite_source_reltol=c['rtol']))
++
++@pytest.mark.parametrize('c',CASES,ids=lambda c:str(c['case']))
++@pytest.mark.parametrize('gradient',[False,True])
++def test_full_curve_against_independent_green_boundary(c,gradient):
++    result=curve(c).info(c['epochs'],c['params'],with_gradient=gradient)
++    assert np.all(result.status==0)
++    np.testing.assert_allclose(result.magnifications,c['references'],rtol=c['rtol'],atol=0.)
++    assert result.diagnostics['stop'][2]=='complete_pole_partition'
++    assert result.diagnostics['support_certified'][2]
++    if gradient:
++        assert np.all(result.gradient_valid) and np.all(np.isfinite(result.gradients))
++
++@pytest.mark.parametrize('case,name,reference',REFERENCES)
++def test_partition_tangents_against_independent_green_differences(case,name,reference):
++    c=next(c for c in CASES if c['case']==case)
++    result=curve(c).magnification([0.],c['params'],with_gradient=True)
++    assert result.status.tolist()==[0] and result.gradient_valid.tolist()==[True]
++    native=result.gradients[0,list(result.gradient_parameters).index(name)]
++    assert abs(native-reference)/(1+abs(reference))<1e-4
++
++@pytest.mark.parametrize('c',CASES,ids=lambda c:str(c['case']))
++def test_partition_order_and_period(c):
++    m=curve(c);p=c['params'];times=np.asarray(c['epochs'])
++    a=m.magnification(times,p,with_gradient=True)
++    for ts,par,idx in [(times[::-1],p,np.arange(5)[::-1]),(times,dict(p,alpha=p['alpha']+2*np.pi,ang=p['ang']+2*np.pi),np.arange(5))]:
++        b=m.magnification(ts,par,with_gradient=True)
++        assert np.all(b.status==0) and np.all(b.gradient_valid)
++        assert np.max(abs(b.magnifications/a.magnifications[idx]-1))<c['rtol']
++        assert np.max(abs(b.gradients-a.gradients[idx])/(1+abs(a.gradients[idx])))<1e-4

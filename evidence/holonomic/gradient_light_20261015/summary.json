@@ -1,0 +1,303 @@
+{
+  "policy": "value tol/reltol only; no gradient error adaptation, fixed post refinement or added root solve",
+  "geometry_conditions": "smooth fixed topology and nondegenerate fold for material-map identities; no new global gradient error bound",
+  "checks": {
+    "baseline_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "allmotion_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "motioncached_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "earlybasis_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "coupledfold_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "cubicmap_1e-4": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "rationalmap_1e-4": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "rationalfull_1e-4": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "pairwidth_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "endpointrule_1e-4": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "baseline_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "allmotion_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "motioncached_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "earlybasis_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "coupledfold_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "cubicmap_1e-5": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "rationalmap_1e-5": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "rationalfull_1e-5": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "pairwidth_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "endpointrule_1e-5": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "baseline_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "allmotion_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "motioncached_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "earlybasis_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "coupledfold_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "cubicmap_1e-6": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "rationalmap_1e-6": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "rationalfull_1e-6": {
+      "same_mu_as_baseline": false,
+      "same_nodes_as_baseline": false,
+      "all_value_converged": true
+    },
+    "pairwidth_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    },
+    "endpointrule_1e-6": {
+      "same_mu_as_baseline": true,
+      "same_nodes_as_baseline": true,
+      "all_value_converged": true
+    }
+  },
+  "analytic_limit_checks": [
+    {
+      "variant": "allmotion",
+      "id": 10,
+      "relative_errors": [
+        7.691696579601727e-06,
+        7.67676167404946e-06,
+        1.4764300649698557e-05
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "allmotion",
+      "id": 11,
+      "relative_errors": [
+        7.076413329097643e-06,
+        7.061480797578846e-06,
+        1.4110593854149424e-05
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "allmotion",
+      "id": 12,
+      "relative_errors": [
+        5.668320266260085e-07,
+        5.493214301227766e-07,
+        5.139931362713375e-07
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "allmotion",
+      "id": 13,
+      "relative_errors": [
+        5.212619510683742e-07,
+        5.037509242933413e-07,
+        8.61039038350325e-06
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "motioncached",
+      "id": 10,
+      "relative_errors": [
+        7.691696579601727e-06,
+        7.67676167404946e-06,
+        1.4764292803765947e-05
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "motioncached",
+      "id": 11,
+      "relative_errors": [
+        7.076413329097643e-06,
+        7.061480797578846e-06,
+        1.4110600945839788e-05
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "motioncached",
+      "id": 12,
+      "relative_errors": [
+        5.668320266260085e-07,
+        5.493214301227766e-07,
+        5.14097176167604e-07
+      ],
+      "threshold": 0.001,
+      "passed": true
+    },
+    {
+      "variant": "motioncached",
+      "id": 13,
+      "relative_errors": [
+        5.212619510683742e-07,
+        5.037509242933413e-07,
+        8.610370273630188e-06
+      ],
+      "threshold": 0.001,
+      "passed": true
+    }
+  ],
+  "reference_caveat": "t=0.1 VBM t0 finite difference is unstable; VBM/native q,s finite differences disagree; keep both series",
+  "timing": {
+    "cpu": 0,
+    "repetitions": 5,
+    "tolerance": 1e-05,
+    "stage": "gradient integrator; seed preparation excluded; first epoch excluded from warmed aggregate",
+    "epochs": [
+      -0.704,
+      -0.7,
+      -0.696,
+      -0.68,
+      0.1,
+      0.78
+    ],
+    "medians_ms": {
+      "baseline": {
+        "-0.704": 3.482173,
+        "-0.7": 4.128242,
+        "-0.696": 4.293491,
+        "-0.68": 1.210682,
+        "0.1": 0.472222,
+        "0.78": 1.543919
+      },
+      "allmotion": {
+        "-0.704": 3.641713,
+        "-0.7": 4.330543,
+        "-0.696": 4.51801,
+        "-0.68": 1.301437,
+        "0.1": 0.50485,
+        "0.78": 1.567573
+      },
+      "cached": {
+        "-0.704": 3.646567,
+        "-0.7": 4.328671,
+        "-0.696": 4.509494,
+        "-0.68": 1.299887,
+        "0.1": 0.523176,
+        "0.78": 1.543635
+      },
+      "fixed_h": {
+        "-0.704": 5.856101,
+        "-0.7": 7.274673,
+        "-0.696": 4.679349,
+        "-0.68": 2.080256,
+        "0.1": 1.228102,
+        "0.78": 3.295722
+      }
+    },
+    "ratio_sum_medians_to_baseline": {
+      "baseline": 1.0,
+      "allmotion": 1.04847069827237,
+      "cached": 1.047631611140481,
+      "fixed_h": 1.6135510060354656
+    },
+    "scope": "local six-epoch matrix, not a full-lightcurve performance claim"
+  },
+  "decision": "Retain allmotion as lightweight research prototype. Reject additional algebra/endpoint precision/width formulas for negligible benefit. Reject global map changes due to regressions. No public API/default change."
+}

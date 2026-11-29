@@ -1,0 +1,132 @@
+{
+  "rows": [
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "time_reduction_percent": 1.5287182760213125,
+      "round_time_reduction_percent": [
+        5.0048494548512235,
+        1.3879814433964577,
+        1.5287182760213125
+      ],
+      "after_added_cost_percent": 101.7584825414728,
+      "before_jets": 1092.0,
+      "after_jets": 1100.0,
+      "before_reused_panels": 3.0,
+      "after_reused_panels": 4.0
+    },
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "time_reduction_percent": 1.8809255121102209,
+      "round_time_reduction_percent": [
+        1.0627117639179562,
+        1.8809255121102209,
+        1.9856278959689222
+      ],
+      "after_added_cost_percent": 45.37145059817378,
+      "before_jets": 875.0,
+      "after_jets": 874.0,
+      "before_reused_panels": 7.0,
+      "after_reused_panels": 8.0
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "time_reduction_percent": 21.726896190820987,
+      "round_time_reduction_percent": [
+        26.022869895649634,
+        19.508933231739135,
+        21.726896190820987
+      ],
+      "after_added_cost_percent": 261.519920660493,
+      "before_jets": 10309.0,
+      "after_jets": 5600.0,
+      "before_reused_panels": 2.0,
+      "after_reused_panels": 5.0
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "time_reduction_percent": 2.702327777672997,
+      "round_time_reduction_percent": [
+        2.702327777672997,
+        2.805805880824308,
+        2.422008261826325
+      ],
+      "after_added_cost_percent": 241.78006708193575,
+      "before_jets": 8411.0,
+      "after_jets": 6507.0,
+      "before_reused_panels": 4.0,
+      "after_reused_panels": 4.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "time_reduction_percent": 20.64016882774662,
+      "round_time_reduction_percent": [
+        24.09177967752959,
+        20.64016882774662,
+        19.115127662583554
+      ],
+      "after_added_cost_percent": 91.12038499272394,
+      "before_jets": 1157.0,
+      "after_jets": 733.0,
+      "before_reused_panels": 7.0,
+      "after_reused_panels": 9.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "time_reduction_percent": 18.166270247245862,
+      "round_time_reduction_percent": [
+        13.682286903647256,
+        18.72401540509444,
+        18.166270247245862
+      ],
+      "after_added_cost_percent": 48.31382011164105,
+      "before_jets": 1051.0,
+      "after_jets": 697.0,
+      "before_reused_panels": 11.0,
+      "after_reused_panels": 12.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "time_reduction_percent": 30.762503914634255,
+      "round_time_reduction_percent": [
+        30.379991137383467,
+        30.762503914634255,
+        31.22307413107871
+      ],
+      "after_added_cost_percent": 330.80586946949023,
+      "before_jets": 20624.0,
+      "after_jets": 10006.0,
+      "before_reused_panels": 4.0,
+      "after_reused_panels": 6.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "time_reduction_percent": 4.299795755430114,
+      "round_time_reduction_percent": [
+        6.848267036057088,
+        3.8320952375614725,
+        4.299795755430114
+      ],
+      "after_added_cost_percent": 284.1842190099556,
+      "before_jets": 20068.0,
+      "after_jets": 17637.0,
+      "before_reused_panels": 7.0,
+      "after_reused_panels": 7.0
+    }
+  ]
+}

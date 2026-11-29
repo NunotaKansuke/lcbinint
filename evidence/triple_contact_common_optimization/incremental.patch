@@ -1,0 +1,101 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/angular_topology.hpp
+@@ -171,7 +171,7 @@
+     std::shared_ptr<point_polynomial_detail::LensContext> lens_context;
+     std::shared_ptr<const point_polynomial_detail::Cache<double>> point_signs;
+     std::shared_ptr<const point_polynomial_detail::Cache<long double>> wide_point_signs;
+-    std::size_t point_sign_requests=0;
++    std::size_t point_sign_requests=0,point_sign_threshold=64;
+     Geometry geometry;
+     std::array<double,8> identity;
+     std::optional<std::array<surface_detail::RadialPolynomialT<__float128>,7>> quad;
+@@ -414,7 +414,7 @@
+     std::optional<point_polynomial_detail::Cache<double>::Radius> point_polynomial;
+     std::optional<point_polynomial_detail::Cache<long double>::Radius> wide_point_polynomial;
+     if(cache && cache->identity==std::array<double,8>{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by} &&
+-       ++cache->point_sign_requests>=64) {
++       ++cache->point_sign_requests>=cache->point_sign_threshold) {
+         // Polynomial signs imply physical signs only away from lens poles.
+         // Verify absence of poles on this whole radius circle once.
+         const auto r2=I<double>(R)*I<double>(R);
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
+@@ -23,7 +23,31 @@
+ struct RealPoly {std::array<Ball,29> c{};int degree=0;RealPoly()=default;RealPoly(Ball x){c[0]=x;}};
+ inline RealPoly operator-(RealPoly a){for(int i=0;i<=a.degree;++i)a.c[i]=-a.c[i];return a;}
+ inline RealPoly operator+(RealPoly a,const RealPoly&b){a.degree=std::max(a.degree,b.degree);for(int i=0;i<=b.degree;++i)a.c[i]=a.c[i]+b.c[i];return a;}
+-inline RealPoly operator*(const RealPoly&a,const RealPoly&b){RealPoly r;r.degree=a.degree+b.degree;if(r.degree>28)throw std::logic_error("real determinant degree");for(int i=0;i<=a.degree;++i)if(!a.c[i].zero())for(int j=0;j<=b.degree;++j)if(!b.c[j].zero())r.c[i+j]=r.c[i+j]+a.c[i]*b.c[j];return r;}
++// Each coefficient is a short dot product. Accumulate its propagated
++// input uncertainty and centre-rounding bound once, rather than inflating
++// a Ball for every multiply and every add. With n <= 29, 2n+2 eps
++// bounds the rounded centre dot product; 64n eps also covers all positive
++// uncertainty/magnitude accumulations and the final bound construction.
++inline RealPoly operator*(const RealPoly&a,const RealPoly&b){
++ RealPoly r;r.degree=a.degree+b.degree;
++ if(r.degree>28)throw std::logic_error("real determinant degree");
++ using T=typename Ball::Scalar;constexpr T eps=std::numeric_limits<T>::epsilon();
++ for(int k=0;k<=r.degree;++k){
++  T value=0,uncertainty=0,magnitude=0;int count=0;
++  const int first=std::max(0,k-b.degree),last=std::min(a.degree,k);
++  for(int i=first;i<=last;++i){
++   const auto&x=a.c[i];const auto&y=b.c[k-i];
++   if(x.zero() || y.zero())continue;
++   const T product=x.value*y.value;
++   value+=product;magnitude+=std::abs(product);
++   uncertainty+=std::abs(x.value)*y.error+std::abs(y.value)*x.error+x.error*y.error;
++   ++count;
++  }
++  if(count)r.c[k]=Ball(value,(uncertainty+T(2*count+2)*eps*magnitude+
++      T(8*count)*std::numeric_limits<T>::min())*(T(1)+T(64*count)*eps));
++ }
++ return r;
++}
+ using Coefficients=std::array<OutInterval,29>;
+ // Source dependence is quadratic before the Bezout determinant. Prepare
+ // the four exact polynomial bases once per lens geometry, with error balls.
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/integrator.hpp
+@@ -148,6 +148,9 @@
+     std::vector<Panel> panels;
+     auto coefficients=std::make_shared<AngularCoefficientCache>(p);
+     coefficients->lens_context=out.support.lens_context;
++    // Global event isolation signals enough boundary work to amortize the
++    // point-sign polynomial early. Smooth component plans keep lazy setup.
++    if(out.support.resultant_nodes>0)coefficients->point_sign_threshold=8;
+     std::vector<std::shared_ptr<SharedRadiusCache<Gradient>>> all_shared;
+     std::vector<std::unique_ptr<RadialPanel<Gradient>>> retained_parents;
+     // Diagnostics do not control refinement. Traverse retained radii only
+--- a/tests/triple_algebraic/test_resultant.cpp
++++ b/tests/triple_algebraic/test_resultant.cpp
+@@ -44,5 +44,31 @@
+    require((__float128)product.lo<=xx*yy&&xx*yy<=(__float128)product.hi,"ball product enclosure");++corners;
+   }
+  }
++ // Exercise convolution cancellation and propagated input uncertainty
++ // independently in binary128, across degrees and exponent ranges.
++ for(int trial=0;trial<2000;++trial){
++  resultant_detail::RealPoly a,b;
++  a.degree=int(random()%15);b.degree=int(random()%15);
++  auto fill=[&](auto&poly){for(int k=0;k<=poly.degree;++k){
++   const long double value=std::ldexp((long double)(int(random()%2001)-1000)/1024,
++       int(random()%601)-300);
++   poly.c[k]=Ball(value,std::abs(value)*std::ldexp(1.L,-40));
++  }};
++  fill(a);fill(b);const auto product=a*b;
++  for(int corner=0;corner<4;++corner){
++   std::array<__float128,29> aa{},bb{};
++   for(int k=0;k<=a.degree;++k)aa[k]=(__float128)a.c[k].value+
++       ((random()%2)?1:-1)*(__float128)a.c[k].error;
++   for(int k=0;k<=b.degree;++k)bb[k]=(__float128)b.c[k].value+
++       ((random()%2)?1:-1)*(__float128)b.c[k].error;
++   for(int k=0;k<=product.degree;++k){
++    __float128 exact=0;
++    for(int i=std::max(0,k-b.degree);i<=std::min(k,a.degree);++i)exact+=aa[i]*bb[k-i];
++    const auto&bound=product.c[k];
++    require((__float128)bound.value-bound.error<=exact &&
++        exact<=(__float128)bound.value+bound.error,"convolution uncertainty enclosure");
++   }
++  }
++ }
+  std::cout<<"PASS: cold/warm and lens-invalidation exact resultant coefficients and "<<corners<<" promoted arithmetic corners\n";
+ }

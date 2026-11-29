@@ -1,0 +1,220 @@
+[
+  {
+    "name": "中心5根：距離の下界",
+    "file": "distance-trial/comparison2.json",
+    "rows": [
+      {
+        "profile": "uniform",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.0053830258993526,
+        "paired_wall_speedup_old_over_new": 0.9918869250671275,
+        "median_wall_new": 0.49335364298895
+      },
+      {
+        "profile": "uniform",
+        "kind": "likelihood_reverse",
+        "paired_cycle_cost_new_over_old": 1.002435554644159,
+        "paired_wall_speedup_old_over_new": 1.0037894567389287,
+        "median_wall_new": 0.9370898720808327
+      },
+      {
+        "profile": "uniform",
+        "kind": "changing_q",
+        "paired_cycle_cost_new_over_old": 1.0051852718138112,
+        "paired_wall_speedup_old_over_new": 0.99351672763423,
+        "median_wall_new": 0.9524443380068988
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.0094032940905773,
+        "paired_wall_speedup_old_over_new": 0.9878164774805701,
+        "median_wall_new": 0.5070331799797714
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "likelihood_reverse",
+        "paired_cycle_cost_new_over_old": 1.0012152608661025,
+        "paired_wall_speedup_old_over_new": 0.9834205157681088,
+        "median_wall_new": 0.9494166930671781
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "changing_q",
+        "paired_cycle_cost_new_over_old": 1.001278071835313,
+        "paired_wall_speedup_old_over_new": 1.0073689155917216,
+        "median_wall_new": 0.9286402170546353
+      }
+    ]
+  },
+  {
+    "name": "中心5根：点源の早期分岐",
+    "file": "point-trial/native-comparison.json",
+    "rows": [
+      {
+        "profile": "uniform",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 0.9987830236495864,
+        "paired_wall_speedup_old_over_new": 1.0041794683713035,
+        "median_wall_new": 0.5227218880318105
+      },
+      {
+        "profile": "uniform",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 0.9848614675163258,
+        "paired_wall_speedup_old_over_new": 0.8922816419894021,
+        "median_wall_new": 0.9767945068888366
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 0.9950667639288244,
+        "paired_wall_speedup_old_over_new": 1.0014047310591736,
+        "median_wall_new": 0.5475454989355057
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 0.9990229248173472,
+        "paired_wall_speedup_old_over_new": 0.9949022112660166,
+        "median_wall_new": 1.0061111331451684
+      }
+    ]
+  },
+  {
+    "name": "中心5根：点源・hexの早期分岐",
+    "file": "quintic-trial/native-comparison.json",
+    "rows": [
+      {
+        "profile": "uniform",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 0.99936718283477,
+        "paired_wall_speedup_old_over_new": 0.9933664560715961,
+        "median_wall_new": 0.5246457208413631
+      },
+      {
+        "profile": "uniform",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 0.9969288523788078,
+        "paired_wall_speedup_old_over_new": 1.0083427754729666,
+        "median_wall_new": 0.9669387021567672
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.0001058545449897,
+        "paired_wall_speedup_old_over_new": 0.9988650670319119,
+        "median_wall_new": 0.5344336540438235
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 0.9932172749183918,
+        "paired_wall_speedup_old_over_new": 0.9879663963619965,
+        "median_wall_new": 0.9934147160965949
+      }
+    ]
+  },
+  {
+    "name": "半径包囲：距離判定の置換",
+    "file": "radial-distance-trial/native-comparison.json",
+    "rows": [
+      {
+        "profile": "uniform",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.2018802459790017,
+        "paired_wall_speedup_old_over_new": 0.8289466210435844,
+        "median_wall_new": 0.5899245401378721
+      },
+      {
+        "profile": "uniform",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 1.0974609920159397,
+        "paired_wall_speedup_old_over_new": 0.9057338599737431,
+        "median_wall_new": 1.0197633721400052
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.1998925322544203,
+        "paired_wall_speedup_old_over_new": 0.8333596013868974,
+        "median_wall_new": 0.6649224141146988
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 1.1025285453311364,
+        "paired_wall_speedup_old_over_new": 0.8155479867701044,
+        "median_wall_new": 1.0494734339881688
+      }
+    ]
+  },
+  {
+    "name": "半径包囲：必要距離のみ証明",
+    "file": "radial-required-trial/native-comparison.json",
+    "rows": [
+      {
+        "profile": "uniform",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.147495974746613,
+        "paired_wall_speedup_old_over_new": 0.8665494728949019,
+        "median_wall_new": 0.6020229060668498
+      },
+      {
+        "profile": "uniform",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 1.0710186266914377,
+        "paired_wall_speedup_old_over_new": 0.9302376487797986,
+        "median_wall_new": 1.0353032171260566
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.1564008796637602,
+        "paired_wall_speedup_old_over_new": 0.8662967219633396,
+        "median_wall_new": 0.4710115671623498
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 1.0850344477969829,
+        "paired_wall_speedup_old_over_new": 0.9518316286021895,
+        "median_wall_new": 0.9647181660402566
+      }
+    ]
+  },
+  {
+    "name": "半径包囲：seed前だけ追加",
+    "file": "native-comparison.json",
+    "rows": [
+      {
+        "profile": "uniform",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.0200339588411473,
+        "paired_wall_speedup_old_over_new": 0.9667256988195568,
+        "median_wall_new": 0.423696257872507
+      },
+      {
+        "profile": "uniform",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 1.000430917738426,
+        "paired_wall_speedup_old_over_new": 0.8432475098365486,
+        "median_wall_new": 0.9838283471763134
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "value",
+        "paired_cycle_cost_new_over_old": 1.0236437407429708,
+        "paired_wall_speedup_old_over_new": 0.9748661000182174,
+        "median_wall_new": 0.5679378130007535
+      },
+      {
+        "profile": "paper_ld",
+        "kind": "full_jacobian",
+        "paired_cycle_cost_new_over_old": 1.0079735493413142,
+        "paired_wall_speedup_old_over_new": 0.9854318414555948,
+        "median_wall_new": 0.8071026380639523
+      }
+    ]
+  }
+]

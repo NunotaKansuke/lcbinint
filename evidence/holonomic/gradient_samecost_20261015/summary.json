@@ -1,0 +1,196 @@
+{
+  "checks": {
+    "original_1e-4": {
+      "value_exact": true,
+      "all_finite": true,
+      "value_converged": true,
+      "grad_uncertified": true
+    },
+    "original_1e-5": {
+      "value_exact": true,
+      "all_finite": true,
+      "value_converged": true,
+      "grad_uncertified": true
+    },
+    "original_1e-6": {
+      "value_exact": true,
+      "all_finite": true,
+      "value_converged": true,
+      "grad_uncertified": true
+    },
+    "nearby_1e-4": {
+      "value_exact": true,
+      "all_finite": true,
+      "value_converged": true,
+      "grad_uncertified": true
+    },
+    "nearby_1e-5": {
+      "value_exact": true,
+      "all_finite": true,
+      "value_converged": true,
+      "grad_uncertified": true
+    },
+    "nearby_1e-6": {
+      "value_exact": true,
+      "all_finite": true,
+      "value_converged": true,
+      "grad_uncertified": true
+    }
+  },
+  "api_timing": {
+    "historical": {
+      "baseline_ms": 341.854803962633,
+      "selected_ms": 349.7169528855011,
+      "ratio": 1.0229985035510205,
+      "same_values": true,
+      "all_gradient_finite": true,
+      "value_converged": true,
+      "gradient_precision_checked": false
+    },
+    "current": {
+      "baseline_ms": 58.54761099908501,
+      "selected_ms": 58.4617160493508,
+      "ratio": 0.9985329042762214,
+      "same_values": true,
+      "all_gradient_finite": true,
+      "value_converged": true,
+      "gradient_precision_checked": false
+    }
+  },
+  "vbm_max_error": {
+    "original_1e-4": {
+      "t0": {
+        "baseline": 0.09775297315341547,
+        "selected": 0.08625741022264677
+      },
+      "u0": {
+        "baseline": 8.386034727855844,
+        "selected": 1.3238170283475532
+      },
+      "rho": {
+        "baseline": 3.571630106333785,
+        "selected": 0.5452695541082022
+      },
+      "q": {
+        "baseline": 0.9679701463797543,
+        "selected": 0.16068553870338054
+      },
+      "s": {
+        "baseline": 0.18073052735911338,
+        "selected": 0.029536079271091944
+      }
+    },
+    "original_1e-5": {
+      "t0": {
+        "baseline": 0.0862571077197245,
+        "selected": 0.0862571077197245
+      },
+      "u0": {
+        "baseline": 0.49164668379557475,
+        "selected": 0.009582786662463205
+      },
+      "rho": {
+        "baseline": 0.204069118021188,
+        "selected": 0.17392818197720317
+      },
+      "q": {
+        "baseline": 0.10323788963038527,
+        "selected": 0.10323788963038527
+      },
+      "s": {
+        "baseline": 0.010896382424594533,
+        "selected": 0.0001718709430840598
+      }
+    },
+    "original_1e-6": {
+      "t0": {
+        "baseline": 0.0862571077196943,
+        "selected": 0.0862571077196943
+      },
+      "u0": {
+        "baseline": 0.021347446049986785,
+        "selected": 0.0011211555167136567
+      },
+      "rho": {
+        "baseline": 0.17392818197743054,
+        "selected": 0.17392818197743054
+      },
+      "q": {
+        "baseline": 0.10323788963039388,
+        "selected": 0.10323788963039388
+      },
+      "s": {
+        "baseline": 0.0002926197128293364,
+        "selected": 4.852121024811711e-05
+      }
+    },
+    "nearby_1e-4": {
+      "t0": {
+        "baseline": 0.02920776396853242,
+        "selected": 0.043764354442057396
+      },
+      "u0": {
+        "baseline": 1.8426042077144302,
+        "selected": 0.8873473492673583
+      },
+      "rho": {
+        "baseline": 0.5247887224156571,
+        "selected": 0.6562769008939711
+      },
+      "q": {
+        "baseline": 0.28122471184246045,
+        "selected": 0.016563332714539136
+      },
+      "s": {
+        "baseline": 0.040459071461751164,
+        "selected": 0.002780422937036101
+      }
+    },
+    "nearby_1e-5": {
+      "t0": {
+        "baseline": 0.010553998992019586,
+        "selected": 0.0010109640553537247
+      },
+      "u0": {
+        "baseline": 0.6391083110323166,
+        "selected": 0.03617533834980691
+      },
+      "rho": {
+        "baseline": 0.293540303699821,
+        "selected": 0.020215531018770605
+      },
+      "q": {
+        "baseline": 0.04453273122436219,
+        "selected": 0.0018373788418513115
+      },
+      "s": {
+        "baseline": 0.008167112238307172,
+        "selected": 0.00036184784081904047
+      }
+    },
+    "nearby_1e-6": {
+      "t0": {
+        "baseline": 0.0005493060338643829,
+        "selected": 0.0004588296269432135
+      },
+      "u0": {
+        "baseline": 0.039508868678368,
+        "selected": 0.019336723416003565
+      },
+      "rho": {
+        "baseline": 0.007790924607803618,
+        "selected": 0.010136648862193454
+      },
+      "q": {
+        "baseline": 0.005478559813950845,
+        "selected": 0.0014040854853583085
+      },
+      "s": {
+        "baseline": 0.0008333312425707765,
+        "selected": 0.00022743704813747538
+      }
+    }
+  },
+  "reference_caveat": "Native finite-difference evaluations at the strict requested reference tolerances are unconverged last iterates, not certified references. Keep both series and the VBM three-step spread. No pointwise monotone improvement or global gradient bound is claimed.",
+  "decision": "Adopt eager tangents on unsplit panels, defer tangents on value-driven h children, fixed Gaussian tangents on accepted children. No derivative-error adaptation or new API parameters."
+}

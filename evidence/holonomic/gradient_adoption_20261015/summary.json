@@ -1,0 +1,168 @@
+{
+  "checks": {
+    "allmotion_1e-4": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "weighted_h_1e-4": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_1e-4": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "all_h_1e-4": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_low_1e-4": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_twice_1e-4": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "allmotion_1e-5": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "weighted_h_1e-5": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_1e-5": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "all_h_1e-5": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_low_1e-5": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_twice_1e-5": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "allmotion_1e-6": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "weighted_h_1e-6": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_1e-6": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "all_h_1e-6": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_low_1e-6": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    },
+    "ordinary_h_twice_1e-6": {
+      "primal_exact": true,
+      "finite": true,
+      "value_converged": true
+    }
+  },
+  "timing": {
+    "cpu": 0,
+    "repetitions": 5,
+    "tolerance": 1e-05,
+    "stage": "gradient integrator; seed preparation excluded; first epoch excluded from warmed aggregate",
+    "epochs": [
+      -0.704,
+      -0.7,
+      -0.696,
+      -0.68,
+      0.1,
+      0.78
+    ],
+    "medians_ms": {
+      "weighted_h": {
+        "-0.704": 3.589441,
+        "-0.7": 4.26602,
+        "-0.696": 4.464553,
+        "-0.68": 1.293102,
+        "0.1": 0.504884,
+        "0.78": 1.575097
+      },
+      "ordinary_h": {
+        "-0.704": 5.782151,
+        "-0.7": 7.082996,
+        "-0.696": 4.62439,
+        "-0.68": 2.066702,
+        "0.1": 1.216042,
+        "0.78": 3.212378
+      },
+      "all_h": {
+        "-0.704": 5.807691,
+        "-0.7": 7.123428,
+        "-0.696": 4.65053,
+        "-0.68": 2.070475,
+        "0.1": 1.224494,
+        "0.78": 3.250394
+      },
+      "ordinary_h_low": {
+        "-0.704": 4.689773,
+        "-0.7": 5.418315,
+        "-0.696": 4.879121,
+        "-0.68": 1.682366,
+        "0.1": 0.861239,
+        "0.78": 2.500331
+      },
+      "ordinary_h_twice": {
+        "-0.704": 10.634929,
+        "-0.7": 11.776633,
+        "-0.696": 6.283847,
+        "-0.68": 4.107,
+        "0.1": 2.59859,
+        "0.78": 6.849705
+      },
+      "allmotion": {
+        "-0.704": 3.606625,
+        "-0.7": 4.285771,
+        "-0.696": 4.464043,
+        "-0.68": 1.290486,
+        "0.1": 0.507441,
+        "0.78": 1.560067
+      }
+    },
+    "ratio_sum_medians_to_allmotion": {
+      "weighted_h": 0.998642267271113,
+      "ordinary_h": 1.5262821763916012,
+      "all_h": 1.5353409187592069,
+      "ordinary_h_low": 1.2746972798827674,
+      "ordinary_h_twice": 2.688655963597286,
+      "allmotion": 1.0
+    },
+    "scope": "local six-epoch matrix, not a full-lightcurve performance claim"
+  },
+  "decision": "Adopt all-span material motion only. Keep fixed subdivision variants experimental; no derivative error adaptation or derivative certification."
+}

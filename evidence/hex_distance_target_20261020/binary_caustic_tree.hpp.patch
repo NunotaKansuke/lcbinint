@@ -1,0 +1,30 @@
+--- src/lcbinint/magnification/binary_caustic_tree.hpp
++++ src/lcbinint/magnification/binary_caustic_tree.hpp
+@@ -118,19 +118,25 @@
+     static thread_local BinaryCausticTrees cache;
+     return cache;
+ }
++inline BinaryCausticTrees& binary_caustic_hex_trees() {
++    static thread_local BinaryCausticTrees cache;
++    return cache;
++}
+ inline void clear_binary_caustic_tree_cache() {
+     auto& cache=binary_caustic_trees();cache.moving.clear();cache.exact.clear();
++    auto& hex=binary_caustic_hex_trees();hex.moving.clear();hex.exact.clear();
+ }
+ 
+ inline double binary_caustic_disk_clearance(
+-    double separation,double mass_ratio,SourcePosition source,double required,double source_radius)
++    double separation,double mass_ratio,SourcePosition source,double required,double source_radius,
++    BinaryCausticTrees* workspace=nullptr)
+ {
+     if(!(required>=0.0 && source_radius>=0.0) ||
+        !std::isfinite(required+source_radius+source.x+source.y))return 0.0;
+     double lower=std::max(binary_caustic_strip_clearance(separation,mass_ratio,source),
+                          binary_caustic_radial_clearance(separation,mass_ratio,source));
+     if(lower>required)return lower;
+-    auto& cache=binary_caustic_trees();
++    auto& cache=workspace!=nullptr?*workspace:binary_caustic_trees();
+     const double width=std::min(0.125*source_radius,0.0005*std::abs(separation));
+     lower=std::max(lower,cache.moving.clearance(separation,mass_ratio,source,required,width));
+     if(lower>required)return lower;

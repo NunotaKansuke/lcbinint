@@ -1,0 +1,79 @@
+{
+  "aggregate": [
+    {
+      "limb": 0.0,
+      "rtol": 0.001,
+      "median_ms": {
+        "SinglePoly": 0.63761975,
+        "MultiPoly": 0.815235,
+        "NoPoly": 1.8944255,
+        "value": 0.73325,
+        "gradient": 1.0207807500000001
+      },
+      "median_added_percent": 50.239791475299285,
+      "value_wins_single": 4,
+      "gradient_wins_single": 0,
+      "value_speedup_single_median": 0.8516346637834631,
+      "gradient_speedup_single_median": 0.607463974333635
+    },
+    {
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "median_ms": {
+        "SinglePoly": 1.20856925,
+        "MultiPoly": 1.55304325,
+        "NoPoly": 3.65237825,
+        "value": 0.9167125,
+        "gradient": 1.1902515
+      },
+      "median_added_percent": 40.32975533937005,
+      "value_wins_single": 10,
+      "gradient_wins_single": 7,
+      "value_speedup_single_median": 1.3844525277056008,
+      "gradient_speedup_single_median": 1.0174511093719503
+    },
+    {
+      "limb": 0.5,
+      "rtol": 0.001,
+      "median_ms": {
+        "SinglePoly": 12.317118,
+        "MultiPoly": 16.155213,
+        "NoPoly": 38.171803249999996,
+        "value": 1.2333405000000002,
+        "gradient": 2.1624447499999997
+      },
+      "median_added_percent": 81.19430056612029,
+      "value_wins_single": 12,
+      "gradient_wins_single": 12,
+      "value_speedup_single_median": 11.379010714780087,
+      "gradient_speedup_single_median": 5.938807389436638
+    },
+    {
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "median_ms": {
+        "SinglePoly": 54.215230250000005,
+        "MultiPoly": 73.58936750000001,
+        "NoPoly": 172.3618055,
+        "value": 1.4020605000000002,
+        "gradient": 2.421308
+      },
+      "median_added_percent": 56.49754526379796,
+      "value_wins_single": 12,
+      "gradient_wins_single": 12,
+      "value_speedup_single_median": 32.09461043216577,
+      "gradient_speedup_single_median": 21.828650939654278
+    }
+  ],
+  "checks": {
+    "conditions": 48,
+    "excluded": 0,
+    "methods": [
+      2
+    ],
+    "native_nonconverged": [],
+    "gradient_invalid": [],
+    "above_requested": [],
+    "max_relative_difference": 0.0003163367995992844
+  }
+}

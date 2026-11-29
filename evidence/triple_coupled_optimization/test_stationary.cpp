@@ -1,0 +1,9 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp"
+#include <iostream>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){int certified=0,fallback=0,minima=0;for(const auto& p:std::array<Geometry,4>{{{.1,.15,.15,.2,.08,1.,-.4,.6},{.1258549239677236,.06379371886791989,.3,.2,.08,1.,-.4,.6},{.123,.078,.255,.08,.02,1.25,-.6,.4},{.097,.152,.102,.3,.3,1.,-.2,.9}}}){point_polynomial_detail::Cache<double> cache(p);for(double R:{.31,.45,.65,.79,.85,.89,.9,1.,1.15,1.3,1.45}){auto topology=angular_topology(R,p);if(!topology.completed)continue;shape_gradient_detail::AngularStationarity stationary(R,p,cache);shape_gradient_detail::Ray ray(p,R);
+ for(auto arc:topology.arcs){ShapeGradientResult work;const auto& global=stationary.minima(ray,work);std::optional<std::vector<std::array<double,2>>> brackets;if(global){brackets.emplace();for(auto minimum:*global){double c=minimum[0]+2*std::acos(-1.)*std::round(((arc.lo+arc.hi)*.5-minimum[0])/(2*std::acos(-1.)));if(c>arc.lo&&c<arc.hi)brackets->push_back({c-1e-10,c+1e-10});}}if(!brackets){++fallback;continue;}++certified;int count=0;double error=0,previous=ray.sample<false>(arc.lo,error).dtheta;
+  for(int k=1;k<=1024;++k){const double angle=arc.lo+(arc.hi-arc.lo)*k/1024,current=ray.sample<false>(angle,error).dtheta;if(previous<0&&current>0){++count;bool covered=false;for(auto bracket:*brackets)if(bracket[0]<=angle&&bracket[1]>=angle-(arc.hi-arc.lo)/1024)covered=true;if(!covered){std::cerr<<"missed minimum "<<R<<" "<<arc.lo<<" "<<arc.hi<<" "<<angle<<"\n";return 1;}}previous=current;}
+  if(count!=int(brackets->size())){std::cerr<<"count mismatch "<<R<<" "<<arc.lo<<" "<<arc.hi<<" "<<count<<" "<<brackets->size()<<"\n";return 2;}minima+=count;
+ }
+ }}std::cout<<certified<<" certified arcs, "<<fallback<<" incumbent fallbacks, "<<minima<<" minima checked against dense independent physical derivative\n";return certified>20?0:1;}

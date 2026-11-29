@@ -1,0 +1,274 @@
+--- before/gradient_replay.hpp
++++ after/gradient_replay.hpp
+@@ -25,6 +25,7 @@
+             out.exclusions=exclusions.empty()?nullptr:&exclusions;return out;
+         }
+     };
++    double relative_tolerance=1e-5;
+     std::vector<Panel> panels;
+ };
+ struct ShapeGradientResult {
+@@ -155,7 +156,7 @@
+ };
+ struct RadiusResult {std::array<double,8> uniform{},limb{};double f0=0,fh=0;};
+ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
+-                   bool with_limb,int level,const std::array<double,8>& motion,RadiusResult& out,ShapeGradientResult& work,double seed_radius,RadiusAnchor* anchor=nullptr,std::unique_ptr<root_pair_detail::RadialCache<8>>* pair_table=nullptr) {
++                   bool with_limb,int level,const std::array<double,8>& motion,RadiusResult& out,ShapeGradientResult& work,double seed_radius,RadiusAnchor* anchor=nullptr,std::unique_ptr<root_pair_detail::RadialCache<8>>* pair_table=nullptr,double value_gate=1e-6) {
+     const bool full=topology.roots.empty();Ray ray(p,R);
+     RadiusAnchor next_anchor;next_anchor.radius=R;
+     const bool nearby=anchor && anchor->count==topology.arcs.size() &&
+@@ -215,12 +216,19 @@
+             for(int j=0;j<8;++j)out.limb[j]+=chart->gradient[j];
+             continue;
+         }
+-        const auto& rule=angular_rule_extended(level);const int m=1<<level;
++        struct AngularPoint {double flux=0;std::array<double,8> tangent{};bool ready=false;};
++        const int maximum=std::max(level,8);std::vector<AngularPoint> cache(1<<maximum);
++        double previous=0;bool accepted=false;
+         local_precision::Arc<true> precise;
++        for(int current_level=2;current_level<=maximum;++current_level) {
++        const auto& rule=angular_rule_extended(current_level);const int m=1<<current_level;
++        double total_flux=0;std::array<double,8> total_gradient{};
+         for(int k=1;k<m;++k) {
+             const double x=rule.x[k-1],shape=full?1:(1-x)*(1+x),theta=mid+half*x;
++            auto& point=cache[k<<(maximum-current_level)];
++            if(!point.ready) {
+             double phi_error=0;const auto jet=ray.sample(theta,phi_error);++work.evaluations;
+-            std::array<double,8> tangent;double flux=0;
++            auto& tangent=point.tangent;auto& flux=point.flux;
+             if(!(jet.phi>0) || phi_error>tangent_phi_roundoff*jet.phi) {
+                 using Q=local_precision::Q;
+                 if(!precise.ready) {
+@@ -252,13 +260,21 @@
+                     tangent[j]=motion[j]*half*root+R*(half*(jet.dp[j]+jet.dR*motion[j]+jet.dtheta*angle_motion)/(2*root*shape)+root*(dh-dl)*.5);
+                 }
+             }
++            point.ready=true;
++            }
+             // Differentiate the regularized endpoint map. Value and tangent
+             // use the same second-kind nodes; only the tangent replay carries
+             // endpoint/radial motion and its conditional precision repair.
+             const double weight=full?rule.w[k-1]:rule.norm_w[k-1];
+-            out.fh+=weight*flux;
+-            for(int j=0;j<8;++j)out.limb[j]+=weight*tangent[j];
+-        }
++            total_flux+=weight*point.flux;
++            for(int j=0;j<8;++j)total_gradient[j]+=weight*point.tangent[j];
++        }
++        if(current_level>=3 && (std::abs(total_flux-previous)<=value_gate*std::abs(total_flux) || current_level==maximum)) {
++            out.fh+=total_flux;for(int j=0;j<8;++j)out.limb[j]+=total_gradient[j];accepted=true;break;
++        }
++        previous=total_flux;
++        }
++        if(!accepted)return false;
+     }
+     if(anchor)*anchor=next_anchor;
+     return true;
+@@ -319,7 +335,9 @@
+         std::array<double,8>slope;for(int j=0;j<8;++j)slope[j]=(right[j]-left[j])/(map.b-map.a);
+         const bool reusable=panel.level()>=3 && panel.level()<=5;
+         if(reusable)++out.geometry_checked_panels;
+-        if(reusable && shape_gradient_detail::hermite_boundary_resolved(panel,p,limb>0)) {
++        // Reserve a small part of the requested VALUE budget for geometric
++        // interpolation. No parameter-gradient norm selects this route.
++        if(reusable && shape_gradient_detail::hermite_boundary_resolved(panel,p,limb>0,.025*trace.relative_tolerance)) {
+             const auto& h=shape_gradient_detail::hermite_rule(panel.level(),weighted);
+             ShapeGradientResult piece;bool valid=true;
+             for(std::size_t k=0;k<h.x.size();++k) {
+@@ -330,7 +348,7 @@
+                 const auto mapped=weighted?FoldRadialMap{map.a,map.b,false,false}(x):map(x);
+                 std::array<double,8> velocity;for(int j=0;j<8;++j)velocity[j]=left[j]+slope[j]*(R-map.a);
+                 shape_gradient_detail::HermiteRadius value;
+-                if(!shape_gradient_detail::hermite_radius(R,p,seed->topology,velocity,slope,value,piece,limb>0,std::max(seed->level(),minimum_angular))){valid=false;break;}
++                if(!shape_gradient_detail::hermite_radius(R,p,seed->topology,velocity,slope,value,piece,limb>0,std::max(seed->level(),minimum_angular),.05*trace.relative_tolerance)){valid=false;break;}
+                 const double jac=mapped[1];
+                 double jac_prime=0;
+                 if(!weighted) {
+@@ -444,7 +462,7 @@
+             const bool retained_band=panel.band_topology() && R>panel.safe_lo() && R<panel.safe_hi();
+             bool completed=false;
+             if(distance==0 || retained_band)
+-                completed=shape_gradient_detail::radius(R,p,seed->topology,limb>0,angular_level,motion,value,out,seed->radius(),&anchor,&pair_table);
++                completed=shape_gradient_detail::radius(R,p,seed->topology,limb>0,angular_level,motion,value,out,seed->radius(),&anchor,&pair_table,.05*trace.relative_tolerance);
+             if(!completed) {
+                 auto topology=continued_topology(R,p,seed->topology,ptr.angular_options(),-1,panel.coefficient_cache());
+                 // Match RadiusWorkspace's local repair: an inherited root
+@@ -456,7 +474,7 @@
+                 } else ++out.continued_radii;
+                 if(!topology.completed){out.reason="gradient_replay_topology";return out;}
+                 value={};
+-                if(!shape_gradient_detail::radius(R,p,topology,limb>0,angular_level,motion,value,out,R,&anchor,&pair_table)) {
++                if(!shape_gradient_detail::radius(R,p,topology,limb>0,angular_level,motion,value,out,R,&anchor,&pair_table,.05*trace.relative_tolerance)) {
+                     return out;
+                 }
+             }
+--- before/gradient_hermite.hpp
++++ after/gradient_hermite.hpp
+@@ -113,4 +113,28 @@
+     }
+     return out;
+ }
++
++// Transport BOTH parameter and radial angular motions before forming inverse
++// square roots. On a physical endpoint q_p and q_R vanish with phi; the
++// fixed-angle formula retains a spurious 1/sqrt(phi) angular boundary layer.
++inline LimbMixedDensity mapped_limb_mixed_density(const PolarMixedJet& q,double R,
++        double half,double half_r,const std::array<double,8>& half_p,const std::array<double,8>& half_rp,
++        double B,const std::array<double,8>& A,const std::array<double,8>& C,
++        const std::array<double,8>& velocity,const std::array<double,8>& slope,double shape) {
++    LimbMixedDensity out;
++    const double root=std::sqrt(q.phi/shape),ir=.5/(root*shape),qr=q.r+q.t*B;
++    const double root_r=qr*ir,U=R*half,Ur=half+R*half_r;
++    out.flux=U*root;out.radial_flux=Ur*root+U*root_r;
++    for(int k=0;k<8;++k) {
++        const double qp=q.p[k]+q.r*velocity[k]+q.t*A[k];
++        const double qrp=q.rp[k]+q.tp[k]*B+(q.rr+q.rt*B)*velocity[k]+q.r*slope[k]
++            +(q.rt+q.tt*B)*A[k]+q.t*C[k];
++        const double root_p=qp*ir,root_rp=qrp*ir-qr*qp/(4*root*root*root*shape*shape);
++        const double Up=velocity[k]*half+R*half_p[k];
++        const double Urp=slope[k]*half+velocity[k]*half_r+half_p[k]+R*half_rp[k];
++        out.gradient[k]=Up*root+U*root_p;
++        out.radial_gradient[k]=Urp*root+Up*root_r+Ur*root_p+U*root_rp;
++    }
++    return out;
++}
+ } // namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail
+--- before/gradient_hermite_replay.hpp
++++ after/gradient_hermite_replay.hpp
+@@ -3,7 +3,7 @@
+ namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail {
+ // Validate the primal boundary interpolation against the original equation.
+ // This uses spatial jets only; no parameter derivatives decide acceptance.
+-inline bool hermite_boundary_resolved(const RadialPanel<false>& panel,const Geometry& p,bool with_limb) {
++inline bool hermite_boundary_resolved(const RadialPanel<false>& panel,const Geometry& p,bool with_limb,double value_gate=1e-6) {
+     const bool weighted=panel.weighted_radial();const auto& map=panel.radial_map();
+     const auto& h=hermite_rule(panel.level(),weighted);const std::size_t n=h.x.size();
+     using Curves=std::array<std::array<double,4>,3>;std::vector<Curves> values(n);
+@@ -23,12 +23,26 @@
+         const double x=h.x[k],shape=(1-x)*(1+x),scale=weighted?std::sqrt(shape):1;
+         const auto mapped=weighted?FoldRadialMap{map.a,map.b,false,false}(x):map(x);
+         Ray ray(p,seed->radius());
++        std::size_t rotation=0;
++        if(k && count>1) {
++            double best=INFINITY;
++            // Arc ordering is cyclic, not a fixed label. A seam crossing
++            // permutes the arcs as well as adding a 2pi turn to one arc.
++            for(std::size_t shift=0;shift<count;++shift) {
++                double cost=0;
++                for(std::size_t j=0;j<count;++j) {
++                    const auto& arc=topology.arcs[(j+shift)%count];
++                    const double d=std::remainder((arc.lo+arc.hi)*.5-values[k-1][j][0],2*std::acos(-1.));cost+=d*d;
++                }
++                if(cost<best){best=cost;rotation=shift;}
++            }
++        }
+         for(std::size_t j=0;j<count;++j) {
+-            auto arc=topology.arcs[j];
++            auto arc=topology.arcs[(j+rotation)%count];
+             // Canonical arc ordering can rotate across the angular seam.
+             // Use the first radius as a continuous anchor and match modulo 2pi.
+             if(k) {
+-                const double target=values[0][j][0],mid=(arc.lo+arc.hi)*.5;
++                const double target=values[k-1][j][0],mid=(arc.lo+arc.hi)*.5;
+                 const double shift=2*std::acos(-1.)*std::round((target-mid)/(2*std::acos(-1.)));
+                 arc.lo+=shift;arc.hi+=shift;
+             }
+@@ -70,14 +84,14 @@
+                 }
+                 const double radial_shape=weighted?(1-witness.x)*(1+witness.x):1;
+                 double error=0;const auto field=ray.sample<false>(mean+half*angles[a],error);
+-                if(!(field.phi>0 && std::abs(predicted*std::sqrt(radial_shape)-std::sqrt(field.phi))+error/std::sqrt(field.phi)<1e-6*std::sqrt(field.phi)))return false;
++                if(!(field.phi>0 && std::abs(predicted*std::sqrt(radial_shape)-std::sqrt(field.phi))+error/std::sqrt(field.phi)<value_gate*std::sqrt(field.phi)))return false;
+             }
+             if(full)continue;
+             for(int sign:{-1,1}) {
+                 double error=0;const auto jet=ray.sample<false>(mean+sign*half,error);
+                 // Match the endpoint implementation's geometric meaning:
+                 // residual / angular slope is an angular displacement.
+-                if(!(std::abs(jet.phi)+error<1e-6*std::abs(jet.dtheta)*2*half))return false;
++                if(!(std::abs(jet.phi)+error<value_gate*std::abs(jet.dtheta)*2*half))return false;
+             }
+         }
+     }
+@@ -89,12 +103,13 @@
+ };
+ inline bool hermite_radius(double R,const Geometry& p,const AngularTopology& topology,
+         const std::array<double,8>& velocity,const std::array<double,8>& slope,
+-        HermiteRadius& out,ShapeGradientResult& work,bool with_limb=false,int angular_level=4) {
++        HermiteRadius& out,ShapeGradientResult& work,bool with_limb=false,int angular_level=4,double value_gate=1e-6) {
+     const bool full=topology.roots.empty();
+     const MixedRay mixed_ray(R,p);
+     for(const auto& arc:topology.arcs) {
+         double width=arc.hi-arc.lo,width_r=0;
+         std::array<double,8> width_p{},width_rp{};
++        std::array<std::array<double,8>,2> angle_p{},angle_rp{};
+         Endpoint ends[2];ends[0].theta=arc.lo;ends[1].theta=arc.hi;
+         if(!full) {
+             std::array<PolarMixedJet,2> jets;
+@@ -109,6 +124,7 @@
+                     const double tp=-(j.p[k]+j.r*velocity[k])/j.t;
+                     const double tpr=-(j.rp[k]+j.tp[k]*tr+(j.rr+j.rt*tr)*velocity[k]+j.r*slope[k]+(j.rt+j.tt*tr)*tp)/j.t;
+                     width_p[k]+=sign*tp;width_rp[k]+=sign*tpr;
++                    angle_p[side][k]=tp;angle_rp[side][k]=tpr;
+                 }
+             }
+         }
+@@ -137,14 +153,41 @@
+             if(const auto chart=complex_arc_geometry(ray,R,p,lo,hi,!full,work)) {
+                 if(!chart->valid)return false;
+                 for(const auto& node:chart->nodes)if(!accumulate(node.theta,node.jac*node.weight))return false;
++            } else if(!full) {
++                const int maximum=std::max(angular_level,6);
++                std::vector<LimbMixedDensity> samples(1<<maximum);std::vector<bool> ready(1<<maximum);
++                double previous=0;bool accepted=false;
++                std::array<double,8> half_p,half_rp;
++                for(int k=0;k<8;++k){half_p[k]=width_p[k]*.5;half_rp[k]=width_rp[k]*.5;}
++                for(int level=2;level<=maximum;++level) {
++                    const int n=1<<level;const auto& rule=angular_rule_extended(level);LimbMixedDensity total;
++                    for(int k=1;k<n;++k) {
++                        const int slot=k<<(maximum-level);const double x=rule.x[k-1],shape=(1-x)*(1+x),t=(1+x)*.5;
++                        if(!ready[slot]) {
++                            const auto q=mixed_ray.sample(lo+half*(1+x));++work.evaluations;
++                            if(!(q.phi>0 && q.roundoff<tangent_phi_roundoff*q.phi))return false;
++                            std::array<double,8> A,C;
++                            for(int j=0;j<8;++j){A[j]=angle_p[0][j]*(1-t)+angle_p[1][j]*t;C[j]=angle_rp[0][j]*(1-t)+angle_rp[1][j]*t;}
++                            const double B=ends[0].radial_motion*(1-t)+ends[1].radial_motion*t;
++                            samples[slot]=mapped_limb_mixed_density(q,R,half,width_r*.5,half_p,half_rp,B,A,C,velocity,slope,shape);ready[slot]=true;
++                        }
++                        const double w=rule.norm_w[k-1];const auto& value=samples[slot];
++                        total.flux+=w*value.flux;total.radial_flux+=w*value.radial_flux;
++                        for(int j=0;j<8;++j){total.gradient[j]+=w*value.gradient[j];total.radial_gradient[j]+=w*value.radial_gradient[j];}
++                    }
++                    // Only the value controls angular order, as in binary.
++                    if(level>=3 && std::abs(total.flux-previous)<=value_gate*std::abs(total.flux)) {
++                        out.limb_flux+=total.flux;out.radial_limb_flux+=total.radial_flux;
++                        for(int j=0;j<8;++j){out.limb_gradient[j]+=total.gradient[j]+slope[j]*total.flux;out.radial_limb_gradient[j]+=total.radial_gradient[j]+slope[j]*total.radial_flux;}
++                        accepted=true;break;
++                    }
++                    previous=total.flux;
++                }
++                if(!accepted)return false;
+             } else {
+-                const int level=full?angular_level:std::max(angular_level,5),m=1<<level;
+-                const auto& angular=angular_rule_extended(level);
+-                for(int k=1;k<m;k+=(full?1:2)) {
+-                    const double x=angular.x[k-1],shape=(1-x)*(1+x);
+-                    const double weight=full?angular.w[k-1]:2*std::acos(-1.)/m*std::sqrt(shape);
+-                    if(!accumulate(lo+half*(1+x),half*weight))return false;
+-                }
++                const int level=angular_level,m=1<<level;const auto& angular=angular_rule_extended(level);
++                for(int k=1;k<m;++k)if(!accumulate(lo+half*(1+angular.x[k-1]),half*angular.w[k-1]))return false;
++
+             }
+         }
+     }
+--- before/integrator.hpp
++++ after/integrator.hpp
+@@ -32,6 +32,7 @@
+     const Geometry& p,double limb,IntegrationOptions options={},
+     const RadialEventPlan* supplied_plan=nullptr,ValueIntegralTrace* trace=nullptr) {
+     IntegrationResult<Gradient> out;p.validate();
++    if(trace)trace->relative_tolerance=options.relative_tolerance;
+     if constexpr(Gradient)if(options.gradient_value_mesh) {
+         ValueIntegralTrace primal_trace;
+         auto value=integrate<false>(p,limb,options,supplied_plan,&primal_trace);

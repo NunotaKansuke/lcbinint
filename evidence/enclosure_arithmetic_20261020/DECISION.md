@@ -1,0 +1,1 @@
+Repeated magnitude and symmetric pair-distance elimination: rejected. All saved API arrays bit-identical, but no consistent whole-API cycles improvement. Restored only this trial header; preserved all prior changes. Raw comparison2.json retains all samples.

@@ -1,0 +1,48 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp
+index df7ec467..1cba5d5f 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp
+@@ -495,6 +495,30 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
+             }
+         }
+     }
++    // Resolve the same close-pair certificate before carrying tangents.
++    // Existing real events and isolated complex pairs do not change the
++    // discovered topology, so their regularized map can be used on the first
++    // mesh. New real events still use the complete repair path below.
++    bool early_complete=false;
++    auto early_pairs=geometry_experiment::detect(
++        pf,topo,seeds,&early_complete,(1<<cfg.initial_level)-1);
++    early_pairs.erase(std::remove_if(early_pairs.begin(),early_pairs.end(),[&](const auto& pair){
++        if(pair.scale>=(pair.band_hi-pair.band_lo)/((1<<cfg.initial_level)-1))return true;
++        if(!pair.real||pair.existing)return false;
++        auto known=[&](double r){for(const auto& e:topo.events)
++            if(std::fabs(e.radius-r)<std::min(pair.scale*.25,1e-10*(1+r)))return true;
++            return false;};
++        return known(pair.left)&&known(pair.right);
++    }),early_pairs.end());
++    const bool early_edge_pair=std::any_of(early_pairs.begin(),early_pairs.end(),
++        [](const auto& pair){return pair.real&&pair.upper_edge;});
++    early_pairs.erase(std::remove_if(early_pairs.begin(),early_pairs.end(),
++        [](const auto& pair){return pair.upper_edge;}),early_pairs.end());
++    const bool early_ready=early_complete && std::all_of(
++        early_pairs.begin(),early_pairs.end(),[](const auto& pair){return !pair.real||pair.existing;});
++    const auto early_event_count=topo.events.size();
++    std::optional<geometry_experiment::Scope> early_geometry;
++    if(early_ready)early_geometry.emplace(early_pairs);
+     std::vector<std::pair<double,double>> weighted_spans;
+     auto run_integral=[&](bool retain) {
+         weighted_spans.clear();
+@@ -575,6 +599,12 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
+         out.frontier.retained_nodes+=repaired.stats.reused_nodes;
+         out.integral=std::move(repaired);
+     }
++    if(early_ready && topo.events.size()==early_event_count) {
++        out.frontier.isolated_real_edge_pair=early_edge_pair;
++        out.frontier.evaluated_nodes=workspace.samples.size();
++        out.integral.stats.topology_ms=out.frontier.planning_ms;
++        return out;
++    }
+     bool geometry_complete=false;
+     auto pairs=geometry_experiment::detect(pf,topo,seeds,&geometry_complete,(1<<cfg.initial_level)-1);
+     pairs.erase(std::remove_if(pairs.begin(),pairs.end(),[&](const auto&pair){

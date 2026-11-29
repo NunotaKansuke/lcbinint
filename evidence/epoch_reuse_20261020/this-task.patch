@@ -1,0 +1,77 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/geometry.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/geometry.hpp
+@@ -3,6 +3,7 @@
+ #include "lcbinint/magnification/algebraic_boundary/tangent/radial_events.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/tangent/cells.hpp"
+ #include "fused_geometry_screen.hpp"
++#include "fp_env.hpp"
+ namespace lcbinint::algebraic_boundary::tangent::geometry_experiment {
+ using Q=__float128;
+ }
+@@ -12,6 +13,7 @@
+ // Existing support edges are normal image endpoints. Only mutually closest
+ // INTERNAL physical folds are candidates for additional near-pair treatment.
+ inline std::vector<Pair> known_internal_pairs(const PrimaryFrame&pf,const TopologyResult&topo,int resolution){
++ const ScopedNoFlushDenormals proof_environment;
+  std::vector<Pair> out;
+  std::optional<ScreenBlocks<ScreenInterval>> blocks;
+  std::optional<ScreenBlocks<positive_detail::Ball>> precise;
+@@ -40,6 +42,7 @@
+ // select a regular radial chart for the contact derivative.
+ inline std::vector<Pair> known_upper_edge_pairs(const PrimaryFrame&pf,
+         const TopologyResult&topo,int resolution,bool* unresolved_out=nullptr) {
++ const ScopedNoFlushDenormals proof_environment;
+  std::vector<Pair> out;
+  if(unresolved_out)*unresolved_out=false;
+  if(resolution<=0)return out;
+@@ -96,6 +99,7 @@
+ // even when D's two roots are too close for radial quadrature to see.
+ inline std::vector<Pair> detect(const PrimaryFrame&pf,const TopologyResult&topo,
+                                const std::vector<Cplx<double>>&seeds,bool*complete_out=nullptr,int resolution=7) {
++ const ScopedNoFlushDenormals proof_environment;
+  bool completed=true;
+  if(resolution<=0){if(complete_out)*complete_out=false;return {};}
+  auto known=known_internal_pairs(pf,topo,resolution);
+--- a/tests/unit/test_core.cpp
++++ b/tests/unit/test_core.cpp
+@@ -4,6 +4,7 @@
+ #include "lcbinint/magnification/binary_caustic_tree.hpp"
+ #include "lcbinint/magnification/binary_local_seeds.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/radial_support_plan.hpp"
++#include "lcbinint/magnification/algebraic_boundary/tangent/geometry.hpp"
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/probe_diagnostics.hpp"
+@@ -1099,5 +1100,32 @@
+                 return 126;
+         }
+     }
++#if defined(__SSE__)
++    {
++        namespace tangent = lcbinint::algebraic_boundary::tangent;
++        namespace geometry = tangent::geometry_experiment;
++        const auto saved = _mm_getcsr();
++        _mm_setcsr(saved | 0x8040u);
++        const auto entry = _mm_getcsr();
++        tangent::TopologyResult topology;
++        tangent::CellPlan cell;
++        cell.kind = tangent::ArcKind::kEmpty;
++        cell.r_lo = 0.5;
++        cell.r_hi = 1.5;
++        topology.cells.push_back(cell);
++        const auto frame = tangent::PrimaryFrame::from({0.2, 0.3, 0.001, 0.1, 1.2, true});
++        const auto clear_before = geometry::screen_stats.epochs_clear;
++        bool complete = false;
++        const auto pairs = geometry::detect(frame, topology, {}, &complete);
++        const bool restored = _mm_getcsr() == entry;
++        const bool screened = geometry::screen_stats.epochs_clear == clear_before + 1;
++        geometry::known_internal_pairs(frame, topology, 7);
++        geometry::known_upper_edge_pairs(frame, topology, 7);
++        const bool helpers_restored = _mm_getcsr() == entry;
++        _mm_setcsr(saved);
++        if (!restored || !helpers_restored) return 127;
++        if (!screened || !complete || !pairs.empty()) return 128;
++    }
++#endif
+     return 0;
+ }

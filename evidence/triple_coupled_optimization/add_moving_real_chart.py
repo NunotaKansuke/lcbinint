@@ -1,0 +1,16 @@
+from pathlib import Path
+p=Path('src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp');s=p.read_text();a=s.index('  if(cell.kind!=1||!cell.material)return out;');b=s.index('return out;\n }',a)
+s=s[:a]+'''  if(!cell.kind||!cell.material)return out;const auto u=cell.coordinates(x);const double span=cell.coordinates.b-cell.coordinates.a,fraction=(u[0]-cell.coordinates.a)/span,sh=std::sinh(u[0]),ch=std::cosh(u[0]);
+  for(int j=0;j<8;++j){const double up=cell.lower_motion[j]+fraction*(cell.upper_motion[j]-cell.lower_motion[j]),stretch=(cell.upper_motion[j]-cell.lower_motion[j])/span;
+   if(cell.kind==1){out[0][j]=cell.center_motion[j]+cell.scale_motion[j]*sh+cell.scale*ch*up;out[1][j]=cell.scale_motion[j]/cell.scale+sh/ch*up+stretch;}
+   else{const double sign=cell.kind==2?1:-1,half=std::sinh(u[0]*.5);out[0][j]=cell.center_motion[j]+sign*(2*cell.scale_motion[j]*half*half+cell.scale*sh*up);out[1][j]=cell.scale_motion[j]/cell.scale+ch/sh*up+stretch;}
+  }''' +s[b:]
+s=s.replace('double ls=INFINITY,rs=INFINITY;bool left=false,right=false;','double ls=INFINITY,rs=INFINITY;const RadialEvent *left_neighbour=nullptr,*right_neighbour=nullptr;bool left=false,right=false;')
+s=s.replace('if(e.radius<map_.a-match)ls=std::min(ls,(map_.a-e.radius)*.5);if(e.radius>map_.b+match)rs=std::min(rs,(e.radius-map_.b)*.5);','if(e.radius<map_.a-match&&(map_.a-e.radius)*.5<ls){ls=(map_.a-e.radius)*.5;left_neighbour=&e;}if(e.radius>map_.b+match&&(e.radius-map_.b)*.5<rs){rs=(e.radius-map_.b)*.5;right_neighbour=&e;}')
+a=s.index('  auto add=[&](double a,double b,bool at_left,double scale,bool fold)');b=s.index('\n  if(left&&right)',a)
+s=s[:a]+'''  const auto event_motion=[&](const RadialEvent* e)->std::optional<std::array<double,8>>{if(!e||!moving_)return std::nullopt;const double angle=(e->reciprocal?std::acos(-1.):0)+2*std::atan(e->coordinate);const auto q=fused_detail::Ray<double>(e->radius,p_).sample(angle);if(!(std::isfinite(q.r)&&std::abs(q.r)>1e-12&&q.roundoff<1e-7&&std::abs(q.phi)<1e-6&&std::abs(q.t)<1e-6))return std::nullopt;std::array<double,8> out{};for(int j=0;j<8;++j){out[j]=-q.p[j]/q.r;if(!std::isfinite(out[j]))return std::nullopt;}return out;};
+  auto add=[&](double a,double b,bool at_left,double scale,bool fold){const double limit=2*std::asinh(std::sqrt((b-a)/(2*scale))),center=at_left?a:b,end=at_left?b:a,sign=at_left?1:-1;const auto neighbour=event_motion(at_left?left_neighbour:right_neighbour);
+   const int n=std::max(1,int(std::ceil(limit/(active_patterson_tuning().chart_width>0?active_patterson_tuning().chart_width:(neighbour?6.:(uniform_?3.:2.))))));
+   std::array<double,8> cm{},sm{},limit_motion{};if(neighbour)for(int j=0;j<8;++j){cm[j]=base_[j]+slope_[j]*(center-origin_);sm[j]=(at_left?1:-1)*.5*(cm[j]-(*neighbour)[j]);const double ve=base_[j]+slope_[j]*(end-origin_),sh=std::sinh(limit*.5);limit_motion[j]=(sign*(ve-cm[j])-sm[j]*2*sh*sh)/(scale*std::sinh(limit));}
+   for(int i=0;i<n;++i){Cell c{at_left?2:3,{limit*i/n,limit*(i+1)/n,false,fold&&i+1==n},center,scale};c.material=bool(neighbour);c.center_motion=cm;c.scale_motion=sm;for(int j=0;j<8;++j){c.lower_motion[j]=limit_motion[j]*i/n;c.upper_motion[j]=limit_motion[j]*(i+1)/n;}cells_.push_back(std::move(c));}
+  };''' +s[b:];p.write_text(s)

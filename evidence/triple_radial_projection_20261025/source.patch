@@ -1,0 +1,611 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+@@ -315,6 +315,7 @@
+     std::vector<ImageExclusion> component_images;
+     std::optional<ImageExclusion> included_image;
+     int expected_images=0;
++    int resultant_nodes=0,resultant_events=0,resultant_solves=0;
+     double bounded_component_value=0,bounded_component_error=0;
+     bool completed=false;
+     const char* reason="not_started";
+@@ -330,38 +331,22 @@
+     std::vector<ImageExclusion> images;
+     std::vector<RadialEvent> events;
+ };
++// Internal proof packet: prepared contains the certified domain and events;
++// every radial interval outside unresolved has been excluded or assigned by
++// the support resultant. Identity is enforced just as for supplied plans.
++struct CertifiedRadialCover {
++    RadialEventPlan prepared;
++    std::vector<std::pair<double,double>> unresolved;
++};
+ namespace event_detail {
+-inline bool inside_component(const Box&box,const std::vector<ImageExclusion>&images) {
+-    if(images.empty())return false;
+-    const double eps=std::numeric_limits<double>::epsilon();
+-    const double r=box.rlo+(box.rhi-box.rlo)*.5,t=box.tlo+(box.thi-box.tlo)*.5;
+-    const double sign=box.reciprocal?-1:1,den=1+t*t;
+-    const Complex z=sign*r*Complex((1-t*t)/den,2*t/den);
+-    const double chord=std::max(2*std::abs(box.tlo-t)/std::hypot(1.,box.tlo),2*std::abs(box.thi-t)/std::hypot(1.,box.thi))/std::hypot(1.,t);
+-    const double delta=std::hypot(.5*(box.rhi-box.rlo),std::sqrt(box.rhi)*std::sqrt(r)*chord)+128*eps*(1+box.rhi);
+-    for(auto image:images) {
+-        const double distance=std::abs(z-image.center);
+-        if(distance+delta+128*eps*(1+distance+std::abs(image.center))<image.radius)return true;
+-    }
+-    return false;
+-}
+-}
+-inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
+-                                       double flux_tolerance=0,const PartialComponents* components=nullptr) {
+-    using namespace event_detail;
+-    RadialEventPlan out;p.validate();
+-    out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
+-    if(!angular_detail::enclosure::environment_ok()) {out.reason="floating_environment";return out;}
+-    const bool partial=components && components->identity==out.identity && !components->images.empty();
+-    if(partial){out.events=components->events;out.component_images=components->images;}
+-
++inline bool radial_domain(const Geometry&p,RadialEventPlan&out) {
+     const auto masses=p.masses();const auto lenses=p.lenses();
+     const double sum=p.m1+p.m2,bvirtual=sum-p.m1;
+     const double sum_error=(p.m1-(sum-bvirtual))+(p.m2-bvirtual);
+     const bool positive_primary=sum<1 || (sum==1 && sum_error<0);
+     if(!positive_primary || !(masses[0]>0 && masses[1]>0 && masses[2]>0) || p.a==0 ||
+        std::abs(lenses[2])==0 || std::abs(lenses[1]-lenses[2])==0) {
+-        out.reason="degenerate_geometry";return out;
++        out.reason="degenerate_geometry";return false;
+     }
+     const double W=std::hypot(p.X,p.Y)+p.rho;
+     const double L=std::max(std::abs(lenses[1]),std::abs(lenses[2]));
+@@ -376,7 +361,7 @@
+         if(masses[0]/out.rmin>rhs*(1+1e-12)){inner_bound=true;break;}
+         out.rmin*=.5;
+     }
+-    if(!inner_bound || !(out.rmin>0 && out.rmax>out.rmin) || !std::isfinite(out.rmax)){out.reason="domain_bound";return out;}
++    if(!inner_bound || !(out.rmin>0 && out.rmax>out.rmin) || !std::isfinite(out.rmax)){out.reason="domain_bound";return false;}
+     // Refine the same triangle-inequality domain bounds before constructing
+     // a wide, poorly conditioned Bernstein tensor. Each accepted endpoint
+     // proves exclusion of the entire remaining inner/outer radial domain.
+@@ -403,6 +388,38 @@
+         }
+         out.rmin=lo;
+     }
++    return true;
++}
++inline bool inside_component(const Box&box,const std::vector<ImageExclusion>&images) {
++    if(images.empty())return false;
++    const double eps=std::numeric_limits<double>::epsilon();
++    const double r=box.rlo+(box.rhi-box.rlo)*.5,t=box.tlo+(box.thi-box.tlo)*.5;
++    const double sign=box.reciprocal?-1:1,den=1+t*t;
++    const Complex z=sign*r*Complex((1-t*t)/den,2*t/den);
++    const double chord=std::max(2*std::abs(box.tlo-t)/std::hypot(1.,box.tlo),2*std::abs(box.thi-t)/std::hypot(1.,box.thi))/std::hypot(1.,t);
++    const double delta=std::hypot(.5*(box.rhi-box.rlo),std::sqrt(box.rhi)*std::sqrt(r)*chord)+128*eps*(1+box.rhi);
++    for(auto image:images) {
++        const double distance=std::abs(z-image.center);
++        if(distance+delta+128*eps*(1+distance+std::abs(image.center))<image.radius)return true;
++    }
++    return false;
++}
++}
++inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
++                                       double flux_tolerance=0,const PartialComponents* components=nullptr,
++                                       const CertifiedRadialCover* radial_cover=nullptr) {
++    using namespace event_detail;
++    RadialEventPlan out;p.validate();
++    out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
++    if(!angular_detail::enclosure::environment_ok()) {out.reason="floating_environment";return out;}
++    const bool narrowed=radial_cover && radial_cover->prepared.identity==out.identity &&
++        std::isfinite(radial_cover->prepared.rmax) &&
++        radial_cover->prepared.rmin>0 && radial_cover->prepared.rmax>radial_cover->prepared.rmin;
++    if(narrowed)out=radial_cover->prepared;
++    else if(!radial_domain(p,out))return out;
++    const bool partial=components && components->identity==out.identity && !components->images.empty();
++    if(partial){out.events.insert(out.events.end(),components->events.begin(),components->events.end());out.component_images=components->images;}
++
+     struct Node {Box box;surface_detail::Tensor polynomial;};
+     std::vector<Node> pending;
+     std::vector<Box> covered;
+@@ -439,15 +456,31 @@
+         }
+         return false;
+     };
+-    if(partial)for(auto e:components->events)record_bounds({e.radius_lo,e.radius_hi,e.coordinate_lo,e.coordinate_hi,e.reciprocal});
++    // A projected event can coincide with an incumbent component event.
++    // Use the same physical uniqueness proof as later discoveries; a close
++    // radius alone is never sufficient to merge distinct angular events.
++    std::vector<RadialEvent> initial_events;
++    for(auto e:out.events) {
++        const Box enclosure{e.radius_lo,e.radius_hi,e.coordinate_lo,e.coordinate_hi,e.reciprocal};
++        if(!recorded_root(enclosure)){initial_events.push_back(e);record_bounds(enclosure);}
++    }
++    out.events=std::move(initial_events);
+     auto publish=[&](const RadialEvent& event,const Box& region) {
+         const Box enclosure{event.radius_lo,event.radius_hi,event.coordinate_lo,event.coordinate_hi,event.reciprocal};
+         if(!recorded_root(enclosure)) {out.events.push_back(event);record_bounds(enclosure);}
+         cover(region);
+     };
+-    const auto radial_base=surface_detail::radial_base(out.rmin,out.rmax,p);
+-    for(bool reciprocal:{false,true})pending.push_back({{out.rmin,out.rmax,-1,1,reciprocal},
+-        surface_detail::angular_chart(radial_base,reciprocal)});
++    if(!narrowed || !radial_cover->unresolved.empty()) {
++        const auto radial_base=surface_detail::radial_base(out.rmin,out.rmax,p);
++        auto append=[&](double lo,double hi) {
++            if(!(hi>lo))return;
++            auto base=surface_detail::restrict(radial_base,out.rmin,out.rmax,-1,1,lo,hi,-1,1);
++            for(bool reciprocal:{false,true})pending.push_back({{lo,hi,-1,1,reciprocal},surface_detail::angular_chart(base,reciprocal)});
++        };
++        if(narrowed)for(auto interval:radial_cover->unresolved)
++            append(std::max(out.rmin,interval.first),std::min(out.rmax,interval.second));
++        else append(out.rmin,out.rmax);
++    }
+     const PhysicalExclusionData physical_data(p);
+     CoefficientCache cache{p,{},{},{}};
+     BasicCoefficientCache<__float128> quad_cache{p,{},{},{}};
+@@ -498,9 +531,12 @@
+             proof=prove(box,p,&cache);
+             if(proof.kind==0){proof=prove_quad(box,p,&quad_cache);++out.quad_boxes;}
+         }
++        bool radial_edge=false;
++        if(narrowed && proof.kind==0)for(auto interval:radial_cover->unresolved)
++            if(box.rlo==interval.first || box.rhi==interval.second){radial_edge=true;break;}
+         if(proof.kind==0 && (box.rhi-box.rlo)<.01*(1+box.rhi) &&
+-           (box.thi-box.tlo)<.01 && (box.tlo==-1 || box.thi==1)) {
+-            // A chart-edge root cannot satisfy strict Krawczyk inclusion in
++           (box.thi-box.tlo)<.01 && (box.tlo==-1 || box.thi==1 || radial_edge)) {
++            // A chart-edge or projected-band-edge root may not satisfy strict inclusion in
+             // either closed half chart. Prove uniqueness in an overlapping
+             // neighbourhood containing this entire box. An extra event outside
+             // the original half chart is physical and harmless; it is not a
+@@ -627,6 +663,7 @@
+         }
+     }
+     std::sort(out.events.begin(),out.events.end(),[](auto a,auto b){return a.radius<b.radius;});
+-    out.completed=true;out.reason=partial?"partial_component_complement":"completed";return out;
++    out.completed=true;out.reason=narrowed?(out.boxes?"radial_resultant_complement":"radial_resultant"):
++        partial?"partial_component_complement":"completed";return out;
+ }
+ } // namespace lcbinint::algebraic_boundary::triple
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp
+@@ -332,6 +332,7 @@
+ }
+ 
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
++#include "projected_radial_events.hpp"
+ namespace lcbinint::algebraic_boundary::triple {
+ class PreparedRegularSupport {
+     std::optional<std::array<double,5>> identity_;
+@@ -345,7 +346,8 @@
+         RadialEventPlan out;out.reason="regular_caustic_or_budget";
+         if(budget<64)return out;
+         if(refused_partial_ && refused_partial_->rho==p.rho &&
+-            std::hypot(p.X-refused_partial_->X,p.Y-refused_partial_->Y)<=p.rho*.5)return out;
++            std::hypot(p.X-refused_partial_->X,p.Y-refused_partial_->Y)<=p.rho*.5)
++            return projected_radial_event_plan(p,budget,tolerance*.1);
+         std::vector<Complex> proposals;
+         if(!image_seeds_.empty()) {
+             for(auto z:image_seeds_)proposals.push_back(regular_support_detail::solve_image(z,{p.X,p.Y},p));
+@@ -370,8 +372,7 @@
+             known.images.push_back({ball->z,ball->r});known.events.insert(known.events.end(),branch.events.begin(),branch.events.end());
+         }
+         if(!any_ball)refused_partial_=p;
+-        if(known.images.empty())return out;
+-        return radial_event_plan(p,budget,tolerance*.1,&known);
++        return projected_radial_event_plan(p,budget,tolerance*.1,known.images.empty()?nullptr:&known);
+     }
+ public:
+     std::size_t native_seed_solves() const{return native_solves_;}
+--- a/python/bind_triple_algebraic.cpp
++++ b/python/bind_triple_algebraic.cpp
+@@ -41,6 +41,9 @@
+     out["quad_samples"]=result.quad_samples;out["refinements"]=result.refinements;
+     out["component_domains"]=result.component_domains;
+     out["h_splits"]=result.h_splits;out["event_boxes"]=result.support.boxes;
++    out["event_resultant_nodes"]=result.support.resultant_nodes;
++    out["event_resultant_events"]=result.support.resultant_events;
++    out["event_resultant_solves"]=result.support.resultant_solves;
+     out["event_quad_boxes"]=result.support.quad_boxes;
+     out["last_event_box"]=result.support.last_box;
+     out["radial_events"]=result.support.events.size();
+--- a/tests/triple_algebraic/test_regular.cpp
++++ b/tests/triple_algebraic/test_regular.cpp
+@@ -118,6 +118,28 @@
+    }
+   }
+  }
++ // The projected route must prove all folds, including new images at
++ // source-limb contact. It retains local coverage when projection is partial.
++ for(auto p:std::array<tr::Geometry,3>{{
++      {.1,.15,.15,.2,.08,1.,-.4,.6},
++      {-.087243824247718094,-.52604606110908503,.03,.2,.08,1.,-.4,.6},
++      {-.087211699298757425,-.5259953857930596,.03,.2,.08,1.,-.4,.6}}}) {
++  auto projected=tr::projected_radial_event_plan(p,1000000,1e-5);
++  auto full=tr::radial_event_plan(p,1000000,1e-5);
++  require(projected.completed && full.completed && projected.events.size()==full.events.size(),"projected coverage");
++  require(projected.resultant_nodes>0 && projected.resultant_events>0,"projected route exercised");
++  if(p.rho==.15)require(projected.boxes==0 && projected.resultant_events==12,"full 1D contact coverage");
++  else require(projected.boxes>0,"local complement fallback exercised");
++  for(auto e:full.events){bool found=false;
++   const double angle=(e.reciprocal?rs::pi:0)+2*std::atan(e.coordinate);
++   for(auto f:projected.events){
++    const double other=(f.reciprocal?rs::pi:0)+2*std::atan(f.coordinate);
++    if(e.radius_lo<=f.radius_hi && e.radius_hi>=f.radius_lo && std::abs(std::remainder(angle-other,2*rs::pi))<1e-10)found=true;
++   }
++   require(found,"projected route lost a physical fold");
++  }
++  require(!tr::projected_radial_event_plan(p,1,1e-5).completed,"projected budget fails closed");
++ }
+  // Nearby-source seed continuation must avoid another global polynomial
+  // solve while retaining complete support. A geometry change invalidates it.
+  tr::PreparedRegularSupport seed_bank;auto nearby=geometries.front();
+--- a/tests/triple_algebraic/CMakeLists.txt
++++ b/tests/triple_algebraic/CMakeLists.txt
+@@ -1,7 +1,7 @@
+ cmake_minimum_required(VERSION 3.16)
+ project(triple_algebraic_tests LANGUAGES CXX)
+ enable_testing()
+-foreach(component interval weighted physical promotion geometry angular radius panel events integrator frame reference surface special)
++foreach(component interval weighted physical promotion geometry angular radius panel events integrator frame reference surface special resultant)
+     add_executable(triple_${component} test_${component}.cpp)
+     target_compile_features(triple_${component} PRIVATE cxx_std_17)
+     target_include_directories(triple_${component} PRIVATE ../../src)
+--- /dev/null
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/coefficient_ball.hpp
+@@ -0,0 +1,57 @@
++#pragma once
++#include <limits>
++#include <cmath>
++#include "interval.hpp"
++#if defined(__GNUC__)
++#pragma GCC push_options
++#pragma GCC optimize ("no-fast-math","fp-contract=off")
++#endif
++namespace lcbinint::algebraic_boundary::triple::coefficient_ball_detail {
++// Round-to-nearest error balls for support-coefficient formation only.
++// epsilon conservatively bounds centre rounding. Positive radius expressions
++// are inflated for their own rounding; min() covers gradual underflow.
++// Overflow and NaN become an unbounded enclosure, never a certificate.
++template<class T> struct Ball {
++    using Scalar=T;
++    T value=0,error=0;
++    Ball()=default;
++    Ball(double x):value(x){}
++    Ball(T v,T e):value(v),error(e){}
++    bool zero()const{return value==0 && error==0;}
++    auto interval()const {
++        using I=interval_detail::Interval<double>;
++        if(!std::isfinite(value) || !std::isfinite(error) || error<0)return I(-INFINITY,INFINITY);
++        constexpr T epsilon=std::numeric_limits<T>::epsilon();
++        const T pad=(T(4)*epsilon*(std::abs(value)+error)+std::numeric_limits<T>::min())*(T(1)+T(16)*epsilon);
++        const T lower=value-error-pad,upper=value+error+pad;
++        double lo=double(lower),hi=double(upper);
++        if(T(lo)>lower)lo=std::nextafter(lo,-INFINITY);
++        if(T(hi)<upper)hi=std::nextafter(hi,INFINITY);
++        return I(lo,hi);
++    }
++};
++template<class T> Ball<T> operator-(Ball<T>a){return {-a.value,a.error};}
++template<class T> Ball<T> operator+(Ball<T>a,Ball<T>b) {
++    if(a.zero())return b;
++    if(b.zero())return a;
++    constexpr T epsilon=std::numeric_limits<T>::epsilon();
++    const T value=a.value+b.value;
++    const T radius=(a.error+b.error+epsilon*(std::abs(a.value)+std::abs(b.value))+
++        std::numeric_limits<T>::min())*(T(1)+T(16)*epsilon);
++    return {value,radius};
++}
++template<class T> Ball<T> operator-(Ball<T>a,Ball<T>b){return a+(-b);}
++template<class T> Ball<T> operator*(Ball<T>a,Ball<T>b) {
++    if(a.zero() || b.zero())return {};
++    if(a.error==0 && a.value==1)return b;
++    if(b.error==0 && b.value==1)return a;
++    constexpr T epsilon=std::numeric_limits<T>::epsilon();
++    const T value=a.value*b.value;
++    const T radius=(std::abs(a.value)*b.error+std::abs(b.value)*a.error+a.error*b.error+
++        epsilon*std::abs(value)+std::numeric_limits<T>::min())*(T(1)+T(32)*epsilon);
++    return {value,radius};
++}
++}
++#if defined(__GNUC__)
++#pragma GCC pop_options
++#endif
+--- /dev/null
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp
+@@ -0,0 +1,81 @@
++#pragma once
++#include "coefficient_ball.hpp"
++#include "event_surface.hpp"
++#if defined(__GNUC__)
++#pragma GCC push_options
++#pragma GCC optimize ("no-fast-math","fp-contract=off")
++#endif
++namespace lcbinint::algebraic_boundary::triple::resultant_detail {
++// The final polynomial and all root isolation use binary64 intervals.
++// Only coefficient formation uses the hardware 64-bit significand tier:
++// binary64 coefficient balls cannot separate the nearby discriminant roots.
++using OutInterval=surface_detail::I;
++using Ball=coefficient_ball_detail::Ball<long double>;using C=coefficient_detail::C<Ball>;
++struct Poly {std::array<C,29>c{};int degree=0;Poly()=default;Poly(double x){c[0]=C{Ball(x)};}Poly(C x){c[0]=x;}};
++inline Poly operator-(Poly a){for(int i=0;i<=a.degree;++i)a.c[i]={-a.c[i].re,-a.c[i].im};return a;}
++inline Poly operator+(Poly a,const Poly&b){a.degree=std::max(a.degree,b.degree);for(int i=0;i<=b.degree;++i)a.c[i]=a.c[i]+b.c[i];return a;}
++inline Poly operator-(Poly a,const Poly&b){return a+(-b);}
++inline Poly operator*(const Poly&a,const Poly&b){Poly r;r.degree=a.degree+b.degree;if(r.degree>28)throw std::logic_error("resultant degree");for(int i=0;i<=a.degree;++i)for(int j=0;j<=b.degree;++j)r.c[i+j]=r.c[i+j]+a.c[i]*b.c[j];return r;}
++struct RealPoly {std::array<Ball,29> c{};int degree=0;RealPoly()=default;RealPoly(Ball x){c[0]=x;}};
++inline RealPoly operator-(RealPoly a){for(int i=0;i<=a.degree;++i)a.c[i]=-a.c[i];return a;}
++inline RealPoly operator+(RealPoly a,const RealPoly&b){a.degree=std::max(a.degree,b.degree);for(int i=0;i<=b.degree;++i)a.c[i]=a.c[i]+b.c[i];return a;}
++inline RealPoly operator*(const RealPoly&a,const RealPoly&b){RealPoly r;r.degree=a.degree+b.degree;if(r.degree>28)throw std::logic_error("real determinant degree");for(int i=0;i<=a.degree;++i)if(!a.c[i].zero())for(int j=0;j<=b.degree;++j)if(!b.c[j].zero())r.c[i+j]=r.c[i+j]+a.c[i]*b.c[j];return r;}
++using Coefficients=std::array<OutInterval,29>;
++inline std::array<Ball,29> support_raw(const Geometry&p,double lo,double hi){
++ Poly s;s.degree=1;s.c[1]=C{Ball(1)};
++ const Poly a(C{Ball(p.a)}),b(C{Ball(p.bx),Ball(p.by)}),bc(C{Ball(p.bx),-Ball(p.by)}),w(C{Ball(p.X),Ball(p.Y)}),wc(C{Ball(p.X),-Ball(p.Y)});
++ const Poly m0(C{Ball(1)-Ball(p.m1)-Ball(p.m2)}),m1(p.m1),m2(p.m2),rho2(C{Ball(p.rho)*Ball(p.rho)});
++ // With s=R^2 and z the complex image coordinate:
++ // Q = rho^2*s*z*A*B - N*M, where g=N/(s*A), conjugate(g)=M/(z*B).
++ // This sextic is R^3 times the boundary Laurent polynomial at z/R.
++ std::array<Poly,3>A{s*s,-s*(a+bc),a*bc},B{a*b,-(a+b),Poly(1)};
++ std::array<Poly,4>N{},M{};
++ for(int i=0;i<3;++i){N[i]=N[i]-s*w*A[i];N[i+1]=N[i+1]+(s-m0)*A[i];M[i]=M[i]+(s-m0)*B[i];M[i+1]=M[i+1]-wc*B[i];}
++ N[1]=N[1]-s*s*(m1+m2);N[2]=N[2]+s*(m1*bc+m2*a);M[1]=M[1]+m1*b+m2*a;M[2]=M[2]-m1-m2;
++ std::array<Poly,7>q{};for(int i=0;i<4;++i)for(int j=0;j<4;++j)q[i+j]=q[i+j]-N[i]*M[j];
++ for(int i=0;i<3;++i)for(int j=0;j<3;++j)q[i+j+1]=q[i+j+1]+rho2*s*A[i]*B[j];
++ std::array<Poly,6>u{},v{};for(int i=0;i<6;++i){u[i]=Poly(i+1)*q[i+1];v[i]=Poly(6-i)*q[i];}
++ // Bezout(Q_z, 6Q-zQ_z) includes projective infinity correctly.
++ // Its determinant is -6^4 times the homogeneous sextic discriminant.
++ std::array<std::array<Poly,5>,5>bezout{};
++ for(int i=1;i<=5;++i)for(int j=0;j<i;++j){const Poly d=u[i]*v[j]-u[j]*v[i];for(int k=0;k<i-j;++k)bezout[i-1-k][j+k]=bezout[i-1-k][j+k]+d;}
++ // B/s^(r_i+r_j) has conjugate reversal symmetry. The constant
++ // congruence with paired real/imaginary basis makes it real symmetric;
++ // det(U)^2=16. Paired coordinates have identical degree weights.
++ const int valuation[5]={2,1,0,0,0},weight[5]={2,3,4,3,2};
++ int phase[5][5];for(auto&row:phase)for(auto&x:row)x=-1;
++ phase[0][0]=phase[4][0]=phase[1][1]=phase[3][1]=phase[2][2]=0;
++ phase[0][4]=phase[1][3]=1;phase[4][4]=phase[3][3]=3;
++ std::array<std::array<RealPoly,5>,5>matrix{};
++ for(int i=0;i<5;++i)for(int j=i;j<5;++j){
++  const int degree=weight[i]+weight[j];RealPoly raw;raw.degree=degree;
++  for(int k=0;k<5;++k)if(phase[k][i]>=0)for(int l=0;l<5;++l)if(phase[l][j]>=0){
++   const int shift=valuation[k]+valuation[l],ph=(phase[k][i]+phase[l][j])%4;
++   for(int n=0;n<=degree;++n){const C z=bezout[k][l].c[n+shift];Ball v=ph==0?z.re:ph==1?-z.im:ph==2?-z.re:z.im;raw.c[n]=raw.c[n]+v;}
++  }
++  RealPoly current(raw.c[degree]);
++  for(int step=1;step<=degree;++step){RealPoly next;next.degree=step;
++   for(int k=0;k<=step;++k){if(k<step)next.c[k]=next.c[k]+current.c[k]*Ball(lo);if(k)next.c[k]=next.c[k]+current.c[k-1]*Ball(hi);next.c[k]=next.c[k]+raw.c[degree-step]*Ball(angular_detail::choose(step,k));}current=next;
++  }matrix[i][j]=matrix[j][i]=current;
++ }
++ // Subset determinant: all products contributing to a state have the
++ // same weighted degree, so no coefficient-basis conversion is needed.
++ std::array<RealPoly,32>det;det[0]=RealPoly(Ball(1));
++ for(unsigned mask=0;mask<31;++mask){const int row=__builtin_popcount(mask);for(int j=0;j<5;++j)if(!(mask&(1u<<j))){auto term=det[mask]*matrix[row][j];if(__builtin_popcount(mask>>(j+1))%2)term=-term;det[mask|(1u<<j)]=det[mask|(1u<<j)]+term;}}
++ std::array<Ball,29> out{};for(int i=0;i<29;++i)out[i]=det[31].c[i];return out;
++}
++// Direct homogeneous construction avoids forming badly cancelling power
++// coefficients of the degree-28 resultant. Divide the binomial scaling only
++// after the determinant; subsequent subdivision is ordinary binary64.
++inline Coefficients bernstein(const Geometry&p,double lo,double hi){
++ const auto raw=support_raw(p,lo,hi);Coefficients out;
++ for(int i=0;i<29;++i){using T=typename Ball::Scalar;const T v=T(1)/T(angular_detail::choose(28,i));
++  out[i]=(raw[i]*Ball(v,4*std::numeric_limits<T>::epsilon()*std::abs(v))).interval();}
++ return out;
++}
++inline bool excludes(const Coefficients&b){bool pos=true,neg=true;for(auto x:b){if(!x.valid())return false;pos=pos&&x.lo>0;neg=neg&&x.hi<0;if(!pos&&!neg)return false;}return pos||neg;}
++inline std::pair<Coefficients,Coefficients> split(Coefficients work){Coefficients left{},right{};left[0]=work[0];right[28]=work[28];for(int k=1;k<=28;++k){for(int j=0;j<=28-k;++j)work[j]=surface_detail::bounded_midpoint(work[j],work[j+1]);left[k]=work[0];right[28-k]=work[28-k];}return {left,right};}
++}
++#if defined(__GNUC__)
++#pragma GCC pop_options
++#endif
+--- /dev/null
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/projected_radial_events.hpp
+@@ -0,0 +1,168 @@
++#pragma once
++#include "support_resultant.hpp"
++#include "radial_events.hpp"
++#include "lcbinint/math/polynomial_roots.hpp"
++
++namespace lcbinint::algebraic_boundary::triple::projected_event_detail {
++using I=surface_detail::I;
++using Coefficients=resultant_detail::Coefficients;
++struct Guess {double radius,coordinate;bool chart;};
++inline int variations(const Coefficients&b) {
++    int previous=0,count=0;
++    for(auto x:b) {
++        const int sign=x.sign();if(sign==2)return -1;
++        if(sign){if(previous && previous!=sign)++count;previous=sign;}
++    }
++    return count;
++}
++// A proposal never certifies an event. Keep failed Newton work for a later
++// child interval; only the physical interval inclusion below is accepted.
++inline std::optional<RadialEvent> locate(const Geometry&p,double slo,double shi,
++        double tolerance,std::vector<Guess>&retained,RadialEventPlan&stats) {
++    const double rlo=std::nextafter(std::sqrt(slo),INFINITY);
++    const double rhi=std::nextafter(std::sqrt(shi),-INFINITY);
++    if(!(rhi>rlo && rlo>0))return {};
++    auto try_guess=[&](Guess seed)->std::optional<RadialEvent> {
++        double r=seed.radius,t=seed.coordinate;
++        if(!(r>rlo && r<rhi))r=rlo+(rhi-rlo)*.5;
++        for(int step=0;step<24;++step) {
++            const auto f=event_detail::physical(r,t,p,seed.chart);if(!f)break;
++            const double det=f->r*f->tt-f->t*f->rt;
++            if(!std::isfinite(det) || det==0)break;
++            double dr=(-f->v*f->tt+f->t*f->t)/det,dt=(-f->r*f->t+f->rt*f->v)/det;
++            bool inside=false;
++            for(int backtrack=0;backtrack<24;++backtrack) {
++                if(r+dr>rlo && r+dr<rhi && std::abs(t+dt)<2){inside=true;break;}
++                dr*=.5;dt*=.5;
++            }
++            if(!inside)break;
++            r+=dr;t+=dt;
++            if(std::abs(dr)+std::abs(dt)<8*std::numeric_limits<double>::epsilon()*(1+std::abs(r)+std::abs(t)))break;
++        }
++        if(!std::isfinite(r) || !std::isfinite(t))return {};
++        retained.push_back({r,t,seed.chart});
++        const double eps=std::numeric_limits<double>::epsilon();
++        const double goal=tolerance*p.rho*p.rho/(1024*(1+r));
++        for(double factor:{64.,256.,1024.}) {
++            const double dr=std::max(goal,factor*eps*(1+std::abs(r)));
++            const double dt=std::max(goal,factor*eps*(1+std::abs(t)));
++            if(!(r-dr>rlo && r+dr<rhi))continue;
++            const event_detail::Box box{r-dr,r+dr,t-dt,t+dt,seed.chart};
++            const auto q=event_detail::prove_physical(box,p);if(q.kind!=2)continue;
++            const I squared=q.r*q.r;
++            if(!(squared.lo>slo && squared.hi<shi))continue;
++            ++stats.double_refinements;
++            return RadialEvent{q.r.lo+(q.r.hi-q.r.lo)*.5,q.t.lo+(q.t.hi-q.t.lo)*.5,
++                q.r.lo,q.r.hi,seed.chart,q.t.lo,q.t.hi};
++        }
++        return {};
++    };
++    const std::size_t previous=retained.size();
++    for(std::size_t j=0;j<previous;++j) {
++        const auto seed=retained[j];
++        if(seed.radius>rlo && seed.radius<rhi)if(auto event=try_guess(seed))return event;
++    }
++    const double radius=rlo+(rhi-rlo)*.5;
++    const auto boundary=boundary_from_radius(radius,p).coefficients;
++    // Use the second chart only if the first set of proposals did not yield
++    // an inclusion. Large finite roots are mapped to the other local chart.
++    for(bool chart:{false,true}) {
++        const auto coefficients=chart?reciprocal(boundary):boundary;
++        std::vector<Complex> derivative(6);
++        for(int j=0;j<6;++j)derivative[j]=double(j+1)*coefficients[j+1];
++        while(derivative.size()>1 && derivative.back()==Complex{})derivative.pop_back();
++        if(derivative.size()<2)continue;
++        math::PolynomialRootSolver solver;++stats.resultant_solves;
++        const auto roots=solver.solve(derivative).roots;
++        struct Candidate {Guess seed;double score;};std::vector<Candidate> candidates;
++        for(auto root:roots)if(std::isfinite(root.real()) && std::isfinite(root.imag()) &&
++                std::abs(root.imag())<1e-6*(1+std::abs(root.real()))) {
++            double t=root.real();bool local_chart=chart;
++            if(std::abs(t)>1){t=-1/t;local_chart=!local_chart;}
++            const auto f=event_detail::physical(radius,t,p,local_chart);
++            if(f)candidates.push_back({{radius,t,local_chart},std::abs(f->v)});
++        }
++        std::sort(candidates.begin(),candidates.end(),[](auto a,auto b){return a.score<b.score;});
++        for(auto c:candidates)if(auto event=try_guess(c.seed))return event;
++    }
++    return {};
++}
++}
++
++namespace lcbinint::algebraic_boundary::triple {
++// The degree-28 support resultant supplies completeness over the full angle
++// circle. A one-variation positive cell has exactly one discriminant zero,
++// counted with multiplicity. A simple discriminant zero can contain only one
++// repeated projective sextic root. One local physical inclusion therefore
++// assigns that entire radial cell, not merely a small angular neighbourhood.
++inline RadialEventPlan projected_radial_event_plan(const Geometry&p,int max_boxes,
++        double flux_tolerance,const PartialComponents* components=nullptr) {
++    using namespace projected_event_detail;
++    // The measured coefficient tier is the hardware extended significand.
++    // Keep the incumbent planner on platforms with software quad or no
++    // extended significand; the physical/integration work remains double.
++    if constexpr(std::numeric_limits<long double>::digits!=64)
++        return radial_event_plan(p,max_boxes,flux_tolerance,components);
++    CertifiedRadialCover cover;auto&out=cover.prepared;p.validate();
++    out.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
++    if(!interval_detail::environment_ok()){out.reason="floating_environment";return out;}
++    if(max_boxes<1){out.reason="event_box_budget";return out;}
++    if(!event_detail::radial_domain(p,out))return out;
++    const bool partial=components && components->identity==out.identity && !components->images.empty();
++    const double lo=interval_detail::down(out.rmin*out.rmin),hi=interval_detail::up(out.rmax*out.rmax);
++    if(!(std::isfinite(lo) && std::isfinite(hi) && lo>=0 && hi>lo))
++        return radial_event_plan(p,max_boxes,flux_tolerance,components);
++    auto coefficients=resultant_detail::bernstein(p,lo,hi);
++    bool bounded=true;
++    for(auto c:coefficients)if(!c.valid() || std::max(std::abs(c.lo),std::abs(c.hi))>
++            std::numeric_limits<double>::max()/4)bounded=false;
++    if(!bounded){cover.unresolved={{out.rmin,out.rmax}};return radial_event_plan(p,max_boxes,flux_tolerance,components,&cover);}
++    struct Node {unsigned index;int depth;Coefficients coefficients;};
++    std::vector<Node> pending{{0,0,coefficients}};
++    std::vector<std::pair<double,double>> unresolved_s;
++    std::vector<Guess> guesses;
++    const int projection_budget=std::min(max_boxes,256);
++    while(!pending.empty()) {
++        auto n=std::move(pending.back());pending.pop_back();
++        const I width=I(hi)-I(lo);
++        const I left=I(lo)+width*I(std::ldexp(double(n.index),-n.depth));
++        const I right=I(lo)+width*I(std::ldexp(double(n.index+1),-n.depth));
++        if(out.resultant_nodes>=projection_budget){unresolved_s.emplace_back(left.lo,right.hi);continue;}
++        ++out.resultant_nodes;
++        if(resultant_detail::excludes(n.coefficients))continue;
++        const int count=variations(n.coefficients);
++        if(count==1 && n.coefficients.front().sign()!=0 && n.coefficients.back().sign()!=0 && n.depth>=6) {
++            bool assigned=false;
++            if(partial)for(auto e:components->events) {
++                const I square=I(e.radius_lo,e.radius_hi)*I(e.radius_lo,e.radius_hi);
++                if(square.lo>left.hi && square.hi<right.lo){assigned=true;break;}
++            }
++            if(assigned)continue;
++            if(auto event=locate(p,left.hi,right.lo,flux_tolerance,guesses,out)) {
++                out.events.push_back(*event);++out.resultant_events;continue;
++            }
++        }
++        if(n.depth>=12){unresolved_s.emplace_back(left.lo,right.hi);continue;}
++        auto halves=resultant_detail::split(n.coefficients);
++        pending.push_back({2*n.index+1,n.depth+1,halves.second});
++        pending.push_back({2*n.index,n.depth+1,halves.first});
++    }
++    std::sort(unresolved_s.begin(),unresolved_s.end());
++    for(auto cell:unresolved_s) {
++        if(cell.second<=0)continue;
++        const double rlo=std::max(out.rmin,std::nextafter(std::sqrt(std::max(0.,cell.first)),-INFINITY));
++        const double rhi=std::min(out.rmax,std::nextafter(std::sqrt(cell.second),INFINITY));
++        if(!(rhi>rlo))continue;
++        if(!cover.unresolved.empty() && rlo<=cover.unresolved.back().second)
++            cover.unresolved.back().second=std::max(cover.unresolved.back().second,rhi);
++        else cover.unresolved.emplace_back(rlo,rhi);
++    }
++    if(!cover.unresolved.empty() && max_boxes<=out.resultant_nodes) {
++        out.reason="event_box_budget";return out;
++    }
++    if(cover.unresolved.empty() && out.events.empty() && (!partial || components->events.empty())) {
++        out.reason="resultant_empty_events";return out;
++    }
++    return radial_event_plan(p,max_boxes-out.resultant_nodes,flux_tolerance,components,&cover);
++}
++}
+--- /dev/null
++++ b/tests/triple_algebraic/test_resultant.cpp
+@@ -0,0 +1,32 @@
++#include "lcbinint/magnification/algebraic_boundary/triple/support_resultant.hpp"
++#include "resultant_reference.hpp"
++#include <iostream>
++#include <random>
++using namespace lcbinint::algebraic_boundary::triple;
++void require(bool ok,const char*message){if(!ok)throw std::runtime_error(message);}
++int main(){
++ // Bounds generated from the exact Gaussian-rational discriminant of Q,
++ // then converted to Bernstein form using rational arithmetic. Input
++ // rationals are the exact binary64 values, not decimal approximations.
++ for(const auto&fixture:resultant_references){
++  const auto&p=fixture.p;Geometry g{p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7]};
++  const auto b=resultant_detail::bernstein(g,fixture.lo,fixture.hi);
++  for(int j=0;j<29;++j)require(b[j].valid()&&b[j].lo<=fixture.lower[j]&&b[j].hi>=fixture.upper[j],
++    "support coefficient misses exact rational enclosure");
++ }
++ using Ball=coefficient_ball_detail::Ball<long double>;
++ std::mt19937_64 random(372906);int corners=0;
++ for(int trial=0;trial<4000;++trial){
++  auto draw=[&](){return std::ldexp(double(int(random()%2001)-1000)/1000,int(random()%1201)-600);};
++  double a=draw(),b=draw();if(trial%31==0)a=-0.;
++  const double ar=std::abs(a)*std::ldexp(1.,-30),br=std::abs(b)*std::ldexp(1.,-30);
++  const Ball x((long double)a,(long double)ar),y((long double)b,(long double)br);
++  const auto sum=(x+y).interval(),product=(x*y).interval();
++  for(int sa:{-1,1})for(int sb:{-1,1}){
++   const __float128 xx=(__float128)a+sa*(__float128)ar,yy=(__float128)b+sb*(__float128)br;
++   require((__float128)sum.lo<=xx+yy&&xx+yy<=(__float128)sum.hi,"ball sum enclosure");
++   require((__float128)product.lo<=xx*yy&&xx*yy<=(__float128)product.hi,"ball product enclosure");++corners;
++  }
++ }
++ std::cout<<"PASS: 87 exact resultant coefficients and "<<corners<<" promoted arithmetic corners\n";
++}
+--- /dev/null
++++ b/tests/triple_algebraic/resultant_reference.hpp
+@@ -0,0 +1,8 @@
++#pragma once
++#include <array>
++struct ResultantReference {std::array<double,8> p;double lo,hi;std::array<double,29> lower,upper;};
++inline const std::array<ResultantReference,3> resultant_references{{
++    {{0.1,0.15,0.15,0.2,0.08,1.0,-0.4,0.6},0.25,2.25,{-0.0026218716845504237,0.007602157148282966,-0.019919851054135677,0.04670480411109166,-0.09654479080317095,0.1716755049440599,-0.2509730671438867,0.27450390583204193,-0.18020341330566889,0.10205712985161593,-0.8158065020271292,4.120412478793584,-11.76112542555277,20.973406418603897,-23.5289882161348,66.32602112461898,-620.2016738453303,4057.5843391072053,-19424.751343005843,75722.07750609472,-254734.453647964,764266.7831395098,-2086642.5721920107,5252528.831846173,-12295780.955981376,26912405.473047797,-55207484.613742545,106025443.35820629,-189522624.7849996},{-0.0026218716845504233,0.007602157148282967,-0.019919851054135674,0.046704804111091666,-0.09654479080317094,0.17167550494405992,-0.2509730671438866,0.274503905832042,-0.18020341330566886,0.10205712985161594,-0.8158065020271291,4.120412478793585,-11.761125425552768,20.9734064186039,-23.528988216134795,66.32602112461899,-620.2016738453302,4057.584339107206,-19424.75134300584,75722.07750609473,-254734.45364796396,764266.78313951,-2086642.5721920105,5252528.831846174,-12295780.955981374,26912405.4730478,-55207484.61374254,106025443.3582063,-189522624.78499958}},
++    {{-0.07,0.12,0.08,0.25,0.13,0.8,0.3,0.9},0.25,2.25,{-6.98900941380753e-07,-5.905807794581635e-06,3.141469604382608e-06,7.692380783726047e-05,-0.0005119903341187895,0.0023256516065673187,-0.00911963564136896,0.033277853264494436,-0.11683701754188051,0.4012977693912331,-1.3596734636824943,4.561256040960643,-15.160901434391242,49.860157646284975,-161.78246461950434,516.0012877892153,-1611.3761832137682,4908.738419368796,-14542.518222674007,41805.16808511669,-116450.41915453674,314141.43553980003,-820791.1622231551,2078457.0031898022,-5105989.509872266,12183057.094931586,-28267252.84871777,63843508.508673884,-140474741.7511909},{-6.989009413807529e-07,-5.905807794581634e-06,3.1414696043826084e-06,7.692380783726049e-05,-0.0005119903341187894,0.002325651606567319,-0.009119635641368959,0.03327785326449444,-0.1168370175418805,0.40129776939123313,-1.359673463682494,4.561256040960644,-15.16090143439124,49.86015764628498,-161.7824646195043,516.0012877892154,-1611.376183213768,4908.738419368797,-14542.518222674005,41805.1680851167,-116450.41915453672,314141.4355398001,-820791.162223155,2078457.0031898024,-5105989.509872265,12183057.094931588,-28267252.848717768,63843508.50867389,-140474741.75119087}},
++    {{0.17,-0.11,0.06,0.04,0.02,1.3,-0.7,0.2},0.25,2.25,{-73.29664430906408,116.7409804072492,-169.6143316751048,219.74196341666212,-241.95639679166266,198.4186819532868,-51.07909715360093,-203.56969272060124,472.38759208303185,-496.15726374107345,-144.48602000752373,1755.997598804361,-3690.920605841227,2746.443289400125,8440.09726748925,-39018.44207592544,81332.19268673235,-46090.3618761337,-411518.84740908706,2288550.1182033746,-8028082.835271696,22914949.015010428,-57179956.751298144,128503093.3465519,-263605031.53903887,495850469.04263955,-853800475.5522193,1336755193.4157844,-1890134797.015117},{-73.29664430906406,116.74098040724921,-169.61433167510478,219.74196341666214,-241.95639679166263,198.41868195328684,-51.07909715360092,-203.5696927206012,472.3875920830319,-496.1572637410734,-144.4860200075237,1755.9975988043611,-3690.9206058412265,2746.4432894001256,8440.097267489251,-39018.442075925435,81332.19268673236,-46090.36187613369,-411518.847409087,2288550.118203375,-8028082.835271695,22914949.01501043,-57179956.75129814,128503093.34655191,-263605031.53903884,495850469.0426396,-853800475.5522192,1336755193.4157846,-1890134797.0151167}},
++}};

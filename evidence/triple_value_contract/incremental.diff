@@ -1,0 +1,103 @@
+--- before/src/lcbinint/magnification/algebraic_boundary/triple/smooth_source.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/triple/smooth_source.hpp
+@@ -25,7 +25,7 @@
+ inline DiskValue reciprocal(DiskValue a){return times(conjugate(a),inverse(norm_squared(a)));}
+ inline B dot(DiskValue a,DiskValue b){return {std::real(std::conj(a.v)*b.v),padded(norm1(a.v)*b.e+norm1(b.v)*a.e+a.e*b.e+8*std::numeric_limits<double>::epsilon()*norm1(a.v)*norm1(b.v))};}
+ struct Point {B mu;std::array<B,7> g{};bool ok=false;}; // X,Y,m1,m2,a,bx,by
+-inline Point point(Complex source,double source_roundoff,const Geometry&p,const std::vector<ImageExclusion>&images){
++inline Point point(Complex source,double source_roundoff,const Geometry&p,const std::vector<ImageExclusion>&images,bool value_mesh=false){
+     Point out;const auto lenses=p.lenses();
+     const std::array<B,3> masses{B(1)-B(p.m1)-B(p.m2),B(p.m1),B(p.m2)};
+     auto local=p;local.X=source.real();local.Y=source.imag();local.rho=source_roundoff;
+@@ -37,13 +37,29 @@
+         std::array<DiskValue,3> inv{},square{},cube{};DiskValue K{},H{};
+         for(int j=0;j<3;++j) {
+             const auto d=zb-DiskValue{std::conj(lenses[j]),0};
+-            inv[j]=reciprocal(d);square[j]=inv[j]*inv[j];cube[j]=square[j]*inv[j];
+-            K=K+times(square[j],masses[j]);H=H+times(cube[j],B(-2)*masses[j]);
++            inv[j]=reciprocal(d);square[j]=inv[j]*inv[j];
++            K=K+times(square[j],masses[j]);
++            if(value_mesh){cube[j].v=square[j].v*inv[j].v;H.v+=(-2*masses[j].value)*cube[j].v;}
++            else {cube[j]=square[j]*inv[j];H=H+times(cube[j],B(-2)*masses[j]);}
+         }
+         const B D=B(1)-norm_squared(K);
+         if(!finite(D)||std::abs(D.value)<=D.error)return out;
+         const B invD=inverse(D),sign(D.value>0?1.:-1.);
+         out.mu=out.mu+sign*invD;
++        if(value_mesh) {
++            // The primal keeps its point-image and roundoff bounds. The
++            // unchecked tangents share that geometry, without constructing
++            // eight unused derivative error ledgers.
++            const Complex shear=K.v,hessian=H.v;const double determinant=D.value;
++            const std::array<Complex,7> rhs{Complex(1,0),Complex(0,1),inv[1].v-inv[0].v,inv[2].v-inv[0].v,
++                masses[1].value*square[1].v,masses[2].value*square[2].v,Complex(0,-1)*masses[2].value*square[2].v};
++            const std::array<Complex,7> explicit_K{Complex{},Complex{},square[1].v-square[0].v,square[2].v-square[0].v,
++                2*masses[1].value*cube[1].v,2*masses[2].value*cube[2].v,Complex(0,-2)*masses[2].value*cube[2].v};
++            for(int j=0;j<7;++j){const Complex motion=(rhs[j]-shear*std::conj(rhs[j]))/determinant;
++                const Complex dK=hessian*std::conj(motion)+explicit_K[j];
++                out.g[j].value+=sign.value*2*std::real(std::conj(shear)*dK)/(determinant*determinant);}
++            continue;
++        }
+         const std::array<DiskValue,7> rhs{DiskValue{{1,0},0},DiskValue{{0,1},0},inv[1]-inv[0],inv[2]-inv[0],
+             times(square[1],masses[1]),times(square[2],masses[2]),
+             times(square[2]*DiskValue{{0,-1},0},masses[2])};
+@@ -99,7 +115,7 @@
+         const double dx=sign*rr*std::cos(angle),dy=sign*rr*std::sin(angle);
+         const Complex source(p.X+p.rho*dx,p.Y+p.rho*dy);
+         const double rounding=16*std::numeric_limits<double>::epsilon()*(std::abs(p.X)+std::abs(p.Y)+p.rho*(std::abs(dx)+std::abs(dy)))+std::numeric_limits<double>::min();
+-        ++out.samples;return cache.emplace(key,point(source,rounding,p,images)).first->second;
++        ++out.samples;return cache.emplace(key,point(source,rounding,p,images,value_mesh)).first->second;
+     };
+     int radial_level=2,angular_level=3;
+     for(int iteration=0;iteration<=maximum_refinements;++iteration) {
+@@ -118,18 +134,26 @@
+                 const auto&b=sample(k<<(8-radial_level),slot+128,z);
+                 if(!a.ok||!b.ok)return out;
+                 const double angle=2*std::acos(-1.)*slot/256;
+-                Vector pair{};pair[0]=a.mu+b.mu;pair[1]=a.g[0]+b.g[0];pair[2]=a.g[1]+b.g[1];
+-                pair[3]=B(rr)*(B(std::cos(angle))*(a.g[0]-b.g[0])+B(std::sin(angle))*(a.g[1]-b.g[1]));
+-                for(int n=2;n<7;++n)pair[n+2]=a.g[n]+b.g[n];
+-                for(int n=0;n<9;++n){fine[n]=fine[n]+B(1./N)*pair[n];if((!value_mesh || n==0) && !(j&1))low[n]=low[n]+B(2./N)*pair[n];}
++                Vector pair{};pair[0]=a.mu+b.mu;
++                if(value_mesh){pair[1].value=a.g[0].value+b.g[0].value;pair[2].value=a.g[1].value+b.g[1].value;
++                    pair[3].value=rr*(std::cos(angle)*(a.g[0].value-b.g[0].value)+std::sin(angle)*(a.g[1].value-b.g[1].value));
++                    for(int n=2;n<7;++n)pair[n+2].value=a.g[n].value+b.g[n].value;
++                }else{pair[1]=a.g[0]+b.g[0];pair[2]=a.g[1]+b.g[1];
++                    pair[3]=B(rr)*(B(std::cos(angle))*(a.g[0]-b.g[0])+B(std::sin(angle))*(a.g[1]-b.g[1]));
++                    for(int n=2;n<7;++n)pair[n+2]=a.g[n]+b.g[n];}
++                for(int n=0;n<9;++n){
++                    if(value_mesh && n>0)fine[n].value+=pair[n].value/N;
++                    else {fine[n]=fine[n]+B(1./N)*pair[n];if(!(j&1))low[n]=low[n]+B(2./N)*pair[n];}
++                }
+             }
+-            for(int n=0;n<9;++n){values[k-1][n]=fine[n];angular_errors[k-1][n]=B(std::abs(fine[n].value-low[n].value));}
++            for(int n=0;n<9;++n){values[k-1][n]=fine[n];if(!value_mesh || n==0)angular_errors[k-1][n]=B(std::abs(fine[n].value-low[n].value));}
+         }
+         Vector fine{},low{};std::array<double,9> inner{},detail{},radial{},errors{};
+         for(int k=1;k<m;++k) {
+             const double w=fine_weights[k-1]/normalizer;
+             const B weight(w,128*std::numeric_limits<double>::epsilon()*std::abs(w));
+-            for(int n=0;n<9;++n){fine[n]=fine[n]+weight*values[k-1][n];inner[n]+=std::abs(w)*angular_errors[k-1][n].value;}
++            for(int n=0;n<9;++n){if(value_mesh && n>0)fine[n].value+=w*values[k-1][n].value;
++                else {fine[n]=fine[n]+weight*values[k-1][n];inner[n]+=std::abs(w)*angular_errors[k-1][n].value;}}
+             if(!(k&1)) {
+                 const double wc=coarse_weights[k/2-1]/coarse_normalizer;
+                 for(int n=0;n<(value_mesh?1:9);++n)low[n]=low[n]+B(wc)*values[k-1][n];
+--- before/tests/triple_algebraic/test_smooth.cpp
++++ after/tests/triple_algebraic/test_smooth.cpp
+@@ -14,6 +14,15 @@
+  }
+  tr::Geometry p{.5,.4,.03,.2,.08,1.,-.4,.6};tr::PreparedRegularSupport prepared;
+  auto plan=prepared.plan(p,1e-4,1000000,false);check(plan.completed,"complete full source support");
++ // Unchecked tangent arithmetic must not weaken primal point bounds.
++ for(tr::Complex offset:{tr::Complex{},tr::Complex(.01,.005)}){
++  auto source=tr::Complex(p.X,p.Y)+offset;
++  auto checked=tr::smooth_source::point(source,1e-14,p,plan.component_images);
++  auto fast=tr::smooth_source::point(source,1e-14,p,plan.component_images,true);
++  check(checked.ok&&fast.ok,"finite checked and value-controlled point derivatives");
++  check(checked.mu.value==fast.mu.value&&checked.mu.error==fast.mu.error,"unchanged primal point bounds");
++  for(int j=0;j<7;++j)check(std::abs(checked.g[j].value-fast.g[j].value)<1e-12*(1+std::abs(checked.g[j].value)),"shared analytic tangent parity");
++ }
+  auto disk=tr::smooth_source::integrate(p,.5,0,1e-6,128,plan);
+  check(disk.converged&&disk.reused_samples>0,"strict source convergence and nested reuse");
+  tr::IntegrationOptions opt;opt.absolute_tolerance=0;opt.relative_tolerance=1e-7;

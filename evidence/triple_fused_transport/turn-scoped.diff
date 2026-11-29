@@ -1,0 +1,281 @@
+--- before/integrator.hpp
++++ after/integrator.hpp
+@@ -1,33 +1,10 @@
+ #pragma once
+-#include "radial_events.hpp"
++#include "integration_types.hpp"
++#include "fused_integrator.hpp"
+ #include "radial_panel.hpp"
+ #include "gradient_replay.hpp"
+ #include "smooth_source.hpp"
+ namespace lcbinint::algebraic_boundary::triple {
+-struct IntegrationOptions {
+-    double absolute_tolerance=1e-6,relative_tolerance=1e-5;
+-    int event_box_budget=1000000,maximum_refinements=160;
+-    AngularOptions angular{};
+-    bool automatic_endpoint_tolerance=true;
+-    bool separate_components=true;
+-    bool moving_radial_gradients=true;
+-    bool gradient_value_mesh=false;
+-};
+-struct IntegrationDiagnostics {
+-    double magnification=std::numeric_limits<double>::quiet_NaN(),error_estimate=INFINITY;
+-    bool converged=false,support_complete=false,gradient_reliable=false;
+-    bool gradient_valid=false,gradient_precision_checked=false;
+-    std::string reason="not_started";
+-    std::size_t value_evaluations=0,parameter_derivative_evaluations=0,quad_samples=0;
+-    std::size_t continued_radii=0,global_radii=0;
+-    bool smooth_source_used=false;std::size_t smooth_source_samples=0,smooth_source_reused_samples=0;
+-    int refinements=0,h_splits=0,component_domains=1,moving_radial_panels=0;
+-    RadialEventPlan support;
+-};
+-template<bool Gradient=false> struct IntegrationResult:IntegrationDiagnostics {
+-    RadiusIntegral<Gradient> normalized;
+-};
+-
+ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate(
+     const Geometry& p,double limb,IntegrationOptions options={},
+     const RadialEventPlan* supplied_plan=nullptr,ValueIntegralTrace* trace=nullptr) {
+--- before/radius_terms.hpp
++++ after/radius_terms.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include "angular_topology.hpp"
+ #include "local_precision.hpp"
++#include "fused_radius.hpp"
+ #include "../nested_fejer2.hpp"
+ #include <string>
+ #include <map>
+@@ -27,6 +28,8 @@
+ template<> struct RadiusIntegral<true> {
+     double f0=0,fh=0,angular_error=0,endpoint_error=0;
+     std::array<double,8> df0{},dfh{},gradient_error{};
++    double radial_f0=0,radial_fh=0,radial_angular_error=0;
++    std::array<double,8> radial_df0{},radial_dfh{};
+     bool normalized_gradient_errors=false;
+ };
+ namespace radius_value_detail {
+@@ -40,7 +43,7 @@
+     return std::abs(z);
+ }
+ }
+-template<bool Gradient=false> class RadiusWorkspace {
++template<bool Gradient=false> class RadiusWorkspace:private fused_detail::Storage<Gradient> {
+     Geometry geometry_{};
+     double radius_=0;
+     std::array<double,Gradient?8:0> radius_motion_{},jacobian_motion_{};
+@@ -215,6 +218,12 @@
+         return true;
+     }
+     bool repair(double tolerance,int budget=1024) {
++        if constexpr(Gradient)if(gradient_value_mesh_) {
++            while(level_<10 && std::max(accepted_.angular_error,this->spatial_scale*accepted_.radial_angular_error)>tolerance)if(!refine(level_+1))return false;
++            if(std::max(accepted_.angular_error,this->spatial_scale*accepted_.radial_angular_error)<=tolerance)return true;
++            reason="fused_angular_budget";return false;
++        }
++
+         if(uniform_source_)return true;
+         if(!initialized_ || !(tolerance>0)){reason="invalid_repair";return false;}
+         const bool full=topology.roots.empty();
+@@ -318,6 +327,8 @@
+         }
+         reason="angular_repair_budget";return false;
+     }
++    void set_value_spatial_scale(double scale){if constexpr(Gradient)this->spatial_scale=scale;}
++    void resolved_endpoint_geometry(AngularTopology& result)const {if constexpr(Gradient)if(this->fused)this->fused->endpoint_geometry(result);}
+     int level() const {return level_;}
+     double radius() const {return radius_;}
+     const RadiusIntegral<Gradient>& result() const {return accepted_;}
+@@ -333,7 +344,9 @@
+         const double factor=std::ldexp(1.,std::min(0,6-ceiling));
+         while(level_<ceiling) {
+             const double budget=factor*(absolute+relative*std::abs(accepted_.fh));
+-            if(std::isfinite(accepted_.angular_error) && accepted_.angular_error<=budget)break;
++            double angular_error=accepted_.angular_error;
++            if constexpr(Gradient)if(gradient_value_mesh_)angular_error=std::max(angular_error,this->spatial_scale*accepted_.radial_angular_error);
++            if(std::isfinite(angular_error) && angular_error<=budget)break;
+             if(!refine(level_+1))return false;
+         }
+         return true;
+@@ -342,6 +355,28 @@
+         if(!initialized_){reason="topology_incomplete";return false;}
+         if(requested_level<2 || requested_level>10) {reason="invalid_level";return false;}
+         if(repaired_ || requested_level<=level_)return true;
++        if constexpr(Gradient)if(gradient_value_mesh_) {
++            if(!this->fused) {
++                this->fused=std::make_unique<fused_detail::Radius>(radius_,geometry_,radius_motion_,jacobian_motion_);
++                if(!this->fused->initialize(topology)){reason="fused_endpoint_unresolved";return false;}
++            }
++            if(!uniform_source_)requested_level=std::max(requested_level,this->fused->minimum_level());
++            for(int lev=std::max(1,level_+1);lev<=requested_level;++lev) {
++                fused_detail::Result value;
++                if(!this->fused->evaluate(lev,uniform_source_,value)){reason="fused_angular_unresolved";return false;}
++                RadiusIntegral<true> next;
++                next.f0=value.f0;next.fh=value.fh;next.radial_f0=value.r0;next.radial_fh=value.rh;
++                next.df0=value.p0;next.dfh=value.ph;next.radial_df0=value.rp0;next.radial_dfh=value.rph;
++                next.endpoint_error=radius_*topology.angular_measure_error+value.error;
++                next.angular_error=uniform_source_?0:level_?std::abs(next.fh-accepted_.fh):INFINITY;
++                next.radial_angular_error=uniform_source_?0:level_?std::abs(next.radial_fh-accepted_.radial_fh):INFINITY;
++                next.gradient_error.fill(INFINITY);next.normalized_gradient_errors=true;
++                if(geometry_.Y==0 && geometry_.by==0)for(int j:{1,7}){next.df0[j]=next.dfh[j]=next.radial_df0[j]=next.radial_dfh[j]=0;}
++                accepted_=next;level_=lev;
++            }
++            value_evaluations=gradient_evaluations=this->fused->evaluations;
++            quad_samples=this->fused->promoted;reason="completed_fused";return true;
++        }
+         // Process every intervening level so coarse/fine error estimates use
+         // adjacent rules; existing canonical samples are never re-evaluated.
+         for(int lev=std::max(((Gradient && !moving_) || uniform_source_)?2:1,level_+1);lev<=requested_level;++lev) {
+--- before/radial_panel.hpp
++++ after/radial_panel.hpp
+@@ -1,4 +1,6 @@
+ #pragma once
++#include "fused_radial_rule.hpp"
++#include "fused_boundary_guard.hpp"
+ #include "radius_terms.hpp"
+ #include "../quadrature_error_policy.hpp"
+ #include <memory>
+@@ -121,6 +123,7 @@
+     bool profile_error_=false;
+     std::optional<AngularTopology> band_topology_;
+     double safe_lo_=0,safe_hi_=0;
++    std::size_t geometry_promotions_=0;
+ public:
+     std::string reason="not_started";
+     std::size_t radial_evaluations=0,reused_radii=0;
+@@ -181,6 +184,7 @@
+     double safe_hi() const{return safe_hi_;}
+     int level() const {return level_;}
+     int angular_level() const {return angular_level_;}
++    std::size_t geometry_promotions()const{return geometry_promotions_;}
+     const FoldRadialMap& radial_map() const {return map_;}
+     bool weighted_radial() const {return weighted_;}
+     const auto& retained_radii() const {return radii_;}
+@@ -212,6 +216,12 @@
+             inner_error_=0;accepted_.angular_error=radial_error_;
+             level_=target;angular_level_=angular_target;reason="full_annulus_exact";return true;
+         }
++        if constexpr(Gradient)if(gradient_value_mesh_ && uniform_source_ && full_annulus()) {
++            const double pi=std::acos(-1.);accepted_={};accepted_.f0=pi*(map_.b-map_.a)*(map_.a+map_.b);
++            for(int j=0;j<8;++j){const double va=motion_base_[j]+motion_slope_[j]*(map_.a-motion_origin_),vb=motion_base_[j]+motion_slope_[j]*(map_.b-motion_origin_);accepted_.df0[j]=2*pi*(map_.b*vb-map_.a*va);}
++            accepted_.gradient_error.fill(INFINITY);radial_error_=16*std::numeric_limits<double>::epsilon()*std::abs(accepted_.f0);inner_error_=0;accepted_.angular_error=radial_error_;
++            level_=target;angular_level_=angular_target;reason="fused_full_annulus_exact";return true;
++        }
+         // Rebuild the adjacent coarse estimate after an angular refinement;
+         // geometry and sample caches remain intact.
+         const int minimum=(weighted_ || !Gradient || moving_)?1:2;
+@@ -222,7 +232,9 @@
+             RadiusIntegral<Gradient> next{};
+             const auto& rule=radial_rule(lev,weighted_);
+             const auto& limb_rule=weighted_?linear_radial_rule(lev):rule;
+-            std::vector<RadiusIntegral<Gradient>> integrands(rule.x.size());
++            std::vector<RadiusIntegral<Gradient>> integrands(rule.x.size()),spatial;
++            const fused_detail::RadialRule *h0=nullptr,*hh=nullptr;
++            if constexpr(Gradient)if(gradient_value_mesh_) {spatial.resize(rule.x.size());h0=&fused_detail::radial_rule(lev,weighted_?1:0);hh=&fused_detail::radial_rule(lev,weighted_?2:0);}
+             double inner_error=0;
+             RadiusIntegral<Gradient> inner_errors{};
+             for(int k=1;k<(1<<lev);++k) {
+@@ -266,7 +278,7 @@
+                     } else ++reused_radii;
+                 } else ++reused_radii;
+                 auto& radius=*radii_[slot];
+-                if constexpr(Gradient)radius.set_gradient_value_mesh(gradient_value_mesh_);
++                if constexpr(Gradient){radius.set_gradient_value_mesh(gradient_value_mesh_);radius.set_value_spatial_scale(map_.b-map_.a);}
+                 if constexpr(Gradient)if(moving_) {
+                     std::array<double,8> motion;
+                     for(int j=0;j<8;++j)motion[j]=motion_base_[j]+motion_slope_[j]*(R-motion_origin_);
+@@ -290,37 +302,85 @@
+                 const auto& terms=radius.result();
+                 auto& sample=integrands[k-1];
+                 sample.f0=mapped[1]*terms.f0*scale0;sample.fh=mapped[1]*terms.fh*scaleh;
+-                next.f0+=weight*terms.f0;next.fh+=weighth*terms.fh;
++                if(!Gradient || !gradient_value_mesh_){next.f0+=weight*terms.f0;next.fh+=weighth*terms.fh;}
+                 const double error_weight=std::max(error_uniform_weight_*std::abs(weight),uniform_source_?0:error_limb_weight_*std::abs(weighth));
+                 next.endpoint_error+=error_weight*terms.endpoint_error;
+-                inner_error+=(profile_error_?error_limb_weight_*std::abs(weighth):error_weight)*terms.angular_error;
++                if(!Gradient || !gradient_value_mesh_)inner_error+=(profile_error_?error_limb_weight_*std::abs(weighth):error_weight)*terms.angular_error;
+                 if constexpr(Gradient)for(int j=0;j<8;++j) {
+                     sample.df0[j]=mapped[1]*scale0*(terms.df0[j]+motion_slope_[j]*terms.f0);sample.dfh[j]=mapped[1]*scaleh*(terms.dfh[j]+motion_slope_[j]*terms.fh);
+-                    next.df0[j]+=weight*(terms.df0[j]+motion_slope_[j]*terms.f0);next.dfh[j]+=weight*(terms.dfh[j]+motion_slope_[j]*terms.fh);
++                    if(!gradient_value_mesh_){next.df0[j]+=weight*(terms.df0[j]+motion_slope_[j]*terms.f0);next.dfh[j]+=weight*(terms.dfh[j]+motion_slope_[j]*terms.fh);}
+                     if(!gradient_value_mesh_)inner_errors.gradient_error[j]+=error_limb_weight_*std::abs(weighth)*terms.gradient_error[j];
+                 }
+-            }
++                if constexpr(Gradient)if(gradient_value_mesh_) {
++                    double jac_prime=0;const double x=rule.x[k-1],pi=std::acos(-1.);
++                    if(!weighted_){if(map_.left&&map_.right)jac_prime=pi*pi*(map_.b-map_.a)/8*std::cos(pi*(1+x)*.5);else if(map_.left)jac_prime=(map_.b-map_.a)*.5;else if(map_.right)jac_prime=-(map_.b-map_.a)*.5;}
++                    const double a0=jac_prime*scale0+(weighted_?mapped[1]*scale0*x/shape:0),ah=jac_prime*scaleh+(weighted_?2*x*mapped[1]*scaleh/shape:0);
++                    const double b0=mapped[1]*mapped[1]*scale0,bh=mapped[1]*mapped[1]*scaleh;
++                    auto& derivative=spatial[k-1];derivative.f0=a0*terms.f0+b0*terms.radial_f0;derivative.fh=ah*terms.fh+bh*terms.radial_fh;
++                    next.f0+=h0->value[k-1]*sample.f0+h0->derivative[k-1]*derivative.f0;next.fh+=hh->value[k-1]*sample.fh+hh->derivative[k-1]*derivative.fh;
++                    for(int j=0;j<8;++j) {
++                        derivative.df0[j]=a0*(terms.df0[j]+motion_slope_[j]*terms.f0)+b0*(terms.radial_df0[j]+motion_slope_[j]*terms.radial_f0);
++                        derivative.dfh[j]=ah*(terms.dfh[j]+motion_slope_[j]*terms.fh)+bh*(terms.radial_dfh[j]+motion_slope_[j]*terms.radial_fh);
++                        next.df0[j]+=h0->value[k-1]*sample.df0[j]+h0->derivative[k-1]*derivative.df0[j];next.dfh[j]+=hh->value[k-1]*sample.dfh[j]+hh->derivative[k-1]*derivative.dfh[j];
++                    }
++                    if(!uniform_source_) {
++                        // Replace the ordinary inner estimate by the same
++                        // confluent weights, including the spatial-slope error.
++                        const double A=hh->value[k-1]*mapped[1]*scaleh+hh->derivative[k-1]*ah,B=hh->derivative[k-1]*bh;
++                        inner_error+=error_limb_weight_*((A!=0?std::abs(A)*terms.angular_error:0)+(B!=0?std::abs(B)*terms.radial_angular_error:0));
++                    }
++                }
++            }
++            const auto confluent_detail=[&](const auto& weights,auto value) {
++                if(lev<2)return double(INFINITY);
++                double detail=0;
++                for(std::size_t k=0;k<integrands.size();k+=2) {
++                    double predicted=0;for(std::size_t j=0;j<weights.interpolation[k].size();++j)predicted+=weights.interpolation[k][j]*value(integrands[2*j+1])+weights.interpolation_derivative[k][j]*value(spatial[2*j+1]);
++                    detail+=rule.w[k]*std::abs(value(integrands[k])-predicted);
++                }
++                return detail;
++            };
+             // Both uniform and limb components need radial error estimates.
+-            const bool joint_profile=!Gradient && profile_error_ && !weighted_;
+-            const double detail0=joint_profile?0:panel_detail::interpolation_detail(rule,integrands,[](const auto& a){return a.f0;});
+-            const double detailh=(uniform_source_ || joint_profile)?0:panel_detail::interpolation_detail(limb_rule,integrands,[](const auto& a){return a.fh;});
++            const bool joint_profile=(!Gradient || gradient_value_mesh_) && profile_error_ && !weighted_;
++            double detail0=joint_profile?0:panel_detail::interpolation_detail(rule,integrands,[](const auto& a){return a.f0;});
++            if constexpr(Gradient)if(gradient_value_mesh_ && !joint_profile)detail0=confluent_detail(*h0,[](const auto& a){return a.f0;});
++            double detailh=(uniform_source_ || joint_profile)?0:panel_detail::interpolation_detail(limb_rule,integrands,[](const auto& a){return a.fh;});
++            if constexpr(Gradient)if(gradient_value_mesh_ && !uniform_source_ && !joint_profile)detailh=confluent_detail(*hh,[](const auto& a){return a.fh;});
+             const double detail_scale=QuadratureErrorPolicy::weighted_detail_floor/QuadratureErrorPolicy::difference_safety;
+             radial_error_=have_previous?std::max(
+                 error_uniform_weight_*std::abs(next.f0-previous.f0)+error_limb_weight_*std::abs(next.fh-previous.fh),
+                 detail_scale*(error_uniform_weight_*detail0+error_limb_weight_*detailh)):INFINITY;
+             if(joint_profile) {
+                 const auto observable=[&](const auto& value){return error_uniform_weight_*value.f0+error_limb_weight_*value.fh;};
+-                const double detail=panel_detail::interpolation_detail(rule,integrands,observable);
++                double detail=panel_detail::interpolation_detail(rule,integrands,observable);
++                if constexpr(Gradient)if(gradient_value_mesh_)detail=confluent_detail(*h0,observable);
+                 const double fine=observable(next),old=observable(previous);
+                 radial_error_=have_previous?std::max(std::abs(fine-old),detail_scale*detail):INFINITY;
+                 // Require contraction across old, embedded and fine estimates;
+                 // keep the shared difference safety and interpolation floor.
+                 // Derivative controllers retain their incumbent estimator.
+-                if(lev>=3 && lev<=5 && have_previous) {
++                if(!Gradient && lev>=3 && lev<=5 && have_previous) {
+                     const auto embedded=panel_detail::embedded_estimate(lev,integrands,observable);
+                     const double low=std::abs(embedded.first-old),high=std::abs(fine-embedded.first);
+                     if(low>64*std::numeric_limits<double>::epsilon()*std::abs(fine) && high<=low*.25)
+                         radial_error_=std::max(high,detail_scale*embedded.second);
++                }
++            }
++            if constexpr(Gradient)if(gradient_value_mesh_) {
++                // Check the actual boundary equation at independent spatial
++                // witnesses before accepting a low-order confluent integral.
++                const int saved_level=level_;level_=lev;
++                const bool resolved=fused_detail::boundary_resolved(*this,geometry_,!uniform_source_,repair_relative_*(uniform_source_?.005:.05),&geometry_promotions_);
++                level_=saved_level;
++                if(!resolved) {
++                    // Phi lies in [0,1] on proved image support. The entire
++                    // annulus bounds this panel's missing scalar flux, even
++                    // when a relative intensity witness reaches roundoff.
++                    // Keep its finite bound so a tiny unresolved panel cannot
++                    // starve the rest of the adaptive frontier indefinitely.
++                    const double upper=std::acos(-1.)*(map_.b-map_.a)*(map_.a+map_.b);
++                    const double estimate=error_uniform_weight_*next.f0+error_limb_weight_*next.fh;
++                    radial_error_=std::max(radial_error_,std::max(std::abs(estimate),std::abs(upper-estimate)));
+                 }
+             }
+             inner_error_=inner_error;

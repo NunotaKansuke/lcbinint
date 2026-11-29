@@ -1,0 +1,6 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/elliptic_fold_map.hpp"
+#include <boost/math/special_functions/jacobi_elliptic.hpp>
+#include <boost/math/special_functions/ellint_1.hpp>
+#include <iostream>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){double worst=0,fdworst=0;int count=0;for(double m:{0.,.001,.1,.5,.9,.99,.9999,.99999999}){EllipticFoldMap map(m);for(int i=0;i<101;++i){const double x=-.999+1.998*i/100;auto q=map(x);long double cn,dn;const double sn=double(boost::math::jacobi_elliptic(std::sqrt((long double)m),boost::math::ellint_1(std::sqrt((long double)m))*x,&cn,&dn));worst=std::max(worst,std::abs(q.v-sn));worst=std::max(worst,double(std::abs(q.jacobian-map.K*cn*dn))/(1+std::abs(q.jacobian)));if(m>.00001&&m<.99999){const double h=std::min(1e-6,1e-3*(1-m));auto hi=EllipticFoldMap(m+h)(x),lo=EllipticFoldMap(m-h)(x);double vm=(hi.v-lo.v)/(2*h),jm=(std::log(hi.jacobian)-std::log(lo.jacobian))/(2*h);fdworst=std::max(fdworst,std::abs(q.vm-vm)/(1+std::abs(vm)));fdworst=std::max(fdworst,std::abs(q.logjacobian_m-jm)/(1+std::abs(jm)));}++count;}}std::cout<<count<<" Jacobi comparisons, worst="<<worst<<" FD="<<fdworst<<"\n";return worst>1e-10||fdworst>1e-5;}

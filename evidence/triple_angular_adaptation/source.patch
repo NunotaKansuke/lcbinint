@@ -1,0 +1,120 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radius_terms.hpp
+@@ -34,6 +34,27 @@
+     bool initialized_=false;
+     bool uniform_source_=false;
+     double sample_relative_tolerance_=0;
++    double fixed_radial_=0,primary_deflection_=0,primary_shear_=0,source_norm_=0;
++    Evaluation<false> fixed_value(double theta)const {
++        if(!std::isfinite(fixed_radial_) || !std::isfinite(primary_shear_))
++            return evaluate<false,true>(radius_,theta,geometry_);
++        const Complex unit(std::cos(theta),std::sin(theta)),z=radius_*unit;
++        Complex g=fixed_radial_*unit-Complex(geometry_.X,geometry_.Y);
++        double deflection=primary_deflection_,shear=primary_shear_;
++        const std::array<Complex,2> lenses{Complex(geometry_.a,0),Complex(geometry_.bx,geometry_.by)};
++        const std::array<double,2> masses{geometry_.m1,geometry_.m2};
++        for(int j=0;j<2;++j) {
++            if(masses[j]==0)continue; // Removable zero-mass poles.
++            const auto inverse=inverse_conjugate(z-lenses[j]);
++            g-=masses[j]*inverse;deflection+=masses[j]*std::abs(inverse);shear+=masses[j]*std::norm(inverse);
++        }
++        const double rho2=geometry_.rho*geometry_.rho,norm=std::norm(g),size=std::abs(g);
++        const double eps=std::numeric_limits<double>::epsilon();
++        const double delta=32*eps*(radius_+source_norm_+deflection+radius_*shear);
++        return {1-norm/rho2,(2*size*delta+delta*delta)/rho2+16*eps*(1+norm/rho2),
++            2*size*radius_*(1+shear)/rho2};
++    }
++
+     std::vector<std::vector<RadiusSample<Gradient>>> samples_;
+     RadiusIntegral<Gradient> accepted_{};
+     std::vector<std::array<RadiusSample<Gradient>,2>> endpoints_;
+@@ -73,6 +94,12 @@
+             topology.quad_promotions+=previous.quad_promotions;
+         }
+         sample_relative_tolerance_=sample_relative_tolerance;
++        if constexpr(!Gradient)if(sample_relative_tolerance>0) {
++            const double primary=1-p.m1-p.m2;
++            primary_deflection_=primary/R;primary_shear_=primary_deflection_/R;
++            fixed_radial_=R-primary_deflection_;source_norm_=std::hypot(p.X,p.Y);
++        }
++
+         reason=topology.reason;
+         if(!topology.completed)return false;
+         samples_.resize(topology.arcs.size());precise_arcs_.resize(topology.arcs.size());
+@@ -237,6 +264,23 @@
+     }
+     int level() const {return level_;}
+     const RadiusIntegral<Gradient>& result() const {return accepted_;}
++    // Reuse every sample. A local relative budget prevents easy radii from
++    // following a difficult sibling to the panel's full angular ceiling.
++    // Higher ceilings eventually tighten it to avoid a fixed error floor.
++    bool refine_local(int ceiling,double relative,double absolute) {
++        if(ceiling<2 || ceiling>10){reason="invalid_level";return false;}
++        if constexpr(Gradient)return refine(ceiling);
++        if(repaired_)return true;
++        if(uniform_source_ || !(relative>0))return refine(ceiling);
++        if(!refine(2))return false;
++        const double factor=std::ldexp(1.,std::min(0,6-ceiling));
++        while(level_<ceiling) {
++            const double budget=factor*(absolute+relative*std::abs(accepted_.fh));
++            if(std::isfinite(accepted_.angular_error) && accepted_.angular_error<=budget)break;
++            if(!refine(level_+1))return false;
++        }
++        return true;
++    }
+     bool refine(int requested_level) {
+         if(!initialized_){reason="topology_incomplete";return false;}
+         if(requested_level<2 || requested_level>10) {reason="invalid_level";return false;}
+@@ -300,8 +344,10 @@
+                         // distances from the physical endpoints.
+                         const double x=rule.x[k-1],theta=mid+half*x;
+                         const double shape=full_circle?1:(1-x)*(1+x);
+-                        const auto jet=sample_relative_tolerance_>0?
+-                            evaluate<Gradient,!Gradient>(radius_,theta,geometry_):evaluate<Gradient>(radius_,theta,geometry_);
++                        const auto jet=[&] {
++                            if constexpr(!Gradient)if(sample_relative_tolerance_>0)return fixed_value(theta);
++                            return evaluate<Gradient>(radius_,theta,geometry_);
++                        }();
+                         ++value_evaluations;
+                         if constexpr(Gradient)++gradient_evaluations;
+                         bool needs_precision=!full_circle &&
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+@@ -162,7 +162,9 @@
+                     } else ++reused_radii;
+                 } else ++reused_radii;
+                 auto& radius=*radii_[slot];
+-                if(!radius.topology.completed || !radius.refine(angular_target)) {
++                const bool angular_ok=(!Gradient && profile_error_ && !uniform_source_)?
++                    radius.refine_local(angular_target,repair_relative_,repair_absolute_):radius.refine(angular_target);
++                if(!radius.topology.completed || !angular_ok) {
+                     reason=radius.reason;return false;
+                 }
+                 if(angular_target>=6 && (repair_absolute_>0 || repair_relative_>0)) {
+--- a/tests/triple_algebraic/test_radius.cpp
++++ b/tests/triple_algebraic/test_radius.cpp
+@@ -46,6 +46,24 @@
+         auto count=value.value_evaluations;
+         check(value.refine(6) && value.value_evaluations==count,"lower refinement reuses result");
+     }
++    // Exercise the loose value-only fixed-radius evaluator and per-radius
++    // angular budget against the independent physical arc quadrature above.
++    // Tightening a ceiling must retain all existing samples and improve the
++    // estimate without executing parameter-derivative code.
++    for(double R:{.82,.89,.93,1.04,1.115,1.19}) {
++        RadiusWorkspace<> local,reference;
++        check(local.initialize(R,p,{},false,1e-6),"local topology");
++        check(reference.initialize(R,p) && reference.refine(9),"local reference");
++        check(local.refine_local(5,5e-6,0),"local budget");
++        const auto work=local.value_evaluations;
++        check(local.refine_local(8,5e-7,0),"tighter local budget");
++        check(local.value_evaluations>=work && local.gradient_evaluations==0,"local retained value work");
++        const auto v=local.result(),r=reference.result();
++        check(std::abs(v.fh-r.fh)<=4*(v.angular_error+r.angular_error+v.endpoint_error)+1e-10,"local integral accuracy");
++        check(std::abs(v.f0-r.f0)<1e-13,"local uniform component parity");
++        const auto retained=local.value_evaluations;
++        check(local.refine_local(4,5e-6,0) && local.value_evaluations==retained,"local lower ceiling reuse");
++    }
+     check(occupied>=2,"occupied cases");
+     // Full-circle geometry: fixed artificial endpoints have zero derivative.
+     Geometry full{.01,.02,5.,.2,.08,1.,-.4,.6};

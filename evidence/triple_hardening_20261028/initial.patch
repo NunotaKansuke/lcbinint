@@ -1,0 +1,535 @@
+diff --git a/docs/jax-cpu-inverse-ray-mvp.md b/docs/jax-cpu-inverse-ray-mvp.md
+index ff587ba0..5194de4a 100644
+--- a/docs/jax-cpu-inverse-ray-mvp.md
++++ b/docs/jax-cpu-inverse-ray-mvp.md
+@@ -424,7 +424,7 @@ lens-centred radial representation is unsuitable.  Twelve support-valid
+ automatic results missed the common budget, eight of them polar.  Increasing
+ polar band capacity did not improve accuracy.
+ 
+-The calibrated hybrid policy is now fail-closed:
++The calibrated hybrid keeps conservative acceptance diagnostics:
+ 
+ - the hexadecapole guard remains the first choice and had no false accept in
+   the pilot;
+@@ -433,8 +433,9 @@ The calibrated hybrid policy is now fail-closed:
+   and high-magnification checks;
+ - Cartesian overflow no longer triggers an unconditional polar fallback in
+   the production hybrid API;
+-- an unsupported hybrid result has `support_valid=False` and `NaN`
+-  magnification rather than returning a plausible partial integral;
++- an unsupported hybrid result has `support_valid=False`; its computed
++  magnification candidate remains available without claiming complete support
++  or an accepted integral (see [computed candidates](computed_candidates.md));
+ - an extreme-planetary companion-matrix root fallback repairs physical limb
+   roots missed by the bounded Ehrlich--Aberth solve.
+ 
+@@ -494,7 +495,7 @@ native selector where the algorithms overlap:
+ 2. calibrated Cartesian or narrowly allowed polar inverse rays;
+ 3. converged source-plane chord quadrature after image-support failure;
+ 4. optional coarse/fine expanded Cartesian retry;
+-5. explicit `NaN` and `support_valid=False`.
++5. retain the computed candidate with `support_valid=False` when uncertified.
+ 
+ Native `lcbinint` can cheaply reuse sampled caustic branches along a light
+ curve and uses refined caustic distance, local ghost diagnostics, and a
+diff --git a/docs/numerical-methods.md b/docs/numerical-methods.md
+index 28575e0a..be98f4a1 100644
+--- a/docs/numerical-methods.md
++++ b/docs/numerical-methods.md
+@@ -79,7 +79,9 @@ still expose their embedded area-error estimates for diagnostics, but those
+ estimates do not veto the empirical prediction and do not increase `nbin`.
+ Image-component support certification remains mandatory because it detects a
+ different failure mode: a component omitted before integration. A support or
+-numerical failure is therefore still reported fail-closed.
++numerical failure therefore retains explicit failure diagnostics. An available
++numerical candidate is not erased solely because its certificate failed; see
++[computed candidates](computed_candidates.md).
+ 
+ A fixed integer `nbin` is also one-shot. When combined with an explicit
+ tolerance, its compatibility diagnostics may compare the selected grid with a
+diff --git a/evidence/backend_cleanup_20261018/run_tests.py b/evidence/backend_cleanup_20261018/run_tests.py
+index 203dce7e..980645ae 100644
+--- a/evidence/backend_cleanup_20261018/run_tests.py
++++ b/evidence/backend_cleanup_20261018/run_tests.py
+@@ -10,6 +10,7 @@ root = Path(__file__).resolve().parents[2]
+ sys.meta_path[:] = [f for f in sys.meta_path if "editable" not in getattr(f, "__module__", "")]
+ build = root / os.environ.get("LCBININT_AUDIT_BUILD", "build-route-unified")
+ sys.path.insert(0, str(build))
++os.environ["LCBININT_PROBE_BUILD"] = str(build)
+ import lcbinint
+ import lcbinint_jax
+ assert Path(lcbinint.__file__).is_relative_to(build)
+diff --git a/python/bind_jax_ir.cpp b/python/bind_jax_ir.cpp
+index b0ac6a28..55c54d4b 100644
+--- a/python/bind_jax_ir.cpp
++++ b/python/bind_jax_ir.cpp
+@@ -11,17 +11,22 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <cmath>
+ #include <complex>
+ #include <cstdint>
++#include <cstdlib>
++#include <fstream>
+ #include <deque>
+ #include <iterator>
++#include <iomanip>
+ #include <limits>
+ #include <memory>
+ #include <mutex>
+ #include <set>
+ #include <shared_mutex>
+ #include <stdexcept>
++#include <sstream>
+ #include <string>
+ #include <type_traits>
+ #include <unordered_map>
+@@ -8516,6 +8521,48 @@ lcbinint::magnification::FiniteSourceSettings algebraic_boundary_finite_settings
+     return settings;
+ }
+ 
++std::string algebraic_ffi_failure(const char* route,std::int64_t index,std::int64_t count,
++    double source_x,double source_y,double separation,double mass_ratio,double source_radius,
++    double limb_c,double limb_d,double absolute_tolerance,double relative_tolerance,
++    const std::exception& error,const double* batch_x,const double* batch_y,
++    const double* batch_separation,std::int64_t separation_count) {
++    std::string dump_path;
++    bool dump_written=false;
++    if(const char* directory=std::getenv("LCBININT_FAILURE_DIRECTORY")) {
++        static std::atomic<unsigned long long> sequence{0};
++        dump_path=std::string(directory)+"/native_"+std::to_string(++sequence)+".json";
++        std::ofstream dump(dump_path);
++        dump<<std::setprecision(17)<<"{\"route\":"<<std::quoted(route)
++            <<",\"failure_index\":"<<index<<",\"mass_ratio\":"<<mass_ratio
++            <<",\"source_radius\":"<<source_radius<<",\"limb_c\":"<<limb_c
++            <<",\"limb_d\":"<<limb_d<<",\"absolute_tolerance\":"<<absolute_tolerance
++            <<",\"relative_tolerance\":"<<relative_tolerance;
++        const auto array=[&](const char* name,const double* values,std::int64_t size) {
++            dump<<",\""<<name<<"\":[";
++            for(std::int64_t position=0;position<size;++position) {
++                if(position)dump<<',';
++                dump<<values[position];
++            }
++            dump<<']';
++        };
++        array("source_x",batch_x,count);array("source_y",batch_y,count);
++        array("separation",batch_separation,separation_count);
++        dump<<"}\n";
++        dump.flush();dump_written=dump.good();
++    }
++    std::ostringstream context;
++    context<<std::setprecision(17)<<"algebraic_ffi_input={\"route\":\""<<route
++        <<"\",\"index\":"<<index<<",\"batch_size\":"<<count
++        <<",\"source_x\":"<<source_x<<",\"source_y\":"<<source_y
++        <<",\"separation\":"<<separation<<",\"mass_ratio\":"<<mass_ratio
++        <<",\"source_radius\":"<<source_radius<<",\"limb_c\":"<<limb_c
++        <<",\"limb_d\":"<<limb_d<<",\"absolute_tolerance\":"<<absolute_tolerance
++        <<",\"relative_tolerance\":"<<relative_tolerance
++        <<",\"dump_path\":"<<std::quoted(dump_path)
++        <<",\"dump_written\":"<<(dump_written?"true":"false")<<"}; cause="<<error.what();
++    return context.str();
++}
++
+ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+     double absolute_tolerance, double relative_tolerance,
+     double limb_c, double limb_d,
+@@ -8582,6 +8629,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         const auto index = order.empty() ? position : order[position];
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
++        try {
+         const auto value = magnifier.algebraic_boundary_binary_mag(
+             separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+@@ -8596,6 +8644,14 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
+         support_required->typed_data()[index] = integrated;
+         const double estimate = value_result.magnification;
+         magnification->typed_data()[index] = estimate;
++        } catch(const std::exception& error) {
++            return ffi::Error::Internal(algebraic_ffi_failure("value",index,count,
++                source_x.typed_data()[index],source_y.typed_data()[index],
++                separation.typed_data()[(separation_shape.size()==0)?0:index],
++                *mass_ratio.typed_data(),*source_radius.typed_data(),limb_c,limb_d,
++                absolute_tolerance,relative_tolerance,error,source_x.typed_data(),
++                source_y.typed_data(),separation.typed_data(),separation_shape.size()==0?1:count));
++        }
+     }
+     return ffi::Error::Success();
+ }
+@@ -8691,6 +8747,7 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+         const auto index = order.empty() ? position : order[position];
+         lcbinint::magnification::FiniteSourceResult value_result;
+         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
++        try {
+         const auto result = magnifier.algebraic_boundary_binary_jacobian(
+             separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+             {source_x.typed_data()[index], source_y.typed_data()[index]},
+@@ -8717,6 +8774,14 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+             std::all_of(mapped.begin(), mapped.end(),
+                 [](double component) { return std::isfinite(component); });
+         std::copy(mapped.begin(), mapped.end(), row);
++        } catch(const std::exception& error) {
++            return ffi::Error::Internal(algebraic_ffi_failure("jacobian",index,count,
++                source_x.typed_data()[index],source_y.typed_data()[index],
++                separation.typed_data()[(separation_shape.size()==0)?0:index],
++                *mass_ratio.typed_data(),*source_radius.typed_data(),limb_c,limb_d,
++                absolute_tolerance,relative_tolerance,error,source_x.typed_data(),
++                source_y.typed_data(),separation.typed_data(),separation_shape.size()==0?1:count));
++        }
+     }
+     return ffi::Error::Success();
+ }
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index b00dca6d..b7df9af7 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -2300,7 +2300,10 @@ LightCurves with a ground Site apply the terrestrial correction.)")
+             py::arg("limb_darkening") = PyLimbDarkening{}, py::arg("site") = py::none())
+         // Constructor 2: kwargs directly (convenience, backward-compatible)
+         .def(py::init([&](py::kwargs kw) {
+-            auto o = kDefaultOpts;
++            // Options supplies defaults; explicit keywords override them
++            // independently of Python keyword insertion order.
++            auto o = kw.contains("options")
++                ? kw["options"].cast<lcbi_options>() : kDefaultOpts;
+             PyLimbDarkening ld{};
+             auto model = std::make_shared<Model>();
+             std::shared_ptr<Site> site;
+@@ -2340,7 +2343,7 @@ LightCurves with a ground Site apply the terrestrial correction.)")
+ 	                else if (key == "finite_source_reltol")   o.finite_source_reltol   = item.second.cast<double>();
+ 	                else if (key == "tol")                    o.finite_source_tol      = item.second.cast<double>();
+ 	                else if (key == "reltol")                 o.finite_source_reltol   = item.second.cast<double>();
+-	                else if (key == "options")                o = item.second.cast<lcbi_options>();
++	                else if (key == "options")                continue; // loaded before explicit overrides
+                 // --- LimbDarkening ---
+                 else if (key == "ld_c" || key == "limb_darkening_c") ld.c = item.second.cast<double>();
+                 else if (key == "ld_d" || key == "limb_darkening_d") ld.d = item.second.cast<double>();
+diff --git a/python/lcbinint/jax_backend.py b/python/lcbinint/jax_backend.py
+index f8fdcfc6..90d48349 100644
+--- a/python/lcbinint/jax_backend.py
++++ b/python/lcbinint/jax_backend.py
+@@ -698,11 +698,7 @@ def binary_ray_shooting(
+             maximum_source_bins=_jax_resolution_bucket(options.max_source_bins),
+             moment_mode=mode,
+         )
+-        value = jnp.where(
+-            result.support_valid & result.value_converged,
+-            result.magnification,
+-            jnp.nan,
+-        )
++        value = result.magnification
+         valid_input = (
+             jnp.isfinite(x)
+             & jnp.isfinite(y)
+@@ -749,7 +745,7 @@ def binary_ray_shooting(
+             tile_capacity=_fixed_cartesian_capacity(resolution),
+             limb_samples=32,
+         )
+-    value = jnp.where(result.support_valid, result.magnification, jnp.nan)
++    value = result.magnification
+     valid_input = (
+         jnp.isfinite(x)
+         & jnp.isfinite(y)
+@@ -864,11 +860,7 @@ def _magnification_from_geometry(
+         moment_mode=moment_mode,
+         **polar_options,
+     )
+-    return jnp.where(
+-        result.support_valid & result.value_converged,
+-        result.magnification,
+-        jnp.nan,
+-    )
++    return result.magnification
+ 
+ 
+ def _source_magnification(
+@@ -1203,7 +1195,7 @@ def make_preplanned_magnification(
+             limb_c,
+             limb_d,
+         )
+-        value = jnp.where(result.support_valid, result.magnification, jnp.nan)
++        value = result.magnification
+         value = jnp.where(
+             _time_limit_mask(native_curve, options, time), value, jnp.nan
+         )
+@@ -1697,7 +1689,7 @@ def info(native_curve, options, time, parameters):
+     ]
+     valid_time = _time_limit_mask(native_curve, options, times)
+     value_valid = result.support_valid & result.value_converged
+-    magnification = jnp.where(valid_time & value_valid, result.magnification, jnp.nan)
++    magnification = jnp.where(valid_time, result.magnification, jnp.nan)
+     source_x = jnp.where(valid_time, source_x, jnp.nan)
+     source_y = jnp.where(valid_time, source_y, jnp.nan)
+     caustic_distance = jnp.where(valid_time, caustic_distance, jnp.nan)
+@@ -1718,10 +1710,8 @@ def info(native_curve, options, time, parameters):
+         separations=separation_vector,
+         mass_ratios=jnp.full_like(source_x, mass_ratio),
+         magnifications=magnification,
+-        # Keep the unaccepted last iterate available only in the explicitly
+-        # diagnostic field; the ordinary magnification fails closed.
+         finite_source_magnifications=jnp.where(
+-            valid_time & result.support_valid, result.magnification, jnp.nan
++            valid_time, result.magnification, jnp.nan
+         ),
+         finite_source_methods=native_method_codes,
+         finite_source_error_estimates=result.estimated_error,
+diff --git a/python/lcbinint_jax/api.py b/python/lcbinint_jax/api.py
+index 8622d96a..961f7571 100644
+--- a/python/lcbinint_jax/api.py
++++ b/python/lcbinint_jax/api.py
+@@ -712,7 +712,7 @@ def binary_magnification_auto(
+                 & (error <= retry_budget)
+             )
+             return HybridMagnificationResult(
+-                magnification=jnp.where(retry_valid, fine.magnification, jnp.nan),
++                magnification=fine.magnification,
+                 method=jnp.asarray(1, dtype=jnp.int32),
+                 estimated_error=error,
+                 support_valid=retry_valid,
+@@ -724,7 +724,7 @@ def binary_magnification_auto(
+ 
+         def invalid_image_plane_result(_):
+             return HybridMagnificationResult(
+-                magnification=jnp.asarray(jnp.nan),
++                magnification=result.magnification,
+                 method=jnp.where(result.used_polar, 2, 1).astype(jnp.int32),
+                 estimated_error=jnp.asarray(jnp.nan),
+                 support_valid=jnp.asarray(False),
+diff --git a/python/lcbinint_jax/source_plane.py b/python/lcbinint_jax/source_plane.py
+index 67e1d399..e0cd1aef 100644
+--- a/python/lcbinint_jax/source_plane.py
++++ b/python/lcbinint_jax/source_plane.py
+@@ -386,7 +386,7 @@ def binary_source_plane_quadrature(
+         ~root_failure & jnp.isfinite(estimated_error) & (estimated_error <= budget)
+     )
+     return SourcePlaneQuadratureResult(
+-        magnification=jnp.where(root_failure, jnp.nan, fine),
++        magnification=fine,
+         coarse_magnification=coarse,
+         estimated_error=estimated_error,
+         sample_count=jnp.asarray(sample_count, dtype=jnp.int32),
+@@ -524,7 +524,7 @@ def triple_source_plane_quadrature(
+         & (estimated_error <= budget)
+     )
+     return SourcePlaneQuadratureResult(
+-        magnification=jnp.where(root_failure, jnp.nan, fine),
++        magnification=fine,
+         coarse_magnification=coarse,
+         estimated_error=estimated_error,
+         sample_count=jnp.asarray(sample_count, dtype=jnp.int32),
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp
+index 3dbce5fa..1cfb20c9 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp
+@@ -30,7 +30,10 @@ inline double first_order_chart_width(bool uniform){
+ #ifdef LCBININT_TRIPLE_WIDE_CHARTS
+  return uniform?6.:2.;
+ #else
+- return uniform?3.:2.;
++ // Exterior/complex fold coordinates can have nearly flat flux while
++ // boundary transport stays sharp. Bound each uniform chart geometrically;
++ // the adaptive controller continues to observe scalar flux only.
++ return uniform?1.5:2.;
+ #endif
+ }
+ struct PattersonTuning {double angular_scale=1;int minimum_radial=0,critical_order=6;double selected_lo=-INFINITY,selected_hi=INFINITY,chart_width=0;bool quad_uniform=false;};
+@@ -385,19 +388,31 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
+  bool geometry_point(double R,Point*& output,const AngularTopology* predicted=nullptr){
+   if(R<=safe_lo_)R=std::nextafter(safe_lo_,map_.b);if(R>=safe_hi_)R=std::nextafter(safe_hi_,map_.a);auto found=context_->points.find(R);if(found!=context_->points.end()){output=found->second.get();return true;}
+   AngularTopology topology;Anchor anchor;double seed_radius=R;if(predicted)topology=*predicted;else if(!proposal(R,topology,seed_radius,anchor))return false;
+-  Point value;value.cores=std::make_unique<shape_gradient_detail::GeometryCores>();const auto resolve=[&](AngularTopology& t){shape_gradient_detail::Ray ray(p_,R);value.anchor={};value.anchor.radius=R;
++  Point value;value.cores=std::make_unique<shape_gradient_detail::GeometryCores>();const auto resolve=[&](AngularTopology& t,bool promote_unresolved){shape_gradient_detail::Ray ray(p_,R);value.anchor={};value.anchor.radius=R;
+    if(t.arcs.size()>3)return false;
+    for(std::size_t i=0;i<t.arcs.size();++i){const auto arc=t.arcs[i];shape_gradient_detail::Endpoint lo,hi;lo.theta=arc.lo;hi.theta=arc.hi;
+-    if(!t.roots.empty()){const double width=arc.hi-arc.lo;if(!shape_gradient_detail::spatial_endpoint(ray,R,p_,arc.lo,width,lo,context_->work,&(*value.cores)[i][0],shape_gradient_detail::endpoint_relative_budget(std::max(1e-12,relative_*.1)))||!shape_gradient_detail::spatial_endpoint(ray,R,p_,arc.hi,width,hi,context_->work,&(*value.cores)[i][1],shape_gradient_detail::endpoint_relative_budget(std::max(1e-12,relative_*.1)))||!(lo.slope>0&&hi.slope<0&&hi.theta>lo.theta))return false;
++    if(!t.roots.empty()){const double width=arc.hi-arc.lo;if(!shape_gradient_detail::spatial_endpoint(ray,R,p_,arc.lo,width,lo,context_->work,&(*value.cores)[i][0],shape_gradient_detail::endpoint_relative_budget(std::max(1e-12,relative_*.1)),promote_unresolved)||!shape_gradient_detail::spatial_endpoint(ray,R,p_,arc.hi,width,hi,context_->work,&(*value.cores)[i][1],shape_gradient_detail::endpoint_relative_budget(std::max(1e-12,relative_*.1)),promote_unresolved)||!(lo.slope>0&&hi.slope<0&&hi.theta>lo.theta))return false;
+      for(std::size_t j=0;j<i;++j)for(int turn:{-1,0,1}){const auto& previous=value.anchor.arcs[j];const double shift=turn*2*std::acos(-1.);if(std::max(lo.theta,previous.lo+shift)<std::min(hi.theta,previous.hi+shift))return false;}
+      double error=0;if(!(ray.sample<false>((lo.theta+hi.theta)*.5,error,nullptr,&(*value.cores)[i][2]).phi>0))return false;
+     }
+     value.anchor.arcs[value.anchor.count++]={lo.theta,hi.theta,lo.radial_motion,hi.radial_motion,lo.precise_theta,hi.precise_theta,lo.wide,hi.wide};t.arcs[i]={lo.theta,hi.theta};
+    }value.anchor.geometry_verified=true;return true;
+   };
+-  if(!resolve(topology)){LCBININT_COUPLED_SCOPE(topology);auto proposals=topology;proposals.roots.clear();for(const auto& arc:topology.arcs)for(double angle:{arc.lo,arc.hi}){while(angle<-std::acos(-1.)*.5)angle+=2*std::acos(-1.);while(angle>std::acos(-1.)*1.5)angle-=2*std::acos(-1.);proposals.roots.push_back({angle,angle});}std::sort(proposals.roots.begin(),proposals.roots.end(),[](auto a,auto b){return a.lo<b.lo;});auto repaired=continued_topology(R,p_,proposals,options_,int(topology.roots.size()),shared_?shared_->coefficients.get():nullptr);
+-   if(!repaired.completed){repaired=angular_topology(R,p_,options_,shared_?shared_->coefficients.get():nullptr);++context_->work.global_radii;}else ++context_->work.continued_radii;
+-   if(!repaired.completed||!resolve(repaired)){reason="patterson_geometry_repair";return false;}topology=std::move(repaired);
++  if(!resolve(topology,false)){LCBININT_COUPLED_SCOPE(topology);auto proposals=topology;proposals.roots.clear();for(const auto& arc:topology.arcs)for(double angle:{arc.lo,arc.hi}){while(angle<-std::acos(-1.)*.5)angle+=2*std::acos(-1.);while(angle>std::acos(-1.)*1.5)angle-=2*std::acos(-1.);proposals.roots.push_back({angle,angle});}std::sort(proposals.roots.begin(),proposals.roots.end(),[](auto a,auto b){return a.lo<b.lo;});auto repaired=continued_topology(R,p_,proposals,options_,int(topology.roots.size()),shared_?shared_->coefficients.get():nullptr);
++   const bool continued=repaired.completed;
++   bool resolved=continued&&resolve(repaired,false);
++   if(continued)++context_->work.continued_radii;
++   if(!resolved){
++    repaired=angular_topology(R,p_,options_,shared_?shared_->coefficients.get():nullptr);++context_->work.global_radii;
++    resolved=repaired.completed&&resolve(repaired,true);
++   }
++   if(!resolved){
++    // Re-isolation itself can refuse a nearly singular binary64 endpoint.
++    // The retained band still supplies the certified crossing count; promote
++    // its endpoint candidates and keep every physical acceptance check.
++    repaired=topology;
++    if(!resolve(repaired,true)){reason="patterson_geometry_repair";return false;}
++   }topology=std::move(repaired);
+   }
+   value.topology=std::move(topology);output=context_->points.emplace(R,std::make_unique<Point>(std::move(value))).first->second.get();return true;
+  }
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+index 566476a2..89b59b47 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_events.hpp
+@@ -497,7 +497,16 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
+             old.rhi>=b.rlo && old.tlo<=b.thi && old.thi>=b.tlo) {
+             const Box joined{std::min(old.rlo,b.rlo),std::max(old.rhi,b.rhi),
+                 std::min(old.tlo,b.tlo),std::max(old.thi,b.thi),b.reciprocal};
+-            if(prove_physical(joined,p).kind==2)return true;
++            const auto proof=prove_physical(joined,p);
++            if(proof.kind==2)return true;
++            // Overlapping machine-scale inclusions can lose uniqueness in
++            // binary64 interval arithmetic. Promote this local union before
++            // publishing a second copy of the same physical stationary root.
++            if(proof.kind==0 && joined.rhi-joined.rlo<1e-8*(1+joined.rhi) &&
++                    joined.thi-joined.tlo<1e-8) {
++                ++out.quad_boxes;
++                if(prove_quad(joined,p).kind==2)return true;
++            }
+         }
+         return false;
+     };
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp
+index f0562af7..1cbcbcda 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp
+@@ -260,7 +260,7 @@ inline bool endpoint(double R,const Geometry& p,double theta,double width,Endpoi
+ // Geometry-only planning never evaluates parameter RHS or a limb integral.
+ // Retain a promoted endpoint itself, so adding tangents needs one Q field
+ // evaluation rather than solving the same promoted root again.
+-inline bool spatial_endpoint(const Ray& ray,double R,const Geometry& p,double theta,double width,Endpoint& out,ShapeGradientResult& work,Ray::Core* retained=nullptr,double endpoint_relative=0){
++inline bool spatial_endpoint(const Ray& ray,double R,const Geometry& p,double theta,double width,Endpoint& out,ShapeGradientResult& work,Ray::Core* retained=nullptr,double endpoint_relative=0,bool promote_unresolved=true){
+     const double initial=theta,eps=std::numeric_limits<double>::epsilon();Evaluation<true> q{};double error=0;bool resolved=false;
+ #ifdef LCBININT_TRIPLE_HALF_ANGLE_ENDPOINTS
+     Ray::Core local;auto* saved=retained?retained:&local;resolved=half_angle_polish<true>(ray,theta,width,q,error,*saved,work,endpoint_relative);
+@@ -271,7 +271,7 @@ inline bool spatial_endpoint(const Ray& ray,double R,const Geometry& p,double th
+ #else
+         q=ray.sample<false>(theta,error,nullptr,retained);
+ #endif
+-        ++work.geometry_evaluations;const double step=q.phi/q.dtheta;if(!std::isfinite(step)||std::abs(theta-initial)+std::abs(step)>width*.25)return false;
++        ++work.geometry_evaluations;const double step=q.phi/q.dtheta;if(!std::isfinite(step)||std::abs(theta-initial)+std::abs(step)>width*.25)break;
+         if(std::abs(step)<std::max({32*eps*(1+std::abs(theta)),2*error/std::abs(q.dtheta),endpoint_relative*width})){resolved=true;break;}
+         double update=step;
+ #ifdef LCBININT_TRIPLE_HALLEY_ENDPOINTS
+@@ -279,9 +279,12 @@ inline bool spatial_endpoint(const Ray& ray,double R,const Geometry& p,double th
+ #endif
+         theta-=update;
+     }
+-    if(!resolved)return false;
+-    if(std::isfinite(q.dtheta)&&error<std::abs(q.dtheta)*width*1e-7){out.theta=theta;out.radial_motion=-q.dR/q.dtheta;out.slope=q.dtheta;out.error=2*(std::abs(q.phi)+error)/std::abs(q.dtheta);return std::isfinite(out.radial_motion);}
+-    using Q=local_precision::Q;Q thetaq;if(!local_precision::endpoint(R,theta,p,thetaq))return false;const auto precise=fused_detail::Ray<Q>(R,p).sample<false>(thetaq);++work.quad_samples;++work.geometry_evaluations;if(precise.t==0)return false;
++    // A stale continuation guess should first be independently re-isolated.
++    // Promote an unresolved polish only once that inexpensive repair failed.
++    if(!resolved&&!promote_unresolved)return false;
++    if(resolved&&std::isfinite(q.dtheta)&&error<std::abs(q.dtheta)*width*1e-7){out.theta=theta;out.radial_motion=-q.dR/q.dtheta;out.slope=q.dtheta;out.error=2*(std::abs(q.phi)+error)/std::abs(q.dtheta);return std::isfinite(out.radial_motion);}
++    using Q=local_precision::Q;Q thetaq;if(!local_precision::endpoint(R,resolved?theta:initial,p,thetaq))return false;
++    const auto precise=fused_detail::Ray<Q>(R,p).sample<false>(thetaq);++work.quad_samples;++work.geometry_evaluations;if(precise.t==0)return false;
+     out.theta=double(thetaq);out.precise_theta=thetaq;out.wide=true;out.radial_motion=double(-precise.r/precise.t);out.slope=double(precise.t);out.error=4*eps*(1+std::abs(out.theta));return std::isfinite(out.radial_motion);
+ }
+ 
+diff --git a/tests/jax_ir/test_multipole.py b/tests/jax_ir/test_multipole.py
+index d35bb27b..15490a0a 100644
+--- a/tests/jax_ir/test_multipole.py
++++ b/tests/jax_ir/test_multipole.py
+@@ -333,7 +333,7 @@ def test_hybrid_does_not_silently_fallback_to_polar_on_overflow():
+     assert not bool(result.support_valid)
+     assert not bool(result.used_source_plane)
+     assert not bool(result.used_polar)
+-    assert math.isnan(float(result.magnification))
++    assert math.isfinite(float(result.magnification))
+ 
+ 
+ def test_hybrid_source_plane_fallback_is_disabled_for_smooth_overflow():
+@@ -351,7 +351,7 @@ def test_hybrid_source_plane_fallback_is_disabled_for_smooth_overflow():
+     assert int(result.method) == 1
+     assert not bool(result.support_valid)
+     assert not bool(result.used_source_plane)
+-    assert math.isnan(float(result.magnification))
++    assert math.isfinite(float(result.magnification))
+ 
+ 
+ def test_hybrid_expanded_cartesian_retry_rescues_source_plane_rejection():
+diff --git a/tests/jax_ir/test_public_contract.py b/tests/jax_ir/test_public_contract.py
+index 30841ae4..727324f3 100644
+--- a/tests/jax_ir/test_public_contract.py
++++ b/tests/jax_ir/test_public_contract.py
+@@ -22,6 +22,28 @@ PARAMETERS = {
+ }
+ 
+ 
++@pytest.mark.parametrize("grid", ["auto", "cartesian", "polar"])
++def test_uncertified_computed_candidate_and_gradient_are_not_nan_masked(monkeypatch, grid):
++    def candidate(source_x, *args, **kwargs):
++        return SimpleNamespace(magnification=source_x**2 + 2.,
++                               support_valid=jnp.asarray(False),
++                               value_converged=jnp.asarray(False))
++
++    for name in ("binary_magnification_calibrated", "binary_inverse_ray",
++                 "binary_inverse_ray_polar"):
++        monkeypatch.setattr(lcbinint_jax, name, candidate)
++    options = lcbinint.Options(nbin="auto" if grid == "auto" else 32,
++                              inverse_ray_grid=grid)
++
++    def evaluate(source_x):
++        return lcbinint.binary_ray_shooting(
++            source_x, .4, s=1.4, q=1e-3, rho=.01, options=options, jax=True)
++
++    value, gradient = jax.jit(jax.value_and_grad(evaluate))(.3)
++    np.testing.assert_allclose(value, 2.09)
++    np.testing.assert_allclose(gradient, .6)
++
++
+ def test_jax_warmup_compiles_public_path_without_memoizing_values():
+     curve = lcbinint.LightCurve(
+         options=lcbinint.Options(finite_source_backend="default", jax=True, nbin=16)
+diff --git a/tests/jax_ir/test_source_plane.py b/tests/jax_ir/test_source_plane.py
+index f1a80b9f..d19e71ad 100644
+--- a/tests/jax_ir/test_source_plane.py
++++ b/tests/jax_ir/test_source_plane.py
+@@ -1,5 +1,7 @@
+ import jax
++import jax.numpy as jnp
+ import numpy as np
++import pytest
+ 
+ from lcbinint_jax import binary_source_plane_quadrature
+ 
+@@ -9,6 +11,33 @@ jax.config.update("jax_enable_x64", True)
+ PARAMETERS = (0.3, 0.4, 1.4, 1.0e-3, 0.01, 0.3, 0.2)
+ 
+ 
++@pytest.mark.parametrize("triple", [False, True])
++@pytest.mark.parametrize("rule", ["ring", "chord"])
++def test_root_failure_flag_preserves_computed_quadrature_candidate(monkeypatch, triple, rule):
++    import lcbinint_jax.source_plane as source_plane
++
++    def quadrature(source_x, *args, **kwargs):
++        order = kwargs.get("order", kwargs.get("radial_bins"))
++        return source_x**2 + 2. + .01*order, jnp.asarray(True)
++
++    prefix = "_triple_" if triple else "_"
++    monkeypatch.setattr(source_plane, prefix + rule + "_quadrature", quadrature)
++    function = (source_plane.triple_source_plane_quadrature if triple
++                else source_plane.binary_source_plane_quadrature)
++    remaining = (.4, 1.4, 1e-3, 2e-3, .8, .4, .01, .3, .2) if triple else PARAMETERS[1:]
++
++    def evaluate(source_x):
++        return function(source_x, *remaining, rule=rule, coarse_order=8, fine_order=16)
++
++    result = evaluate(.3)
++    assert result.root_failure
++    assert not result.converged
++    value, gradient = jax.jit(jax.value_and_grad(
++        lambda source_x: evaluate(source_x).magnification))(.3)
++    np.testing.assert_allclose(value, 2.25)
++    np.testing.assert_allclose(gradient, .6)
++
++
+ def test_ring_and_chord_rules_agree_for_a_smooth_source():
+     ring = binary_source_plane_quadrature(
+         *PARAMETERS,

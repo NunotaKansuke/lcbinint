@@ -1,0 +1,1140 @@
+{
+  "host": "rogue1",
+  "physical_disks": 56,
+  "conditions": 182,
+  "excluded_conditions": 42,
+  "groups": [
+    {
+      "kind": "binary",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "n": 21,
+      "median_value_ms": 0.1630965,
+      "median_gradient_ms": 2.3747119999999997,
+      "median_ratio": 11.792233432354465,
+      "p90_ratio": 885.7546071169065,
+      "min_ratio": 8.236107807117243,
+      "max_ratio": 1304.129264511513,
+      "within30percent": 0,
+      "fejer_over_default_median": null
+    },
+    {
+      "kind": "binary",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "n": 22,
+      "median_value_ms": 0.20075625,
+      "median_gradient_ms": 2.1813135,
+      "median_ratio": 10.102367948743503,
+      "p90_ratio": 668.0446424133708,
+      "min_ratio": 6.8488891905402705,
+      "max_ratio": 1062.9808721783218,
+      "within30percent": 0,
+      "fejer_over_default_median": null
+    },
+    {
+      "kind": "binary",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "n": 21,
+      "median_value_ms": 0.2133675,
+      "median_gradient_ms": 3.1923965,
+      "median_ratio": 14.442611930892507,
+      "p90_ratio": 608.0050482387255,
+      "min_ratio": 8.798200866953838,
+      "max_ratio": 1076.0170873551149,
+      "within30percent": 0,
+      "fejer_over_default_median": null
+    },
+    {
+      "kind": "binary",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "n": 20,
+      "median_value_ms": 0.2771535,
+      "median_gradient_ms": 3.24891175,
+      "median_ratio": 11.027838814246548,
+      "p90_ratio": 480.1170674563417,
+      "min_ratio": 6.978583608783144,
+      "max_ratio": 834.9105651631756,
+      "within30percent": 0,
+      "fejer_over_default_median": null
+    },
+    {
+      "kind": "triple",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "n": 24,
+      "median_value_ms": 0.71813125,
+      "median_gradient_ms": 1.0562185,
+      "median_ratio": 1.236818748661794,
+      "p90_ratio": 1.8874920639359232,
+      "min_ratio": 0.663336252328001,
+      "max_ratio": 2.4652302709938785,
+      "within30percent": 14,
+      "fejer_over_default_median": 1.2597912722562987
+    },
+    {
+      "kind": "triple",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "n": 24,
+      "median_value_ms": 0.92762275,
+      "median_gradient_ms": 1.10278625,
+      "median_ratio": 1.1539620158633408,
+      "p90_ratio": 1.7819657395690038,
+      "min_ratio": 0.3443153980174117,
+      "max_ratio": 2.022188561155869,
+      "within30percent": 16,
+      "fejer_over_default_median": 1.2072058011324356
+    },
+    {
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "n": 24,
+      "median_value_ms": 0.87136725,
+      "median_gradient_ms": 1.7440615,
+      "median_ratio": 1.5468318209899543,
+      "p90_ratio": 2.9275818340594313,
+      "min_ratio": 0.5802605731351921,
+      "max_ratio": 3.232273480091091,
+      "within30percent": 8,
+      "fejer_over_default_median": 1.198864409232876
+    },
+    {
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "n": 24,
+      "median_value_ms": 1.059812,
+      "median_gradient_ms": 1.863318,
+      "median_ratio": 1.3497967874530443,
+      "p90_ratio": 2.4376932663423334,
+      "min_ratio": 0.18874262351435167,
+      "max_ratio": 3.141184572018818,
+      "within30percent": 11,
+      "fejer_over_default_median": 1.1042680377656247
+    }
+  ],
+  "nonconverged": [
+    {
+      "case_id": 26,
+      "kind": "binary",
+      "limb": 0.5,
+      "rtol": 0.0001
+    },
+    {
+      "case_id": 30,
+      "kind": "binary",
+      "limb": 0.5,
+      "rtol": 0.0001
+    }
+  ],
+  "binary_extra_nodes": {
+    "640": 18,
+    "320": 16,
+    "768": 20,
+    "896": 4,
+    "384": 4,
+    "512": 12,
+    "192": 4,
+    "256": 8
+  },
+  "value_checks": {
+    "tested_mode_conditions": 460,
+    "passed": 448,
+    "missing_conditions": [],
+    "max_relative_difference": 0.02096551332013066,
+    "per_method": {
+      "Singlepoly": {
+        "comparisons": 460,
+        "within_requested_difference": 460,
+        "max_relative_difference": 0.0006695632579310166
+      },
+      "Multipoly": {
+        "comparisons": 460,
+        "within_requested_difference": 460,
+        "max_relative_difference": 0.0006695632375373611
+      },
+      "Nopoly": {
+        "comparisons": 428,
+        "within_requested_difference": 416,
+        "max_relative_difference": 0.02096551332013066
+      }
+    }
+  },
+  "fd_groups": [
+    {
+      "kind": "binary",
+      "mode": "1",
+      "tested": 50,
+      "resolved": 34,
+      "passed": 34,
+      "failed_resolved": 0,
+      "max_ratio_resolved": 0.012811857009258744
+    },
+    {
+      "kind": "triple",
+      "mode": "1",
+      "tested": 96,
+      "resolved": 96,
+      "passed": 90,
+      "failed_resolved": 6,
+      "max_ratio_resolved": 6.332867685780301
+    },
+    {
+      "kind": "triple",
+      "mode": "2",
+      "tested": 96,
+      "resolved": 96,
+      "passed": 94,
+      "failed_resolved": 2,
+      "max_ratio_resolved": 3.0519818980432687
+    }
+  ],
+  "fd_failures": [
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "mode": "1",
+      "parameter": 1,
+      "gradient": 2.0332211334620713,
+      "reference": 2.0300217074452496,
+      "uncertainty": 5.0325262587734205e-06,
+      "budget": 0.0005060043414890499,
+      "resolved": true,
+      "ratio": 6.332867685780301,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0003,
+          "fd": 2.03002170739751,
+          "propagated_error": 8.380224000708886e-07,
+          "converged": true
+        },
+        {
+          "step": 0.00015,
+          "fd": 2.0300217074361213,
+          "propagated_error": 1.6782828791960033e-06,
+          "converged": true
+        },
+        {
+          "step": 7.5e-05,
+          "fd": 2.0300217074452496,
+          "propagated_error": 3.3542342513237087e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "mode": "2",
+      "parameter": 1,
+      "gradient": 2.0315609910095467,
+      "reference": 2.0300217074452496,
+      "uncertainty": 5.0325262587734205e-06,
+      "budget": 0.0005060043414890499,
+      "resolved": true,
+      "ratio": 3.0519818980432687,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0003,
+          "fd": 2.03002170739751,
+          "propagated_error": 8.380224000708886e-07,
+          "converged": true
+        },
+        {
+          "step": 0.00015,
+          "fd": 2.0300217074361213,
+          "propagated_error": 1.6782828791960033e-06,
+          "converged": true
+        },
+        {
+          "step": 7.5e-05,
+          "fd": 2.0300217074452496,
+          "propagated_error": 3.3542342513237087e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "mode": "1",
+      "parameter": 1,
+      "gradient": 2.0332208798816356,
+      "reference": 2.0300217074452496,
+      "uncertainty": 5.0325262587734205e-06,
+      "budget": 0.0005060043414890499,
+      "resolved": true,
+      "ratio": 6.332366542973869,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0003,
+          "fd": 2.03002170739751,
+          "propagated_error": 8.380224000708886e-07,
+          "converged": true
+        },
+        {
+          "step": 0.00015,
+          "fd": 2.0300217074361213,
+          "propagated_error": 1.6782828791960033e-06,
+          "converged": true
+        },
+        {
+          "step": 7.5e-05,
+          "fd": 2.0300217074452496,
+          "propagated_error": 3.3542342513237087e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "mode": "1",
+      "parameter": 2,
+      "gradient": -1.4411752221440821,
+      "reference": -1.4424026753731864,
+      "uncertainty": 5.019880182586857e-06,
+      "budget": 0.0003884805350746373,
+      "resolved": true,
+      "ratio": 3.172547909125312,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0003,
+          "fd": -1.4424026759612345,
+          "propagated_error": 8.391933083276801e-07,
+          "converged": true
+        },
+        {
+          "step": 0.00015,
+          "fd": -1.4424026754089603,
+          "propagated_error": 1.6737136522212576e-06,
+          "converged": true
+        },
+        {
+          "step": 7.5e-05,
+          "fd": -1.4424026753731864,
+          "propagated_error": 3.346130756537255e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "mode": "2",
+      "parameter": 2,
+      "gradient": -1.4418127603220299,
+      "reference": -1.4424026753731864,
+      "uncertainty": 5.019880182586857e-06,
+      "budget": 0.0003884805350746373,
+      "resolved": true,
+      "ratio": 1.5314407740528355,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0003,
+          "fd": -1.4424026759612345,
+          "propagated_error": 8.391933083276801e-07,
+          "converged": true
+        },
+        {
+          "step": 0.00015,
+          "fd": -1.4424026754089603,
+          "propagated_error": 1.6737136522212576e-06,
+          "converged": true
+        },
+        {
+          "step": 7.5e-05,
+          "fd": -1.4424026753731864,
+          "propagated_error": 3.346130756537255e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "mode": "1",
+      "parameter": 2,
+      "gradient": -1.4411754714747076,
+      "reference": -1.4424026753731864,
+      "uncertainty": 5.019880182586857e-06,
+      "budget": 0.0003884805350746373,
+      "resolved": true,
+      "ratio": 3.1719060992971024,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0003,
+          "fd": -1.4424026759612345,
+          "propagated_error": 8.391933083276801e-07,
+          "converged": true
+        },
+        {
+          "step": 0.00015,
+          "fd": -1.4424026754089603,
+          "propagated_error": 1.6737136522212576e-06,
+          "converged": true
+        },
+        {
+          "step": 7.5e-05,
+          "fd": -1.4424026753731864,
+          "propagated_error": 3.346130756537255e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "mode": "1",
+      "parameter": 5,
+      "gradient": 2.17546967589871,
+      "reference": 2.174838217591605,
+      "uncertainty": 7.5361346527127186e-06,
+      "budget": 0.000534967643518321,
+      "resolved": true,
+      "ratio": 1.1944543740163809,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0002,
+          "fd": 2.17483821667012,
+          "propagated_error": 1.2548658214053392e-06,
+          "converged": true
+        },
+        {
+          "step": 0.0001,
+          "fd": 2.174838217537574,
+          "propagated_error": 2.5131828035465937e-06,
+          "converged": true
+        },
+        {
+          "step": 5e-05,
+          "fd": 2.174838217591605,
+          "propagated_error": 5.0228978181642305e-06,
+          "converged": true
+        }
+      ]
+    },
+    {
+      "case_id": 50,
+      "kind": "triple",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "mode": "1",
+      "parameter": 5,
+      "gradient": 2.175469420620218,
+      "reference": 2.174838217591605,
+      "uncertainty": 7.5361346527127186e-06,
+      "budget": 0.000534967643518321,
+      "resolved": true,
+      "ratio": 1.193977189096478,
+      "passed": false,
+      "sweep": [
+        {
+          "step": 0.0002,
+          "fd": 2.17483821667012,
+          "propagated_error": 1.2548658214053392e-06,
+          "converged": true
+        },
+        {
+          "step": 0.0001,
+          "fd": 2.174838217537574,
+          "propagated_error": 2.5131828035465937e-06,
+          "converged": true
+        },
+        {
+          "step": 5e-05,
+          "fd": 2.174838217591605,
+          "propagated_error": 5.0228978181642305e-06,
+          "converged": true
+        }
+      ]
+    }
+  ],
+  "vbm_failures": {
+    "vbm-failure-010.json": {
+      "returncode": -11,
+      "stderr": ""
+    },
+    "vbm-failure-011.json": {
+      "returncode": -11,
+      "stderr": ""
+    },
+    "vbm-failure-014.json": {
+      "returncode": -11,
+      "stderr": ""
+    },
+    "vbm-failure-015.json": {
+      "returncode": -11,
+      "stderr": ""
+    }
+  },
+  "binary_fd_after_step_refinement": {
+    "tested": 50,
+    "resolved": 50,
+    "passed": 50,
+    "note": "Replaces the original case25 reference study only; original unresolved evidence retained. Strict LD value-reference failures for three other binary geometries remain unvalidated."
+  },
+  "isolated_vbm": {
+    "isolated-vbm-050-Singlepoly-1e-06.json": {
+      "case": {
+        "id": 50,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.4757493545202294,
+          -0.0589362624036475,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 0.12,
+        "offset": 0.4,
+        "critical": [
+          1.30241818051576,
+          -0.01865550010194328
+        ],
+        "caustic": [
+          0.47934719491760247,
+          0.0009557699919477483
+        ],
+        "caustic_speed": 0.04413728212146379
+      },
+      "method": "Singlepoly",
+      "limb": 0.5,
+      "rtol": 1e-06,
+      "mu": 2.661778061041102,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-050-Singlepoly-1e-07.json": {
+      "case": {
+        "id": 50,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.4757493545202294,
+          -0.0589362624036475,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 0.12,
+        "offset": 0.4,
+        "critical": [
+          1.30241818051576,
+          -0.01865550010194328
+        ],
+        "caustic": [
+          0.47934719491760247,
+          0.0009557699919477483
+        ],
+        "caustic_speed": 0.04413728212146379
+      },
+      "method": "Singlepoly",
+      "limb": 0.5,
+      "rtol": 1e-07,
+      "mu": 2.6617780655242953,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-050-Multipoly-1e-06.json": {
+      "case": {
+        "id": 50,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.4757493545202294,
+          -0.0589362624036475,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 0.12,
+        "offset": 0.4,
+        "critical": [
+          1.30241818051576,
+          -0.01865550010194328
+        ],
+        "caustic": [
+          0.47934719491760247,
+          0.0009557699919477483
+        ],
+        "caustic_speed": 0.04413728212146379
+      },
+      "method": "Multipoly",
+      "limb": 0.5,
+      "rtol": 1e-06,
+      "mu": 2.661778061052326,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-050-Multipoly-1e-07.json": {
+      "case": {
+        "id": 50,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.4757493545202294,
+          -0.0589362624036475,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 0.12,
+        "offset": 0.4,
+        "critical": [
+          1.30241818051576,
+          -0.01865550010194328
+        ],
+        "caustic": [
+          0.47934719491760247,
+          0.0009557699919477483
+        ],
+        "caustic_speed": 0.04413728212146379
+      },
+      "method": "Multipoly",
+      "limb": 0.5,
+      "rtol": 1e-07,
+      "mu": 2.6617780655453562,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-050-Nopoly-1e-06.json": {
+      "case": {
+        "id": 50,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.4757493545202294,
+          -0.0589362624036475,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 0.12,
+        "offset": 0.4,
+        "critical": [
+          1.30241818051576,
+          -0.01865550010194328
+        ],
+        "caustic": [
+          0.47934719491760247,
+          0.0009557699919477483
+        ],
+        "caustic_speed": 0.04413728212146379
+      },
+      "method": "Nopoly",
+      "limb": 0.5,
+      "rtol": 1e-06,
+      "mu": 2.6829892303179297,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-050-Nopoly-1e-07.json": {
+      "case": {
+        "id": 50,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.4757493545202294,
+          -0.0589362624036475,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 0.12,
+        "offset": 0.4,
+        "critical": [
+          1.30241818051576,
+          -0.01865550010194328
+        ],
+        "caustic": [
+          0.47934719491760247,
+          0.0009557699919477483
+        ],
+        "caustic_speed": 0.04413728212146379
+      },
+      "method": "Nopoly",
+      "limb": 0.5,
+      "rtol": 1e-07,
+      "mu": 2.7187901406677324,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-054-Singlepoly-1e-06.json": {
+      "case": {
+        "id": 54,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.2687472260367939,
+          0.03695189625408131,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 1.7,
+        "offset": 0.4,
+        "critical": [
+          1.1865730913691641,
+          -0.08313644916562586
+        ],
+        "caustic": [
+          0.31382405034624583,
+          0.07655088500600281
+        ],
+        "caustic_speed": 0.06253415789733661
+      },
+      "method": "Singlepoly",
+      "limb": 0.5,
+      "rtol": 1e-06,
+      "mu": 4.722303072552683,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-054-Singlepoly-1e-07.json": {
+      "case": {
+        "id": 54,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.2687472260367939,
+          0.03695189625408131,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 1.7,
+        "offset": 0.4,
+        "critical": [
+          1.1865730913691641,
+          -0.08313644916562586
+        ],
+        "caustic": [
+          0.31382405034624583,
+          0.07655088500600281
+        ],
+        "caustic_speed": 0.06253415789733661
+      },
+      "method": "Singlepoly",
+      "limb": 0.5,
+      "rtol": 1e-07,
+      "mu": 4.722303116924935,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-054-Multipoly-1e-06.json": {
+      "case": {
+        "id": 54,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.2687472260367939,
+          0.03695189625408131,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 1.7,
+        "offset": 0.4,
+        "critical": [
+          1.1865730913691641,
+          -0.08313644916562586
+        ],
+        "caustic": [
+          0.31382405034624583,
+          0.07655088500600281
+        ],
+        "caustic_speed": 0.06253415789733661
+      },
+      "method": "Multipoly",
+      "limb": 0.5,
+      "rtol": 1e-06,
+      "mu": 4.7223030723624015,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-054-Multipoly-1e-07.json": {
+      "case": {
+        "id": 54,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.2687472260367939,
+          0.03695189625408131,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 1.7,
+        "offset": 0.4,
+        "critical": [
+          1.1865730913691641,
+          -0.08313644916562586
+        ],
+        "caustic": [
+          0.31382405034624583,
+          0.07655088500600281
+        ],
+        "caustic_speed": 0.06253415789733661
+      },
+      "method": "Multipoly",
+      "limb": 0.5,
+      "rtol": 1e-07,
+      "mu": 4.722303116734606,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-054-Nopoly-1e-06.json": {
+      "case": {
+        "id": 54,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.2687472260367939,
+          0.03695189625408131,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 1.7,
+        "offset": 0.4,
+        "critical": [
+          1.1865730913691641,
+          -0.08313644916562586
+        ],
+        "caustic": [
+          0.31382405034624583,
+          0.07655088500600281
+        ],
+        "caustic_speed": 0.06253415789733661
+      },
+      "method": "Nopoly",
+      "limb": 0.5,
+      "rtol": 1e-06,
+      "mu": 4.729988178466783,
+      "annuli": null,
+      "samples": null
+    },
+    "isolated-vbm-054-Nopoly-1e-07.json": {
+      "case": {
+        "id": 54,
+        "kind": "triple",
+        "label": "planetary",
+        "p": [
+          0.2687472260367939,
+          0.03695189625408131,
+          0.15,
+          0.01,
+          0.005,
+          1.15,
+          -0.6,
+          0.7
+        ],
+        "masses": [
+          0.985,
+          0.01,
+          0.005
+        ],
+        "lenses": [
+          [
+            0.0,
+            0.0
+          ],
+          [
+            1.15,
+            0.0
+          ],
+          [
+            -0.6,
+            0.7
+          ]
+        ],
+        "beta": 1.7,
+        "offset": 0.4,
+        "critical": [
+          1.1865730913691641,
+          -0.08313644916562586
+        ],
+        "caustic": [
+          0.31382405034624583,
+          0.07655088500600281
+        ],
+        "caustic_speed": 0.06253415789733661
+      },
+      "method": "Nopoly",
+      "limb": 0.5,
+      "rtol": 1e-07,
+      "mu": 4.7366822824962656,
+      "annuli": null,
+      "samples": null
+    }
+  }
+}

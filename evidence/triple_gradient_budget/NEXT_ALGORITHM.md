@@ -1,0 +1,15 @@
+# Remaining route to a 1.3x gradient budget
+
+The measured goal is value plus all canonical derivatives <= 1.3 times a value-only call at the same source, profile and requested tolerance. It is not achieved by this patch. Reducing reported errors or substituting binary's looser default derivative tolerances is not an accepted way to meet it.
+
+The current radial kernel differentiates moving angular endpoints. Once an arc is promoted, endpoint Newton and LD samples use software quad arithmetic. A small physical arc or a close unrelated root can promote a whole arc even when its requested integral accuracy would permit double. Material radial coordinates and better error allocation reduce some extra quadrature, but do not remove that cost.
+
+The next substantial change should be a factorized LD gradient kernel, sharing the value samples rather than adding another independent global quadrature:
+
+1. On a stereographic chart, write the cleared boundary sextic as P(t), with its positive physical denominator D(t). For a simple physical arc with endpoints l,h, factor P(t)=(t-l)(h-t) Q4(t), with the sign assigned to Q4. Derive D from boundary_from_radius; verify the identity against the independent physical ray before relying on it. Split chart crossings explicitly; full circles retain their existing route.
+2. Map t=(l+h)/2+(h-l)x/2. The endpoint factors become ((h-l)/2)^2(1-x^2). The existing nested Chebyshev-II rule can integrate the remaining smooth factor. Differentiate that factor and the map analytically. This avoids evaluating a tiny phi and then dividing its parameter derivative by sqrt(phi) at every near-endpoint node.
+3. Retain source/lens polynomial products and their parameter partials per current query. Form/deflate coefficients once per radius. Propagate coefficient/root uncertainty into both value and derivative estimates; promote only the unresolved coefficient or arc. Existing topology count/inclusion proofs still decide support.
+4. Keep the current physical jet/quad route as the local fallback for unresolved deflation, colliding roots, poles and chart ambiguity. Do not erase samples from other arcs or radii.
+5. At coarse nested levels compare normalized observable errors and, if necessary, fixed versus material coordinate derivative errors on the same physical radius samples. Reuse the already computed R derivative to change derivative coordinates; do not rebuild topology or flux samples to switch maps.
+
+Acceptance gates: pointwise physical phi/partial parity against quad; moving-map finite differences in all eight canonical parameters; current support/degeneracy and cache invalidation tests; independent tight-flux finite differences on regular/contact/large/far and additional near-contact points; paired U/LD timings at both tolerances. A measured speedup does not certify derivative accuracy. The relative-only rho derivative can require much higher accuracy than the flux, especially when finite-source corrections are small; this must remain visible rather than being hidden by a tolerance floor.

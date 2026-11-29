@@ -1,0 +1,354 @@
+{
+  "validation": {
+    "physical_derivatives": 88,
+    "physical_max_budget_ratio": 0.1854540290542812,
+    "conditions": 86,
+    "canonical_derivatives": 688,
+    "reference": "strict analytic, rtol=1e-6",
+    "criterion": "abs(delta gradient) <= 1e-4+2e-4*abs(reference); existing public regression criterion, not an adaptive stopping contract",
+    "max_gradient_budget_ratio": 0.9736211050082709,
+    "max_flux_budget_ratio": 0.5253749671295199,
+    "independent_fd_components": 14,
+    "independent_fd_pairs": 28,
+    "independent_fd_converged_value_calls": 56,
+    "independent_fd_max_budget_ratio": 0.7963085816991988,
+    "ctests": 22,
+    "public_parameterizations": [
+      "vbm",
+      "standard"
+    ],
+    "public_parameters_each": 10
+  },
+  "performance": [
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "canonical_geometry": [
+        0.1,
+        0.15,
+        0.15,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 0.7530574999999999,
+        "replay": 1.8032585,
+        "old_strict": 4.2308889999999995,
+        "old_value_mesh": 2.2256989999999996
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          0.6721820000000001,
+          0.789521
+        ],
+        "replay": [
+          1.737216,
+          1.8465125
+        ],
+        "old_strict": [
+          4.006405,
+          4.276816999999999
+        ],
+        "old_value_mesh": [
+          2.0021895,
+          2.228708
+        ]
+      },
+      "added_percent": 139.45827509851506,
+      "speedup_vs_old_strict": 2.3462465309327527
+    },
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "canonical_geometry": [
+        0.1,
+        0.15,
+        0.15,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 0.8715295000000001,
+        "replay": 1.8791755,
+        "old_strict": 5.514809,
+        "old_value_mesh": 2.8728645
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          0.7376134999999999,
+          0.8836425
+        ],
+        "replay": [
+          1.5147135,
+          1.9732020000000001
+        ],
+        "old_strict": [
+          4.698236,
+          5.6173614999999995
+        ],
+        "old_value_mesh": [
+          2.334031,
+          2.8826445
+        ]
+      },
+      "added_percent": 115.61811734427808,
+      "speedup_vs_old_strict": 2.9346960941114864
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "canonical_geometry": [
+        0.1,
+        0.15,
+        0.15,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 0.8733949999999999,
+        "replay": 4.987905,
+        "old_strict": 14.934783,
+        "old_value_mesh": 2.7248585
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          0.844366,
+          0.885211
+        ],
+        "replay": [
+          4.8617995,
+          5.0024555
+        ],
+        "old_strict": [
+          14.3952925,
+          14.9772745
+        ],
+        "old_value_mesh": [
+          2.577045,
+          2.773526
+        ]
+      },
+      "added_percent": 471.0938349773012,
+      "speedup_vs_old_strict": 2.994199568756823
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "canonical_geometry": [
+        0.1,
+        0.15,
+        0.15,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 1.0302514999999999,
+        "replay": 4.914333,
+        "old_strict": 19.397219999999997,
+        "old_value_mesh": 3.6408695
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          1.0274770000000002,
+          1.0341905
+        ],
+        "replay": [
+          4.8772994999999995,
+          4.9712515
+        ],
+        "old_strict": [
+          17.619522,
+          19.807781
+        ],
+        "old_value_mesh": [
+          3.6307125,
+          3.711575
+        ]
+      },
+      "added_percent": 377.0032365883477,
+      "speedup_vs_old_strict": 3.9470707418483846
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "canonical_geometry": [
+        0.1258549239677236,
+        0.06379371886791989,
+        0.3,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 0.7694765,
+        "replay": 2.4597854999999997,
+        "old_strict": 2.3863684999999997,
+        "old_value_mesh": 1.4649070000000002
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          0.7443375,
+          0.8023355000000001
+        ],
+        "replay": [
+          2.403483,
+          2.538896
+        ],
+        "old_strict": [
+          2.316968,
+          2.5227335
+        ],
+        "old_value_mesh": [
+          1.4242455,
+          1.501172
+        ]
+      },
+      "added_percent": 219.66999641964372,
+      "speedup_vs_old_strict": 0.9701530885518269
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "canonical_geometry": [
+        0.1258549239677236,
+        0.06379371886791989,
+        0.3,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 0.90981,
+        "replay": 2.6402650000000003,
+        "old_strict": 4.123480499999999,
+        "old_value_mesh": 3.079408
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          0.8942755,
+          0.9428365
+        ],
+        "replay": [
+          2.5616325,
+          2.655541
+        ],
+        "old_strict": [
+          3.9161965,
+          4.199767
+        ],
+        "old_value_mesh": [
+          2.9957085,
+          3.107883
+        ]
+      },
+      "added_percent": 190.19960211472727,
+      "speedup_vs_old_strict": 1.5617676634731736
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "canonical_geometry": [
+        0.1258549239677236,
+        0.06379371886791989,
+        0.3,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 1.1088065,
+        "replay": 8.5488135,
+        "old_strict": 163.148756,
+        "old_value_mesh": 3.053134
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          1.0847535,
+          1.1251445
+        ],
+        "replay": [
+          8.5045955,
+          8.5869105
+        ],
+        "old_strict": [
+          160.77256849999998,
+          164.349212
+        ],
+        "old_value_mesh": [
+          2.9803385000000002,
+          3.157191
+        ]
+      },
+      "added_percent": 670.9923688217916,
+      "speedup_vs_old_strict": 19.08437422339369
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "canonical_geometry": [
+        0.1258549239677236,
+        0.06379371886791989,
+        0.3,
+        0.2,
+        0.08,
+        1.0,
+        -0.4,
+        0.6
+      ],
+      "median_cpu_ms": {
+        "value": 1.755946,
+        "replay": 9.255742000000001,
+        "old_strict": 212.79224,
+        "old_value_mesh": 12.846350999999999
+      },
+      "repeat_median_range_ms": {
+        "value": [
+          1.7340155,
+          1.8019625000000001
+        ],
+        "replay": [
+          9.1424805,
+          9.317667499999999
+        ],
+        "old_strict": [
+          206.906719,
+          214.44615
+        ],
+        "old_value_mesh": [
+          12.5683895,
+          13.1100465
+        ]
+      },
+      "added_percent": 427.1085785098176,
+      "speedup_vs_old_strict": 22.990295105459936
+    }
+  ],
+  "target_added_cost_percent": 30,
+  "target_met_all": false
+}

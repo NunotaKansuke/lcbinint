@@ -1,0 +1,52 @@
+#pragma once
+#include "root_pair.hpp"
+#include "gradient_angular_chart.hpp"
+namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail {
+template<int N> struct PairIntegral {double flux=0;std::array<double,N> gradient{};};
+// Existing topology is retained. An arithmetic/chart failure declines only
+// this arc, leaving the incumbent endpoint transport available to the caller.
+template<int N,class Ray,class Work> std::optional<PairIntegral<N>> paired_arc(
+        const Ray& ray,double R,const Geometry& p,double lo,double hi,int level,
+        const std::array<double,N>& motion,Work& work,
+        std::optional<root_pair_detail::Coefficients<N>>* cache=nullptr) {
+    root_pair_detail::Arc<N> arc;
+    if(!arc.initialize(R,p,lo,hi,motion,cache))return std::nullopt;
+    const double half=std::sqrt(arc.pair.square.value),pi=std::acos(-1.);
+    // The polynomial is rounded separately from the physical equation.
+    // Accept its corrected endpoints only when their displacement is small
+    // in the original physical boundary, rather than trusting its residual.
+    for(double t:{arc.pair.mean.value-half,arc.pair.mean.value+half}) {
+        const double theta=2*std::atan(t)+(arc.reciprocal?pi:0);
+        double error=0;const auto q=ray.template sample<false>(theta,error);
+        if(!(std::abs(q.phi)+error<1e-7*std::abs(q.dtheta)*(hi-lo)))return std::nullopt;
+    }
+    for(double x:{-.7,0.,.7}) {
+        root_pair_detail::Jet<N> value;if(!arc.density(x,value))return std::nullopt;
+        const double t=arc.pair.mean.value+half*x,theta=2*std::atan(t)+(arc.reciprocal?pi:0);
+        double error=0;const auto q=ray.template sample<false>(theta,error);
+        if(!(q.phi>0 && error<1e-6*q.phi))return std::nullopt;
+        const double expected=R*std::sqrt(q.phi)*2*half/((1+t*t)*std::sqrt((1-x)*(1+x)));
+        if(std::abs(value.value-expected)>2e-7*std::abs(expected))return std::nullopt;
+    }
+    PairIntegral<N> out;
+    auto add=[&](double x,double weight) {
+        root_pair_detail::Jet<N> value;if(!arc.density(x,value))return false;
+        ++work.evaluations;out.flux+=weight*value.value;
+        for(int k=0;k<N;++k)out.gradient[k]+=weight*value.dp[k];return true;
+    };
+    if(const auto chart=complex_arc_geometry(ray,R,p,lo,hi,true,work,8,8)) {
+        if(!chart->valid)return std::nullopt;
+        for(const auto& node:chart->nodes) {
+            const double t=std::tan((node.theta-(arc.reciprocal?pi:0))*.5);
+            const double x=(t-arc.pair.mean.value)/half,shape=(1-x)*(1+x);
+            if(!(shape>0) || !add(x,node.jac*node.weight*(1+t*t)/(2*half)*std::sqrt(shape)))return std::nullopt;
+        }
+    } else {
+        const auto& rule=angular_rule_extended(std::max(level,6));
+        for(std::size_t k=0;k<rule.x.size();++k)if(!add(rule.x[k],rule.norm_w[k]))return std::nullopt;
+    }
+    if(!std::isfinite(out.flux))return std::nullopt;
+    for(double d:out.gradient)if(!std::isfinite(d))return std::nullopt;
+    return out;
+}
+} // namespace lcbinint::algebraic_boundary::triple::shape_gradient_detail

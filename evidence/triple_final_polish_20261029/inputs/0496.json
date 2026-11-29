@@ -1,0 +1,1 @@
+{"name": "near_collinear_or_clustered-0496", "family": "near_collinear_or_clustered", "params": {"t0": 0.0, "u0": 0.001, "tE": 1.0, "alpha": 0.019567501087103256, "s": 0.1, "q": 1e-08, "q2": 1e-07, "sep2": 0.05, "ang": 0.0, "rho": 0.003}, "epochs": [-1.0, -0.2, 0.0, 0.2, 1.0], "limb": 0.0, "rtol": 0.001}

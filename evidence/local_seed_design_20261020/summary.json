@@ -1,0 +1,302 @@
+{
+  "complete": true,
+  "adopted_in_research_branch": true,
+  "committed": false,
+  "performance": [
+    {
+      "profile": "uniform",
+      "kind": "value",
+      "medians": {
+        "baseline__static": 0.18282074015587568,
+        "baseline__kepler": 0.46253886516205966,
+        "candidate__static": 0.2319454289972782,
+        "candidate__kepler": 0.4314254820346832
+      },
+      "lom_overhead": {
+        "baseline": 2.224254451566529,
+        "candidate": 1.9496731019729432
+      },
+      "speedup_before_to_candidate": {
+        "static": 0.9970976148359841,
+        "kepler": 1.1164095601219797
+      },
+      "speedup_newton_to_candidate": {
+        "static": 0.9970976148359841,
+        "kepler": 1.1164095601219797
+      },
+      "median_cycles": {
+        "baseline__static": 649892044.0,
+        "baseline__kepler": 1434998842.0,
+        "candidate__static": 641727943.0,
+        "candidate__kepler": 1274411412.0
+      },
+      "median_instructions": {
+        "baseline__static": 1782300435.0,
+        "baseline__kepler": 4640515059.0,
+        "candidate__static": 1775720563.0,
+        "candidate__kepler": 3972824369.0
+      },
+      "cycle_speedup_before_to_candidate": {
+        "static": 1.0127220593852184,
+        "kepler": 1.1321870609564562
+      },
+      "cycle_speedup_newton_to_candidate": {
+        "static": 1.0127220593852184,
+        "kepler": 1.1321870609564562
+      },
+      "cycle_lom_overhead": {
+        "baseline": 2.21372472006622,
+        "candidate": 1.978876349782547
+      }
+    },
+    {
+      "profile": "uniform",
+      "kind": "likelihood_reverse",
+      "medians": {
+        "baseline__static": 0.34612798783928156,
+        "baseline__kepler": 0.9552678850013763,
+        "candidate__static": 0.34948889492079616,
+        "candidate__kepler": 0.8701799481641501
+      },
+      "lom_overhead": {
+        "baseline": 2.7334557548937264,
+        "candidate": 2.5572958799790153
+      },
+      "speedup_before_to_candidate": {
+        "static": 1.0022928688231227,
+        "kepler": 1.0705047026013128
+      },
+      "speedup_newton_to_candidate": {
+        "static": 1.0022928688231227,
+        "kepler": 1.0705047026013128
+      },
+      "median_cycles": {
+        "baseline__static": 940818620.0,
+        "baseline__kepler": 2551145326.0,
+        "candidate__static": 937846620.0,
+        "candidate__kepler": 2383308172.0
+      },
+      "median_instructions": {
+        "baseline__static": 2628293224.0,
+        "baseline__kepler": 7836895077.0,
+        "candidate__static": 2626102748.0,
+        "candidate__kepler": 7182748730.0
+      },
+      "cycle_speedup_before_to_candidate": {
+        "static": 1.0031689616794695,
+        "kepler": 1.0712372204806369
+      },
+      "cycle_speedup_newton_to_candidate": {
+        "static": 1.0031689616794695,
+        "kepler": 1.0712372204806369
+      },
+      "cycle_lom_overhead": {
+        "baseline": 2.7097121132657853,
+        "candidate": 2.544929084256448
+      }
+    },
+    {
+      "profile": "uniform",
+      "kind": "changing_q",
+      "medians": {
+        "baseline__static": 0.3494676211848855,
+        "baseline__kepler": 0.9511873540468514,
+        "candidate__static": 0.34803246101364493,
+        "candidate__kepler": 0.8506489701103419
+      },
+      "lom_overhead": {
+        "baseline": 2.7218182640835464,
+        "candidate": 2.5415304568006607
+      },
+      "speedup_before_to_candidate": {
+        "static": 1.0002285805305522,
+        "kepler": 1.0711815046172968
+      },
+      "speedup_newton_to_candidate": {
+        "static": 1.0002285805305522,
+        "kepler": 1.0711815046172968
+      },
+      "median_cycles": {
+        "baseline__static": 939595353.0,
+        "baseline__kepler": 2540187445.0,
+        "candidate__static": 937104803.0,
+        "candidate__kepler": 2374893932.0
+      },
+      "median_instructions": {
+        "baseline__static": 2631531359.0,
+        "baseline__kepler": 7808071931.0,
+        "candidate__static": 2626363168.0,
+        "candidate__kepler": 7159118400.0
+      },
+      "cycle_speedup_before_to_candidate": {
+        "static": 1.005675014343422,
+        "kepler": 1.0704390135934763
+      },
+      "cycle_speedup_newton_to_candidate": {
+        "static": 1.005675014343422,
+        "kepler": 1.0704390135934763
+      },
+      "cycle_lom_overhead": {
+        "baseline": 2.697982515458439,
+        "candidate": 2.536897071170799
+      }
+    },
+    {
+      "profile": "paper_ld",
+      "kind": "value",
+      "medians": {
+        "baseline__static": 0.16497860616073012,
+        "baseline__kepler": 0.4638273110613227,
+        "candidate__static": 0.22312472201883793,
+        "candidate__kepler": 0.3404109322000295
+      },
+      "lom_overhead": {
+        "baseline": 2.297841482506228,
+        "candidate": 2.0418828725854636
+      },
+      "speedup_before_to_candidate": {
+        "static": 1.0011359039443333,
+        "kepler": 1.1362410661157683
+      },
+      "speedup_newton_to_candidate": {
+        "static": 1.0011359039443333,
+        "kepler": 1.1362410661157683
+      },
+      "median_cycles": {
+        "baseline__static": 645139646.0,
+        "baseline__kepler": 1499773884.0,
+        "candidate__static": 643692965.0,
+        "candidate__kepler": 1329825862.0
+      },
+      "median_instructions": {
+        "baseline__static": 1790571622.0,
+        "baseline__kepler": 4842412175.0,
+        "candidate__static": 1805636282.0,
+        "candidate__kepler": 4172837538.0
+      },
+      "cycle_speedup_before_to_candidate": {
+        "static": 1.0026539785623159,
+        "kepler": 1.1228119935852037
+      },
+      "cycle_speedup_newton_to_candidate": {
+        "static": 1.0026539785623159,
+        "kepler": 1.1228119935852037
+      },
+      "cycle_lom_overhead": {
+        "baseline": 2.3066721413582094,
+        "candidate": 2.0439007998168814
+      }
+    },
+    {
+      "profile": "paper_ld",
+      "kind": "likelihood_reverse",
+      "medians": {
+        "baseline__static": 0.28056315891444683,
+        "baseline__kepler": 0.8327792941126972,
+        "candidate__static": 0.35089750797487795,
+        "candidate__kepler": 0.7989494148641825
+      },
+      "lom_overhead": {
+        "baseline": 2.7307010502558877,
+        "candidate": 2.3990702563647264
+      },
+      "speedup_before_to_candidate": {
+        "static": 0.8282752519457834,
+        "kepler": 1.0856363048360154
+      },
+      "speedup_newton_to_candidate": {
+        "static": 0.8282752519457834,
+        "kepler": 1.0856363048360154
+      },
+      "median_cycles": {
+        "baseline__static": 952930385.0,
+        "baseline__kepler": 2530782405.0,
+        "candidate__static": 947179239.0,
+        "candidate__kepler": 2345424275.0
+      },
+      "median_instructions": {
+        "baseline__static": 2659151811.0,
+        "baseline__kepler": 7882534652.0,
+        "candidate__static": 2661589414.0,
+        "candidate__kepler": 7211896370.0
+      },
+      "cycle_speedup_before_to_candidate": {
+        "static": 1.0040086865152045,
+        "kepler": 1.0790296800351826
+      },
+      "cycle_speedup_newton_to_candidate": {
+        "static": 1.0040086865152045,
+        "kepler": 1.0790296800351826
+      },
+      "cycle_lom_overhead": {
+        "baseline": 2.6613071873822878,
+        "candidate": 2.487480074622113
+      }
+    },
+    {
+      "profile": "paper_ld",
+      "kind": "changing_q",
+      "medians": {
+        "baseline__static": 0.3437158290762454,
+        "baseline__kepler": 0.9521977670956403,
+        "candidate__static": 0.35140761313959956,
+        "candidate__kepler": 0.789153051096946
+      },
+      "lom_overhead": {
+        "baseline": 2.6809315986285323,
+        "candidate": 2.2456913896838326
+      },
+      "speedup_before_to_candidate": {
+        "static": 1.0064806217153246,
+        "kepler": 1.074096830035682
+      },
+      "speedup_newton_to_candidate": {
+        "static": 1.0064806217153246,
+        "kepler": 1.074096830035682
+      },
+      "median_cycles": {
+        "baseline__static": 948974989.0,
+        "baseline__kepler": 2537450581.0,
+        "candidate__static": 946792061.0,
+        "candidate__kepler": 2355371745.0
+      },
+      "median_instructions": {
+        "baseline__static": 2657096219.0,
+        "baseline__kepler": 7870390207.0,
+        "candidate__static": 2657347487.0,
+        "candidate__kepler": 7189180713.0
+      },
+      "cycle_speedup_before_to_candidate": {
+        "static": 1.0021676728121802,
+        "kepler": 1.0783842318844588
+      },
+      "cycle_speedup_newton_to_candidate": {
+        "static": 1.0021676728121802,
+        "kepler": 1.0783842318844588
+      },
+      "cycle_lom_overhead": {
+        "baseline": 2.664206922528282,
+        "candidate": 2.4921578765287435
+      }
+    }
+  ],
+  "independent_cases": 130,
+  "gradient_epochs": 26,
+  "tests": "554 passed, 3 skipped in 414.91s (0:06:54)",
+  "baseline_builds": 189,
+  "candidate_builds": 72,
+  "source": {
+    "repository": "/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary",
+    "branch": "experiment/orbital-caustic-support",
+    "head": "3c6bcd8a4ec40f8e4883b50cb52374c33e7d2337",
+    "source_sha256": {
+      "src/lcbinint/magnification/binary_caustic_enclosure.hpp": "4e020e77c4738d953a1b44e9883547881d075ae14f1e9aeed8c75b18220af522",
+      "src/lcbinint/magnification/binary_caustic_tree.hpp": "b08700b23463ec343f16620a59ab638b8e0a4255ed54cf593678fe83a3b80ed0",
+      "src/lcbinint/magnification/binary_local_seeds.hpp": "31548ac5d67cfd3e89a2784a0e20372e3b2809326e2dd4e9cb380efd8122897a",
+      "src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp": "b887ec928bbc88db447e359140f2d37014db4ab3150a35faf021a0958de96dbb",
+      "tests/unit/test_core.cpp": "e2e2d68316835e2e865c8f4a981faec727647e2060d864e4635f5ba97c1aaae4"
+    },
+    "baseline_native_sha256": "edaa77c82ad94238a371270946dc7f98105ed6a6a732c3f170992f994363158e",
+    "native_sha256": "81b26297e8d49095e3c27f746a7d729fb0307de40d78b3e440133e535ac219d3"
+  }
+}

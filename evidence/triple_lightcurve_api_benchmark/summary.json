@@ -1,0 +1,2022 @@
+{
+  "status": "COMPLETE",
+  "rows": [
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 33,
+        "limb": 0.0,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 26.466043,
+          "cold_total_ms": 29.310744999999997,
+          "constructor_ms": 0.058714,
+          "changed_geometry_ms": 28.36429,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00022711146931320015,
+            "SinglePoly": 0.00020737076608681154,
+            "MultiPoly": 0.0002073707661441451,
+            "NoPoly": 0.00020737076611240687
+          }
+        },
+        "gradient": {
+          "warm_ms": 32.197798,
+          "cold_total_ms": 34.583419,
+          "constructor_ms": 0.047568,
+          "changed_geometry_ms": 33.98383,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.00022705990140536986,
+            "SinglePoly": 0.00010089816924756205,
+            "MultiPoly": 0.0001008981696505323,
+            "NoPoly": 0.00010089816983265712
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 16.76631,
+          "cold_total_ms": 16.857616999999998,
+          "constructor_ms": 0.022501,
+          "changed_geometry_ms": 16.794459,
+          "max_relative_difference": {
+            "value": 0.00020732777236782455,
+            "gradient": 0.00010090835071541102,
+            "MultiPoly": 4.030109263635862e-13,
+            "NoPoly": 5.851541099459587e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 22.057931,
+          "cold_total_ms": 22.05991,
+          "constructor_ms": 0.020177,
+          "changed_geometry_ms": 22.09028,
+          "max_relative_difference": {
+            "value": 0.00020732777242513434,
+            "gradient": 0.00010090835111846262,
+            "SinglePoly": 4.030109263637486e-13,
+            "NoPoly": 1.8214318358244595e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 52.366353,
+          "cold_total_ms": 52.485675,
+          "constructor_ms": 0.01977,
+          "changed_geometry_ms": 52.376783,
+          "max_relative_difference": {
+            "value": 0.00020732777239340928,
+            "gradient": 0.00010090835130062417,
+            "SinglePoly": 5.851541099463011e-13,
+            "MultiPoly": 1.8214318358247912e-13
+          }
+        }
+      },
+      "gradient_added_percent": 21.657015368712273
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 33,
+        "limb": 0.0,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 31.811061,
+          "cold_total_ms": 34.483278000000006,
+          "constructor_ms": 0.052629,
+          "changed_geometry_ms": 33.672142,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 2.6302786114098414e-05,
+            "SinglePoly": 2.380179208461158e-05,
+            "MultiPoly": 2.3801792127290473e-05,
+            "NoPoly": 2.380179211539326e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 33.532155,
+          "cold_total_ms": 35.851637,
+          "constructor_ms": 0.047768,
+          "changed_geometry_ms": 35.319595,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 2.6302094295737803e-05,
+            "SinglePoly": 4.078282240295576e-06,
+            "MultiPoly": 4.078282249986203e-06,
+            "NoPoly": 4.0782822552857644e-06
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 31.292397,
+          "cold_total_ms": 31.408486,
+          "constructor_ms": 0.021392,
+          "changed_geometry_ms": 31.493373,
+          "max_relative_difference": {
+            "value": 2.3801225572789137e-05,
+            "gradient": 4.078298872749439e-06,
+            "MultiPoly": 4.3450027900715357e-13,
+            "NoPoly": 4.5019546048253884e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 41.028183,
+          "cold_total_ms": 41.138346,
+          "constructor_ms": 0.019752,
+          "changed_geometry_ms": 41.099019,
+          "max_relative_difference": {
+            "value": 2.3801225615466e-05,
+            "gradient": 4.078298882440145e-06,
+            "SinglePoly": 4.345002790069648e-13,
+            "NoPoly": 3.300865323837023e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 97.973601,
+          "cold_total_ms": 98.488104,
+          "constructor_ms": 0.020228,
+          "changed_geometry_ms": 99.672253,
+          "max_relative_difference": {
+            "value": 2.3801225603569353e-05,
+            "gradient": 4.07829888773975e-06,
+            "SinglePoly": 4.501954604823362e-13,
+            "MultiPoly": 3.3008653238369146e-14
+          }
+        }
+      },
+      "gradient_added_percent": 5.410363395298279
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 33,
+        "limb": 0.5,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 29.231865,
+          "cold_total_ms": 31.863177,
+          "constructor_ms": 0.0569,
+          "changed_geometry_ms": 30.989196,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00020148077316330652,
+            "SinglePoly": 0.0002550183472582688,
+            "MultiPoly": 0.00025501834724483746,
+            "NoPoly": 0.0002550183472319364
+          }
+        },
+        "gradient": {
+          "warm_ms": 40.684902,
+          "cold_total_ms": 43.184605999999995,
+          "constructor_ms": 0.046364,
+          "changed_geometry_ms": 42.552194,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.0002014401868387161,
+            "SinglePoly": 0.00024505769362789337,
+            "MultiPoly": 0.00024505769361446195,
+            "NoPoly": 0.0002450576936015607
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 215.501613,
+          "cold_total_ms": 215.211767,
+          "constructor_ms": 0.02177,
+          "changed_geometry_ms": 214.813218,
+          "max_relative_difference": {
+            "value": 0.000255083398204892,
+            "gradient": 0.0002451177616212235,
+            "MultiPoly": 2.9725390556818937e-13,
+            "NoPoly": 4.258335019301886e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 284.999672,
+          "cold_total_ms": 284.989031,
+          "constructor_ms": 0.020067,
+          "changed_geometry_ms": 284.445805,
+          "max_relative_difference": {
+            "value": 0.00025508339819145385,
+            "gradient": 0.0002451177616077855,
+            "SinglePoly": 2.972539055682777e-13,
+            "NoPoly": 1.2857959636203747e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 675.476201,
+          "cold_total_ms": 676.06404,
+          "constructor_ms": 0.023196,
+          "changed_geometry_ms": 674.939088,
+          "max_relative_difference": {
+            "value": 0.00025508339817854615,
+            "gradient": 0.0002451177615948779,
+            "SinglePoly": 4.2583350193036996e-13,
+            "MultiPoly": 1.28579596362054e-13
+          }
+        }
+      },
+      "gradient_added_percent": 39.17997363493573
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 33,
+        "limb": 0.5,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 45.494906,
+          "cold_total_ms": 48.329474,
+          "constructor_ms": 0.059163,
+          "changed_geometry_ms": 47.244809,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 2.1566255874428386e-05,
+            "SinglePoly": 3.4015710898961137e-05,
+            "MultiPoly": 3.401571090999012e-05,
+            "NoPoly": 3.401571090575983e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 42.7648,
+          "cold_total_ms": 45.204009,
+          "constructor_ms": 0.0531,
+          "changed_geometry_ms": 44.629428,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 2.1565790781066267e-05,
+            "SinglePoly": 3.651937977037795e-05,
+            "MultiPoly": 3.651937975676925e-05,
+            "NoPoly": 3.65193797610758e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 894.226427,
+          "cold_total_ms": 891.4028470000001,
+          "constructor_ms": 0.024077,
+          "changed_geometry_ms": 892.167556,
+          "max_relative_difference": {
+            "value": 3.401455386973034e-05,
+            "gradient": 3.652071348418316e-05,
+            "MultiPoly": 2.870426702510719e-13,
+            "NoPoly": 2.981571170789786e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 1178.911251,
+          "cold_total_ms": 1187.2978489999998,
+          "constructor_ms": 0.022108,
+          "changed_geometry_ms": 1177.787162,
+          "max_relative_difference": {
+            "value": 3.401455388075858e-05,
+            "gradient": 3.652071347057347e-05,
+            "SinglePoly": 2.870426702509895e-13,
+            "NoPoly": 2.107123826098625e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 2813.500334,
+          "cold_total_ms": 2840.142731,
+          "constructor_ms": 0.02564,
+          "changed_geometry_ms": 2813.974934,
+          "max_relative_difference": {
+            "value": 3.4014553876528575e-05,
+            "gradient": 3.6520713474880334e-05,
+            "SinglePoly": 2.9815711707888975e-13,
+            "MultiPoly": 2.1071238260985805e-14
+          }
+        }
+      },
+      "gradient_added_percent": -6.0009048045950415
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 129,
+        "limb": 0.0,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 101.87328,
+          "cold_total_ms": 104.525182,
+          "constructor_ms": 0.059635,
+          "changed_geometry_ms": 104.025965,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00035765132340706996,
+            "SinglePoly": 0.0004367260396862238,
+            "MultiPoly": 0.00043672603975760337,
+            "NoPoly": 0.00043672603975760337
+          }
+        },
+        "gradient": {
+          "warm_ms": 126.322579,
+          "cold_total_ms": 128.81952,
+          "constructor_ms": 0.05368,
+          "changed_geometry_ms": 128.667818,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.0003577792836413519,
+            "SinglePoly": 0.00010527619411299858,
+            "MultiPoly": 0.0001052761942061684,
+            "NoPoly": 0.0001052761942210124
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 65.467802,
+          "cold_total_ms": 65.499275,
+          "constructor_ms": 0.02481,
+          "changed_geometry_ms": 65.50184,
+          "max_relative_difference": {
+            "value": 0.00043691685265295505,
+            "gradient": 0.00010528727835695252,
+            "MultiPoly": 4.550125698944089e-13,
+            "NoPoly": 5.851541099459587e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 85.859768,
+          "cold_total_ms": 85.929508,
+          "constructor_ms": 0.020681,
+          "changed_geometry_ms": 85.947179,
+          "max_relative_difference": {
+            "value": 0.0004369168527243971,
+            "gradient": 0.00010528727845014196,
+            "SinglePoly": 4.550125698946159e-13,
+            "NoPoly": 3.3597626260356793e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 204.207085,
+          "cold_total_ms": 207.322959,
+          "constructor_ms": 0.024156,
+          "changed_geometry_ms": 205.368179,
+          "max_relative_difference": {
+            "value": 0.0004369168527243971,
+            "gradient": 0.00010528727846498909,
+            "SinglePoly": 5.851541099463011e-13,
+            "MultiPoly": 3.3597626260345504e-13
+          }
+        }
+      },
+      "gradient_added_percent": 23.999717099518158
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 129,
+        "limb": 0.0,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 123.04131,
+          "cold_total_ms": 126.23906,
+          "constructor_ms": 0.060425,
+          "changed_geometry_ms": 125.379353,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.0005023929674242826,
+            "SinglePoly": 0.0005030178455217534,
+            "MultiPoly": 0.0005030178455224398,
+            "NoPoly": 0.0005030178455294749
+          }
+        },
+        "gradient": {
+          "warm_ms": 131.433257,
+          "cold_total_ms": 133.840043,
+          "constructor_ms": 0.050577,
+          "changed_geometry_ms": 133.816943,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.0005026454929850658,
+            "SinglePoly": 4.288318216398953e-06,
+            "MultiPoly": 4.288318234703513e-06,
+            "NoPoly": 4.288318243914841e-06
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 122.598704,
+          "cold_total_ms": 123.168493,
+          "constructor_ms": 0.032917,
+          "changed_geometry_ms": 122.722266,
+          "max_relative_difference": {
+            "value": 0.0005032709998157944,
+            "gradient": 4.288336606150939e-06,
+            "MultiPoly": 4.3450027900715357e-13,
+            "NoPoly": 4.5019546048253884e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 160.836052,
+          "cold_total_ms": 160.899353,
+          "constructor_ms": 0.022783,
+          "changed_geometry_ms": 161.133104,
+          "max_relative_difference": {
+            "value": 0.0005032709998164814,
+            "gradient": 4.288336624455656e-06,
+            "SinglePoly": 4.345002790069648e-13,
+            "NoPoly": 7.956421299233372e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 384.258903,
+          "cold_total_ms": 390.12239500000004,
+          "constructor_ms": 0.019424,
+          "changed_geometry_ms": 390.061085,
+          "max_relative_difference": {
+            "value": 0.0005032709998235237,
+            "gradient": 4.2883366336670625e-06,
+            "SinglePoly": 4.501954604823362e-13,
+            "MultiPoly": 7.95642129923274e-14
+          }
+        }
+      },
+      "gradient_added_percent": 6.82043047168468
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 129,
+        "limb": 0.5,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 110.488599,
+          "cold_total_ms": 113.194995,
+          "constructor_ms": 0.061824,
+          "changed_geometry_ms": 112.31544,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00020148077316330652,
+            "SinglePoly": 0.0003075167450734554,
+            "MultiPoly": 0.0003075167450994531,
+            "NoPoly": 0.0003075167451027028
+          }
+        },
+        "gradient": {
+          "warm_ms": 160.558656,
+          "cold_total_ms": 163.004896,
+          "constructor_ms": 0.050485,
+          "changed_geometry_ms": 162.670987,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.0002014401868387161,
+            "SinglePoly": 0.0002975540803115298,
+            "MultiPoly": 0.00029755408033752776,
+            "NoPoly": 0.0002975540803407775
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 843.622135,
+          "cold_total_ms": 844.65453,
+          "constructor_ms": 0.023717,
+          "changed_geometry_ms": 842.042526,
+          "max_relative_difference": {
+            "value": 0.0003076113407116987,
+            "gradient": 0.0002976426450950525,
+            "MultiPoly": 2.9725390556818937e-13,
+            "NoPoly": 4.258335019301886e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 1115.002369,
+          "cold_total_ms": 1115.819347,
+          "constructor_ms": 0.021064,
+          "changed_geometry_ms": 1111.728505,
+          "max_relative_difference": {
+            "value": 0.0003076113407377124,
+            "gradient": 0.000297642645121066,
+            "SinglePoly": 2.972539055682777e-13,
+            "NoPoly": 2.1864547800934953e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 2649.989929,
+          "cold_total_ms": 2650.101566,
+          "constructor_ms": 0.021781,
+          "changed_geometry_ms": 2649.297338,
+          "max_relative_difference": {
+            "value": 0.00030761134074096415,
+            "gradient": 0.00029764264512431766,
+            "SinglePoly": 4.2583350193036996e-13,
+            "MultiPoly": 2.1864547800930174e-13
+          }
+        }
+      },
+      "gradient_added_percent": 45.31694442066374
+    },
+    {
+      "condition": {
+        "name": "contact",
+        "y": 0.15,
+        "rho": 0.075,
+        "xmin": 0.04,
+        "xmax": 0.16,
+        "n": 129,
+        "limb": 0.5,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 170.637893,
+          "cold_total_ms": 174.41425,
+          "constructor_ms": 0.067227,
+          "changed_geometry_ms": 172.745593,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 2.1566255874428386e-05,
+            "SinglePoly": 4.216021790907203e-05,
+            "MultiPoly": 4.21602179301451e-05,
+            "NoPoly": 4.216021791094142e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 169.674664,
+          "cold_total_ms": 171.86759,
+          "constructor_ms": 0.051234,
+          "changed_geometry_ms": 174.811913,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 2.1565790781066267e-05,
+            "SinglePoly": 4.218695507889853e-05,
+            "MultiPoly": 4.21869550999716e-05,
+            "NoPoly": 4.218695508076791e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 3508.206044,
+          "cold_total_ms": 3505.050409,
+          "constructor_ms": 0.03488,
+          "changed_geometry_ms": 3497.355341,
+          "max_relative_difference": {
+            "value": 4.216199546798844e-05,
+            "gradient": 4.21887348931623e-05,
+            "MultiPoly": 2.870426702510719e-13,
+            "NoPoly": 2.981571170789786e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 4630.962423,
+          "cold_total_ms": 4627.113695,
+          "constructor_ms": 0.022844,
+          "changed_geometry_ms": 4627.68883,
+          "max_relative_difference": {
+            "value": 4.216199548906329e-05,
+            "gradient": 4.218873491423714e-05,
+            "SinglePoly": 2.870426702509895e-13,
+            "NoPoly": 5.396732008430705e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 11060.046711,
+          "cold_total_ms": 11221.021306,
+          "constructor_ms": 0.023653,
+          "changed_geometry_ms": 11254.484949,
+          "max_relative_difference": {
+            "value": 4.2161995469857985e-05,
+            "gradient": 4.218873489503184e-05,
+            "SinglePoly": 2.9815711707888975e-13,
+            "MultiPoly": 5.396732008430413e-14
+          }
+        }
+      },
+      "gradient_added_percent": -0.5644871622975223
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 33,
+        "limb": 0.0,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 19.759875,
+          "cold_total_ms": 22.188374,
+          "constructor_ms": 0.060728,
+          "changed_geometry_ms": 21.200178,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.0003449387601462055,
+            "SinglePoly": 0.0002698756254503855,
+            "MultiPoly": 0.0002698756249381915,
+            "NoPoly": 0.0002698756249394207
+          }
+        },
+        "gradient": {
+          "warm_ms": 33.151531,
+          "cold_total_ms": 35.326482999999996,
+          "constructor_ms": 0.054519,
+          "changed_geometry_ms": 34.712199,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.00034505778395038016,
+            "SinglePoly": 0.00016790597785051588,
+            "MultiPoly": 0.00016790597789792769,
+            "NoPoly": 0.00016790597789959925
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 14.231614,
+          "cold_total_ms": 14.376981,
+          "constructor_ms": 0.022544,
+          "changed_geometry_ms": 14.259129,
+          "max_relative_difference": {
+            "value": 0.0002699484779647156,
+            "gradient": 0.00016787779016599866,
+            "MultiPoly": 5.123322355776692e-13,
+            "NoPoly": 5.111027787216371e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 18.698528,
+          "cold_total_ms": 18.829808999999997,
+          "constructor_ms": 0.020424,
+          "changed_geometry_ms": 18.679457,
+          "max_relative_difference": {
+            "value": 0.00026994847745224506,
+            "gradient": 0.00016787779021339456,
+            "SinglePoly": 5.123322355774067e-13,
+            "NoPoly": 4.897598152195014e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 45.312725,
+          "cold_total_ms": 45.457367,
+          "constructor_ms": 0.025532,
+          "changed_geometry_ms": 45.208877,
+          "max_relative_difference": {
+            "value": 0.00026994847745347487,
+            "gradient": 0.00016787779021506556,
+            "SinglePoly": 5.111027787213759e-13,
+            "MultiPoly": 4.897598152195254e-14
+          }
+        }
+      },
+      "gradient_added_percent": 67.77196718096646
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 33,
+        "limb": 0.0,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 25.360112,
+          "cold_total_ms": 27.850694,
+          "constructor_ms": 0.058198,
+          "changed_geometry_ms": 26.433292,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00010317739548733429,
+            "SinglePoly": 1.963306448728168e-05,
+            "MultiPoly": 1.963306448815979e-05,
+            "NoPoly": 1.9633064484822975e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 34.993197,
+          "cold_total_ms": 37.224545000000006,
+          "constructor_ms": 0.047144,
+          "changed_geometry_ms": 36.558259,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.00010318804216076987,
+            "SinglePoly": 0.00010939447008882201,
+            "MultiPoly": 0.0001093944701046241,
+            "NoPoly": 0.00010939447010280078
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 27.366307,
+          "cold_total_ms": 27.509808999999997,
+          "constructor_ms": 0.022439,
+          "changed_geometry_ms": 27.308002,
+          "max_relative_difference": {
+            "value": 1.9633449952070696e-05,
+            "gradient": 0.00010938250424773285,
+            "MultiPoly": 1.6865801458323633e-12,
+            "NoPoly": 1.6285624143437378e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 35.787786,
+          "cold_total_ms": 35.831835000000005,
+          "constructor_ms": 0.021286,
+          "changed_geometry_ms": 35.797154,
+          "max_relative_difference": {
+            "value": 1.9633449952948842e-05,
+            "gradient": 0.00010938250426353148,
+            "SinglePoly": 1.6865801458295189e-12,
+            "NoPoly": 5.801773148852764e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 86.677881,
+          "cold_total_ms": 86.85105300000001,
+          "constructor_ms": 0.021422,
+          "changed_geometry_ms": 86.650896,
+          "max_relative_difference": {
+            "value": 1.9633449949611895e-05,
+            "gradient": 0.00010938250426170855,
+            "SinglePoly": 1.6285624143410856e-12,
+            "MultiPoly": 5.8017731488531e-14
+          }
+        }
+      },
+      "gradient_added_percent": 37.98518318846542
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 33,
+        "limb": 0.5,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 36.653045,
+          "cold_total_ms": 39.352641,
+          "constructor_ms": 0.07121,
+          "changed_geometry_ms": 38.152871,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.000497311184220679,
+            "SinglePoly": 0.0007118141605870817,
+            "MultiPoly": 0.0007118141605597973,
+            "NoPoly": 0.0007118141605545625
+          }
+        },
+        "gradient": {
+          "warm_ms": 59.133285,
+          "cold_total_ms": 61.623124000000004,
+          "constructor_ms": 0.049686,
+          "changed_geometry_ms": 59.795538,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.0004970639887398054,
+            "SinglePoly": 0.0002407916502364759,
+            "MultiPoly": 0.00024079165023033165,
+            "NoPoly": 0.00024079165022879558
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 306.644914,
+          "cold_total_ms": 306.905289,
+          "constructor_ms": 0.028827,
+          "changed_geometry_ms": 306.455461,
+          "max_relative_difference": {
+            "value": 0.0007113078415928992,
+            "gradient": 0.00024073368357554025,
+            "MultiPoly": 3.069747929738137e-13,
+            "NoPoly": 3.0594294493020396e-13
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 405.051056,
+          "cold_total_ms": 404.588993,
+          "constructor_ms": 0.025546,
+          "changed_geometry_ms": 407.398094,
+          "max_relative_difference": {
+            "value": 0.0007113078415656536,
+            "gradient": 0.00024073368356939895,
+            "SinglePoly": 3.0697479297371946e-13,
+            "NoPoly": 3.3139638266690976e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 956.155235,
+          "cold_total_ms": 957.171859,
+          "constructor_ms": 0.021463,
+          "changed_geometry_ms": 955.834896,
+          "max_relative_difference": {
+            "value": 0.0007113078415604263,
+            "gradient": 0.0002407336835678636,
+            "SinglePoly": 3.0594294493011036e-13,
+            "MultiPoly": 3.3139638266692074e-14
+          }
+        }
+      },
+      "gradient_added_percent": 61.33253048962235
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 33,
+        "limb": 0.5,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 66.04862,
+          "cold_total_ms": 69.462492,
+          "constructor_ms": 0.062776,
+          "changed_geometry_ms": 66.160513,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 1.827839449408368e-05,
+            "SinglePoly": 4.653765633506844e-05,
+            "MultiPoly": 4.6537656340634516e-05,
+            "NoPoly": 4.6537656340250654e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 70.005091,
+          "cold_total_ms": 72.244771,
+          "constructor_ms": 0.049249,
+          "changed_geometry_ms": 70.330802,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 1.827872859989588e-05,
+            "SinglePoly": 4.650499280342708e-05,
+            "MultiPoly": 4.650499280899316e-05,
+            "NoPoly": 4.65049928086093e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 1364.459051,
+          "cold_total_ms": 1363.264346,
+          "constructor_ms": 0.023307,
+          "changed_geometry_ms": 1369.603071,
+          "max_relative_difference": {
+            "value": 4.653549068239568e-05,
+            "gradient": 4.650283018964378e-05,
+            "MultiPoly": 1.075090550500214e-12,
+            "NoPoly": 3.8312838805513633e-07
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 1797.943443,
+          "cold_total_ms": 1807.483793,
+          "constructor_ms": 0.020868,
+          "changed_geometry_ms": 1801.597377,
+          "max_relative_difference": {
+            "value": 4.653549068796124e-05,
+            "gradient": 4.6502830195209334e-05,
+            "SinglePoly": 1.075090550499058e-12,
+            "NoPoly": 3.831283823925585e-07
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 4256.851508,
+          "cold_total_ms": 4255.984655,
+          "constructor_ms": 0.02054,
+          "changed_geometry_ms": 4288.553822,
+          "max_relative_difference": {
+            "value": 4.653549068757741e-05,
+            "gradient": 4.6502830194825506e-05,
+            "SinglePoly": 3.831285348425543e-07,
+            "MultiPoly": 3.8312852917997214e-07
+          }
+        }
+      },
+      "gradient_added_percent": 5.9902402200076255
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 129,
+        "limb": 0.0,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 75.81791,
+          "cold_total_ms": 78.17416499999999,
+          "constructor_ms": 0.05957,
+          "changed_geometry_ms": 77.663927,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00039551793769848826,
+            "SinglePoly": 0.00031522761523300274,
+            "MultiPoly": 0.0003152276152420483,
+            "NoPoly": 0.0003152276152418744
+          }
+        },
+        "gradient": {
+          "warm_ms": 126.527637,
+          "cold_total_ms": 132.731387,
+          "constructor_ms": 0.06098,
+          "changed_geometry_ms": 126.544343,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.00039567443403463765,
+            "SinglePoly": 0.00016790597785051588,
+            "MultiPoly": 0.00016790597789792769,
+            "NoPoly": 0.00016790597789959925
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 55.373667,
+          "cold_total_ms": 55.580179,
+          "constructor_ms": 0.027696,
+          "changed_geometry_ms": 57.929144,
+          "max_relative_difference": {
+            "value": 0.0003153270150159648,
+            "gradient": 0.00016787779016599866,
+            "MultiPoly": 1.1989454280399103e-11,
+            "NoPoly": 1.1976258340153223e-11
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 72.58949,
+          "cold_total_ms": 74.66876400000001,
+          "constructor_ms": 0.029408,
+          "changed_geometry_ms": 72.684919,
+          "max_relative_difference": {
+            "value": 0.000315327015025016,
+            "gradient": 0.00016787779021339456,
+            "SinglePoly": 1.1989454280255356e-11,
+            "NoPoly": 2.0977271245788742e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 176.088362,
+          "cold_total_ms": 183.447288,
+          "constructor_ms": 0.026526,
+          "changed_geometry_ms": 175.744469,
+          "max_relative_difference": {
+            "value": 0.00031532701502484195,
+            "gradient": 0.00016787779021506556,
+            "SinglePoly": 1.1976258340009793e-11,
+            "MultiPoly": 2.0977271245784342e-13
+          }
+        }
+      },
+      "gradient_added_percent": 66.88357276005104
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 129,
+        "limb": 0.0,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 100.914115,
+          "cold_total_ms": 103.023191,
+          "constructor_ms": 0.066782,
+          "changed_geometry_ms": 100.684676,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.00011387480868326823,
+            "SinglePoly": 7.181845213666177e-05,
+            "MultiPoly": 7.18184521320165e-05,
+            "NoPoly": 7.181845213009433e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 132.778785,
+          "cold_total_ms": 137.509853,
+          "constructor_ms": 0.066647,
+          "changed_geometry_ms": 132.618752,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.00011386184268771584,
+            "SinglePoly": 0.00010939447008867009,
+            "MultiPoly": 0.00010939447010447217,
+            "NoPoly": 0.00010939447010264886
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 106.895188,
+          "cold_total_ms": 107.040579,
+          "constructor_ms": 0.02604,
+          "changed_geometry_ms": 106.697158,
+          "max_relative_difference": {
+            "value": 7.181329461699954e-05,
+            "gradient": 0.00010938250424758095,
+            "MultiPoly": 1.6865801458323633e-12,
+            "NoPoly": 1.6285624143437378e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 140.334802,
+          "cold_total_ms": 143.28254700000002,
+          "constructor_ms": 0.02582,
+          "changed_geometry_ms": 141.203935,
+          "max_relative_difference": {
+            "value": 7.181329461235494e-05,
+            "gradient": 0.00010938250426337958,
+            "SinglePoly": 1.6865801458295189e-12,
+            "NoPoly": 1.9087876916269013e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 346.102191,
+          "cold_total_ms": 339.618809,
+          "constructor_ms": 0.019555,
+          "changed_geometry_ms": 347.197668,
+          "max_relative_difference": {
+            "value": 7.181329461043304e-05,
+            "gradient": 0.00010938250426155665,
+            "SinglePoly": 1.6285624143410856e-12,
+            "MultiPoly": 1.9087876916265368e-13
+          }
+        }
+      },
+      "gradient_added_percent": 31.576028784476783
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 129,
+        "limb": 0.5,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 143.242522,
+          "cold_total_ms": 145.957907,
+          "constructor_ms": 0.073372,
+          "changed_geometry_ms": 151.787073,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 0.0004973111842203619,
+            "SinglePoly": 0.0007336415917575102,
+            "MultiPoly": 0.0007336415917806684,
+            "NoPoly": 0.0007336415917655198
+          }
+        },
+        "gradient": {
+          "warm_ms": 225.52897,
+          "cold_total_ms": 226.57841200000001,
+          "constructor_ms": 0.066673,
+          "changed_geometry_ms": 237.3521,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 0.0004970639887394886,
+            "SinglePoly": 0.000297920781961618,
+            "MultiPoly": 0.0002979207819717067,
+            "NoPoly": 0.00029792078196968895
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 1232.908838,
+          "cold_total_ms": 1236.909833,
+          "constructor_ms": 0.027652,
+          "changed_geometry_ms": 1216.113804,
+          "max_relative_difference": {
+            "value": 0.0007331037563507776,
+            "gradient": 0.0002978320516039109,
+            "MultiPoly": 8.533914432017339e-12,
+            "NoPoly": 8.060430968480141e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 1623.354622,
+          "cold_total_ms": 1659.929864,
+          "constructor_ms": 0.024306,
+          "changed_geometry_ms": 1721.732401,
+          "max_relative_difference": {
+            "value": 0.0007331037563739018,
+            "gradient": 0.0002978320516139936,
+            "SinglePoly": 8.533914431944511e-12,
+            "NoPoly": 4.734834635331575e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 3933.497118,
+          "cold_total_ms": 3930.656555,
+          "constructor_ms": 0.021852,
+          "changed_geometry_ms": 3976.452507,
+          "max_relative_difference": {
+            "value": 0.0007331037563587754,
+            "gradient": 0.00029783205161197705,
+            "SinglePoly": 8.06043096841517e-12,
+            "MultiPoly": 4.734834635333816e-13
+          }
+        }
+      },
+      "gradient_added_percent": 57.445545394683826
+    },
+    {
+      "condition": {
+        "name": "large",
+        "y": 0.15,
+        "rho": 0.3,
+        "xmin": -0.1,
+        "xmax": 0.35,
+        "n": 129,
+        "limb": 0.5,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 297.617572,
+          "cold_total_ms": 317.526518,
+          "constructor_ms": 0.066489,
+          "changed_geometry_ms": 307.351785,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 5.491675836669933e-05,
+            "SinglePoly": 8.085014492912125e-05,
+            "MultiPoly": 8.085014492177957e-05,
+            "NoPoly": 8.085014492208547e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 265.701472,
+          "cold_total_ms": 270.459741,
+          "constructor_ms": 0.054513,
+          "changed_geometry_ms": 281.40229,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 5.491374268196145e-05,
+            "SinglePoly": 4.650499280342708e-05,
+            "MultiPoly": 4.650499280899316e-05,
+            "NoPoly": 4.65049928086093e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 6972.201093,
+          "cold_total_ms": 5812.835786,
+          "constructor_ms": 0.024807,
+          "changed_geometry_ms": 7140.523161,
+          "max_relative_difference": {
+            "value": 8.084360871164032e-05,
+            "gradient": 4.650283018964378e-05,
+            "MultiPoly": 1.075090550500214e-12,
+            "NoPoly": 3.8312838805513633e-07
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 9199.775898,
+          "cold_total_ms": 9385.129881,
+          "constructor_ms": 0.061581,
+          "changed_geometry_ms": 9327.484744,
+          "max_relative_difference": {
+            "value": 8.084360870429983e-05,
+            "gradient": 4.6502830195209334e-05,
+            "SinglePoly": 1.075090550499058e-12,
+            "NoPoly": 3.831283823925585e-07
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 21735.765858,
+          "cold_total_ms": 21978.429986,
+          "constructor_ms": 0.045663,
+          "changed_geometry_ms": 16885.75142,
+          "max_relative_difference": {
+            "value": 8.084360870460568e-05,
+            "gradient": 4.6502830194825506e-05,
+            "SinglePoly": 3.831285348425543e-07,
+            "MultiPoly": 3.8312852917997214e-07
+          }
+        }
+      },
+      "gradient_added_percent": -10.72386276976951
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 33,
+        "limb": 0.0,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 8.701826,
+          "cold_total_ms": 12.663791,
+          "constructor_ms": 0.066825,
+          "changed_geometry_ms": 11.620351,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 1.6445383571250225e-06,
+            "SinglePoly": 4.553118113299708e-05,
+            "MultiPoly": 4.5531180477191956e-05,
+            "NoPoly": 4.553118047875882e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 11.394997,
+          "cold_total_ms": 15.234838,
+          "constructor_ms": 0.046623,
+          "changed_geometry_ms": 14.306525,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 1.6445410616358783e-06,
+            "SinglePoly": 4.556268896144357e-05,
+            "MultiPoly": 4.5562688305638467e-05,
+            "NoPoly": 4.5562688307205335e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 5.097182,
+          "cold_total_ms": 5.192879,
+          "constructor_ms": 0.022581,
+          "changed_geometry_ms": 5.088991,
+          "max_relative_difference": {
+            "value": 4.5533254315846905e-05,
+            "gradient": 4.556476501465954e-05,
+            "MultiPoly": 1.642428850178325e-12,
+            "NoPoly": 1.6405819422343464e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 6.991223,
+          "cold_total_ms": 7.046908999999999,
+          "constructor_ms": 0.02011,
+          "changed_geometry_ms": 6.96185,
+          "max_relative_difference": {
+            "value": 4.5533253659982056e-05,
+            "gradient": 4.556476435879467e-05,
+            "SinglePoly": 1.6424288501756275e-12,
+            "NoPoly": 5.920115501108522e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 19.094826,
+          "cold_total_ms": 19.166204999999998,
+          "constructor_ms": 0.020673,
+          "changed_geometry_ms": 17.846545,
+          "max_relative_difference": {
+            "value": 4.553325366154907e-05,
+            "gradient": 4.556476436036168e-05,
+            "SinglePoly": 1.6405819422316548e-12,
+            "MultiPoly": 5.920115501108871e-14
+          }
+        }
+      },
+      "gradient_added_percent": 30.949492669699442
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 33,
+        "limb": 0.0,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 9.05704,
+          "cold_total_ms": 12.898671,
+          "constructor_ms": 0.053891,
+          "changed_geometry_ms": 11.926942,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 7.501451605149974e-08,
+            "SinglePoly": 6.170875476532184e-06,
+            "MultiPoly": 6.1708744618345994e-06,
+            "NoPoly": 6.170874453857193e-06
+          }
+        },
+        "gradient": {
+          "warm_ms": 11.627339,
+          "cold_total_ms": 15.464845,
+          "constructor_ms": 0.045089,
+          "changed_geometry_ms": 14.718827,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 7.501451042432254e-08,
+            "SinglePoly": 6.171230060040648e-06,
+            "MultiPoly": 6.1712290453430624e-06,
+            "NoPoly": 6.171229037365656e-06
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 9.127738,
+          "cold_total_ms": 9.200489,
+          "constructor_ms": 0.020396,
+          "changed_geometry_ms": 9.136508,
+          "max_relative_difference": {
+            "value": 6.170913556471318e-06,
+            "gradient": 6.171268144356128e-06,
+            "MultiPoly": 1.0156931042702152e-12,
+            "NoPoly": 1.0226813024557663e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 12.564337,
+          "cold_total_ms": 12.582393,
+          "constructor_ms": 0.01937,
+          "changed_geometry_ms": 12.587482,
+          "max_relative_difference": {
+            "value": 6.170912541761209e-06,
+            "gradient": 6.1712671296460195e-06,
+            "SinglePoly": 1.0156931042691836e-12,
+            "NoPoly": 4.330007309122393e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 33.176053,
+          "cold_total_ms": 33.272155,
+          "constructor_ms": 0.021384,
+          "changed_geometry_ms": 31.935492,
+          "max_relative_difference": {
+            "value": 6.170912533783705e-06,
+            "gradient": 6.171267121668515e-06,
+            "SinglePoly": 1.0226813024547204e-12,
+            "MultiPoly": 4.33000730912258e-14
+          }
+        }
+      },
+      "gradient_added_percent": 28.379017868972632
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 33,
+        "limb": 0.5,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 8.999683,
+          "cold_total_ms": 12.811359999999999,
+          "constructor_ms": 0.055093,
+          "changed_geometry_ms": 11.959143,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 3.969448164604434e-06,
+            "SinglePoly": 0.0005167418304148832,
+            "MultiPoly": 0.0005167418308078143,
+            "NoPoly": 0.0005167418308354984
+          }
+        },
+        "gradient": {
+          "warm_ms": 16.94516,
+          "cold_total_ms": 20.757395,
+          "constructor_ms": 0.04818,
+          "changed_geometry_ms": 19.85834,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 3.96946392118571e-06,
+            "SinglePoly": 0.0005167507222649995,
+            "MultiPoly": 0.0005167507226579305,
+            "NoPoly": 0.0005167507226856148
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 24.04926,
+          "cold_total_ms": 23.974124,
+          "constructor_ms": 0.023103,
+          "changed_geometry_ms": 24.263346,
+          "max_relative_difference": {
+            "value": 0.0005170089905870201,
+            "gradient": 0.0005170178916339253,
+            "MultiPoly": 3.892935601488929e-12,
+            "NoPoly": 3.89487747352586e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 32.399541,
+          "cold_total_ms": 32.438062,
+          "constructor_ms": 0.026743,
+          "changed_geometry_ms": 32.301945,
+          "max_relative_difference": {
+            "value": 0.0005170089909803576,
+            "gradient": 0.0005170178920272628,
+            "SinglePoly": 3.892935601473774e-12,
+            "NoPoly": 5.920115501108522e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 78.937136,
+          "cold_total_ms": 78.932471,
+          "constructor_ms": 0.019929,
+          "changed_geometry_ms": 77.696663,
+          "max_relative_difference": {
+            "value": 0.0005170089910080704,
+            "gradient": 0.0005170178920549755,
+            "SinglePoly": 3.894877473510691e-12,
+            "MultiPoly": 5.920115501108871e-14
+          }
+        }
+      },
+      "gradient_added_percent": 88.28618741349004
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 33,
+        "limb": 0.5,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 9.657315,
+          "cold_total_ms": 13.642093,
+          "constructor_ms": 0.063512,
+          "changed_geometry_ms": 12.558452,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 3.331173429366228e-07,
+            "SinglePoly": 5.049839061347905e-05,
+            "MultiPoly": 5.049839036530727e-05,
+            "NoPoly": 5.04983903608017e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 17.310831,
+          "cold_total_ms": 21.177152999999997,
+          "constructor_ms": 0.046483,
+          "changed_geometry_ms": 20.214031,
+          "routes": {
+            "7": 33
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 3.3311723196949556e-07,
+            "SinglePoly": 5.049900990240052e-05,
+            "MultiPoly": 5.0499009654228736e-05,
+            "NoPoly": 5.0499009649723165e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 100.211691,
+          "cold_total_ms": 100.394578,
+          "constructor_ms": 0.025492,
+          "changed_geometry_ms": 100.975878,
+          "max_relative_difference": {
+            "value": 5.050094082971542e-05,
+            "gradient": 5.05015601811882e-05,
+            "MultiPoly": 1.2351581308731373e-12,
+            "NoPoly": 1.2373586850782169e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 138.090247,
+          "cold_total_ms": 138.59964300000001,
+          "constructor_ms": 0.024709,
+          "changed_geometry_ms": 139.055194,
+          "max_relative_difference": {
+            "value": 5.050094058151857e-05,
+            "gradient": 5.050155993299135e-05,
+            "SinglePoly": 1.2351581308716118e-12,
+            "NoPoly": 4.4115060998475055e-14
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 332.834337,
+          "cold_total_ms": 333.290157,
+          "constructor_ms": 0.021478,
+          "changed_geometry_ms": 334.025208,
+          "max_relative_difference": {
+            "value": 5.050094057701254e-05,
+            "gradient": 5.050155992848532e-05,
+            "SinglePoly": 1.2373586850766859e-12,
+            "MultiPoly": 4.4115060998477e-14
+          }
+        }
+      },
+      "gradient_added_percent": 79.25097193163937
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 129,
+        "limb": 0.0,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 30.959267,
+          "cold_total_ms": 37.042272999999994,
+          "constructor_ms": 0.05864,
+          "changed_geometry_ms": 36.114768,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 9.610370693201413e-05,
+            "SinglePoly": 9.371396664668117e-05,
+            "MultiPoly": 9.37139666695851e-05,
+            "NoPoly": 9.371396664531085e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 40.04899,
+          "cold_total_ms": 46.042421000000004,
+          "constructor_ms": 0.05219,
+          "changed_geometry_ms": 45.422655,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 9.609447189704915e-05,
+            "SinglePoly": 9.320417847099533e-05,
+            "MultiPoly": 9.320417847357835e-05,
+            "NoPoly": 9.320417851936824e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 19.616416,
+          "cold_total_ms": 19.609419,
+          "constructor_ms": 0.022185,
+          "changed_geometry_ms": 19.616807,
+          "max_relative_difference": {
+            "value": 9.370518516208427e-05,
+            "gradient": 9.321286629962172e-05,
+            "MultiPoly": 1.642428850178325e-12,
+            "NoPoly": 1.6405819422343464e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 27.00936,
+          "cold_total_ms": 27.211745999999998,
+          "constructor_ms": 0.020663,
+          "changed_geometry_ms": 27.067821,
+          "max_relative_difference": {
+            "value": 9.370518518498391e-05,
+            "gradient": 9.321286630220522e-05,
+            "SinglePoly": 1.6424288501756275e-12,
+            "NoPoly": 1.3798537913512658e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 69.868499,
+          "cold_total_ms": 69.893023,
+          "constructor_ms": 0.020179,
+          "changed_geometry_ms": 68.968164,
+          "max_relative_difference": {
+            "value": 9.37051851607142e-05,
+            "gradient": 9.321286634800365e-05,
+            "SinglePoly": 1.6405819422316548e-12,
+            "MultiPoly": 1.3798537913514564e-13
+          }
+        }
+      },
+      "gradient_added_percent": 29.36026553858657
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 129,
+        "limb": 0.0,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 33.758971,
+          "cold_total_ms": 40.107569999999996,
+          "constructor_ms": 0.062628,
+          "changed_geometry_ms": 38.537164,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 2.9316485183760513e-05,
+            "SinglePoly": 2.9185638166649627e-05,
+            "MultiPoly": 2.91856381322917e-05,
+            "NoPoly": 2.9185638139414685e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 40.902406,
+          "cold_total_ms": 46.843391000000004,
+          "constructor_ms": 0.048506,
+          "changed_geometry_ms": 46.184658,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 2.9315625752652483e-05,
+            "SinglePoly": 6.171230060040648e-06,
+            "MultiPoly": 6.1712290453430624e-06,
+            "NoPoly": 6.171229037365656e-06
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 35.637979,
+          "cold_total_ms": 36.402231,
+          "constructor_ms": 0.023154,
+          "changed_geometry_ms": 35.65976,
+          "max_relative_difference": {
+            "value": 2.9184786390034075e-05,
+            "gradient": 6.171268144356128e-06,
+            "MultiPoly": 1.0156931042702152e-12,
+            "NoPoly": 1.0226813024557663e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 49.066757,
+          "cold_total_ms": 49.248000999999995,
+          "constructor_ms": 0.023588,
+          "changed_geometry_ms": 49.099124,
+          "max_relative_difference": {
+            "value": 2.9184786355678158e-05,
+            "gradient": 6.1712671296460195e-06,
+            "SinglePoly": 1.0156931042691836e-12,
+            "NoPoly": 1.157222972666449e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 125.821062,
+          "cold_total_ms": 125.997685,
+          "constructor_ms": 0.022046,
+          "changed_geometry_ms": 124.712967,
+          "max_relative_difference": {
+            "value": 2.9184786362800726e-05,
+            "gradient": 6.171267121668515e-06,
+            "SinglePoly": 1.0226813024547204e-12,
+            "MultiPoly": 1.157222972666583e-13
+          }
+        }
+      },
+      "gradient_added_percent": 21.1601088196675
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 129,
+        "limb": 0.5,
+        "rtol": 0.001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 32.039103,
+          "cold_total_ms": 38.195910999999995,
+          "constructor_ms": 0.05842,
+          "changed_geometry_ms": 37.104021,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 5.1900325580969895e-06,
+            "SinglePoly": 0.0005414581876295386,
+            "MultiPoly": 0.0005414581878313572,
+            "NoPoly": 0.0005414581878243567
+          }
+        },
+        "gradient": {
+          "warm_ms": 59.754285,
+          "cold_total_ms": 65.766136,
+          "constructor_ms": 0.055036,
+          "changed_geometry_ms": 65.160265,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 5.190059494674745e-06,
+            "SinglePoly": 0.0005414918146414204,
+            "MultiPoly": 0.0005414918148432388,
+            "NoPoly": 0.0005414918148362384
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 96.450258,
+          "cold_total_ms": 96.633103,
+          "constructor_ms": 0.024754,
+          "changed_geometry_ms": 96.698109,
+          "max_relative_difference": {
+            "value": 0.0005417515234275593,
+            "gradient": 0.0005417851868854128,
+            "MultiPoly": 3.892935601488929e-12,
+            "NoPoly": 3.89487747352586e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 132.802009,
+          "cold_total_ms": 132.883689,
+          "constructor_ms": 0.021072,
+          "changed_geometry_ms": 132.803362,
+          "max_relative_difference": {
+            "value": 0.0005417515236295965,
+            "gradient": 0.0005417851870874501,
+            "SinglePoly": 3.892935601473774e-12,
+            "NoPoly": 1.3798537913512658e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 320.111407,
+          "cold_total_ms": 364.83133399999997,
+          "constructor_ms": 0.021976,
+          "changed_geometry_ms": 319.239326,
+          "max_relative_difference": {
+            "value": 0.0005417515236225885,
+            "gradient": 0.000541785187080442,
+            "SinglePoly": 3.894877473510691e-12,
+            "MultiPoly": 1.3798537913514564e-13
+          }
+        }
+      },
+      "gradient_added_percent": 86.50423827408653
+    },
+    {
+      "condition": {
+        "name": "mixed",
+        "y": 0.15,
+        "rho": 0.03,
+        "xmin": -0.5,
+        "xmax": 1.1,
+        "n": 129,
+        "limb": 0.5,
+        "rtol": 0.0001
+      },
+      "engines": {
+        "value": {
+          "warm_ms": 37.840345,
+          "cold_total_ms": 44.19241,
+          "constructor_ms": 0.063414,
+          "changed_geometry_ms": 42.814193,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "max_relative_difference": {
+            "gradient": 1.8577895555305652e-05,
+            "SinglePoly": 5.428118930149461e-05,
+            "MultiPoly": 5.4281189224728616e-05,
+            "NoPoly": 5.428118922988935e-05
+          }
+        },
+        "gradient": {
+          "warm_ms": 60.833096,
+          "cold_total_ms": 66.867988,
+          "constructor_ms": 0.049754,
+          "changed_geometry_ms": 66.215496,
+          "routes": {
+            "7": 129
+          },
+          "nonzero_status": 0,
+          "invalid_gradient": 0,
+          "max_relative_difference": {
+            "value": 1.8577550423514213e-05,
+            "SinglePoly": 5.4281424148639866e-05,
+            "MultiPoly": 5.4281424071873874e-05,
+            "NoPoly": 5.4281424077034615e-05
+          }
+        },
+        "SinglePoly": {
+          "warm_ms": 417.755536,
+          "cold_total_ms": 418.111181,
+          "constructor_ms": 0.022513,
+          "changed_geometry_ms": 417.225777,
+          "max_relative_difference": {
+            "value": 5.428413590895195e-05,
+            "gradient": 5.4284370781594905e-05,
+            "MultiPoly": 1.2351581308731373e-12,
+            "NoPoly": 1.2373586850782169e-12
+          }
+        },
+        "MultiPoly": {
+          "warm_ms": 576.289466,
+          "cold_total_ms": 576.921836,
+          "constructor_ms": 0.022285,
+          "changed_geometry_ms": 575.901434,
+          "max_relative_difference": {
+            "value": 5.428413583217762e-05,
+            "gradient": 5.428437070482058e-05,
+            "SinglePoly": 1.2351581308716118e-12,
+            "NoPoly": 1.157222972666449e-13
+          }
+        },
+        "NoPoly": {
+          "warm_ms": 1389.186057,
+          "cold_total_ms": 1388.5732130000001,
+          "constructor_ms": 0.02095,
+          "changed_geometry_ms": 1388.695983,
+          "max_relative_difference": {
+            "value": 5.428413583733892e-05,
+            "gradient": 5.428437070998188e-05,
+            "SinglePoly": 1.2373586850766859e-12,
+            "MultiPoly": 1.157222972666583e-13
+          }
+        }
+      },
+      "gradient_added_percent": 60.76253004564307
+    }
+  ],
+  "failures": []
+}

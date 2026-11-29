@@ -1,0 +1,6 @@
+#include "lcbinint/magnification/triple_approximation.hpp"
+#include "lcbinint/model/triple_lens_geometry.hpp"
+#include <iostream>
+#include <iomanip>
+using namespace lcbinint;
+int main(){auto g=model::make_triple_lens_geometry_vbm(.01,10822.69862065665,.01001,-6.3601796963176e-12,8.672217693889778e-8);magnification::PointSourceMagnifier solver;double x=.002901204496815435,y=.005880087290325666,r=.00010893355442672599;std::cout<<std::setprecision(17);for(int n=0;n<13;++n){int k=(n-1)/3;int type=(n-1)%3;double dx[4]={1,0,-1,0},dy[4]={0,1,0,-1};double h=.7071067811865475244;double ex[4]={h,-h,-h,h},ey[4]={h,h,-h,-h};double scale=type==1?.5:1;SourcePosition w=n==0?SourcePosition{x,y}:SourcePosition{x+r*scale*(type<2?dx[k]:ex[k]),y+r*scale*(type<2?dy[k]:ey[k])};auto p=magnification::triple_approximation::point<true>(solver,g,w,4);std::cout<<n<<" "<<w.x<<" "<<w.y<<" mu "<<p.mu<<" count "<<p.images<<" valid "<<p.valid<<" grad "<<p.gradient_valid<<"\n";for(const auto& im:solver.triple_image_candidates_cached(g,w,4))if(im.physical)std::cout<<" root "<<im.position.x<<" "<<im.position.y<<" residual "<<im.residual<<" det "<<im.jacobian_determinant<<"\n";}auto h=magnification::triple_approximation::hex<true>(solver,g,{x,y},r,0.,4);std::cout<<"hex "<<h.mu<<" error "<<h.error<<" valid "<<h.valid<<"\n";}

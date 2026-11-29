@@ -1,0 +1,11 @@
+#include "lcbinint/magnification/algebraic_boundary/triple/root_continuation_tube.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/shape_transport.hpp"
+#include <iostream>
+#include <cassert>
+using namespace lcbinint::algebraic_boundary::triple;
+int main(){int accepted=0,arcs=0,checks=0;double worst=0;for(auto p:{Geometry{.1,.15,.15,.2,.08,1.,-.4,.6},Geometry{.1258549239677236,.06379371886791989,.3,.2,.08,1.,-.4,.6}}){PreparedRegularSupport support;auto plan=support.plan(p,1e-4,200000,false);assert(plan.completed);std::vector<double> cuts;for(auto& e:plan.events){assert(refine_event_center(e,p,true));cuts.push_back(e.radius);}std::sort(cuts.begin(),cuts.end());cuts.erase(std::unique(cuts.begin(),cuts.end()),cuts.end());for(std::size_t i=1;i<cuts.size();++i){const double a=cuts[i-1],b=cuts[i],mid=.5*(a+b);auto topology=angular_topology(mid,p);if(!topology.completed||topology.arcs.size()<2)continue;shape_gradient_detail::Ray ray(p,mid);
+for(auto arc:topology.arcs){double unused=0;const auto l=ray.sample<false>(arc.lo,unused),h=ray.sample<false>(arc.hi,unused);root_tube_detail::Tube lo(p,a,b,mid,arc.lo,-l.dR/l.dtheta,1,.05*(1+std::pow(std::tan(arc.lo*.5),2))*(arc.hi-arc.lo)),hi(p,a,b,mid,arc.hi,-h.dR/h.dtheta,-1,.05*(1+std::pow(std::tan(arc.hi*.5),2))*(arc.hi-arc.lo));arcs+=lo.valid&&hi.valid;
+for(auto tube:{lo,hi}){if(!tube.valid)continue;++accepted;for(int k=1;k<64;++k){const double R=a+(b-a)*k/64;const auto actual=angular_topology(R,p);assert(actual.completed);shape_gradient_detail::Ray target(p,R);shape_gradient_detail::Endpoint end;ShapeGradientResult work;assert(shape_gradient_detail::spatial_endpoint(target,R,p,tube.guess(R),arc.hi-arc.lo,end,work));assert(tube.contains(R,end.theta));double distance=INFINITY;for(auto q:actual.arcs)distance=std::min(distance,std::abs(std::remainder(end.theta-(tube.reciprocal?end.slope>0?q.lo:q.hi:end.slope>0?q.lo:q.hi),2*std::acos(-1.))));worst=std::max(worst,distance);assert(distance<2e-10);++checks;}}}
+}}
+std::cout<<accepted<<" certified angular root tubes, "<<arcs<<" full arcs, "<<checks<<" independent roots max "<<worst<<std::endl;assert(accepted>=2&&checks>100);}

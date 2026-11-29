@@ -1,0 +1,10 @@
+import sympy as S,json,pathlib,time
+P=pathlib.Path(__file__).resolve().parent;t=time.time();z,s=S.symbols('z s');a=S.Integer(1);b=S.Rational(-.4)+S.I*S.Rational(.6);w=S.Rational(.1)+S.I*S.Rational(.15);m1=S.Rational(.2);m2=S.Rational(.08);m0=1-m1-m2;rho=S.Rational(.15)
+A=(s-a*z)*(s-S.conjugate(b)*z);B=(z-a)*(z-b)
+N=((s-m0)*z-s*w)*A-s*z*(m1*(s-S.conjugate(b)*z)+m2*(s-a*z))
+M=(s-m0-S.conjugate(w)*z)*B-m1*z*(z-b)-m2*z*(z-a)
+q=S.Poly(S.expand(rho*rho*s*z*A*B-N*M),z,domain=S.QQ_I.poly_ring(s));print('built',time.time()-t,flush=True)
+d=S.Poly(q.discriminant(),s);print('discriminant',d.degree(),time.time()-t,flush=True)
+coeff=d.all_coeffs();valuation=min(k[0] for k,v in d.terms());print('valuation',valuation,'support degree',d.degree()-valuation,flush=True)
+assert all(S.im(v)==0 for v in coeff)
+(P/'exact-binary-discriminant.json').write_text(json.dumps(dict(degree=d.degree(),valuation=valuation,seconds=time.time()-t,coefficients=[str(d.nth(i)) for i in range(d.degree()+1)]),indent=2)+'\n')

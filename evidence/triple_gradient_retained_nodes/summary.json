@@ -1,0 +1,166 @@
+{
+  "status": "validated_improvement_goal_not_met",
+  "goal_maximum_added_percent": 30,
+  "gradient_reference_conditions": 86,
+  "gradient_reference_components": 688,
+  "gradient_maximum_budget_ratio": 0.9079987122629677,
+  "independent_fd_components": 14,
+  "independent_fd_pairs": 28,
+  "physical_components": 88,
+  "primal_values_unchanged_conditions": 86,
+  "ctest": "22/22 PASS",
+  "benchmark": [
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.486058,
+        "after_gradient": 1.170522,
+        "after_value": 0.48136049999999997,
+        "before_gradient": 1.334006
+      },
+      "reduction_percent": 12.353167826831356,
+      "reduction_percent_range": [
+        11.471470790105109,
+        12.892023637660277
+      ],
+      "added_percent": 143.16951640194824,
+      "parameter_jets": 1334.0,
+      "quad_samples": 4.0
+    },
+    {
+      "case": "contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 0.6183205,
+        "after_gradient": 1.3661875,
+        "after_value": 0.6166075,
+        "before_gradient": 1.460994
+      },
+      "reduction_percent": 6.489177915857269,
+      "reduction_percent_range": [
+        3.8748605954083803,
+        7.478503928355595
+      ],
+      "added_percent": 121.56517719943403,
+      "parameter_jets": 1320.0,
+      "quad_samples": 5.0
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.608984,
+        "after_gradient": 3.057194,
+        "after_value": 0.641931,
+        "before_gradient": 3.6549009999999997
+      },
+      "reduction_percent": 16.3535756508863,
+      "reduction_percent_range": [
+        14.329872060432102,
+        17.21985408004876
+      ],
+      "added_percent": 384.8933033562383,
+      "parameter_jets": 11745.0,
+      "quad_samples": 5.0
+    },
+    {
+      "case": "contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 0.7451525,
+        "after_gradient": 3.2410769999999998,
+        "after_value": 0.730741,
+        "before_gradient": 3.6229025
+      },
+      "reduction_percent": 11.860711866331552,
+      "reduction_percent_range": [
+        10.539215449491124,
+        13.270880671923468
+      ],
+      "added_percent": 333.54897029164124,
+      "parameter_jets": 11692.0,
+      "quad_samples": 9.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.559894,
+        "after_gradient": 1.724194,
+        "after_value": 0.5577235,
+        "before_gradient": 1.8606915
+      },
+      "reduction_percent": 7.995458837645375,
+      "reduction_percent_range": [
+        7.335847989846789,
+        8.447068807902324
+      ],
+      "added_percent": 209.1485296925806,
+      "parameter_jets": 1643.0,
+      "quad_samples": 14.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.0,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 0.6306039999999999,
+        "after_gradient": 1.7272215,
+        "after_value": 0.6389935,
+        "before_gradient": 1.8951820000000001
+      },
+      "reduction_percent": 9.906301511867365,
+      "reduction_percent_range": [
+        8.862499749364439,
+        11.17454054045497
+      ],
+      "added_percent": 164.6299382182327,
+      "parameter_jets": 1640.0,
+      "quad_samples": 14.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.001,
+      "median_cpu_ms": {
+        "before_value": 0.8328555,
+        "after_gradient": 5.946394,
+        "after_value": 0.878205,
+        "before_gradient": 6.6780045
+      },
+      "reduction_percent": 11.562002430041796,
+      "reduction_percent_range": [
+        10.955525711310921,
+        13.823198666087022
+      ],
+      "added_percent": 577.1077368040492,
+      "parameter_jets": 24957.0,
+      "quad_samples": 29.0
+    },
+    {
+      "case": "large_contact",
+      "limb": 0.5,
+      "rtol": 0.0001,
+      "median_cpu_ms": {
+        "before_value": 1.346788,
+        "after_gradient": 6.2697769999999995,
+        "after_value": 1.3271635000000002,
+        "before_gradient": 7.0706065
+      },
+      "reduction_percent": 10.171327158597798,
+      "reduction_percent_range": [
+        7.79708733859068,
+        11.326178312991974
+      ],
+      "added_percent": 372.4193364268983,
+      "parameter_jets": 25624.0,
+      "quad_samples": 34.0
+    }
+  ]
+}

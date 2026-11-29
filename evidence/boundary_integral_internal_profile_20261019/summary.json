@@ -1,0 +1,76 @@
+{
+  "groups": [
+    {
+      "profile": "uniform",
+      "n": 141,
+      "timing_seconds": {
+        "micro_whole": 0.17465852410532534,
+        "micro_limb_trace": 0.048804224003106356,
+        "micro_support_routing": 0.001975465100258589,
+        "micro_selected_kernel": 0.12331985705532134,
+        "lc_whole": 0.017929451074451208,
+        "lc_seed_seconds": 0.010150393999999997,
+        "lc_planning_seconds": 0.0030403229999999997,
+        "lc_integration_seconds": 0.004452948
+      },
+      "lc_node_evaluations": 4871,
+      "micro_public_work_counter": 19590,
+      "lc_counting": {
+        "invariant_count_probes": 18474.0,
+        "sturm_count_probes": 3.0,
+        "reused_nodes": 1118.0,
+        "bands": 529.0,
+        "seeds": 3075.0
+      }
+    },
+    {
+      "profile": "paper_ld",
+      "n": 139,
+      "timing_seconds": {
+        "micro_whole": 0.1841519910376519,
+        "micro_limb_trace": 0.04822349385358393,
+        "micro_support_routing": 0.002050779527053237,
+        "micro_selected_kernel": 0.13348709302954376,
+        "lc_whole": 0.021690916968509555,
+        "lc_seed_seconds": 0.012962167999999998,
+        "lc_planning_seconds": 0.002944807,
+        "lc_integration_seconds": 0.005325476
+      },
+      "lc_node_evaluations": 5082,
+      "micro_public_work_counter": 10160,
+      "lc_counting": {
+        "invariant_count_probes": 18190.0,
+        "sturm_count_probes": 3.0,
+        "reused_nodes": 1391.0,
+        "bands": 520.0,
+        "seeds": 3065.0
+      }
+    }
+  ],
+  "eig_diagnostic": {
+    "counter": {
+      "6_float64": 20040
+    },
+    "n": 141,
+    "capture_value_max_relative_difference": 0.0,
+    "root_only_timings": [
+      {
+        "key": "6_float64",
+        "matrix_count": 20040,
+        "degree": 6,
+        "dtype": "float64",
+        "first_seconds": 0.11255001812241971,
+        "samples_seconds": [
+          0.09219190408475697,
+          0.08949516084976494,
+          0.088612754130736,
+          0.08854498295113444,
+          0.08858645102009177
+        ],
+        "median_seconds": 0.088612754130736
+      }
+    ],
+    "bare_eig_sum_median_seconds": 0.088612754130736
+  },
+  "scientific_acceptance": false
+}

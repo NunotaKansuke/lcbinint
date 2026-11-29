@@ -1,0 +1,245 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp b/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
+index 46e15218..1eb5619e 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
+@@ -36,10 +36,13 @@ inline CausticAwareBinarySeeds make_caustic_aware_binary_seeds(
+         }
+     }
+ 
+-    const auto positions = finite.cached_binary_image_seeds(
++    const bool regular=point.binary_source_disk_is_regular(
++        separation,mass_ratio,source,source_radius);
++    const auto positions = regular ? result.center_images : finite.cached_binary_image_seeds(
+         point, separation, mass_ratio, source, source_radius,
+         std::numeric_limits<double>::infinity(), &result.center_images,
+         &result.support_proven, true);
++    if(regular) result.support_proven=true;
+     result.radial_seeds.reserve(positions.size());
+     const double frame_shift = mass_ratio < 1.0 ? separation : 0.0;
+     for (const auto& image : positions) {
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 07aede27..1f0173bc 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -8424,67 +8424,72 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
+         separation, mass_ratio);
+     const double caustic_reuse_tolerance = std::min(
+         0.25 * source_radius, 0.02 * topology_margin);
+-    double sampled_dist = binary_sampled_caustic_distance(
+-        separation, mass_ratio, source, adaptive_bbox_margin,
+-        caustic_reuse_tolerance);
+-    bool reused_caustic_geometry = caustic_cache_separation_ != separation;
+-    if (point_safety.point_source_safe() &&
+-        !reused_caustic_geometry &&
+-        (source.x < caustic_cache_min_x_ - adaptive_bbox_margin ||
+-        source.x > caustic_cache_max_x_ + adaptive_bbox_margin ||
+-        source.y < caustic_cache_min_y_ - adaptive_bbox_margin ||
+-        source.y > caustic_cache_max_y_ + adaptive_bbox_margin)) {
+-        FiniteSourceDecision decision {
+-            FiniteSourceMethod::point_source,
+-            settings_.caustic_bins * 4,
+-            "source outside caustic bounding box",
+-        };
+-        const double estimated_error =
+-            (point_safety.diagnostic.quadrupole_indicator +
+-                point_safety.diagnostic.cusp_indicator) *
+-            source_radius * source_radius;
+-        return cache_and_return({
+-            point_source_magnification,
+-            point_safety.diagnostic.image_count,
+-            std::move(decision),
+-            estimated_error,
+-            0,
+-            finite_source_error_within_budget(
+-                settings_, point_source_magnification, estimated_error),
+-        });
+-    }
++    const double regular_radius=std::max(10.0,settings_.hex_threshold)*source_radius;
++    double refined_dist=regular_radius;
++    if (!(use_algebraic_boundary && point_magnifier.binary_source_disk_is_regular(
++            separation,mass_ratio,source,regular_radius))) {
++        double sampled_dist = binary_sampled_caustic_distance(
++            separation, mass_ratio, source, adaptive_bbox_margin,
++            caustic_reuse_tolerance);
++        bool reused_caustic_geometry = caustic_cache_separation_ != separation;
++        if (point_safety.point_source_safe() &&
++            !reused_caustic_geometry &&
++            (source.x < caustic_cache_min_x_ - adaptive_bbox_margin ||
++            source.x > caustic_cache_max_x_ + adaptive_bbox_margin ||
++            source.y < caustic_cache_min_y_ - adaptive_bbox_margin ||
++            source.y > caustic_cache_max_y_ + adaptive_bbox_margin)) {
++            FiniteSourceDecision decision {
++                FiniteSourceMethod::point_source,
++                settings_.caustic_bins * 4,
++                "source outside caustic bounding box",
++            };
++            const double estimated_error =
++                (point_safety.diagnostic.quadrupole_indicator +
++                    point_safety.diagnostic.cusp_indicator) *
++                source_radius * source_radius;
++            return cache_and_return({
++                point_source_magnification,
++                point_safety.diagnostic.image_count,
++                std::move(decision),
++                estimated_error,
++                0,
++                finite_source_error_within_budget(
++                    settings_, point_source_magnification, estimated_error),
++            });
++        }
+ 
+-    // VBM-style adaptive mode selection.  When the source center is far enough
+-    // from the caustic the hexadecapole approximation is tried first; its
+-    // self-consistency error estimate (|a4 correction| / |magnification|) then
+-    // determines whether hex is accurate enough or IR is needed.
+-    //
+-    // When the source is close to the caustic (sampled_dist < hex_threshold·ρ)
+-    // the hex Taylor expansion can give a misleadingly small a4 term even when
+-    // the result is wrong (e.g. a4≈0 when a1_plus and a1_cross both happen to
+-    // be large and cancel through a2rho2).  Skip hex and go straight to IR.
+-    // Use segment-based (refined) caustic distance for accurate near-caustic detection.
+-    // The sampled distance uses only discrete caustic points and can badly overestimate
+-    // the true distance (e.g. 7x rho) when the caustic is sparsely sampled; the segment
+-    // distance queries the actual line segments between consecutive points and returns the
+-    // correct distance.  We pass sampled_dist as a hint to skip the O(N) point scan.
+-    double refined_dist = binary_caustic_distance(
+-        separation, mass_ratio, source, sampled_dist,
+-        caustic_reuse_tolerance);
+-    // Approximate anchor geometry is only a far-field routing accelerator.
+-    // Rebuild at the exact epoch near the caustic and around the measured
+-    // 20-rho topology-release boundary.  This also guarantees that any later
+-    // inverse-ray seed request, which asks for exact branches, cannot inherit
+-    // an approximate caustic.
+-    if (reused_caustic_geometry && std::isfinite(refined_dist)) {
+-        const double distance_ratio = refined_dist / source_radius;
+-        if (distance_ratio < 6.0 ||
+-            std::abs(distance_ratio - 20.0) < 2.0) {
+-            sampled_dist = binary_sampled_caustic_distance(
+-                separation, mass_ratio, source, adaptive_bbox_margin, 0.0);
+-            refined_dist = binary_caustic_distance(
+-                separation, mass_ratio, source, sampled_dist, 0.0);
+-            reused_caustic_geometry = false;
++        // VBM-style adaptive mode selection.  When the source center is far enough
++        // from the caustic the hexadecapole approximation is tried first; its
++        // self-consistency error estimate (|a4 correction| / |magnification|) then
++        // determines whether hex is accurate enough or IR is needed.
++        //
++        // When the source is close to the caustic (sampled_dist < hex_threshold·ρ)
++        // the hex Taylor expansion can give a misleadingly small a4 term even when
++        // the result is wrong (e.g. a4≈0 when a1_plus and a1_cross both happen to
++        // be large and cancel through a2rho2).  Skip hex and go straight to IR.
++        // Use segment-based (refined) caustic distance for accurate near-caustic detection.
++        // The sampled distance uses only discrete caustic points and can badly overestimate
++        // the true distance (e.g. 7x rho) when the caustic is sparsely sampled; the segment
++        // distance queries the actual line segments between consecutive points and returns the
++        // correct distance.  We pass sampled_dist as a hint to skip the O(N) point scan.
++        refined_dist = binary_caustic_distance(
++            separation, mass_ratio, source, sampled_dist,
++            caustic_reuse_tolerance);
++        // Approximate anchor geometry is only a far-field routing accelerator.
++        // Rebuild at the exact epoch near the caustic and around the measured
++        // 20-rho topology-release boundary.  This also guarantees that any later
++        // inverse-ray seed request, which asks for exact branches, cannot inherit
++        // an approximate caustic.
++        if (reused_caustic_geometry && std::isfinite(refined_dist)) {
++            const double distance_ratio = refined_dist / source_radius;
++            if (distance_ratio < 6.0 ||
++                std::abs(distance_ratio - 20.0) < 2.0) {
++                sampled_dist = binary_sampled_caustic_distance(
++                    separation, mass_ratio, source, adaptive_bbox_margin, 0.0);
++                refined_dist = binary_caustic_distance(
++                    separation, mass_ratio, source, sampled_dist, 0.0);
++                reused_caustic_geometry = false;
++            }
+         }
+     }
+     caustic_distance_out = refined_dist;
+diff --git a/src/lcbinint/magnification/point_source_magnifier.cpp b/src/lcbinint/magnification/point_source_magnifier.cpp
+index 3903f1b9..9b477303 100644
+--- a/src/lcbinint/magnification/point_source_magnifier.cpp
++++ b/src/lcbinint/magnification/point_source_magnifier.cpp
+@@ -1448,6 +1448,71 @@ std::vector<BinaryImageCandidate> PointSourceMagnifier::binary_image_candidates(
+     return images;
+ }
+ 
++bool PointSourceMagnifier::binary_source_disk_is_regular(
++    double separation, double mass_ratio, SourcePosition source, double radius) const
++{
++    if (!(radius > 0.0) || !std::isfinite(radius)) return false;
++    binary_mag0_cached(separation, mass_ratio, source);
++    if (!root_cache_valid_ || root_cache_separation_ != separation ||
++        root_cache_mass_ratio_ != mass_ratio ||
++        root_cache_source_.x != source.x || root_cache_source_.y != source.y) return false;
++    const auto geometry = make_fast_vbm_geometry(separation,mass_ratio,source);
++    const double a = geometry.a;
++    const Complex y(geometry.y.re,geometry.y.im), yc = std::conj(y);
++    std::array<::complex,6> sg;
++    binary_polynomial_coefficients(geometry,sg);
++    std::array<Complex,6> c,reconstructed{};
++    std::array<double,6> envelope{},errors{};
++    std::array<Complex,5> roots;
++    for (int j=0;j<6;++j) c[j]={sg[j].re,sg[j].im};
++    if (!(std::abs(c[5])>0.0)) return false;
++    for (int j=0;j<5;++j) {
++        roots[j]={root_cache_roots_[j].x,root_cache_roots_[j].y};
++        if (!std::isfinite(std::abs(roots[j]))) return false;
++    }
++    reconstructed[0]=c[5];envelope[0]=std::abs(c[5]);int degree=0;
++    for (const auto z:roots) {
++        for(int j=degree+1;j>=0;--j){
++            reconstructed[j]=(j>0?reconstructed[j-1]:Complex{})-
++                (j<=degree?z*reconstructed[j]:Complex{});
++            envelope[j]=(j>0?envelope[j-1]:0.0)+
++                (j<=degree?std::abs(z)*envelope[j]:0.0);
++        }
++        ++degree;
++    }
++    constexpr double padding=512.0*std::numeric_limits<double>::epsilon();
++    const double formation=std::pow(1.0+std::abs(a)+std::abs(y),5);
++    for(int j=0;j<6;++j) errors[j]=std::abs(c[j]-reconstructed[j])+
++        padding*(formation+std::abs(c[j])+envelope[j]);
++    for(int i=0;i<5;++i){
++        const auto z=roots[i];std::array<double,4> gaps;int k=0;
++        for(int j=0;j<5;++j)if(j!=i)gaps[k++]=std::abs(z-roots[j]);
++        const double gap=*std::min_element(gaps.begin(),gaps.end());
++        if (!(gap>0.0) || !std::isfinite(gap)) return false;
++        const auto d=z*(z-a),n=yc*d+z-geometry.m2*a,m=n-a*d;
++        bool proved=false;
++        for(double fraction:{0.05,0.1,0.2,0.3,0.4,0.45}){
++            const double r=fraction*gap,upper_z=std::abs(z)+r;
++            double error=errors[5];for(int j=4;j>=0;--j)error=error*upper_z+errors[j];
++            double lower=std::abs(c[5])*r;
++            for(const double other:gaps)lower*=other-r;
++            const double dd=r*(std::abs(2.0*z-a)+r);
++            const double du=std::abs(d)+dd,nu=std::abs(n)+std::abs(yc)*dd+r;
++            const double mu=std::abs(m)+std::abs(yc-a)*dd+r,zu=std::abs(z-y)+r;
++            // P=(z-y)NM-D(N-m2*a*D), N=conj(y)D+z-m2*a, M=N-aD.
++            // Bound P(y+delta)-P(y) for the entire source disk, not samples.
++            const double upper=radius*(zu*du*(nu+mu)+nu*mu+du*du)+
++                radius*radius*(zu*du*du+du*(nu+mu))+radius*radius*radius*du*du;
++            if(std::isfinite(lower)&&std::isfinite(upper)&&std::isfinite(error)&&
++                lower*(1.0-padding)>(upper+error)*(1.0+padding)) {proved=true;break;}
++        }
++        if(!proved)return false;
++    }
++    // Five disjoint one-root disks leave no multiple polynomial root in the
++    // source disk. Every physical caustic would produce such a multiple root.
++    return true;
++}
++
+ SourcePosition PointSourceMagnifier::binary_lens_equation(
+     double separation,
+     double mass_ratio,
+diff --git a/src/lcbinint/magnification/point_source_magnifier.hpp b/src/lcbinint/magnification/point_source_magnifier.hpp
+index 351a3fb9..0546ffb5 100644
+--- a/src/lcbinint/magnification/point_source_magnifier.hpp
++++ b/src/lcbinint/magnification/point_source_magnifier.hpp
+@@ -89,6 +89,8 @@ public:
+         double separation,
+         double mass_ratio,
+         SourcePosition source) const;
++    bool binary_source_disk_is_regular(
++        double separation, double mass_ratio, SourcePosition source, double radius) const;
+     SourcePosition binary_lens_equation(double separation, double mass_ratio, SourcePosition image) const;
+     PointSourceResult triple_mag0(
+         const model::TripleLensGeometry& geometry,

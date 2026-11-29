@@ -1,0 +1,143 @@
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp
+index 3663030f..aee0b71d 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp
+@@ -683,7 +683,12 @@ if(weighted)detail+=uniform_weight_*panel_detail::interpolation_detail(rule,samp
+    radial_error_=have&&previous_cells_.size()==next_cells.size()?cell_error:INFINITY;
+    radial_error_=std::max(radial_error_,(QuadratureErrorPolicy::weighted_detail_floor/QuadratureErrorPolicy::difference_safety)*detail);
+    // Never accept a one/three-node coincidence as a geometry certificate.
+-   const auto tuning=active_patterson_tuning();const int default_minimum=mixed_?3:(use_kronrod()?2:(Fejer?5:3));const int minimum=weighted_&&!uniform_?4:(map_.a>=tuning.selected_lo&&map_.b<=tuning.selected_hi&&tuning.minimum_radial?tuning.minimum_radial:default_minimum);
++   const auto tuning=active_patterson_tuning();
++   // Unweighted LD charts can have nearly flat flux while their
++   // material angular transport still varies. Keep a fixed 31-node
++   // Patterson floor, as a coordinate-resolution guard before the scalar
++   // convergence test. No derivative error enters the controller.
++   const int default_minimum=mixed_?3:(use_kronrod()?2:((Fejer||!uniform_)?5:3));const int minimum=weighted_&&!uniform_?4:(map_.a>=tuning.selected_lo&&map_.b<=tuning.selected_hi&&tuning.minimum_radial?tuning.minimum_radial:default_minimum);
+    if(lev<minimum)radial_error_=INFINITY;
+ #if defined(LCBININT_TRIPLE_MULTIRATE_ARCS) && defined(LCBININT_TRIPLE_SECTOR_BOUNDARY_WITNESS)
+    if(!boundary_ok){radial_error_=INFINITY;if(lev>=4)split_level=4;}
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/root_pair_angular.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/root_pair_angular.hpp
+index abdf8fc2..68a36482 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/root_pair_angular.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/root_pair_angular.hpp
+@@ -341,6 +341,26 @@ template<int N,class Ray,class Work> std::optional<PairIntegral<N>> critical_arc
+                         if(shifted){const auto& q=shifted_nodes.offsets[k];sh=center[0]*q[1]+center[1]*q[0];ch=center[1]*q[1]+center[0]*q[0];}else
+                         if(!map.left&&!map.right&&std::abs(u)<=64){const double e=std::expm1(std::abs(u)),inverse=1/(1+e);sh=std::copysign(.5*e*(1+inverse),u);ch=1+.5*e*(e*inverse);}else
+                         {sh=std::sinh(u);ch=std::cosh(u);}const double t=active.pair.mean.value+h*sh,one=1+t*t;
++                        // Keep the stable factorized scalar field and its summation
++                        // order. Coefficient tangent contractions can cancel badly
++                        // for small physical derivatives; evaluate the original
++                        // physical jet at these same sinh-chart nodes instead.
++                        if constexpr(physical_transport){
++                            double scalar_q=q[4].value;for(int d=3;d>=0;--d)scalar_q=scalar_q*t+q[d].value;
++                            double denominator=one*one*one;
++                            for(const auto& pole:active.poles)denominator*=((pole[2].value*t+pole[1].value)*t+pole[0].value);
++                            const double ratio=scalar_q/denominator;if(!(ratio>0)||!std::isfinite(ratio))return std::nullopt;
++                            const double density=2*active.inverse_rho*(-v)*ch*ch*std::sqrt(ratio);
++                            const double theta=basis+2*std::atan(t),jac=2*h*ch/one,root=density/(R*jac);
++                            double error=0;const auto jet=ray.sample(theta,error);++work.evaluations;
++                            std::array<double,N> rhs{};
++                            if(error<=tangent_phi_roundoff*root*root){for(int k=0;k<N;++k)rhs[k]=jet.dp[k]+jet.dR*motion[k];}
++                            else{using W=local_precision::Q;const auto precise=local_precision::evaluate<true>(W(R),W(theta),p);++work.quad_samples;for(int k=0;k<N;++k)rhs[k]=double(precise.dp[k]+precise.dR*W(motion[k]));}
++                            const double weight=rule.w[k]*span*fraction_width*node[1];
++                            moments[0]+=weight*density;
++                            for(int k=0;k<N;++k)result.gradient[k]+=weight*jac*(motion[k]*root+R*rhs[k]/(2*root));
++                            continue;
++                        }
+                         double Q=q[4].value;for(int d=3;d>=0;--d)Q=Q*t+q[d].value;
+                         const double Qt=((4*q[4].value*t+3*q[3].value)*t+2*q[2].value)*t+q[1].value;
+                         std::array<double,2> pole{},inverse_pole{};double denominator_slope=6*t/one;
+@@ -373,7 +393,8 @@ template<int N,class Ray,class Work> std::optional<PairIntegral<N>> critical_arc
+                     for(int i=0;i<N;++i)result.gradient[i]+=weight*value.dp[i];
+                 }
+             }
+-            if(moving){const auto& q=active.pair.quotient;
++            if(moving&&physical_transport){result.flux+=piece_moments[0];}
++            if(moving&&!physical_transport){const auto& q=active.pair.quotient;
+                     result.flux+=piece_moments[0];for(int k=0;k<N;++k){double partial=-piece_moments[0]*active.rho.dp[k]*active.inverse_rho+piece_moments[1]*active.pair.mean.dp[k]+piece_moments[2]*active.pair.square.dp[k];
+                         if constexpr(!physical_transport)partial+=piece_moments[14]*moving_lo.dp[k]+piece_moments[15]*moving_hi.dp[k];
+                         for(int d=0;d<5;++d)partial+=piece_moments[3+d]*q[d].dp[k];for(int d=0;d<2;++d)for(int e=0;e<3;++e)partial+=piece_moments[8+3*d+e]*active.poles[d][e].dp[k];
+diff --git a/tests/regression/test_triple_ld_radial_resolution.py b/tests/regression/test_triple_ld_radial_resolution.py
+new file mode 100644
+index 00000000..479c2574
+--- /dev/null
++++ b/tests/regression/test_triple_ld_radial_resolution.py
+@@ -0,0 +1,78 @@
++"""LD radial resolution against tighter scalar differences.
++
++References use the native value route at rtol=1e-9/1e-10 with central
++h=1e-5,3e-6,1e-6. They are a different numerical derivative check, not
++independent lens-engine certification. Raw step/tolerance studies are in
++triple_component_completion_20261029/*-ld-disagreement-reference.json
++and triple_ld_inner_precision_20261029/0945-ld-disagreement-reference.json.
++"""
++import numpy as np
++import pytest
++import lcbinint as lc
++
++CASES = {940: {'epochs': [-1e-05, 0.0, 1e-05],
++       'index': 1,
++       'limb': 0.5,
++       'params': {'alpha': -0.3120178496523116,
++                  'ang': -1.181717300983814,
++                  'q': 0.0006611429042828148,
++                  'q2': 0.0046395981378236145,
++                  'rho': 0.001,
++                  's': 2.955117693649623,
++                  'sep2': 1.3431020279379906,
++                  't0': 0.4475777223551338,
++                  'tE': 1.0,
++                  'u0': 0.5326342554821512},
++       'rtol': 0.001},
++ 1070: {'epochs': [-1e-05, 0.0, 1e-05],
++        'index': 2,
++        'limb': 1.0,
++        'params': {'alpha': -0.05906734845791073,
++                   'ang': 1.4377465377920817,
++                   'q': 0.00013294697046209046,
++                   'q2': 0.0005104111450999354,
++                   'rho': 0.001,
++                   's': 2.5012359395929527,
++                   'sep2': 2.9341053763138,
++                   't0': 2.101579634134624,
++                   'tE': 1.0,
++                   'u0': -0.12439386609457687},
++        'rtol': 0.001}}
++CASES[945] = dict(CASES[940], epochs=[-0.0003, 0., 0.0003],
++                  params=dict(CASES[940]['params'], rho=0.03))
++
++REFERENCES = [(940,'alpha',-2.52720645),(940,'ang',-.3258105),
++              (1070,'alpha',-12.1934985),(1070,'ang',-.04751065),
++              (945,'alpha',-.02570795),(945,'ang',-.000918638)]
++
++@pytest.mark.parametrize('case,parameter,reference',REFERENCES)
++def test_ld_angular_tangent_has_sufficient_radial_resolution(case,parameter,reference):
++    c=CASES[case]
++    model=lc.LightCurve(lens='triple',param_type='vbm',ld_c=c['limb'],
++        options=lc.Options(finite_source_tol=0.,finite_source_reltol=c['rtol']))
++    result=model.magnification(c['epochs'],c['params'],with_gradient=True)
++    assert np.all(result.status==0) and np.all(result.gradient_valid)
++    value=result.gradients[c['index'],list(result.gradient_parameters).index(parameter)]
++    assert abs(value-reference)/(1+abs(reference))<=1e-4
++
++
++@pytest.mark.parametrize("transform", ["period", "epoch_shift"])
++def test_ld_small_angular_tangents_preserve_geometry(transform):
++    c = CASES[1070]
++    times = np.asarray(c["epochs"])
++    params = c["params"]
++    model = lc.LightCurve(lens="triple", param_type="vbm", ld_c=c["limb"],
++        options=lc.Options(finite_source_tol=0., finite_source_reltol=c["rtol"]))
++    base = model.magnification(times, params, with_gradient=True)
++    if transform == "period":
++        other_times = times
++        other_params = dict(params, alpha=params["alpha"] + 2*np.pi,
++                            ang=params["ang"] + 2*np.pi)
++    else:
++        other_times = times + 7
++        other_params = dict(params, t0=params["t0"] + 7)
++    other = model.magnification(other_times, other_params, with_gradient=True)
++    for result in (base, other):
++        assert np.all(result.status == 0) and np.all(result.gradient_valid)
++    assert np.max(abs(other.magnifications / base.magnifications - 1)) <= 1e-4
++    assert np.max(abs(other.gradients-base.gradients)/(1+abs(base.gradients))) <= 1e-4

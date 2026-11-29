@@ -1,0 +1,2001 @@
+{
+  "measurement_complete": true,
+  "conditions": 180,
+  "datasets": 18,
+  "epochs": 77843,
+  "physical_model": "static binary; no LOM, no parallax",
+  "rounds": 9,
+  "common_finite_datasets": [
+    "MOA_R",
+    "MOA_V",
+    "KMTA02_I",
+    "KMTA03_I",
+    "KMTA42_I",
+    "KMTA43_I",
+    "KMTC02_I",
+    "KMTC02_V",
+    "KMTC03_I",
+    "KMTC03_V",
+    "KMTC42_I",
+    "KMTC42_V",
+    "KMTC43_I",
+    "KMTC43_V",
+    "KMTS02_I",
+    "KMTS03_I",
+    "KMTS42_I",
+    "KMTS43_I"
+  ],
+  "relative_time_to_lc": {
+    "lcbinint/uniform": {
+      "n": 18,
+      "median": 1.0,
+      "q25": 1.0,
+      "q75": 1.0
+    },
+    "lcbinint/paper_ld": {
+      "n": 18,
+      "median": 1.0,
+      "q25": 1.0,
+      "q75": 1.0
+    },
+    "vbm/uniform": {
+      "n": 18,
+      "median": 1.1298956048806388,
+      "q25": 0.5108728452986799,
+      "q75": 1.1937829510194142
+    },
+    "vbm/paper_ld": {
+      "n": 18,
+      "median": 1.511822689739097,
+      "q25": 0.7217362279860462,
+      "q75": 1.8826238148825616
+    },
+    "autodiff_vbm/uniform": {
+      "n": 18,
+      "median": 1.1040221522078406,
+      "q25": 0.503030093171068,
+      "q75": 1.1581367622785348
+    },
+    "autodiff_vbm/paper_ld": {
+      "n": 18,
+      "median": 1.3133426144391018,
+      "q25": 0.637211335729768,
+      "q75": 1.5932597921938847
+    },
+    "microjax/uniform": {
+      "n": 18,
+      "median": 9.32834796439776,
+      "q25": 7.471379600916323,
+      "q75": 11.823977890643741
+    },
+    "microjax/paper_ld": {
+      "n": 18,
+      "median": 9.63929758266239,
+      "q25": 7.772285393612435,
+      "q75": 13.243453387717022
+    },
+    "microlux/uniform": {
+      "n": 18,
+      "median": 8.517364458819813,
+      "q25": 5.803096076662561,
+      "q75": 9.249711483047285
+    },
+    "microlux/paper_ld": {
+      "n": 18,
+      "median": 72.69348589152628,
+      "q25": 25.80197939353712,
+      "q75": 77.12487480943551
+    }
+  },
+  "times": {
+    "lcbinint/uniform": {
+      "n": 18,
+      "median": 0.0062774885,
+      "q25": 0.003461912,
+      "q75": 0.00793588625
+    },
+    "lcbinint/paper_ld": {
+      "n": 18,
+      "median": 0.0062996105,
+      "q25": 0.00345686425,
+      "q75": 0.008013739
+    },
+    "vbm/uniform": {
+      "n": 18,
+      "median": 0.008766742000000001,
+      "q25": 0.00284359575,
+      "q75": 0.00975531075
+    },
+    "vbm/paper_ld": {
+      "n": 18,
+      "median": 0.010338003500000002,
+      "q25": 0.003934374,
+      "q75": 0.015102184250000001
+    },
+    "autodiff_vbm/uniform": {
+      "n": 18,
+      "median": 0.008434971,
+      "q25": 0.002772202,
+      "q75": 0.009299898000000001
+    },
+    "autodiff_vbm/paper_ld": {
+      "n": 18,
+      "median": 0.009501443,
+      "q25": 0.0036225202499999996,
+      "q75": 0.0123047695
+    },
+    "microjax/uniform": {
+      "n": 18,
+      "median": 0.0649620725,
+      "q25": 0.03963618825,
+      "q75": 0.0670673165
+    },
+    "microjax/paper_ld": {
+      "n": 18,
+      "median": 0.0687121715,
+      "q25": 0.04115308475,
+      "q75": 0.07435385475
+    },
+    "microlux/uniform": {
+      "n": 18,
+      "median": 0.06443277,
+      "q25": 0.02560219775,
+      "q75": 0.07328281575000001
+    },
+    "microlux/paper_ld": {
+      "n": 18,
+      "median": 0.5664604755,
+      "q25": 0.17513666275,
+      "q75": 0.62910141075
+    }
+  },
+  "ld_cost": {
+    "lcbinint": {
+      "n": 18,
+      "median": 1.0054523682834364,
+      "q25": 1.0014541147569385,
+      "q75": 1.0096627361980772
+    },
+    "vbm": {
+      "n": 18,
+      "median": 1.2700730955088595,
+      "q25": 1.0100469197356972,
+      "q75": 1.6180929267112218
+    },
+    "autodiff_vbm": {
+      "n": 18,
+      "median": 1.1665132326987688,
+      "q25": 1.0977462466903174,
+      "q75": 1.3612048095188496
+    },
+    "microjax": {
+      "n": 18,
+      "median": 1.0463481163441137,
+      "q25": 1.0378011583880142,
+      "q75": 1.0955117692882865
+    },
+    "microlux": {
+      "n": 18,
+      "median": 8.525358202695902,
+      "q25": 7.849541130293952,
+      "q75": 8.870248205563911
+    }
+  },
+  "quality": [
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2202972789050546e-16,
+      "max_relative_difference_to_lc": 0.00017215987672608481
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204460456223078e-16,
+      "max_relative_difference_to_lc": 0.0001721598767707562
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 3.1419311434520753e-13,
+      "p95_relative_difference_to_lc": 3.5588884455861406e-11,
+      "max_relative_difference_to_lc": 3.188687645444649e-05
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204254994678425e-16,
+      "max_relative_difference_to_lc": 7.94799984937351e-05
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2202972789050546e-16,
+      "max_relative_difference_to_lc": 0.0005095001082177887
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204460456223078e-16,
+      "max_relative_difference_to_lc": 0.003216253775222199
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 3.1419311434520753e-13,
+      "p95_relative_difference_to_lc": 3.2630824374948686e-11,
+      "max_relative_difference_to_lc": 2.860324846086786e-05
+    },
+    {
+      "dataset": "MOA_R",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 48116,
+      "finite": 48116,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204254994678425e-16,
+      "max_relative_difference_to_lc": 0.00043198638720666434
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.220441904477675e-16,
+      "max_relative_difference_to_lc": 6.551121174833431e-05
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204460323292841e-16,
+      "max_relative_difference_to_lc": 6.551121270371611e-05
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 1.4604425558352128e-12,
+      "p95_relative_difference_to_lc": 2.528920363047723e-09,
+      "max_relative_difference_to_lc": 2.9322034668415313e-05
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204455285153774e-16,
+      "max_relative_difference_to_lc": 3.386254723073656e-05
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.220441904477675e-16,
+      "max_relative_difference_to_lc": 0.0003523826198368945
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204460323292841e-16,
+      "max_relative_difference_to_lc": 0.0003442559517106049
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 1.4463385186976657e-12,
+      "p95_relative_difference_to_lc": 2.22090824146192e-09,
+      "max_relative_difference_to_lc": 2.5750505914940277e-05
+    },
+    {
+      "dataset": "MOA_V",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 782,
+      "finite": 782,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 2.2204455285153774e-16,
+      "max_relative_difference_to_lc": 3.0248046479968446e-05
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.156207389115516e-16,
+      "p95_relative_difference_to_lc": 2.3411356263253998e-14,
+      "max_relative_difference_to_lc": 0.00014958772538343495
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.1858961580074812e-16,
+      "p95_relative_difference_to_lc": 3.126293852971053e-14,
+      "max_relative_difference_to_lc": 0.00014958772549913135
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 1.3427091829237114e-08,
+      "p95_relative_difference_to_lc": 5.627148313227073e-06,
+      "max_relative_difference_to_lc": 3.277327434826529e-05
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.1653949014135109e-16,
+      "p95_relative_difference_to_lc": 2.4840016443398004e-14,
+      "max_relative_difference_to_lc": 6.861039717053344e-05
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.156207389115516e-16,
+      "p95_relative_difference_to_lc": 2.3411356263253998e-14,
+      "max_relative_difference_to_lc": 0.00024563510621644917
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.1858961580074812e-16,
+      "p95_relative_difference_to_lc": 3.126293852971053e-14,
+      "max_relative_difference_to_lc": 0.0032433715389939793
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.017769337405164e-08,
+      "p95_relative_difference_to_lc": 5.1462117521333884e-06,
+      "max_relative_difference_to_lc": 2.997239838726683e-05
+    },
+    {
+      "dataset": "KMTA02_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2735,
+      "finite": 2735,
+      "median_relative_difference_to_lc": 2.1653949014135109e-16,
+      "p95_relative_difference_to_lc": 2.4840016443398004e-14,
+      "max_relative_difference_to_lc": 0.00024375491439085573
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 2.169295763495201e-16,
+      "p95_relative_difference_to_lc": 1.0245650708794918e-14,
+      "max_relative_difference_to_lc": 0.00016988992971928317
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 2.1873964268860402e-16,
+      "p95_relative_difference_to_lc": 2.647125015171207e-14,
+      "max_relative_difference_to_lc": 0.00016988992966984528
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 1.2575559663685628e-08,
+      "p95_relative_difference_to_lc": 5.59817534106364e-06,
+      "max_relative_difference_to_lc": 3.282196586562141e-05
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 2.1726944753895334e-16,
+      "p95_relative_difference_to_lc": 2.0746761324121924e-14,
+      "max_relative_difference_to_lc": 6.838610161751757e-05
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 2.169295763495201e-16,
+      "p95_relative_difference_to_lc": 1.0245650708794918e-14,
+      "max_relative_difference_to_lc": 0.00024046190264320064
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 2.1873964268860402e-16,
+      "p95_relative_difference_to_lc": 2.647125015171207e-14,
+      "max_relative_difference_to_lc": 0.002383274011858226
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 1.224754126123238e-08,
+      "p95_relative_difference_to_lc": 5.119654789468414e-06,
+      "max_relative_difference_to_lc": 3.0016928499619576e-05
+    },
+    {
+      "dataset": "KMTA03_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2806,
+      "finite": 2806,
+      "median_relative_difference_to_lc": 2.1726944753895334e-16,
+      "p95_relative_difference_to_lc": 2.0746761324121924e-14,
+      "max_relative_difference_to_lc": 0.00018840465263335413
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.168867377688207e-16,
+      "p95_relative_difference_to_lc": 1.2383818408687637e-14,
+      "max_relative_difference_to_lc": 0.0002096663898504434
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.18728257722598e-16,
+      "p95_relative_difference_to_lc": 3.4720813839397457e-14,
+      "max_relative_difference_to_lc": 0.00020966638984857368
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 1.899995967667945e-08,
+      "p95_relative_difference_to_lc": 5.67598495293482e-06,
+      "max_relative_difference_to_lc": 3.291980119656059e-05
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.1744422049806283e-16,
+      "p95_relative_difference_to_lc": 2.36340701268335e-14,
+      "max_relative_difference_to_lc": 7.007976656677813e-05
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.168867377688207e-16,
+      "p95_relative_difference_to_lc": 1.2383818408687637e-14,
+      "max_relative_difference_to_lc": 0.00025139082658909474
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.18728257722598e-16,
+      "p95_relative_difference_to_lc": 3.4720813839397457e-14,
+      "max_relative_difference_to_lc": 0.0028235233720664433
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.345598785336102e-08,
+      "p95_relative_difference_to_lc": 5.190915766602006e-06,
+      "max_relative_difference_to_lc": 3.0106402343064264e-05
+    },
+    {
+      "dataset": "KMTA42_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2832,
+      "finite": 2832,
+      "median_relative_difference_to_lc": 2.1744422049806283e-16,
+      "p95_relative_difference_to_lc": 2.36340701268335e-14,
+      "max_relative_difference_to_lc": 0.00022607254335898857
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 2.1631645379867117e-16,
+      "p95_relative_difference_to_lc": 8.438979144833339e-15,
+      "max_relative_difference_to_lc": 0.00016369272636163688
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 2.1780951908312587e-16,
+      "p95_relative_difference_to_lc": 1.6656455466721088e-14,
+      "max_relative_difference_to_lc": 0.00016369272615666096
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 1.2041835309596981e-08,
+      "p95_relative_difference_to_lc": 5.6167223664891005e-06,
+      "max_relative_difference_to_lc": 3.268218356561599e-05
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 2.1673270899004466e-16,
+      "p95_relative_difference_to_lc": 1.8227721857254665e-14,
+      "max_relative_difference_to_lc": 6.92981233763477e-05
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 2.1631645379867117e-16,
+      "p95_relative_difference_to_lc": 8.438979144833339e-15,
+      "max_relative_difference_to_lc": 0.00025001154895554407
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 2.1780951908312587e-16,
+      "p95_relative_difference_to_lc": 1.6656455466721088e-14,
+      "max_relative_difference_to_lc": 0.0028480643140994097
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 1.1578021401604452e-08,
+      "p95_relative_difference_to_lc": 5.140719595035384e-06,
+      "max_relative_difference_to_lc": 2.9889092664968358e-05
+    },
+    {
+      "dataset": "KMTA43_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2835,
+      "finite": 2835,
+      "median_relative_difference_to_lc": 2.1673270899004466e-16,
+      "p95_relative_difference_to_lc": 1.8227721857254665e-14,
+      "max_relative_difference_to_lc": 0.00017637469812938265
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.170573675210609e-16,
+      "p95_relative_difference_to_lc": 1.1114121879946278e-05,
+      "max_relative_difference_to_lc": 0.0001455993451924214
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.1991808734338775e-16,
+      "p95_relative_difference_to_lc": 1.111412193156806e-05,
+      "max_relative_difference_to_lc": 0.00014559934761708106
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.7450519684221165e-08,
+      "p95_relative_difference_to_lc": 5.991846887084018e-06,
+      "max_relative_difference_to_lc": 2.6091618430338252e-05
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.186727614918126e-16,
+      "p95_relative_difference_to_lc": 3.433642105325352e-06,
+      "max_relative_difference_to_lc": 0.00016660850229964825
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.170573675210609e-16,
+      "p95_relative_difference_to_lc": 1.9060770426611254e-05,
+      "max_relative_difference_to_lc": 0.00048757708290730184
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.1991808734338775e-16,
+      "p95_relative_difference_to_lc": 1.6801046590642528e-05,
+      "max_relative_difference_to_lc": 0.004135040389338246
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.6837683953873637e-08,
+      "p95_relative_difference_to_lc": 5.479783605311957e-06,
+      "max_relative_difference_to_lc": 2.3861781105418858e-05
+    },
+    {
+      "dataset": "KMTC02_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2289,
+      "finite": 2289,
+      "median_relative_difference_to_lc": 2.186727614918126e-16,
+      "p95_relative_difference_to_lc": 3.5047735337487745e-06,
+      "max_relative_difference_to_lc": 0.000591919116744158
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 2.1854755218557367e-16,
+      "p95_relative_difference_to_lc": 1.1820910767596515e-05,
+      "max_relative_difference_to_lc": 0.0001452743083231608
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 2.1841718675990595e-16,
+      "p95_relative_difference_to_lc": 1.1820910874433766e-05,
+      "max_relative_difference_to_lc": 0.00014527430961164603
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 3.7779778347078116e-08,
+      "p95_relative_difference_to_lc": 5.77553814261302e-06,
+      "max_relative_difference_to_lc": 2.5253577523165416e-05
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 2.1757947206182889e-16,
+      "p95_relative_difference_to_lc": 4.138678069711275e-06,
+      "max_relative_difference_to_lc": 0.0001708334721252164
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 2.1854755218557367e-16,
+      "p95_relative_difference_to_lc": 2.4628766865309845e-05,
+      "max_relative_difference_to_lc": 0.000293519925774134
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 2.1841718675990595e-16,
+      "p95_relative_difference_to_lc": 1.8236347220024145e-05,
+      "max_relative_difference_to_lc": 9.297380361382654e-05
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 3.5118446839926844e-08,
+      "p95_relative_difference_to_lc": 5.072073547674679e-06,
+      "max_relative_difference_to_lc": 2.217760665829488e-05
+    },
+    {
+      "dataset": "KMTC02_V",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 209,
+      "finite": 209,
+      "median_relative_difference_to_lc": 2.1757947206182889e-16,
+      "p95_relative_difference_to_lc": 4.030661939971613e-06,
+      "max_relative_difference_to_lc": 0.000204934990838499
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.1800316296848954e-16,
+      "p95_relative_difference_to_lc": 1.1057513239670733e-05,
+      "max_relative_difference_to_lc": 0.0001456547376696127
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.1964277547427787e-16,
+      "p95_relative_difference_to_lc": 1.1057513268618655e-05,
+      "max_relative_difference_to_lc": 0.00014565473499378897
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.5861072603754794e-08,
+      "p95_relative_difference_to_lc": 5.960192203662608e-06,
+      "max_relative_difference_to_lc": 2.611022817131699e-05
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.18543217248971e-16,
+      "p95_relative_difference_to_lc": 3.408312698083236e-06,
+      "max_relative_difference_to_lc": 0.0001465953933744562
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.1800316296848954e-16,
+      "p95_relative_difference_to_lc": 1.9012907231813498e-05,
+      "max_relative_difference_to_lc": 0.0005288076898521218
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.1964277547427787e-16,
+      "p95_relative_difference_to_lc": 1.702693826206826e-05,
+      "max_relative_difference_to_lc": 0.004291254141370153
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.5668439079937728e-08,
+      "p95_relative_difference_to_lc": 5.450834183466401e-06,
+      "max_relative_difference_to_lc": 2.3878800411976675e-05
+    },
+    {
+      "dataset": "KMTC03_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2309,
+      "finite": 2309,
+      "median_relative_difference_to_lc": 2.18543217248971e-16,
+      "p95_relative_difference_to_lc": 3.4929426764395003e-06,
+      "max_relative_difference_to_lc": 0.000615657487530622
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 2.1963553353589166e-16,
+      "p95_relative_difference_to_lc": 1.437803031272411e-05,
+      "max_relative_difference_to_lc": 7.094639958104614e-05
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 2.2096382886064274e-16,
+      "p95_relative_difference_to_lc": 1.437803021159427e-05,
+      "max_relative_difference_to_lc": 7.094639938328571e-05
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 3.762922305084568e-08,
+      "p95_relative_difference_to_lc": 7.310752741236698e-06,
+      "max_relative_difference_to_lc": 2.531302344327599e-05
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 2.1971868154513687e-16,
+      "p95_relative_difference_to_lc": 4.015577488912264e-06,
+      "max_relative_difference_to_lc": 0.00017590776033330293
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 2.1963553353589166e-16,
+      "p95_relative_difference_to_lc": 2.594812459584684e-05,
+      "max_relative_difference_to_lc": 0.0002002159394280904
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 2.2096382886064274e-16,
+      "p95_relative_difference_to_lc": 2.4419448035214924e-05,
+      "max_relative_difference_to_lc": 0.0002642208418151879
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 3.6372641737201976e-08,
+      "p95_relative_difference_to_lc": 6.420288682753843e-06,
+      "max_relative_difference_to_lc": 2.2229811836495714e-05
+    },
+    {
+      "dataset": "KMTC03_V",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 205,
+      "finite": 205,
+      "median_relative_difference_to_lc": 2.1971868154513687e-16,
+      "p95_relative_difference_to_lc": 3.930162155657348e-06,
+      "max_relative_difference_to_lc": 0.007661591874966003
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.1800985553698515e-16,
+      "p95_relative_difference_to_lc": 1.1286090076235936e-05,
+      "max_relative_difference_to_lc": 0.00012902429187544825
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.1955138155555545e-16,
+      "p95_relative_difference_to_lc": 1.1286090139154504e-05,
+      "max_relative_difference_to_lc": 0.000129024294264251
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.8448110210677628e-08,
+      "p95_relative_difference_to_lc": 6.124457685104631e-06,
+      "max_relative_difference_to_lc": 2.6202990579568246e-05
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.1867176675913538e-16,
+      "p95_relative_difference_to_lc": 3.562140065953807e-06,
+      "max_relative_difference_to_lc": 0.00013274145880068147
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.1800985553698515e-16,
+      "p95_relative_difference_to_lc": 1.957425872278488e-05,
+      "max_relative_difference_to_lc": 0.0004609344830354656
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.1955138155555545e-16,
+      "p95_relative_difference_to_lc": 1.8760703698518733e-05,
+      "max_relative_difference_to_lc": 0.004706960340488501
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 3.031200912152091e-08,
+      "p95_relative_difference_to_lc": 5.601061266110146e-06,
+      "max_relative_difference_to_lc": 2.3963635118345645e-05
+    },
+    {
+      "dataset": "KMTC42_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2203,
+      "finite": 2203,
+      "median_relative_difference_to_lc": 2.1867176675913538e-16,
+      "p95_relative_difference_to_lc": 3.625460837622677e-06,
+      "max_relative_difference_to_lc": 0.0005958376688543412
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 2.1730115351668343e-16,
+      "p95_relative_difference_to_lc": 1.1901284776549532e-05,
+      "max_relative_difference_to_lc": 8.012284340287483e-05
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 2.210023654548355e-16,
+      "p95_relative_difference_to_lc": 1.1901284664038733e-05,
+      "max_relative_difference_to_lc": 8.012284618914576e-05
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 5.054855072618193e-08,
+      "p95_relative_difference_to_lc": 7.469962400868092e-06,
+      "max_relative_difference_to_lc": 2.3831304310143117e-05
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 2.212877386542908e-16,
+      "p95_relative_difference_to_lc": 4.0548225558862915e-06,
+      "max_relative_difference_to_lc": 2.1649610707072185e-05
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 2.1730115351668343e-16,
+      "p95_relative_difference_to_lc": 2.755247868565826e-05,
+      "max_relative_difference_to_lc": 0.0003142868610334482
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 2.210023654548355e-16,
+      "p95_relative_difference_to_lc": 1.680124250598547e-05,
+      "max_relative_difference_to_lc": 0.0003061326467064747
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 4.811011686686101e-08,
+      "p95_relative_difference_to_lc": 6.560105249386254e-06,
+      "max_relative_difference_to_lc": 2.0928571208565453e-05
+    },
+    {
+      "dataset": "KMTC42_V",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 196,
+      "finite": 196,
+      "median_relative_difference_to_lc": 2.212877386542908e-16,
+      "p95_relative_difference_to_lc": 4.012386090893591e-06,
+      "max_relative_difference_to_lc": 1.9008124835770547e-05
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 2.187899999302526e-16,
+      "p95_relative_difference_to_lc": 1.1437660460899122e-05,
+      "max_relative_difference_to_lc": 0.0001295150832225233
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 2.1991874324028407e-16,
+      "p95_relative_difference_to_lc": 1.1437660294940768e-05,
+      "max_relative_difference_to_lc": 0.00012951508231412394
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 3.4223189748668916e-08,
+      "p95_relative_difference_to_lc": 6.175023771404466e-06,
+      "max_relative_difference_to_lc": 2.6221748257734255e-05
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 2.199996591492247e-16,
+      "p95_relative_difference_to_lc": 3.579774760241257e-06,
+      "max_relative_difference_to_lc": 0.00012905254331752595
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 2.187899999302526e-16,
+      "p95_relative_difference_to_lc": 1.968362418343958e-05,
+      "max_relative_difference_to_lc": 0.0004608268003112122
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 2.1991874324028407e-16,
+      "p95_relative_difference_to_lc": 1.925155454029768e-05,
+      "max_relative_difference_to_lc": 0.0004086890122491874
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 3.665600317315451e-08,
+      "p95_relative_difference_to_lc": 5.64730589170307e-06,
+      "max_relative_difference_to_lc": 2.398078972662919e-05
+    },
+    {
+      "dataset": "KMTC43_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2123,
+      "finite": 2123,
+      "median_relative_difference_to_lc": 2.199996591492247e-16,
+      "p95_relative_difference_to_lc": 3.716484892786971e-06,
+      "max_relative_difference_to_lc": 0.00026575219776361436
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 2.1946720684492715e-16,
+      "p95_relative_difference_to_lc": 1.1091907779181706e-05,
+      "max_relative_difference_to_lc": 4.089987796370494e-05
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 2.1971057070469588e-16,
+      "p95_relative_difference_to_lc": 1.1091907748563792e-05,
+      "max_relative_difference_to_lc": 4.0899878767758515e-05
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 4.2927898046770327e-08,
+      "p95_relative_difference_to_lc": 6.011233305977854e-06,
+      "max_relative_difference_to_lc": 2.388374700690473e-05
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 2.196441262672309e-16,
+      "p95_relative_difference_to_lc": 3.3188439649894197e-06,
+      "max_relative_difference_to_lc": 2.1785185323561807e-05
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 2.1946720684492715e-16,
+      "p95_relative_difference_to_lc": 1.9312395974817806e-05,
+      "max_relative_difference_to_lc": 0.0003338225776683385
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 2.1971057070469588e-16,
+      "p95_relative_difference_to_lc": 9.726676688105935e-06,
+      "max_relative_difference_to_lc": 0.0003256916815268293
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 4.1696141682195796e-08,
+      "p95_relative_difference_to_lc": 5.2790602231597074e-06,
+      "max_relative_difference_to_lc": 2.0974626218454495e-05
+    },
+    {
+      "dataset": "KMTC43_V",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 213,
+      "finite": 213,
+      "median_relative_difference_to_lc": 2.196441262672309e-16,
+      "p95_relative_difference_to_lc": 3.734188379249757e-06,
+      "max_relative_difference_to_lc": 1.9127133289526465e-05
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 2.1896940034661978e-16,
+      "p95_relative_difference_to_lc": 1.4166892649414882e-05,
+      "max_relative_difference_to_lc": 7.993867420199148e-05
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 2.1937191170537642e-16,
+      "p95_relative_difference_to_lc": 1.4166892611810986e-05,
+      "max_relative_difference_to_lc": 7.99386729601493e-05
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 1.1077036533530096e-08,
+      "p95_relative_difference_to_lc": 6.27120544176178e-06,
+      "max_relative_difference_to_lc": 3.741576395900396e-05
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 2.1917651077488434e-16,
+      "p95_relative_difference_to_lc": 4.209723860797683e-06,
+      "max_relative_difference_to_lc": 4.0512088250783886e-05
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 2.1896940034661978e-16,
+      "p95_relative_difference_to_lc": 3.296917089212421e-05,
+      "max_relative_difference_to_lc": 0.0002941057286881121
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 2.1937191170537642e-16,
+      "p95_relative_difference_to_lc": 2.1196201463926445e-05,
+      "max_relative_difference_to_lc": 0.0003081597254415096
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 1.2836719126006202e-08,
+      "p95_relative_difference_to_lc": 5.735267719929952e-06,
+      "max_relative_difference_to_lc": 3.421677915826297e-05
+    },
+    {
+      "dataset": "KMTS02_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2087,
+      "finite": 2087,
+      "median_relative_difference_to_lc": 2.1917651077488434e-16,
+      "p95_relative_difference_to_lc": 4.131021214224664e-06,
+      "max_relative_difference_to_lc": 3.74543939682184e-05
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 2.184047735760391e-16,
+      "p95_relative_difference_to_lc": 1.414966716412462e-05,
+      "max_relative_difference_to_lc": 6.55390177332561e-05
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 2.1898532836541003e-16,
+      "p95_relative_difference_to_lc": 1.4149667131548451e-05,
+      "max_relative_difference_to_lc": 6.55390163733597e-05
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 1.0478097487421758e-08,
+      "p95_relative_difference_to_lc": 6.243681661930797e-06,
+      "max_relative_difference_to_lc": 3.70411910342588e-05
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 2.1909283733847236e-16,
+      "p95_relative_difference_to_lc": 4.246895005752127e-06,
+      "max_relative_difference_to_lc": 4.054869334615943e-05
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 2.184047735760391e-16,
+      "p95_relative_difference_to_lc": 2.8032259113689508e-05,
+      "max_relative_difference_to_lc": 0.00029421280590861677
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 2.1898532836541003e-16,
+      "p95_relative_difference_to_lc": 2.028587074790144e-05,
+      "max_relative_difference_to_lc": 0.00030815138174278734
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 1.0171696293337481e-08,
+      "p95_relative_difference_to_lc": 5.7100961673283175e-06,
+      "max_relative_difference_to_lc": 3.387424381634805e-05
+    },
+    {
+      "dataset": "KMTS03_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 1890,
+      "finite": 1890,
+      "median_relative_difference_to_lc": 2.1909283733847236e-16,
+      "p95_relative_difference_to_lc": 4.1089173900854075e-06,
+      "max_relative_difference_to_lc": 3.748793328138517e-05
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 2.186446382344436e-16,
+      "p95_relative_difference_to_lc": 1.4372817883970757e-05,
+      "max_relative_difference_to_lc": 6.574295694997096e-05
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 2.195358817722159e-16,
+      "p95_relative_difference_to_lc": 1.437281795060829e-05,
+      "max_relative_difference_to_lc": 6.574295801952497e-05
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 1.3290681953423535e-08,
+      "p95_relative_difference_to_lc": 6.3788762914077e-06,
+      "max_relative_difference_to_lc": 3.8416932889877014e-05
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 2.1917706749288657e-16,
+      "p95_relative_difference_to_lc": 4.289861552163672e-06,
+      "max_relative_difference_to_lc": 4.066769121113475e-05
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 2.186446382344436e-16,
+      "p95_relative_difference_to_lc": 3.544084686558981e-05,
+      "max_relative_difference_to_lc": 0.00029431113304986394
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 2.195358817722159e-16,
+      "p95_relative_difference_to_lc": 2.8485845920958518e-05,
+      "max_relative_difference_to_lc": 0.00030837481147234254
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 1.357273613792689e-08,
+      "p95_relative_difference_to_lc": 5.833736844240298e-06,
+      "max_relative_difference_to_lc": 3.513231617703199e-05
+    },
+    {
+      "dataset": "KMTS42_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 2107,
+      "finite": 2107,
+      "median_relative_difference_to_lc": 2.1917706749288657e-16,
+      "p95_relative_difference_to_lc": 4.180174370287623e-06,
+      "max_relative_difference_to_lc": 3.759695976740702e-05
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "library": "lcbinint",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "library": "vbm",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 2.1823712154392358e-16,
+      "p95_relative_difference_to_lc": 1.2193812575504906e-05,
+      "max_relative_difference_to_lc": 6.511829066984104e-05
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "library": "autodiff_vbm",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 2.1957198572844816e-16,
+      "p95_relative_difference_to_lc": 1.219381243613572e-05,
+      "max_relative_difference_to_lc": 6.511829009479481e-05
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "library": "microjax",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 1.5701695429964405e-08,
+      "p95_relative_difference_to_lc": 5.259206396493314e-06,
+      "max_relative_difference_to_lc": 3.6344178771828785e-05
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "uniform",
+      "library": "microlux",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 2.1945493694909548e-16,
+      "p95_relative_difference_to_lc": 4.3237894722384854e-06,
+      "max_relative_difference_to_lc": 4.0303196867762784e-05
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "library": "lcbinint",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 0.0,
+      "p95_relative_difference_to_lc": 0.0,
+      "max_relative_difference_to_lc": 0.0
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "library": "vbm",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 2.1823712154392358e-16,
+      "p95_relative_difference_to_lc": 2.7931443978279977e-05,
+      "max_relative_difference_to_lc": 0.0002942730461617921
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "library": "autodiff_vbm",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 2.1957198572844816e-16,
+      "p95_relative_difference_to_lc": 2.0272538704245205e-05,
+      "max_relative_difference_to_lc": 0.0003083770847263655
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "library": "microjax",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 1.5303042776208643e-08,
+      "p95_relative_difference_to_lc": 4.809755854102135e-06,
+      "max_relative_difference_to_lc": 3.32368471780437e-05
+    },
+    {
+      "dataset": "KMTS43_I",
+      "profile": "paper_ld",
+      "library": "microlux",
+      "n": 1906,
+      "finite": 1906,
+      "median_relative_difference_to_lc": 2.1945493694909548e-16,
+      "p95_relative_difference_to_lc": 4.1813892322777e-06,
+      "max_relative_difference_to_lc": 3.726299563461263e-05
+    }
+  ],
+  "prior_normal_api_values_bitwise_equal": true,
+  "prior_normal_api_flags_equal": true,
+  "lc_status": {
+    "uniform": {
+      "value_converged": 77843,
+      "support_required": 141,
+      "support_certified": 0
+    },
+    "paper_ld": {
+      "value_converged": 77843,
+      "support_required": 139,
+      "support_certified": 0
+    }
+  },
+  "scientific_accuracy_certified": false
+}

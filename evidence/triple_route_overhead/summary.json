@@ -1,0 +1,298 @@
+[
+  {
+    "dataset": "interleaved.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -0.5,
+      "xmax": 1.1,
+      "limb": 0.0,
+      "rtol": 0.001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 49.767346,
+        "after_ms": 49.731958,
+        "before_cold": 61.195278,
+        "after_cold": 60.955276000000005,
+        "before_changed": 59.4646775,
+        "after_changed": 57.1991895,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 61.8114595,
+        "after_ms": 61.851009000000005,
+        "before_cold": 73.10771,
+        "after_cold": 73.11305200000001,
+        "before_changed": 71.79347250000001,
+        "after_changed": 68.9140735,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 28.8077235,
+      "MultiPoly": 39.714481,
+      "NoPoly": 102.648035
+    }
+  },
+  {
+    "dataset": "interleaved.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -0.5,
+      "xmax": 1.1,
+      "limb": 0.0,
+      "rtol": 0.0001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 53.756138,
+        "after_ms": 53.969576,
+        "before_cold": 65.297096,
+        "after_cold": 65.395392,
+        "before_changed": 63.367475999999996,
+        "after_changed": 61.1495465,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 63.0517515,
+        "after_ms": 63.249487,
+        "before_cold": 74.110783,
+        "after_cold": 75.021423,
+        "before_changed": 72.95462599999999,
+        "after_changed": 70.574257,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 52.625688,
+      "MultiPoly": 72.1155055,
+      "NoPoly": 185.208682
+    }
+  },
+  {
+    "dataset": "interleaved.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -0.5,
+      "xmax": 1.1,
+      "limb": 0.5,
+      "rtol": 0.001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 51.6903615,
+        "after_ms": 51.825012,
+        "before_cold": 63.127853,
+        "after_cold": 63.233465,
+        "before_changed": 61.374425,
+        "after_changed": 59.155958999999996,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 81.67077,
+        "after_ms": 81.896433,
+        "before_cold": 93.408664,
+        "after_cold": 93.510202,
+        "before_changed": 91.800073,
+        "after_changed": 89.088334,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 141.67039599999998,
+      "MultiPoly": 194.963977,
+      "NoPoly": 469.40734799999996
+    }
+  },
+  {
+    "dataset": "interleaved.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -0.5,
+      "xmax": 1.1,
+      "limb": 0.5,
+      "rtol": 0.0001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 60.0556705,
+        "after_ms": 60.328984000000005,
+        "before_cold": 71.082959,
+        "after_cold": 71.25430999999999,
+        "before_changed": 71.0366945,
+        "after_changed": 69.11968250000001,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 83.3954185,
+        "after_ms": 83.5929745,
+        "before_cold": 90.51280200000001,
+        "after_cold": 94.030669,
+        "before_changed": 93.7611195,
+        "after_changed": 91.24618699999999,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 604.9189555,
+      "MultiPoly": 835.5744495,
+      "NoPoly": 2013.1978555
+    }
+  },
+  {
+    "dataset": "interleaved-wide.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -2.0,
+      "xmax": 2.0,
+      "limb": 0.0,
+      "rtol": 0.001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 22.6604145,
+        "after_ms": 22.7739985,
+        "before_cold": 31.013962,
+        "after_cold": 30.999287,
+        "before_changed": 29.566530999999998,
+        "after_changed": 28.165706,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 27.212425500000002,
+        "after_ms": 27.278312,
+        "before_cold": 35.411943,
+        "after_cold": 35.544949,
+        "before_changed": 34.409078,
+        "after_changed": 32.8128235,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 24.0822535,
+      "MultiPoly": 31.8373505,
+      "NoPoly": 65.6886145
+    }
+  },
+  {
+    "dataset": "interleaved-wide.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -2.0,
+      "xmax": 2.0,
+      "limb": 0.0,
+      "rtol": 0.0001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 31.950892,
+        "after_ms": 32.2816335,
+        "before_cold": 40.139123999999995,
+        "after_cold": 40.348352999999996,
+        "before_changed": 38.0672035,
+        "after_changed": 37.4888435,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 34.133048,
+        "after_ms": 34.268158,
+        "before_cold": 42.046044,
+        "after_cold": 42.185602,
+        "before_changed": 41.1706,
+        "after_changed": 39.7585645,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 42.209949,
+      "MultiPoly": 55.887133500000004,
+      "NoPoly": 115.78388100000001
+    }
+  },
+  {
+    "dataset": "interleaved-wide.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -2.0,
+      "xmax": 2.0,
+      "limb": 0.5,
+      "rtol": 0.001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 23.836674000000002,
+        "after_ms": 24.036211,
+        "before_cold": 31.941240999999998,
+        "after_cold": 32.297691,
+        "before_changed": 30.483089999999997,
+        "after_changed": 29.205289,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 36.063781500000005,
+        "after_ms": 36.239033,
+        "before_cold": 44.481481,
+        "after_cold": 44.582258,
+        "before_changed": 42.964725,
+        "after_changed": 41.364967500000006,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 70.96649049999999,
+      "MultiPoly": 96.403332,
+      "NoPoly": 218.4824825
+    }
+  },
+  {
+    "dataset": "interleaved-wide.json",
+    "condition": {
+      "n": 129,
+      "y": 0.15,
+      "rho": 0.03,
+      "xmin": -2.0,
+      "xmax": 2.0,
+      "limb": 0.5,
+      "rtol": 0.0001
+    },
+    "engines": {
+      "value": {
+        "before_ms": 36.729335000000006,
+        "after_ms": 36.498679,
+        "before_cold": 44.431618,
+        "after_cold": 44.489002,
+        "before_changed": 42.840167,
+        "after_changed": 41.664385499999995,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "gradient": {
+        "before_ms": 42.9592805,
+        "after_ms": 43.1909365,
+        "before_cold": 50.698895,
+        "after_cold": 50.917715,
+        "before_changed": 49.5049875,
+        "after_changed": 48.255868,
+        "max_relative_change": 0.0,
+        "same_routes": true
+      },
+      "SinglePoly": 274.268722,
+      "MultiPoly": 376.579446,
+      "NoPoly": 886.5159020000001
+    }
+  }
+]

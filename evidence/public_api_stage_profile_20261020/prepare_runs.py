@@ -1,0 +1,10 @@
+from pathlib import Path
+E=Path('evidence/public_api_stage_profile_20261020');s=(E/'run.py').read_text()
+s=s.replace("mode=sys.argv[1] if len(sys.argv)>1 else 'profile';PACKAGE", "mode=sys.argv[1] if len(sys.argv)>1 else 'profile';tag=os.environ.get('PROFILE_TAG',mode);PACKAGE")
+s=s.replace("meter.stage_calls.restype=ctypes.c_longlong", "meter.stage_calls.restype=ctypes.c_longlong;meter.stage_root_policy(int(os.environ.get('ROOT_POLICY','0')))")
+s=s.replace("for orbit in ['static','kepler']:","for orbit in (['kepler'] if os.environ.get('ONLY_LOM') else ['static','kepler']):")
+s=s.replace("levels=[0,1,2]", "levels=[0,2]")
+s=s.replace("range(3):", "range(5):")
+s=s.replace("mode+'-", "tag+'-")
+s=s.replace("key=orbit+'__'+profile+'__'+kind", "key=orbit+'__'+profile+'__'+kind\n   if kind=='geometry':\n    for gi,g in enumerate(out):\n     for name in ['source_x','source_y','separation']:snap[key+'__'+str(gi)+'__'+name]=np.asarray(getattr(g,name))")
+(E/'run-detailed.py').write_text(s)

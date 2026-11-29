@@ -1,0 +1,28 @@
+--- src/lcbinint/magnification/finite_source_magnifier.cpp
++++ src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -8624,6 +8624,25 @@
+             const double hex_safety = caustic_distance_safety();
+             hex_threshold = std::min(hex_threshold, requested_relative / hex_safety);
+         }
++        if (hex.relative_error > hex_threshold && use_algebraic_boundary &&
++            binary_separation_changes_ && source_radius >= 1.0e-3 &&
++            hex.relative_error > 0.0 && std::isfinite(hex.relative_error) &&
++            hex.relative_error <= settings_.adaptive_hex_threshold &&
++            hex.relative_error <= requested_relative) {
++            // Invert the existing distance safety factor. Refine only until
++            // the continuous lower bound can certify this hex error budget.
++            const double required = hex_dist_threshold * std::max(1.0,
++                std::cbrt(30.0 * hex.relative_error / requested_relative));
++            const double lower = detail::binary_caustic_disk_clearance(
++                separation, mass_ratio, source, required, source_radius,
++                &detail::binary_caustic_hex_trees());
++            if (lower > required && lower > refined_dist) {
++                refined_dist = lower;
++                caustic_distance_out = lower;
++                hex_threshold = std::min(settings_.adaptive_hex_threshold,
++                    requested_relative / caustic_distance_safety());
++            }
++        }
+         if (hex.relative_error <= hex_threshold) {
+             FiniteSourceDecision decision {
+                 FiniteSourceMethod::hexadecapole,

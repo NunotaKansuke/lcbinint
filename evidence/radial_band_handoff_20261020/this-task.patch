@@ -1,0 +1,738 @@
+--- before/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier.hpp
+@@ -7,6 +7,7 @@
+ #include "lcbinint/magnification/algebraic_boundary/seeded_boundary_events.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/quartic_fast_count.hpp"
+ #include <complex>
++#include "lcbinint/magnification/algebraic_boundary/radial_support_plan_types.hpp"
+ 
+ namespace lcbinint::algebraic_boundary {
+ namespace seeded_frontier_detail {
+@@ -64,8 +65,10 @@
+ inline SeededFrontierResult epoch_seeded_radial_frontier(
+     const LensParams& p,double u,const std::vector<Cplx<double>>& seeds,
+     const AdaptiveConfig& cfg,AdaptiveWorkspace& workspace,
+-    bool midpoint_split=false) {
++    bool midpoint_split=false,
++    const ::lcbinint::algebraic_boundary::RadialSupportPlan* support_plan=nullptr) {
+     SeededFrontierResult out;
++    const auto* radial_bands=support_plan && support_plan->completed?&support_plan->brackets:nullptr;
+     const auto start=adaptive_detail::Clock::now();
+     const auto policy=cfg.effective_gradient_policy();
+     if(!adaptive_detail::valid_epoch_config(p,u,cfg) || seeds.empty()) {
+@@ -115,6 +118,7 @@
+             image_starts.push_back({r,z});
+         }
+     }
++    if(radial_bands)radii=support_plan->radii;
+     std::sort(radii.begin(),radii.end());
+     radii.erase(std::unique(radii.begin(),radii.end()),radii.end());
+     out.frontier.seeds=static_cast<int>(radii.size());
+@@ -162,7 +166,20 @@
+     };
+     struct Band {double r_lo,r_hi,outer_lo,outer_hi,near_outer_lo,near_outer_hi;};
+     std::vector<Band> bands;
+-    for(double r:radii) {
++    if(radial_bands && !radial_bands->empty()) {
++        for(std::size_t i=0;i<support_plan->radii.size();++i)
++            probes.emplace_back(support_plan->radii[i],support_plan->crossings[i]);
++        for(const auto& b:*radial_bands) {
++            // Exact radial isolation supplies one empty witness beyond each
++            // exterior fold. Keep the count witnesses for local event repair.
++            const int lo=has_image(b[0]),hi=has_image(b[1]);
++            const int outer_lo=has_image(b[2]),outer_hi=has_image(b[3]);
++            if(lo!=1 || hi!=1 || outer_lo!=0 || outer_hi!=0) {
++                out.integral=adaptive_detail::failure_result(AdaptiveStop::TopologyUnresolved,policy); return out;
++            }
++            bands.push_back({b[0],b[1],b[2],b[3],b[2],b[3]});
++        }
++    } else for(double r:radii) {
+         // Radial overlap is not image-component connectivity. Even a seed
+         // whose band was visited contributes its cheap topology witness;
+         // only the duplicate outward/inward march is skipped.
+@@ -358,7 +375,7 @@
+         bool seeded=false;
+ #ifndef BOUNDARY_FRONTIER_LEGACY_IMAGE_START
+         ++out.frontier.image_start_attempts;
+-        seeded=local_event(.5*(lo+hi),lo,hi,event,true);
++        seeded=!radial_bands && local_event(.5*(lo+hi),lo,hi,event,true);
+         if(seeded)++out.frontier.image_start_accepted;
+ #endif
+         if(seeded || local_event(.5*(lo+hi),lo,hi,event)) {
+@@ -376,6 +393,15 @@
+         // A coarse bracket locates the two exterior folds. Correct only
+         // those endpoints, retaining split radii for the existing fold map.
+         auto endpoint=[&](double R,double exterior,double refined_exterior) {
++            if(radial_bands) {
++                for(int j=0;j<8;++j) {
++                    const double mid=.5*(R+exterior);
++                    const int count=has_image(mid);
++                    if(count<0)break;
++                    if(count)R=mid;else exterior=mid;
++                }
++                refined_exterior=exterior;
++            }
+ #ifdef BOUNDARY_FRONTIER_COST_PROFILE
+         V2ProfileTimer endpoint_timer(&V2Profile::frontier_endpoint_ms);
+ #endif
+@@ -392,7 +418,7 @@
+             // A seed proposal is accepted only within that bracket; otherwise
+             // retain the original quartic proposal and local fallback.
+             ++out.frontier.image_start_attempts;
+-            seeded=local_event(R,std::min(R,refined_exterior),std::max(R,refined_exterior),e,true);
++            seeded=!radial_bands && local_event(R,std::min(R,refined_exterior),std::max(R,refined_exterior),e,true);
+             if(seeded)++out.frontier.image_start_accepted;
+ #endif
+             if(!seeded && !local_event(R,std::min(R,exterior),
+@@ -440,6 +466,9 @@
+     topo.status=topo.cells.empty() || !endpoints_resolved?Status::TOPOLOGY_UNCERTAIN:Status::OK;
+     out.frontier.bands=static_cast<int>(merged.size());
+     out.frontier.discovery_completed=topo.status==Status::OK;
++    if(!endpoints_resolved && radial_bands) {
++        out.integral=adaptive_detail::failure_result(AdaptiveStop::TopologyUnresolved,policy); return out;
++    }
+     out.frontier.reason=endpoints_resolved?"local_discovery_completed":"endpoint_unresolved";
+     out.frontier.planning_ms=adaptive_detail::ms(start);
+     // Deliberately no global event repair or legacy restart. Only the existing
+--- before/src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/tangent/seeded_radial_frontier.hpp
+@@ -7,6 +7,7 @@
+ #include "lcbinint/magnification/algebraic_boundary/tangent/seeded_boundary_events.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/tangent/quartic_fast_count.hpp"
+ #include <complex>
++#include "lcbinint/magnification/algebraic_boundary/radial_support_plan_types.hpp"
+ #include "geometry.hpp"
+ 
+ namespace lcbinint::algebraic_boundary::tangent {
+@@ -65,8 +66,10 @@
+ inline SeededFrontierResult epoch_seeded_radial_frontier(
+     const LensParams& p,double u,const std::vector<Cplx<double>>& seeds,
+     const AdaptiveConfig& cfg,AdaptiveWorkspace& workspace,
+-    bool midpoint_split=false) {
++    bool midpoint_split=false,
++    const ::lcbinint::algebraic_boundary::RadialSupportPlan* support_plan=nullptr) {
+     SeededFrontierResult out;
++    const auto* radial_bands=support_plan && support_plan->completed?&support_plan->brackets:nullptr;
+     const auto start=adaptive_detail::Clock::now();
+     const auto policy=cfg.effective_gradient_policy();
+     if(!adaptive_detail::valid_epoch_config(p,u,cfg) || seeds.empty()) {
+@@ -116,6 +119,7 @@
+             image_starts.push_back({r,z});
+         }
+     }
++    if(radial_bands)radii=support_plan->radii;
+     std::sort(radii.begin(),radii.end());
+     radii.erase(std::unique(radii.begin(),radii.end()),radii.end());
+     out.frontier.seeds=static_cast<int>(radii.size());
+@@ -163,7 +167,20 @@
+     };
+     struct Band {double r_lo,r_hi,outer_lo,outer_hi,near_outer_lo,near_outer_hi;};
+     std::vector<Band> bands;
+-    for(double r:radii) {
++    if(radial_bands && !radial_bands->empty()) {
++        for(std::size_t i=0;i<support_plan->radii.size();++i)
++            probes.emplace_back(support_plan->radii[i],support_plan->crossings[i]);
++        for(const auto& b:*radial_bands) {
++            // Exact radial isolation supplies one empty witness beyond each
++            // exterior fold. Keep the count witnesses for local event repair.
++            const int lo=has_image(b[0]),hi=has_image(b[1]);
++            const int outer_lo=has_image(b[2]),outer_hi=has_image(b[3]);
++            if(lo!=1 || hi!=1 || outer_lo!=0 || outer_hi!=0) {
++                out.integral=adaptive_detail::failure_result(AdaptiveStop::TopologyUnresolved,policy); return out;
++            }
++            bands.push_back({b[0],b[1],b[2],b[3],b[2],b[3]});
++        }
++    } else for(double r:radii) {
+         // Radial overlap is not image-component connectivity. Even a seed
+         // whose band was visited contributes its cheap topology witness;
+         // only the duplicate outward/inward march is skipped.
+@@ -359,7 +376,7 @@
+         bool seeded=false;
+ #ifndef BOUNDARY_FRONTIER_LEGACY_IMAGE_START
+         ++out.frontier.image_start_attempts;
+-        seeded=local_event(.5*(lo+hi),lo,hi,event,true);
++        seeded=!radial_bands && local_event(.5*(lo+hi),lo,hi,event,true);
+         if(seeded)++out.frontier.image_start_accepted;
+ #endif
+         if(seeded || local_event(.5*(lo+hi),lo,hi,event)) {
+@@ -377,6 +394,15 @@
+         // A coarse bracket locates the two exterior folds. Correct only
+         // those endpoints, retaining split radii for the existing fold map.
+         auto endpoint=[&](double R,double exterior,double refined_exterior) {
++            if(radial_bands) {
++                for(int j=0;j<8;++j) {
++                    const double mid=.5*(R+exterior);
++                    const int count=has_image(mid);
++                    if(count<0)break;
++                    if(count)R=mid;else exterior=mid;
++                }
++                refined_exterior=exterior;
++            }
+ #ifdef BOUNDARY_FRONTIER_COST_PROFILE
+         V2ProfileTimer endpoint_timer(&V2Profile::frontier_endpoint_ms);
+ #endif
+@@ -393,7 +419,7 @@
+             // A seed proposal is accepted only within that bracket; otherwise
+             // retain the original quartic proposal and local fallback.
+             ++out.frontier.image_start_attempts;
+-            seeded=local_event(R,std::min(R,refined_exterior),std::max(R,refined_exterior),e,true);
++            seeded=!radial_bands && local_event(R,std::min(R,refined_exterior),std::max(R,refined_exterior),e,true);
+             if(seeded)++out.frontier.image_start_accepted;
+ #endif
+             if(!seeded && !local_event(R,std::min(R,exterior),
+@@ -441,6 +467,9 @@
+     topo.status=topo.cells.empty() || !endpoints_resolved?Status::TOPOLOGY_UNCERTAIN:Status::OK;
+     out.frontier.bands=static_cast<int>(merged.size());
+     out.frontier.discovery_completed=topo.status==Status::OK;
++    if(!endpoints_resolved && radial_bands) {
++        out.integral=adaptive_detail::failure_result(AdaptiveStop::TopologyUnresolved,policy); return out;
++    }
+     out.frontier.reason=endpoints_resolved?"local_discovery_completed":"endpoint_unresolved";
+     out.frontier.planning_ms=adaptive_detail::ms(start);
+     // Deliberately no global event repair or legacy restart. Only the existing
+--- before/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp
+@@ -7,7 +7,7 @@
+ 
+ #include "lcbinint/magnification/binary_local_seeds.hpp"
+ 
+-#include "lcbinint/magnification/algebraic_boundary/radial_support_seeds.hpp"
++#include "lcbinint/magnification/algebraic_boundary/radial_support_plan.hpp"
+ 
+ #include <limits>
+ #include <vector>
+@@ -18,10 +18,10 @@
+     std::vector<SourcePosition> center_images;
+     std::vector<Cplx<double>> radial_seeds;
+     bool support_proven = false;
++    RadialSupportPlan support_plan;
+ };
+ 
+-// Shared by the radial-frontier value and gradient routes. The finite-source
+-// seed scan adds caustic images that can be absent at the source center.
++// Shared physical image seeds and optional radial support for both API routes.
+ inline CausticAwareBinarySeeds make_caustic_aware_binary_seeds(
+     const magnification::FiniteSourceMagnifier& finite,
+     const magnification::PointSourceMagnifier& point,
+@@ -29,7 +29,8 @@
+     double mass_ratio,
+     SourcePosition source,
+     double source_radius,
+-    const std::vector<SourcePosition>* supplied_center_images = nullptr)
++    const std::vector<SourcePosition>* supplied_center_images = nullptr,
++    bool allow_radial_plan = true)
+ {
+     CausticAwareBinarySeeds result;
+     if (supplied_center_images != nullptr) {
+@@ -46,6 +47,14 @@
+         separation,mass_ratio,source,source_radius,source_radius)>source_radius;
+     const auto positions = [&]() {
+         if(regular)return result.center_images;
++        if(allow_radial_plan && !finite.has_binary_caustic_geometry(separation,mass_ratio)) {
++            result.support_plan=exact_support_detail::radial_plan(PrimaryFrame::from(
++                {source.x,source.y,source_radius,mass_ratio,separation,true}));
++            if(result.support_plan.completed) {
++                result.support_proven=true;
++                return result.center_images;
++            }
++        }
+         if(!finite.has_binary_caustic_geometry(separation,mass_ratio)) {
+             auto local=magnification::detail::binary_local_image_seeds(
+                 separation,mass_ratio,source,source_radius);
+@@ -90,7 +99,8 @@
+     const std::vector<Cplx<double>>& seeds,
+     double absolute_tolerance,
+     double relative_tolerance,
+-    AdaptiveWorkspace& workspace)
++    AdaptiveWorkspace& workspace,
++    const RadialSupportPlan* support_plan=nullptr)
+ {
+     AdaptiveConfig config;
+     config.tol.mu_atol = absolute_tolerance;
+@@ -98,7 +108,7 @@
+     config.gradient_policy = GradientPolicy::None;
+     config.with_jacobian = false;
+     return epoch_seeded_radial_frontier(
+-        params, limb_darkening, seeds, config, workspace);
++        params, limb_darkening, seeds, config, workspace, false, support_plan);
+ }
+ 
+ } // namespace lcbinint::algebraic_boundary
+--- before/src/lcbinint/magnification/algebraic_boundary/fused_gradient.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/fused_gradient.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "lens_frame.hpp"
++#include "radial_support_plan_types.hpp"
+ #include <array>
+ #include <functional>
+ #include <cstddef>
+@@ -35,5 +36,6 @@
+ FusedGradientResult epoch_fused_gradient(const LensParams& p,double limb_darkening,
+     const std::vector<std::array<double,2>>& primary_image_seeds,
+     const FusedGradientOptions& options={},
+-    const std::function<bool(FusedGradientResult&)>& smooth_repair={});
++    const std::function<bool(FusedGradientResult&)>& smooth_repair={},
++    const RadialSupportPlan* support_plan=nullptr);
+ }
+--- before/src/lcbinint/magnification/algebraic_boundary/fused_gradient.cpp
++++ after/src/lcbinint/magnification/algebraic_boundary/fused_gradient.cpp
+@@ -6,7 +6,8 @@
+ namespace lcbinint::algebraic_boundary {
+ FusedGradientResult epoch_fused_gradient(const LensParams& p,double u,
+     const std::vector<std::array<double,2>>& image_seeds,const FusedGradientOptions& options,
+-    const std::function<bool(FusedGradientResult&)>& smooth_repair) {
++    const std::function<bool(FusedGradientResult&)>& smooth_repair,
++    const RadialSupportPlan* support_plan) {
+     namespace kernel=lcbinint::algebraic_boundary::tangent;
+     const kernel::LensParams params{p.xs,p.ys,p.rho,p.q,p.a,p.barycentric};
+     std::vector<kernel::Cplx<double>> seeds;
+@@ -19,7 +20,7 @@
+     cfg.value_first_gradient_node_budget=0;cfg.value_first_gradient_round_budget=0;
+     kernel::AdaptiveWorkspace workspace;
+     kernel::fused_gradient::reliability_retry_used=false;
+-    auto result=kernel::epoch_seeded_radial_frontier(params,u,seeds,cfg,workspace);
++    auto result=kernel::epoch_seeded_radial_frontier(params,u,seeds,cfg,workspace,false,support_plan);
+     auto gradients_usable=[](const kernel::AdaptiveResult& integral) {
+         if(!integral.value_converged)return false;
+         for(int j=0;j<5;++j) {
+@@ -29,6 +30,12 @@
+         }
+         return true;
+     };
++    if(support_plan && support_plan->completed && !gradients_usable(result.integral)) {
++        FusedGradientResult failed;
++        failed.mu=result.integral.mu;
++        failed.stop="prepared_radial_support_unresolved";
++        return failed;
++    }
+     bool unresolved_outer_edge_pair=false;
+     const auto edge_pairs=kernel::geometry_experiment::known_upper_edge_pairs(
+         kernel::PrimaryFrame::from(params),result.topology,
+--- before/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ after/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -7688,10 +7688,6 @@
+             params, settings_.limb_darkening_c, options, *this, point_magnifier,
+             integral, smooth_images);
+         if (!smooth_chart) {
+-            const auto& seeds = seeds_for_frontier();
+-            std::vector<std::array<double, 2>> positions;
+-            positions.reserve(seeds.radial_seeds.size());
+-            for (const auto& z : seeds.radial_seeds) positions.push_back({z.re, z.im});
+             bool repair_attempted = false;
+             const auto repair_smooth = [&](algebraic_boundary::FusedGradientResult& candidate) {
+                 repair_attempted = true;
+@@ -7700,8 +7696,21 @@
+                     candidate, smooth_images, true);
+                 return smooth_chart;
+             };
+-            integral = algebraic_boundary::epoch_fused_gradient(
+-                params, settings_.limb_darkening_c, positions, options, repair_smooth);
++            const auto solve = [&](const algebraic_boundary::CausticAwareBinarySeeds& seeds) {
++                std::vector<std::array<double,2>> positions;
++                for(const auto& z:seeds.radial_seeds)positions.push_back({z.re,z.im});
++                return algebraic_boundary::epoch_fused_gradient(params,
++                    settings_.limb_darkening_c,positions,options,repair_smooth,&seeds.support_plan);
++            };
++            integral=solve(seeds_for_frontier());
++            if(prepared_seeds->support_plan.completed &&
++               (!integral.value_converged || !std::all_of(integral.gradient_valid.begin(),
++                    integral.gradient_valid.end(),[](bool valid){return valid;}))) {
++                prepared_seeds=algebraic_boundary::make_caustic_aware_binary_seeds(
++                    *this,point_magnifier,separation,mass_ratio,source,source_radius,
++                    &center_image_seeds,false);
++                integral=solve(*prepared_seeds);
++            }
+             if (!smooth_chart && !repair_attempted && (integral.reliability_retried || !std::all_of(
+                     integral.gradient_valid.begin(), integral.gradient_valid.end(),
+                     [](bool valid) { return valid; }))) {
+@@ -7739,12 +7748,20 @@
+                     : "radial_tangent_unreliable:" + integral.stop;
+         }
+     } else {
+-        const auto& seeds = seeds_for_frontier();
+         algebraic_boundary::AdaptiveWorkspace workspace;
+-        const auto integral = algebraic_boundary::epoch_seeded_radial_frontier_value(
+-            params, settings_.limb_darkening_c, seeds.radial_seeds,
+-            algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance,
+-            workspace);
++        const auto solve = [&](const algebraic_boundary::CausticAwareBinarySeeds& seeds) {
++            return algebraic_boundary::epoch_seeded_radial_frontier_value(
++                params,settings_.limb_darkening_c,seeds.radial_seeds,
++                algebraic_settings.absolute_tolerance,algebraic_settings.relative_tolerance,
++                workspace,&seeds.support_plan);
++        };
++        auto integral=solve(seeds_for_frontier());
++        if(prepared_seeds->support_plan.completed && !integral.integral.value_converged) {
++            prepared_seeds=algebraic_boundary::make_caustic_aware_binary_seeds(
++                *this,point_magnifier,separation,mass_ratio,source,source_radius,
++                &center_image_seeds,false);
++            integral=solve(*prepared_seeds);
++        }
+         result.magnification = integral.integral.mu;
+         result.error_estimate = integral.integral.estimated_abs_error_mu;
+         result.integral_support_certified = integral.frontier.coverage_certified;
+--- before/tests/unit/test_core.cpp
++++ after/tests/unit/test_core.cpp
+@@ -3,7 +3,7 @@
+ #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
+ #include "lcbinint/magnification/binary_caustic_tree.hpp"
+ #include "lcbinint/magnification/binary_local_seeds.hpp"
+-#include "lcbinint/magnification/algebraic_boundary/radial_support_seeds.hpp"
++#include "lcbinint/magnification/algebraic_boundary/radial_support_plan.hpp"
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/point_source_magnifier.hpp"
+ #include "lcbinint/magnification/probe_diagnostics.hpp"
+@@ -1038,5 +1038,43 @@
+     if (exact_zero.n != 0 || exact_zero.e != 0) return 114;
+     if (!exact_roots_match({D(1), D(0), D(0), D(0), exact_zero}, {})) return 115;
+ 
++    if(exact::exact_angular_count({D(.140625),D(0),D(-.8125),D(0),D(1)},1)!=4)return 116;
++    if(exact::exact_angular_count({D(-.0625),D(0),D(0),D(0),D(1)},-1)!=2)return 117;
++    if(exact::exact_angular_count({D(1),D(0),D(0),D(0),D(1)},1)!=0)return 118;
++    if(exact::exact_angular_count({D(1),D(0),D(0),D(0),D(1)},0)!=-1)return 119;
++    if(exact::radial_plan({1.,.5,0.,0.,0.}).completed)return 120;
++    namespace bounded = exact::bounded_detail;
++    for(int n=-101;n<=101;++n)for(int bits=0;bits<=14;++bits)
++        if(bounded::floor_div(bounded::Coefficient(n),bits)!=
++           static_cast<long long>(std::floor(std::ldexp(double(n),-bits))))return 121;
++    for(unsigned error:{0u,3u,1000u}) {
++        bounded::CoefficientBox box;box.hi=1;box.error=error;
++        exact::Box lower,upper;lower.hi=upper.hi=1;
++        for(int i=0;i<15;++i) {
++            box.b[i]=(bounded::Coefficient(1)<<223)+(17*i-143);
++            if(i%2)box.b[i]=-box.b[i];
++            lower.b[i]=exact::Integer(box.b[i])-error;
++            upper.b[i]=exact::Integer(box.b[i])+error;
++        }
++        exact::Integer scale=1;
++        for(int depth=0;depth<12;++depth) {
++            auto ball_children=bounded::split(box);
++            auto low_children=exact::split(lower),high_children=exact::split(upper);
++            box=depth%2?std::move(ball_children.first):std::move(ball_children.second);
++            lower=depth%2?std::move(low_children.first):std::move(low_children.second);
++            upper=depth%2?std::move(high_children.first):std::move(high_children.second);
++            scale*=16384;
++            for(int i=0;i<15;++i) {
++                const exact::Integer center(box.b[i]);
++                if((center-box.error)*scale>lower.b[i] ||
++                   (center+box.error)*scale<upper.b[i])return 122;
++            }
++        }
++    }
++    exact::Box uncertain;uncertain.hi=1;
++    for(auto& coefficient:uncertain.b)coefficient=exact::Integer(1)<<200;
++    uncertain.b[0]=1;
++    if(bounded::isolate_box(uncertain,32).completed)return 123;
++    if(bounded::isolate_box(uncertain,225).completed)return 124;
+     return 0;
+ }
+--- before/src/lcbinint/magnification/algebraic_boundary/exact_radial_support.hpp
++++ after/src/lcbinint/magnification/algebraic_boundary/exact_radial_support.hpp
+@@ -178,14 +178,13 @@
+         std::frexp(upper, &exponent);
+         return 2 * exponent;
+     }
+-    inline Result isolate(const lcbinint::algebraic_boundary::PrimaryFrame& pf, int maximum_nodes=2048) {
++    inline bool make_radial_bernstein_box(const lcbinint::algebraic_boundary::PrimaryFrame& pf, Box& first) {
+         using namespace lcbinint::algebraic_boundary;
+-        Result out;
+-        if(!std::isfinite(pf.a+pf.m0+pf.X+pf.Y+pf.rho)||!(pf.a>0&&pf.m0>0&&pf.m0<1&&pf.rho>0))return out;
++        if(!std::isfinite(pf.a+pf.m0+pf.X+pf.Y+pf.rho)||!(pf.a>0&&pf.m0>0&&pf.m0<1&&pf.rho>0))return false;
+         const int power = radial_domain_power(pf);
+-        if (power < 0) return out;
++        if (power < 0) return false;
+         double vmax=std::ldexp(1., power);
+-        if(!std::isfinite(vmax))return out;
++        if(!std::isfinite(vmax))return false;
+         auto p=positive_detail::polynomial<Dyadic>(pf);
+         int base=0;
+         for(int i=0; i<=14; ++i)if(p.c[i].n!=0)base=std::min(base, p.c[i].e+power*i);
+@@ -193,7 +192,7 @@
+             1, 14, 91, 364, 1001, 2002, 3003, 3432, 3003, 2002, 1001, 364, 91, 14, 1
+         };
+         constexpr int denominator=24024;
+-        Box first;
++        first=Box{};
+         first.hi=vmax;
+         for(int i=0; i<=14; ++i) {
+             int choose=1;
+@@ -204,6 +203,11 @@
+                 first.b[i]+=term*(denominator/binomial[k])*choose;
+             }
+         }
+-        return isolate_bernstein(std::move(first), maximum_nodes);
++        return true;
++    }
++    inline Result isolate(const lcbinint::algebraic_boundary::PrimaryFrame& pf, int maximum_nodes=2048) {
++        Box first;
++        if(!make_radial_bernstein_box(pf,first))return {};
++        return isolate_bernstein(std::move(first),maximum_nodes);
+     }
+ }
+--- /dev/null
++++ after/src/lcbinint/magnification/algebraic_boundary/radial_support_plan.hpp
+@@ -0,0 +1,84 @@
++#pragma once
++
++#include "radial_support_seeds.hpp"
++#include "bounded_radial_roots.hpp"
++#include "radial_support_plan_types.hpp"
++
++namespace lcbinint::algebraic_boundary::exact_support_detail {
++
++// Rees classification with the discriminant sign inherited from radial
++// isolation. No angular root coordinates or quartic discriminant are needed.
++inline int exact_angular_count(std::array<Dyadic,5> p, int discriminant_sign) {
++    if(p[4].n == 0) {
++        p = {p[4], -p[3], p[2], -p[1], p[0]};
++        if(p[4].n == 0) return -1;
++    }
++    if(discriminant_sign < 0) return 2;
++    if(discriminant_sign == 0) return -1;
++    const auto a=p[4], b=p[3], c=p[2], d=p[1], e=p[0];
++    const auto a2=a*a, b2=b*b, c2=c*c;
++    const auto P=Dyadic(8)*a*c-Dyadic(3)*b2;
++    if(P.n > 0) return 0;
++    const auto D=Dyadic(64)*a2*a*e-Dyadic(16)*a2*c2+
++        Dyadic(16)*a*b2*c-Dyadic(16)*a2*b*d-Dyadic(3)*b2*b2;
++    return P.n < 0 && D.n < 0 ? 4 : 0;
++}
++
++inline RadialSupportPlan radial_plan(const PrimaryFrame& pf) {
++    RadialSupportPlan out;
++    // Reflection symmetry can give coincident radial events; keep the phase
++    // enclosure route for exactly axial sources.
++    if(pf.Y==0)return out;
++    auto roots=radial_support_roots(pf);
++    if(!roots.completed || roots.boxes.empty()) return out;
++    // A one-variation box contains a simple root. Endpoint atoms need a
++    // separate multiplicity argument and retain the physical-seed fallback.
++    for(const auto& root:roots.boxes)
++        if(root.lo == root.hi || root.lower_sign == 0 || root.upper_sign == 0) return out;
++    const int power=radial_domain_power(pf);
++    if(power < 0) return out;
++
++    struct Cell {double lo,hi; bool occupied;};
++    std::vector<Cell> cells;
++    auto sample=[&](double lo, double hi, int discriminant_sign) {
++        if(!(hi > lo)) return false;
++        const double R=std::sqrt(.5*(lo+hi));
++        const __float128 square=(__float128)R*R;
++        if(!(square > lo && square < hi) || R == pf.a) return false;
++        int crossings=2;
++        bool occupied=true;
++        if(discriminant_sign > 0) {
++            const auto p=angular_coefficients(R,pf);
++            crossings=exact_angular_count(p,discriminant_sign);
++            if(crossings < 0) return false;
++            occupied=crossings > 0 || p[0].n > 0;
++        }
++        cells.push_back({lo,hi,occupied});
++        out.radii.push_back(R);
++        out.crossings.push_back(occupied && crossings == 0 ? -2 : crossings);
++        return true;
++    };
++    // Bernstein endpoint coefficients have the polynomial's exact sign.
++    // A root-free gap inherits that sign throughout, including R*R.
++    double left=0;
++    for(const auto& root:roots.boxes) {
++        if(!sample(left,root.lo,root.lower_sign)) return out;
++        left=root.hi;
++    }
++    if(!sample(left,std::ldexp(1.,power),
++               roots.boxes.back().upper_sign)) return out;
++
++    for(std::size_t i=0;i<cells.size();++i) {
++        if(!cells[i].occupied) continue;
++        const auto begin=i;
++        while(i+1 < cells.size() && cells[i+1].occupied) ++i;
++        if(begin == 0 || i+1 == cells.size()) return out;
++        out.brackets.push_back({std::sqrt(cells[begin].lo),
++            std::sqrt(cells[i].hi), std::sqrt(cells[begin-1].hi),
++            std::sqrt(cells[i+1].lo)});
++    }
++    out.completed=!out.brackets.empty();
++    return out;
++}
++
++} // namespace lcbinint::algebraic_boundary::exact_support_detail
+--- /dev/null
++++ after/src/lcbinint/magnification/algebraic_boundary/radial_support_plan_types.hpp
+@@ -0,0 +1,12 @@
++#pragma once
++#include <array>
++#include <vector>
++namespace lcbinint::algebraic_boundary {
++struct RadialSupportPlan {
++    bool completed = false;
++    std::vector<double> radii;
++    std::vector<int> crossings;
++    // Inner lower/upper witnesses, followed by their exterior witnesses.
++    std::vector<std::array<double,4>> brackets;
++};
++}
+--- /dev/null
++++ after/src/lcbinint/magnification/algebraic_boundary/bounded_radial_roots.hpp
+@@ -0,0 +1,160 @@
++#pragma once
++
++#include "exact_radial_support.hpp"
++
++namespace lcbinint::algebraic_boundary::exact_support_detail {
++
++struct SupportRootBox {
++    double lo=0,hi=0;
++    int lower_sign=0,upper_sign=0;
++};
++struct SupportRootResult {
++    bool completed=false;
++    bool used_bounded=false;
++    std::vector<SupportRootBox> boxes;
++};
++
++namespace bounded_detail {
++using Coefficient=boost::multiprecision::number<boost::multiprecision::cpp_int_backend<
++    256,256,boost::multiprecision::signed_magnitude,boost::multiprecision::checked,void>>;
++struct CoefficientBox {
++    double lo=0,hi=0;
++    std::array<Coefficient,15> b;
++    unsigned error=0;
++    int count=0;
++};
++struct Result {
++    bool completed=false;
++    std::vector<CoefficientBox> boxes;
++};
++inline int sign(const Coefficient& value,unsigned error) {
++    const Coefficient bound(error);
++    return value>bound?1:value<-bound?-1:value==0 && error==0?0:2;
++}
++inline int variations(const CoefficientBox& box) {
++    int last=0,count=0;
++    for(const auto& coefficient:box.b) {
++        const int current=sign(coefficient,box.error);
++        if(current==2)return -1;
++        if(current) {
++            count+=last && last!=current;
++            last=current;
++        }
++    }
++    return count;
++}
++inline Coefficient floor_div(const Coefficient& value,int bits) {
++    if(!bits)return value;
++    const Coefficient mask=(Coefficient(1)<<bits)-1;
++    return value<0?-((-value+mask)>>bits):Coefficient(value>>bits);
++}
++inline std::pair<CoefficientBox,CoefficientBox> split(const CoefficientBox& box) {
++    CoefficientBox left,right;
++    if(box.error>=4096) {
++        left.count=right.count=-1;
++        return {std::move(left),std::move(right)};
++    }
++    const double mid=.5*(box.lo+box.hi);
++    left.lo=box.lo;left.hi=right.lo=mid;right.hi=box.hi;
++    // Each exact child coefficient is a convex combination of its parents.
++    // Their common error therefore stays <= error; flooring adds < one unit.
++    left.error=right.error=box.error+1;
++    left.b[0]=box.b[0];right.b[14]=box.b[14];
++    auto work=box.b;
++    for(int k=1;k<=14;++k) {
++        for(int j=0;j<=14-k;++j)work[j]+=work[j+1];
++        left.b[k]=floor_div(work[0],k);
++        right.b[14-k]=floor_div(work[14-k],k);
++    }
++    left.count=variations(left);right.count=variations(right);
++    return {std::move(left),std::move(right)};
++}
++inline Result isolate_box(const Box& source,int precision=192) {
++    Result out;
++    if(precision<32 || precision>224)return out;
++    int magnitude=0;
++    for(const auto& coefficient:source.b)if(coefficient!=0)
++        magnitude=std::max(magnitude,int(boost::multiprecision::msb(
++            coefficient<0?-coefficient:coefficient))+1);
++    const int drop=std::max(0,magnitude-precision);
++    CoefficientBox first;
++    first.lo=source.lo;first.hi=source.hi;
++    for(int i=0;i<=14;++i) {
++        const auto& value=source.b[i];
++        const bool negative=value<0;
++        const Integer absolute=negative?-value:value;
++        const Integer center=absolute>>drop;
++        first.error|=(center<<drop)!=absolute;
++        first.b[i]=negative?-Coefficient(center):Coefficient(center);
++    }
++    // At most precision bits initially, plus 14 summation bits and the small
++    // accumulated error. Even precision=224 stays below the checked 256 bits.
++    first.count=variations(first);
++    const double minimum=first.lo,maximum=first.hi;
++    std::vector<CoefficientBox> pending;
++    pending.push_back(std::move(first));
++    int nodes=0;
++    while(!pending.empty()) {
++        if(++nodes>2048)return out;
++        auto box=std::move(pending.back());pending.pop_back();
++        if(box.count<0 || sign(box.b[0],box.error)==0 ||
++           sign(box.b[14],box.error)==0)return out;
++        if(!box.count)continue;
++        if(box.count==1) {
++            out.boxes.push_back(std::move(box));
++            continue;
++        }
++        const double mid=.5*(box.lo+box.hi);
++        if(!(mid>box.lo && mid<box.hi))return out;
++        auto children=split(box);
++        pending.push_back(std::move(children.second));
++        pending.push_back(std::move(children.first));
++    }
++    std::sort(out.boxes.begin(),out.boxes.end(),
++        [](const CoefficientBox& a,const CoefficientBox& b){return a.lo<b.lo;});
++    auto refine=[](CoefficientBox& box) {
++        const double mid=.5*(box.lo+box.hi);
++        if(!(mid>box.lo && mid<box.hi))return false;
++        auto children=split(box);
++        if(children.first.count<0 || children.second.count<0 ||
++           children.first.count+children.second.count!=1)return false;
++        if(children.first.count==1)box=std::move(children.first);
++        else box=std::move(children.second);
++        return true;
++    };
++    for(std::size_t i=1;i<out.boxes.size();++i)
++        for(int k=0;out.boxes[i-1].hi>=out.boxes[i].lo;++k)
++            if(k==64 || !refine(out.boxes[i-1]) || !refine(out.boxes[i]))return out;
++    for(auto& box:out.boxes)
++        for(int k=0;box.lo==minimum || box.hi==maximum;++k)
++            if(k==64 || !refine(box))return out;
++    for(const auto& box:out.boxes)
++        if(sign(box.b[0],box.error)==2 || sign(box.b[14],box.error)==2)return out;
++    out.completed=true;
++    return out;
++}
++} // namespace bounded_detail
++
++inline SupportRootResult radial_support_roots(const PrimaryFrame& pf) {
++    SupportRootResult out;
++    Box source;
++    if(!make_radial_bernstein_box(pf,source))return out;
++    auto bounded=bounded_detail::isolate_box(source);
++    if(bounded.completed) {
++        out.completed=out.used_bounded=true;
++        for(const auto& box:bounded.boxes)
++            out.boxes.push_back({box.lo,box.hi,bounded_detail::sign(box.b[0],box.error),
++                bounded_detail::sign(box.b[14],box.error)});
++        return out;
++    }
++    // Reuse the exact coefficients already formed; uncertainty never accepts
++    // a sign, and does not require constructing the polynomial a second time.
++    auto exact=isolate_bernstein(std::move(source));
++    out.completed=exact.completed;
++    for(const auto& box:exact.boxes)
++        out.boxes.push_back({box.lo,box.hi,box.b[0]>0?1:box.b[0]<0?-1:0,
++            box.b[14]>0?1:box.b[14]<0?-1:0});
++    return out;
++}
++
++} // namespace lcbinint::algebraic_boundary::exact_support_detail

@@ -1,0 +1,65 @@
+--- a/src/lcbinint/magnification/point_source_magnifier.cpp
++++ b/src/lcbinint/magnification/point_source_magnifier.cpp
+@@ -1013,6 +1013,17 @@
+     return true;
+ }
+ 
++bool binary_root_step_is_local(
++    const FastBinaryGeometry& previous, const FastBinaryGeometry& next)
++{
++    const double dx = next.y.re - previous.y.re;
++    const double dy = next.y.im - previous.y.im;
++    return dx * dx + dy * dy <= 0.25 * 0.25 &&
++        previous.a * next.a > 0.0 &&
++        std::abs(next.a - previous.a) <= 0.01 * (1.0 + std::abs(previous.a)) &&
++        std::abs(next.m1 - previous.m1) <= 0.01;
++}
++
+ void apply_binary_image_predictor(
+     const FastBinaryGeometry& previous_geometry,
+     const FastBinaryGeometry& next_geometry,
+@@ -1244,12 +1255,13 @@
+     std::array<::complex, 6> coefficients;
+     std::array<::complex, 5> roots;
+     binary_polynomial_coefficients(geometry, coefficients);
+-    // Continuation remains useful for slowly changing orbital separation as
+-    // well as a static trajectory. The polynomial/Vieta and lens-residual
+-    // checks below make a geometry jump fail closed to the cold solver.
+-    const bool can_polish_from_cache =
+-        use_root_cache &&
+-        root_cache_valid_;
++    // Cache ordering for caustic geometry need not preserve source locality.
++    // Try continuation only in the predictor's local domain; the existing
++    // complete-root and physical-residual checks still validate warm solves.
++    const bool can_polish_from_cache = use_root_cache && root_cache_valid_ &&
++        binary_root_step_is_local(make_fast_vbm_geometry(
++            root_cache_separation_, root_cache_mass_ratio_, root_cache_source_),
++            geometry);
+     bool used_cold_retry = false;
+     PhysicalRootSelection selection;
+     bool selection_valid = false;
+@@ -1328,10 +1340,7 @@
+     for (std::size_t i = 0; i < count; ++i) {
+         const FastBinaryGeometry geometry = make_fast_vbm_geometry(constants, sources[i]);
+         binary_polynomial_coefficients(geometry, coefficients);
+-        // Batch sources are spatially contiguous (hexadecapole rings, ring
+-        // quadrature), so the previous sample's roots are excellent starting
+-        // points; fall back to a cold solve when polishing drifts.
+-        if (warm) {
++        if (warm && binary_root_step_is_local(previous_geometry, geometry)) {
+             apply_binary_image_predictor(previous_geometry, geometry, roots);
+             if (!polish_binary_root_set(coefficients, roots) ||
+                 !polynomial_roots_are_usable(coefficients, roots) ||
+@@ -1392,8 +1401,10 @@
+     // Use the previous centre/probe solve as a continuation seed even when a
+     // dynamic binary changed separation; validation below decides whether it
+     // was close enough and retries cold otherwise.
+-    const bool can_polish_from_cache =
+-        root_cache_valid_;
++    const bool can_polish_from_cache = root_cache_valid_ &&
++        binary_root_step_is_local(make_fast_vbm_geometry(
++            root_cache_separation_, root_cache_mass_ratio_, root_cache_source_),
++            geometry);
+     if (same_cached_source) {
+         // Image seeds requested after routing use the already validated
+         // centre roots, even if hexadecapole probes were evaluated in between.

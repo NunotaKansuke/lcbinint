@@ -1,0 +1,1872 @@
+{
+  "timings": [
+    {
+      "library": "lcbinint",
+      "profile": "uniform",
+      "layout": [
+        {
+          "ld": 0.0,
+          "n": 77843
+        }
+      ],
+      "n": 77843,
+      "method": "reverse_value_and_grad",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 0.3742260669823736,
+      "gradient_first_seconds": 1.0410329960286617,
+      "loss": 82004.94198351886,
+      "primal_loss": 82004.94198063946,
+      "gradient": [
+        -275322.9402188292,
+        -51148.75848558497,
+        -966173.3534004727,
+        -88296.07357052973,
+        -306.41396818298904,
+        -52430.81899888617,
+        -27426.45873288519
+      ],
+      "seconds": {
+        "value": [
+          0.14264592295512557,
+          0.14405725081451237,
+          0.14154973020777106,
+          0.14128007600083947,
+          0.14127874607220292,
+          0.14159782114438713,
+          0.1416869298554957
+        ],
+        "value_and_gradient": [
+          0.22340896097011864,
+          0.22306670621037483,
+          0.2231820549350232,
+          0.2226823039818555,
+          0.22267979010939598,
+          0.22255865903571248,
+          0.22493536886759102
+        ]
+      },
+      "median_seconds": {
+        "value": 0.14159782114438713,
+        "value_and_gradient": 0.22306670621037483
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.75 = (f64[77843]{0}, pred[77843]{0}, pred[77843]{0}, pred[77843]{0}, f64[77843,5]{1,0}) custom-call(%broadcast_subtract_fusion, %broadcast_add_fusion, %bitcast.6, %exponential_bitcast_fusion, %bitcast.8), custom_call_target=\"lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v1\", operand_layout_constraints={f64[77843]{0}, f64[77843]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/python/lcbinint_jax/cpp_backend.py\" source_line=463}, backend_config={absolute_tolerance = 1.000000e-03 : f64, limb_c = 0.000000e+00 : f64, limb_d = 0.000000e+00 : f64, relative_tolerance = 1.000000e-03 : f64}"
+      ],
+      "gradient_overhead": 1.5753540867194133,
+      "range_seconds": {
+        "value": [
+          0.14127874607220292,
+          0.14405725081451237
+        ],
+        "value_and_gradient": [
+          0.22255865903571248,
+          0.22493536886759102
+        ]
+      }
+    },
+    {
+      "library": "lcbinint",
+      "profile": "paper_ld",
+      "layout": [
+        {
+          "ld": 0.5281,
+          "n": 28122
+        },
+        {
+          "ld": 0.614175,
+          "n": 48116
+        },
+        {
+          "ld": 0.70025,
+          "n": 1605
+        }
+      ],
+      "n": 77843,
+      "method": "reverse_value_and_grad",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 0.4462568419985473,
+      "gradient_first_seconds": 1.7555830869823694,
+      "loss": 82114.06086959084,
+      "primal_loss": 82114.06085226526,
+      "gradient": [
+        -310981.32597531326,
+        -53627.05818414675,
+        -959217.6011294766,
+        -99339.49969145471,
+        -3329.5527498131796,
+        -59375.09961462744,
+        -16933.937824635952
+      ],
+      "seconds": {
+        "value": [
+          0.14640634786337614,
+          0.14516382501460612,
+          0.1451361000072211,
+          0.14522685203701258,
+          0.14524644310586154,
+          0.1453251198399812,
+          0.14523538714274764
+        ],
+        "value_and_gradient": [
+          0.22988394601270556,
+          0.2292246362194419,
+          0.22871258994564414,
+          0.2295541090425104,
+          0.2314649650361389,
+          0.22966512595303357,
+          0.2289414149709046
+        ]
+      },
+      "median_seconds": {
+        "value": 0.14523538714274764,
+        "value_and_gradient": 0.2295541090425104
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.83 = (f64[28122]{0}, pred[28122]{0}, pred[28122]{0}, pred[28122]{0}, f64[28122,5]{1,0}) custom-call(%broadcast_subtract_fusion.2, %broadcast_add_fusion.2, %bitcast.6, %exponential_bitcast_fusion, %bitcast.8), custom_call_target=\"lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v1\", operand_layout_constraints={f64[28122]{0}, f64[28122]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/python/lcbinint_jax/cpp_backend.py\" source_line=463}, backend_config={absolute_tolerance = 1.000000e-03 : f64, limb_c = 5.281000e-01 : f64, limb_d = 0.000000e+00 : f64, relative_tolerance = 1.000000e-03 : f64}",
+        "%custom-call.209 = (f64[1605]{0}, pred[1605]{0}, pred[1605]{0}, pred[1605]{0}, f64[1605,5]{1,0}) custom-call(%broadcast_subtract_fusion, %broadcast_add_fusion, %bitcast.6, %exponential_bitcast_fusion, %bitcast.8), custom_call_target=\"lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v1\", operand_layout_constraints={f64[1605]{0}, f64[1605]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/python/lcbinint_jax/cpp_backend.py\" source_line=463}, backend_config={absolute_tolerance = 1.000000e-03 : f64, limb_c = 7.002500e-01 : f64, limb_d = 0.000000e+00 : f64, relative_tolerance = 1.000000e-03 : f64}",
+        "%custom-call.146 = (f64[48116]{0}, pred[48116]{0}, pred[48116]{0}, pred[48116]{0}, f64[48116,5]{1,0}) custom-call(%broadcast_subtract_fusion.1, %broadcast_add_fusion.1, %bitcast.6, %exponential_bitcast_fusion, %bitcast.8), custom_call_target=\"lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v1\", operand_layout_constraints={f64[48116]{0}, f64[48116]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/python/lcbinint_jax/cpp_backend.py\" source_line=463}, backend_config={absolute_tolerance = 1.000000e-03 : f64, limb_c = 6.141750e-01 : f64, limb_d = 0.000000e+00 : f64, relative_tolerance = 1.000000e-03 : f64}"
+      ],
+      "gradient_overhead": 1.5805659595680241,
+      "range_seconds": {
+        "value": [
+          0.1451361000072211,
+          0.14640634786337614
+        ],
+        "value_and_gradient": [
+          0.22871258994564414,
+          0.2314649650361389
+        ]
+      }
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "uniform",
+      "layout": [
+        {
+          "ld": 0.0,
+          "n": 77843
+        }
+      ],
+      "n": 77843,
+      "method": "reverse_value_and_grad",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 0.3783048710320145,
+      "gradient_first_seconds": 1.0405307430773973,
+      "loss": 82004.69115274161,
+      "primal_loss": 82004.69115274148,
+      "gradient": [
+        -275154.2801617136,
+        -51134.71197359301,
+        -966386.1146137756,
+        -88246.74341205324,
+        -301.59586133739845,
+        -52401.29172533758,
+        -27470.349294281637
+      ],
+      "seconds": {
+        "value": [
+          0.1606417039874941,
+          0.16456501302309334,
+          0.16048743296414614,
+          0.16007394390180707,
+          0.15982592711225152,
+          0.16074135503731668,
+          0.16061395918950438
+        ],
+        "value_and_gradient": [
+          0.20343321887776256,
+          0.20222040498629212,
+          0.2027508730534464,
+          0.202164595015347,
+          0.20236027194187045,
+          0.20306702493689954,
+          0.20237694308161736
+        ]
+      },
+      "median_seconds": {
+        "value": 0.16061395918950438,
+        "value_and_gradient": 0.20237694308161736
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.92 = (f64[77843]{0}, f64[77843,5]{1,0}) custom-call(%negate_select_fusion, %multiply_subtract_fusion, %bitcast.8, %bitcast_select_fusion, %bitcast_broadcast_fusion, /*index=5*/%broadcast.25, %constant.29, %constant.29), custom_call_target=\"autodiff_vbm_batch_jacobian_f64_v1\", operand_layout_constraints={f64[77843]{0}, f64[77843]{0}, f64[], f64[], f64[77843]{0}, s32[77843]{0}, f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/moasarc-ecosystem/integration/autodiff-vbm/src/autodiff_vbm/_kernel.py\" source_line=152}, backend_config={}"
+      ],
+      "gradient_overhead": 1.2600208854999824,
+      "range_seconds": {
+        "value": [
+          0.15982592711225152,
+          0.16456501302309334
+        ],
+        "value_and_gradient": [
+          0.202164595015347,
+          0.20343321887776256
+        ]
+      }
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "paper_ld",
+      "layout": [
+        {
+          "ld": 0.5281,
+          "n": 28122
+        },
+        {
+          "ld": 0.614175,
+          "n": 48116
+        },
+        {
+          "ld": 0.70025,
+          "n": 1605
+        }
+      ],
+      "n": 77843,
+      "method": "reverse_value_and_grad",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 0.4756447789259255,
+      "gradient_first_seconds": 1.8364035200793296,
+      "loss": 82114.54352370006,
+      "primal_loss": 82114.54352370002,
+      "gradient": [
+        -306947.6450510237,
+        -53097.42854379657,
+        -945519.0207479366,
+        -98981.83612037096,
+        -3335.127651803222,
+        -58937.569296640984,
+        -16427.730549467276
+      ],
+      "seconds": {
+        "value": [
+          0.18054860783740878,
+          0.17986293393187225,
+          0.1796524729579687,
+          0.1798299339134246,
+          0.17962428997270763,
+          0.1796512589789927,
+          0.17968180100433528
+        ],
+        "value_and_gradient": [
+          0.26428271015174687,
+          0.26328244409523904,
+          0.2634643721394241,
+          0.2633765870705247,
+          0.26371171488426626,
+          0.26335236290469766,
+          0.263363174861297
+        ]
+      },
+      "median_seconds": {
+        "value": 0.17968180100433528,
+        "value_and_gradient": 0.2633765870705247
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.107 = (f64[28122]{0}, f64[28122,6]{1,0}, s32[28122]{0}) custom-call(%negate_select_fusion.2, %multiply_subtract_fusion.2, %bitcast.8, %bitcast_select_fusion, %bitcast_broadcast_fusion.2, /*index=5*/%broadcast.37, %constant.44, %constant.43, %constant.43), custom_call_target=\"autodiff_vbm_limb_batch_jacobian_f64_v2\", operand_layout_constraints={f64[28122]{0}, f64[28122]{0}, f64[], f64[], f64[28122]{0}, s32[28122]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/moasarc-ecosystem/integration/autodiff-vbm/src/autodiff_vbm/_limb.py\" source_line=61}, backend_config={}",
+        "%custom-call.247 = (f64[1605]{0}, f64[1605,6]{1,0}, s32[1605]{0}) custom-call(%negate_select_fusion, %multiply_subtract_fusion, %bitcast.8, %bitcast_select_fusion, %bitcast_broadcast_fusion, /*index=5*/%broadcast.33, %constant.41, %constant.43, %constant.43), custom_call_target=\"autodiff_vbm_limb_batch_jacobian_f64_v2\", operand_layout_constraints={f64[1605]{0}, f64[1605]{0}, f64[], f64[], f64[1605]{0}, s32[1605]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/moasarc-ecosystem/integration/autodiff-vbm/src/autodiff_vbm/_limb.py\" source_line=61}, backend_config={}",
+        "%custom-call.177 = (f64[48116]{0}, f64[48116,6]{1,0}, s32[48116]{0}) custom-call(%negate_select_fusion.1, %multiply_subtract_fusion.1, %bitcast.8, %bitcast_select_fusion, %bitcast_broadcast_fusion.1, /*index=5*/%broadcast.35, %constant.42, %constant.43, %constant.43), custom_call_target=\"autodiff_vbm_limb_batch_jacobian_f64_v2\", operand_layout_constraints={f64[48116]{0}, f64[48116]{0}, f64[], f64[], f64[48116]{0}, s32[48116]{0}, f64[], f64[], f64[]}, api_version=API_VERSION_TYPED_FFI, metadata={op_name=\"jit(objective)/jit(main)/ffi_call\" source_file=\"/rogue1_8/nunota/moasarc-ecosystem/integration/autodiff-vbm/src/autodiff_vbm/_limb.py\" source_line=61}, backend_config={}"
+      ],
+      "gradient_overhead": 1.4657944521836692,
+      "range_seconds": {
+        "value": [
+          0.17962428997270763,
+          0.18054860783740878
+        ],
+        "value_and_gradient": [
+          0.26328244409523904,
+          0.26428271015174687
+        ]
+      }
+    },
+    {
+      "library": "microjax",
+      "profile": "uniform",
+      "layout": [
+        {
+          "ld": 0.0,
+          "n": 77843
+        }
+      ],
+      "n": 77843,
+      "method": "forward_with_value_aux",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 18.30307816900313,
+      "reverse_error": "Traceback (most recent call last):\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing_microjax_uniform.py\", line 1, in <module>\n    exec(compile(open(__file__.rsplit('/',1)[0]+'/timing.py').read(),__file__.rsplit('/',1)[0]+'/timing.py','exec'))\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 20, in <module>\n    start=time.monotonic();primal=vf(v,args);b.block_tree(primal);entry['value_first_seconds']=time.monotonic()-start\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/common.py\", line 62, in objective\n    mags=[fn(v,args[0]) for fn,args in zip(functions,groups)]\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/common.py\", line 62, in <listcomp>\n    mags=[fn(v,args[0]) for fn,args in zip(functions,groups)]\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/common.py\", line 25, in f\n    return b.microjax_mag_binary(w,jnp.exp(v[4]),s=jnp.exp(v[0]),q=jnp.exp(v[1]),u1=ld,backend='cpu')\n  File \"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/lightcurve.py\", line 594, in mag_binary\n    result = _mag_binary_cpu_impl(\n  File \"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/lightcurve.py\", line 228, in _mag_binary_cpu_impl\n    return mag_binary_cpu_one_shot_hybrid_lightcurve(\n  File \"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/lightcurve.py\", line 194, in mag_binary_cpu_one_shot_hybrid_lightcurve\n    return lax.fori_loop(jnp.int32(0), n_active, evaluate_rejected, result)\njax._src.source_info_util.JaxStackTraceBeforeTransformation: ValueError: Reverse-mode differentiation does not work for lax.while_loop or lax.fori_loop with dynamic start/stop values. Try using lax.scan, or using fori_loop with static start/stop.\n\nThe preceding stack trace is the source of the JAX operation that, once transformed by JAX, triggered the following exception.\n\n--------------------\n\nThe above exception was the direct cause of the following exception:\n\njax.errors.SimplifiedTraceback: For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 22, in <module>\n    try:out=fn(v,args);b.block_tree(out)\nValueError: Reverse-mode differentiation does not work for lax.while_loop or lax.fori_loop with dynamic start/stop values. Try using lax.scan, or using fori_loop with static start/stop.\n",
+      "gradient_first_seconds": 33.37328600301407,
+      "loss": 82004.94045431566,
+      "primal_loss": 82004.94045431566,
+      "gradient": [
+        -275342.97088739363,
+        -51145.03200807863,
+        -965498.1175478704,
+        -88337.05121819343,
+        -295.1474567998393,
+        -52428.481873687604,
+        -27356.427715715006
+      ],
+      "seconds": {
+        "value": [
+          3.5991562551353127,
+          3.6123797968029976,
+          3.5946988370269537,
+          3.59714063978754,
+          3.5893797969911247,
+          3.601043386152014,
+          3.6007764488458633
+        ],
+        "value_and_gradient": [
+          8.419100518105552,
+          8.438784504076466,
+          8.424632241949439,
+          8.429184479871765,
+          8.427713150857016,
+          8.429491920862347,
+          8.424750881036744
+        ]
+      },
+      "median_seconds": {
+        "value": 3.5991562551353127,
+        "value_and_gradient": 8.427713150857016
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.5 = (f64[8,6]{1,0}, f64[8,6]{1,0}, c128[8,6,6]{1,2,0}, c128[8,6,6]{1,2,0}, s32[8]{0}) custom-call(%broadcast_dynamic-update-slice_fusion), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[8,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.61 = (f64[15,6]{1,0}, f64[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.10), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.62 = (f64[15,6]{1,0}, f64[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.11), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.42 = (c128[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.7), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/cond/branch_0_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.50 = (f64[25,6]{1,0}, f64[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.13), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/cond/branch_0_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.10 = (c128[11,6]{1,0}, c128[11,6,6]{1,2,0}, c128[11,6,6]{1,2,0}, s32[11]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.1), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[11,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/while/body/cond/branch_1_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.40 = (f64[11,6]{1,0}, f64[11,6]{1,0}, c128[11,6,6]{1,2,0}, c128[11,6,6]{1,2,0}, s32[11]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.5), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[11,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.43 = (c128[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.8), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/cond/branch_0_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.51 = (f64[25,6]{1,0}, f64[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.14), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/cond/branch_0_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.14 = (c128[23,6]{1,0}, c128[23,6,6]{1,2,0}, c128[23,6,6]{1,2,0}, s32[23]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.2), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[23,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_4_fun/while/body/cond/branch_1_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.41 = (f64[23,6]{1,0}, f64[23,6]{1,0}, c128[23,6,6]{1,2,0}, c128[23,6,6]{1,2,0}, s32[23]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.6), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[23,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_4_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.18 = (c128[32,6]{1,0}, c128[32,6,6]{1,2,0}, c128[32,6,6]{1,2,0}, s32[32]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.3), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[32,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_5_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.19 = (f64[32,6]{1,0}, f64[32,6]{1,0}, c128[32,6,6]{1,2,0}, c128[32,6,6]{1,2,0}, s32[32]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.4), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[32,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_5_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.44 = (c128[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.9), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/cond/branch_0_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.47 = (f64[25,6]{1,0}, f64[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.15), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_3_fun/cond/branch_0_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.63 = (f64[30,6]{1,0}, f64[30,6]{1,0}, c128[30,6,6]{1,2,0}, c128[30,6,6]{1,2,0}, s32[30]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.12), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[30,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_5_fun/cond/branch_1_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}"
+      ],
+      "gradient_overhead": 2.3415802353210617,
+      "range_seconds": {
+        "value": [
+          3.5893797969911247,
+          3.6123797968029976
+        ],
+        "value_and_gradient": [
+          8.419100518105552,
+          8.438784504076466
+        ]
+      }
+    },
+    {
+      "library": "microjax",
+      "profile": "paper_ld",
+      "layout": [
+        {
+          "ld": 0.5281,
+          "n": 28122
+        },
+        {
+          "ld": 0.614175,
+          "n": 48116
+        },
+        {
+          "ld": 0.70025,
+          "n": 1605
+        }
+      ],
+      "n": 77843,
+      "method": "forward_with_value_aux",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 30.839176184963435,
+      "reverse_error": "Traceback (most recent call last):\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing_microjax_paper_ld.py\", line 1, in <module>\n    exec(compile(open(__file__.rsplit('/',1)[0]+'/timing.py').read(),__file__.rsplit('/',1)[0]+'/timing.py','exec'))\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 20, in <module>\n    start=time.monotonic();primal=vf(v,args);b.block_tree(primal);entry['value_first_seconds']=time.monotonic()-start\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/common.py\", line 62, in objective\n    mags=[fn(v,args[0]) for fn,args in zip(functions,groups)]\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/common.py\", line 62, in <listcomp>\n    mags=[fn(v,args[0]) for fn,args in zip(functions,groups)]\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/common.py\", line 25, in f\n    return b.microjax_mag_binary(w,jnp.exp(v[4]),s=jnp.exp(v[0]),q=jnp.exp(v[1]),u1=ld,backend='cpu')\n  File \"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/lightcurve.py\", line 594, in mag_binary\n    result = _mag_binary_cpu_impl(\n  File \"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/lightcurve.py\", line 228, in _mag_binary_cpu_impl\n    return mag_binary_cpu_one_shot_hybrid_lightcurve(\n  File \"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/lightcurve.py\", line 194, in mag_binary_cpu_one_shot_hybrid_lightcurve\n    return lax.fori_loop(jnp.int32(0), n_active, evaluate_rejected, result)\njax._src.source_info_util.JaxStackTraceBeforeTransformation: ValueError: Reverse-mode differentiation does not work for lax.while_loop or lax.fori_loop with dynamic start/stop values. Try using lax.scan, or using fori_loop with static start/stop.\n\nThe preceding stack trace is the source of the JAX operation that, once transformed by JAX, triggered the following exception.\n\n--------------------\n\nThe above exception was the direct cause of the following exception:\n\njax.errors.SimplifiedTraceback: For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 22, in <module>\n    try:out=fn(v,args);b.block_tree(out)\nValueError: Reverse-mode differentiation does not work for lax.while_loop or lax.fori_loop with dynamic start/stop values. Try using lax.scan, or using fori_loop with static start/stop.\n",
+      "gradient_first_seconds": 64.5552853520494,
+      "loss": 82114.05872450583,
+      "primal_loss": 82114.05872450583,
+      "gradient": [
+        -310981.19253344845,
+        -53626.885074864535,
+        -959289.8267619716,
+        -99341.97591464469,
+        -3329.648419819347,
+        -59373.84092472054,
+        -16933.049931555866
+      ],
+      "seconds": {
+        "value": [
+          3.000884423032403,
+          2.9987802689429373,
+          2.9857631069608033,
+          2.995396335842088,
+          2.9971419649664313,
+          2.998215968022123,
+          2.98904939298518
+        ],
+        "value_and_gradient": [
+          7.76642756909132,
+          7.764019238995388,
+          7.765937661984935,
+          7.761545391986147,
+          7.765341697027907,
+          7.765759281115606,
+          7.758265605894849
+        ]
+      },
+      "median_seconds": {
+        "value": 2.9971419649664313,
+        "value_and_gradient": 7.765341697027907
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.113 = (f64[15,6]{1,0}, f64[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.18), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/cond/branch_0_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.110 = (f64[7,6]{1,0}, f64[7,6]{1,0}, c128[7,6,6]{1,2,0}, c128[7,6,6]{1,2,0}, s32[7]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.15), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[7,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/cond/branch_1_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.56 = (c128[12,6]{1,0}, c128[12,6,6]{1,2,0}, c128[12,6,6]{1,2,0}, s32[12]{0}) custom-call(%broadcast_dynamic-update-slice_fusion), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[12,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.57 = (c128[24,6]{1,0}, c128[24,6,6]{1,2,0}, c128[24,6,6]{1,2,0}, s32[24]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.1), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[24,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_1_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.71 = (c128[12,6]{1,0}, c128[12,6,6]{1,2,0}, c128[12,6,6]{1,2,0}, s32[12]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.6), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[12,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.72 = (c128[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.7), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_1_fun/cond/branch_1_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.77 = (c128[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.12), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.89 = (f64[25,6]{1,0}, f64[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.21), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.114 = (f64[15,6]{1,0}, f64[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.19), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/cond/branch_0_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.111 = (f64[7,6]{1,0}, f64[7,6]{1,0}, c128[7,6,6]{1,2,0}, c128[7,6,6]{1,2,0}, s32[7]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.16), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[7,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/cond/branch_1_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.59 = (c128[12,6]{1,0}, c128[12,6,6]{1,2,0}, c128[12,6,6]{1,2,0}, s32[12]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.2), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[12,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.60 = (c128[24,6]{1,0}, c128[24,6,6]{1,2,0}, c128[24,6,6]{1,2,0}, s32[24]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.3), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[24,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_1_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.73 = (c128[12,6]{1,0}, c128[12,6,6]{1,2,0}, c128[12,6,6]{1,2,0}, s32[12]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.8), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[12,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.74 = (c128[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.9), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_1_fun/cond/branch_1_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.78 = (c128[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.13), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.90 = (f64[25,6]{1,0}, f64[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.22), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.115 = (f64[15,6]{1,0}, f64[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.20), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/cond/branch_0_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.112 = (f64[7,6]{1,0}, f64[7,6]{1,0}, c128[7,6,6]{1,2,0}, c128[7,6,6]{1,2,0}, s32[7]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.17), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[7,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_0_fun/cond/branch_1_fun/while/body/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.62 = (c128[12,6]{1,0}, c128[12,6,6]{1,2,0}, c128[12,6,6]{1,2,0}, s32[12]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.4), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[12,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.63 = (c128[24,6]{1,0}, c128[24,6,6]{1,2,0}, c128[24,6,6]{1,2,0}, s32[24]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.5), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[24,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_1_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.75 = (c128[12,6]{1,0}, c128[12,6,6]{1,2,0}, c128[12,6,6]{1,2,0}, s32[12]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.10), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[12,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_0_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.76 = (c128[15,6]{1,0}, c128[15,6,6]{1,2,0}, c128[15,6,6]{1,2,0}, s32[15]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.11), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[15,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_1_fun/cond/branch_1_fun/while/body/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.79 = (c128[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.14), custom_call_target=\"lapack_zgeev_ffi\", operand_layout_constraints={c128[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/cond/branch_1_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=63}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}",
+        "%custom-call.91 = (f64[25,6]{1,0}, f64[25,6]{1,0}, c128[25,6,6]{1,2,0}, c128[25,6,6]{1,2,0}, s32[25]{0}) custom-call(%broadcast_dynamic-update-slice_fusion.23), custom_call_target=\"lapack_dgeev_ffi\", operand_layout_constraints={f64[25,6,6]{1,2,0}}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"1\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(_mag_binary_cpu_impl)))/jit(mag_binary_cpu_one_shot_hybrid_lightcurve)/while/body/cond/branch_1_fun/cond/branch_0_fun/vmap(jit(eigvals))/eig\" source_file=\"/rogue1_8/nunota/microjax/src/microjax/inverse_ray/cpu/roots.py\" source_line=153}, backend_config={compute_left = 78 : ui8, compute_right = 78 : ui8}"
+      ],
+      "gradient_overhead": 2.5909155414714835,
+      "range_seconds": {
+        "value": [
+          2.9857631069608033,
+          3.000884423032403
+        ],
+        "value_and_gradient": [
+          7.758265605894849,
+          7.76642756909132
+        ]
+      }
+    },
+    {
+      "library": "microlux",
+      "profile": "uniform",
+      "layout": [
+        {
+          "ld": 0.0,
+          "n": 77843
+        }
+      ],
+      "n": 77843,
+      "method": "forward_with_value_aux",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "split_ld_compilation": false,
+      "value_first_seconds": 23.501843794016168,
+      "reverse_error": "jax.errors.SimplifiedTraceback: For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 22, in <module>\n    try:out=fn(v,args);b.block_tree(out)\njaxlib._jax.XlaRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 327001424480 bytes.\n",
+      "gradient_first_seconds": 31.855188485002145,
+      "loss": 82004.84515936278,
+      "primal_loss": 82004.84515936278,
+      "gradient": [
+        -275561.65970944066,
+        -51169.94333338051,
+        -966363.3242567324,
+        -88357.73280468408,
+        -306.5087594520566,
+        -52457.10735765287,
+        -27365.648266737262
+      ],
+      "seconds": {
+        "value": [
+          1.4457731349393725,
+          1.444880774943158,
+          1.441933891037479,
+          1.4414350271690637,
+          1.438610206125304,
+          1.4427618789486587,
+          1.4409975800663233
+        ],
+        "value_and_gradient": [
+          4.786683323094621,
+          4.823100841138512,
+          4.854328745044768,
+          4.888770606834441,
+          4.905449877958745,
+          4.904038054170087,
+          4.870576342800632
+        ]
+      },
+      "median_seconds": {
+        "value": 1.441933891037479,
+        "value_and_gradient": 4.870576342800632
+      },
+      "success": true,
+      "custom_call_targets": [
+        "%custom-call.8 = (c128[5,5]{0,1}, s32[5]{0}, s32[]) custom-call(%add_copy_fusion), custom_call_target=\"lapack_zgetrf_ffi\", operand_layout_constraints={c128[5,5]{0,1}}, output_to_operand_aliasing={{0}: (0, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/lu\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={}",
+        "%custom-call.9 = c128[5,7]{0,1} custom-call(%broadcast_select_fusion.10, %bitcast_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,7]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 85 : ui8, side = 76 : ui8, trans_x = 78 : ui8, uplo = 76 : ui8}",
+        "%custom-call.10 = c128[5,7]{0,1} custom-call(%broadcast_select_fusion.10, %copy_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,7]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 78 : ui8, side = 76 : ui8, trans_x = 78 : ui8, uplo = 85 : ui8}",
+        "%custom-call.16 = (c128[5,5]{0,1}, s32[5]{0}, s32[]) custom-call(%add_copy_fusion.1), custom_call_target=\"lapack_zgetrf_ffi\", operand_layout_constraints={c128[5,5]{0,1}}, output_to_operand_aliasing={{0}: (0, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/lu\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={}",
+        "%custom-call.17 = c128[5,7]{0,1} custom-call(%broadcast_select_fusion.11, %bitcast_copy_fusion.1), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,7]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 85 : ui8, side = 76 : ui8, trans_x = 78 : ui8, uplo = 76 : ui8}",
+        "%custom-call.18 = c128[5,7]{0,1} custom-call(%broadcast_select_fusion.11, %copy_copy_fusion.1), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,7]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 78 : ui8, side = 76 : ui8, trans_x = 78 : ui8, uplo = 85 : ui8}",
+        "%custom-call.35546 = () custom-call(%get-tuple-element.35478, %get-tuple-element.35479), custom_call_target=\"xla_ffi_python_cpu_callback\", operand_layout_constraints={s64[], s64[]}, custom_call_has_side_effect=true, api_version=API_VERSION_TYPED_FFI, sharding={{maximal device=0}}, metadata={op_name=\"jit(ordered)/jit(main)/vmap(jvp(jit(binary_mag)))/jit(extended_light_curve)/while/body/cond/branch_0_fun/jit(<lambda>)/jit(contour_integral)/cond/branch_0_fun/debug_callback\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/countour.py\" source_line=271}, backend_config={index = 0 : ui64}"
+      ],
+      "gradient_overhead": 3.377808353818653,
+      "range_seconds": {
+        "value": [
+          1.438610206125304,
+          1.4457731349393725
+        ],
+        "value_and_gradient": [
+          4.786683323094621,
+          4.905449877958745
+        ]
+      }
+    },
+    {
+      "library": "microlux",
+      "profile": "paper_ld",
+      "layout": [
+        {
+          "ld": 0.5281,
+          "n": 28122
+        },
+        {
+          "ld": 0.614175,
+          "n": 48116
+        },
+        {
+          "ld": 0.70025,
+          "n": 1605
+        }
+      ],
+      "n": 77843,
+      "method": "forward_with_value_aux",
+      "tolerance": 0.001,
+      "repetitions": 7,
+      "value_first_seconds": 70.75448344089091,
+      "reverse_error": "jax.errors.SimplifiedTraceback: For simplicity, JAX has removed its internal frames from the traceback of the following exception. Set JAX_TRACEBACK_FILTERING=off to include these.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 22, in <module>\n    try:out=fn(v,args);b.block_tree(out)\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 17, in fn\n    outputs=[f(v,(a,)) for f,a in zip(gradients,groups)];return sum(r[0] for r in outputs),sum(r[1] for r in outputs)\n  File \"/rogue1_8/nunota/lcbinint/experiments/algebraic_boundary/evidence/kb230598_hmc_gradient_20261019/timing.py\", line 17, in <listcomp>\n    outputs=[f(v,(a,)) for f,a in zip(gradients,groups)];return sum(r[0] for r in outputs),sum(r[1] for r in outputs)\njaxlib._jax.XlaRuntimeError: RESOURCE_EXHAUSTED: Out of memory allocating 1180927683288 bytes.\n",
+      "gradient_first_seconds": 123.45997831388377,
+      "loss": 82112.2273885205,
+      "primal_loss": 82112.2273885205,
+      "gradient": [
+        -312558.8480097166,
+        -53788.75549455367,
+        -962287.980312382,
+        -99651.16145022711,
+        -3314.662956349186,
+        -59523.79708724284,
+        -16717.161114758026
+      ],
+      "seconds": {
+        "value": [
+          7.463655046885833,
+          7.465416101040319,
+          7.463026446988806,
+          7.4737000551540405,
+          7.46332683111541,
+          7.437777073122561,
+          7.427928844932467
+        ],
+        "value_and_gradient": [
+          37.00907294591889,
+          37.059367226902395,
+          37.14313973393291,
+          37.057243027957156,
+          37.52988836215809,
+          37.00099285389297,
+          37.15447039809078
+        ]
+      },
+      "median_seconds": {
+        "value": 7.46332683111541,
+        "value_and_gradient": 37.059367226902395
+      },
+      "success": true,
+      "split_ld_compilation_requested": true,
+      "value_compilation": "three separate band jit calls",
+      "gradient_compilation": "one monolithic seven-direction jacfwd with scalar value aux, after per-band reverse allocation failed",
+      "attempted_reverse_custom_call_targets": [
+        "%custom-call.36575 = () custom-call(%get-tuple-element.36526, %get-tuple-element.36527), custom_call_target=\"xla_ffi_python_cpu_callback\", operand_layout_constraints={s64[], s64[]}, custom_call_has_side_effect=true, api_version=API_VERSION_TYPED_FFI, sharding={{maximal device=0}}, metadata={op_name=\"jit(objective)/jit(main)/jvp(jit(binary_mag))/jit(extended_light_curve)/while/body/cond/branch_0_fun/jit(<lambda>)/jit(mag_limbdarkening)/while/body/jit(contour_integral)/cond/branch_0_fun/debug_callback\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/countour.py\" source_line=271}, backend_config={index = 0 : ui64}",
+        "%custom-call.10 = (c128[5,5]{0,1}, s32[5]{0}, s32[]) custom-call(%add_copy_fusion), custom_call_target=\"lapack_zgetrf_ffi\", operand_layout_constraints={c128[5,5]{0,1}}, output_to_operand_aliasing={{0}: (0, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/jvp(jit(binary_mag))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/lu\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={}",
+        "%custom-call.8 = c128[5,1]{0,1} custom-call(%copy.5, %bitcast_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,1]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/transpose(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 78 : ui8, side = 76 : ui8, trans_x = 84 : ui8, uplo = 85 : ui8}",
+        "%custom-call.9 = c128[5,1]{0,1} custom-call(%copy.5, %copy_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,1]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/transpose(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 85 : ui8, side = 76 : ui8, trans_x = 84 : ui8, uplo = 76 : ui8}",
+        "%custom-call.36575 = () custom-call(%get-tuple-element.36526, %get-tuple-element.36527), custom_call_target=\"xla_ffi_python_cpu_callback\", operand_layout_constraints={s64[], s64[]}, custom_call_has_side_effect=true, api_version=API_VERSION_TYPED_FFI, sharding={{maximal device=0}}, metadata={op_name=\"jit(objective)/jit(main)/jvp(jit(binary_mag))/jit(extended_light_curve)/while/body/cond/branch_0_fun/jit(<lambda>)/jit(mag_limbdarkening)/while/body/jit(contour_integral)/cond/branch_0_fun/debug_callback\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/countour.py\" source_line=271}, backend_config={index = 0 : ui64}",
+        "%custom-call.10 = (c128[5,5]{0,1}, s32[5]{0}, s32[]) custom-call(%add_copy_fusion), custom_call_target=\"lapack_zgetrf_ffi\", operand_layout_constraints={c128[5,5]{0,1}}, output_to_operand_aliasing={{0}: (0, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/jvp(jit(binary_mag))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/lu\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={}",
+        "%custom-call.8 = c128[5,1]{0,1} custom-call(%copy.5, %bitcast_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,1]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/transpose(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 78 : ui8, side = 76 : ui8, trans_x = 84 : ui8, uplo = 85 : ui8}",
+        "%custom-call.9 = c128[5,1]{0,1} custom-call(%copy.5, %copy_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,1]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/transpose(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 85 : ui8, side = 76 : ui8, trans_x = 84 : ui8, uplo = 76 : ui8}",
+        "%custom-call.36575 = () custom-call(%get-tuple-element.36526, %get-tuple-element.36527), custom_call_target=\"xla_ffi_python_cpu_callback\", operand_layout_constraints={s64[], s64[]}, custom_call_has_side_effect=true, api_version=API_VERSION_TYPED_FFI, sharding={{maximal device=0}}, metadata={op_name=\"jit(objective)/jit(main)/jvp(jit(binary_mag))/jit(extended_light_curve)/while/body/cond/branch_0_fun/jit(<lambda>)/jit(mag_limbdarkening)/while/body/jit(contour_integral)/cond/branch_0_fun/debug_callback\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/countour.py\" source_line=271}, backend_config={index = 0 : ui64}",
+        "%custom-call.10 = (c128[5,5]{0,1}, s32[5]{0}, s32[]) custom-call(%add_copy_fusion), custom_call_target=\"lapack_zgetrf_ffi\", operand_layout_constraints={c128[5,5]{0,1}}, output_to_operand_aliasing={{0}: (0, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/jvp(jit(binary_mag))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/lu\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={}",
+        "%custom-call.8 = c128[5,1]{0,1} custom-call(%copy.5, %bitcast_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,1]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/transpose(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 78 : ui8, side = 76 : ui8, trans_x = 84 : ui8, uplo = 85 : ui8}",
+        "%custom-call.9 = c128[5,1]{0,1} custom-call(%copy.5, %copy_copy_fusion), custom_call_target=\"lapack_ztrsm_ffi\", operand_layout_constraints={c128[5,5]{0,1}, c128[5,1]{0,1}}, output_to_operand_aliasing={{}: (1, {})}, api_version=API_VERSION_TYPED_FFI, frontend_attributes={num_batch_dims=\"0\"}, metadata={op_name=\"jit(objective)/jit(main)/transpose(jvp(jit(binary_mag)))/jit(extended_light_curve)/jit(get_roots)/while/body/cond/branch_0_fun/jit(Aberth_Ehrlich)/jit(solve)/jit(_lu_solve)/triangular_solve\" source_file=\"/rogue1_8/nunota/microlux/src/microlux/polynomial_solver.py\" source_line=287}, backend_config={diag = 85 : ui8, side = 76 : ui8, trans_x = 84 : ui8, uplo = 76 : ui8}"
+      ],
+      "custom_call_targets": [],
+      "hlo_scope": "attempted per-band reverse functions; not the successfully timed forward gradient",
+      "reverse_requested_allocation_bytes": 1180927683288,
+      "gradient_overhead": 4.965529188993562,
+      "range_seconds": {
+        "value": [
+          7.427928844932467,
+          7.4737000551540405
+        ],
+        "value_and_gradient": [
+          37.00099285389297,
+          37.52988836215809
+        ]
+      }
+    },
+    {
+      "library": "vbm",
+      "profile": "uniform",
+      "layout": [
+        {
+          "ld": 0.0,
+          "n": 77843
+        }
+      ],
+      "n": 77843,
+      "method": "central_finite_difference_15_value_calls",
+      "steps": [
+        0.0001,
+        0.0001,
+        1.0000000000000002e-06,
+        0.0001,
+        0.0001,
+        0.0001,
+        1e-05
+      ],
+      "loss": 82004.691152734,
+      "gradient": [
+        -275372.0046579838,
+        -51443.00845509861,
+        -965729.6871737343,
+        -87734.9336539919,
+        -207.80219107109588,
+        -52706.524402456125,
+        -26917.08391284919
+      ],
+      "first_seconds": 2.506122759077698,
+      "seconds": {
+        "value": [
+          0.1662310620304197,
+          0.1659599000122398,
+          0.1665883280802518,
+          0.16520459088496864,
+          0.16487629897892475,
+          0.1653367248363793,
+          0.16696535097435117
+        ],
+        "value_and_gradient": [
+          2.502964139217511,
+          2.491432054899633,
+          2.486014193855226,
+          2.4778716610744596,
+          2.481128079816699,
+          2.4755999729968607,
+          2.4802901609800756
+        ]
+      },
+      "median_seconds": {
+        "value": 0.1659599000122398,
+        "value_and_gradient": 2.481128079816699
+      },
+      "success": true,
+      "gradient_overhead": 14.950166152388087,
+      "range_seconds": {
+        "value": [
+          0.16487629897892475,
+          0.16696535097435117
+        ],
+        "value_and_gradient": [
+          2.4755999729968607,
+          2.502964139217511
+        ]
+      }
+    },
+    {
+      "library": "vbm",
+      "profile": "paper_ld",
+      "layout": [
+        {
+          "ld": 0.5281,
+          "n": 28122
+        },
+        {
+          "ld": 0.614175,
+          "n": 48116
+        },
+        {
+          "ld": 0.70025,
+          "n": 1605
+        }
+      ],
+      "n": 77843,
+      "method": "central_finite_difference_15_value_calls",
+      "steps": [
+        0.0001,
+        0.0001,
+        1.0000000000000002e-06,
+        0.0001,
+        0.0001,
+        0.0001,
+        1e-05
+      ],
+      "loss": 82113.52417982022,
+      "gradient": [
+        -310469.21496934374,
+        -53653.02831385634,
+        -975626.0159119846,
+        -100508.83152573078,
+        -3568.9429112244397,
+        -58881.75658292312,
+        -17859.596141352085
+      ],
+      "first_seconds": 3.1719844641629606,
+      "seconds": {
+        "value": [
+          0.21184551599435508,
+          0.21203590999357402,
+          0.2110973398666829,
+          0.2120596959721297,
+          0.21103432006202638,
+          0.21108337701298296,
+          0.21076556504704058
+        ],
+        "value_and_gradient": [
+          3.1716643900144845,
+          3.1693344998639077,
+          3.1667601549997926,
+          3.1678145499899983,
+          3.1735018640756607,
+          3.1717854470480233,
+          3.171793351881206
+        ]
+      },
+      "median_seconds": {
+        "value": 0.2110973398666829,
+        "value_and_gradient": 3.1716643900144845
+      },
+      "success": true,
+      "gradient_overhead": 15.0246535177446,
+      "range_seconds": {
+        "value": [
+          0.21076556504704058,
+          0.2120596959721297
+        ],
+        "value_and_gradient": [
+          3.1667601549997926,
+          3.1735018640756607
+        ]
+      }
+    }
+  ],
+  "full_fd": [
+    {
+      "library": "lcbinint",
+      "profile": "uniform",
+      "n": 77843,
+      "loss": 82004.94198351886,
+      "gradient": [
+        -275322.9402188292,
+        -51148.75848558497,
+        -966173.3534004727,
+        -88296.07357052973,
+        -306.41396818298904,
+        -52430.81899888617,
+        -27426.45873288519
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -60130.6113669874,
+          "fd": -60130.36531607213,
+          "scaled_error": 4.091941021049683e-06,
+          "same_gradient_engine_fd": -60130.36539538007,
+          "same_gradient_engine_scaled_error": 4.090622093199264e-06
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -60130.6113669874,
+          "fd": -60130.62947240541,
+          "scaled_error": 3.011014214462407e-07,
+          "same_gradient_engine_fd": -60130.62981364782,
+          "same_gradient_engine_scaled_error": 3.067764378299736e-07
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -60130.6113669874,
+          "fd": -60130.65852312138,
+          "scaled_error": 7.842277989004922e-07,
+          "same_gradient_engine_fd": -60130.66079322016,
+          "same_gradient_engine_scaled_error": 8.219805354479446e-07
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": 12978.816824571955,
+          "fd": 12978.146096575074,
+          "scaled_error": 5.16786704017234e-05,
+          "same_gradient_engine_fd": 12978.146147506777,
+          "same_gradient_engine_scaled_error": 5.167474618397785e-05
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": 12978.816824571955,
+          "fd": 12978.8204896613,
+          "scaled_error": 2.8239001750766495e-07,
+          "same_gradient_engine_fd": 12978.820797434308,
+          "same_gradient_engine_scaled_error": 3.061034907862833e-07
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": 12978.816824571955,
+          "fd": 12978.853010281455,
+          "scaled_error": 2.7880514149295244e-06,
+          "same_gradient_engine_fd": 12978.853672393598,
+          "same_gradient_engine_scaled_error": 2.839065958555694e-06
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 26926.55107476873,
+          "fd": 26926.3623716688,
+          "scaled_error": 7.008067962503717e-06,
+          "same_gradient_engine_fd": 26926.362480808166,
+          "same_gradient_engine_scaled_error": 7.0040147377179025e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 26926.55107476873,
+          "fd": 26926.566741894927,
+          "scaled_error": 5.818464101900155e-07,
+          "same_gradient_engine_fd": 26926.566837937567,
+          "same_gradient_engine_scaled_error": 5.854132438381076e-07
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 26926.55107476873,
+          "fd": 26926.57346779015,
+          "scaled_error": 8.316327900573511e-07,
+          "same_gradient_engine_fd": 26926.57630541362,
+          "same_gradient_engine_scaled_error": 9.370164481015527e-07
+        }
+      ]
+    },
+    {
+      "library": "lcbinint",
+      "profile": "paper_ld",
+      "n": 77843,
+      "loss": 82114.06086959084,
+      "gradient": [
+        -310981.32597531326,
+        -53627.05818414675,
+        -959217.6011294766,
+        -99339.49969145471,
+        -3329.5527498131796,
+        -59375.09961462744,
+        -16933.937824635952
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -66152.71571806127,
+          "fd": -66152.28508861037,
+          "scaled_error": 6.5096261918545005e-06,
+          "same_gradient_engine_fd": -66152.28530128661,
+          "same_gradient_engine_scaled_error": 6.5064112635064494e-06
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -66152.71571806127,
+          "fd": -66152.73598290514,
+          "scaled_error": 3.0633417606396986e-07,
+          "same_gradient_engine_fd": -66152.73666684516,
+          "same_gradient_engine_scaled_error": 3.1667297443694515e-07
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -66152.71571806127,
+          "fd": -66152.77318633161,
+          "scaled_error": 8.687205022028809e-07,
+          "same_gradient_engine_fd": -66152.7783740894,
+          "same_gradient_engine_scaled_error": 9.471412941893467e-07
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": 11317.587869045215,
+          "fd": 11316.945833459613,
+          "scaled_error": 5.672901266873352e-05,
+          "same_gradient_engine_fd": 11316.945998405572,
+          "same_gradient_engine_scaled_error": 5.671443836535526e-05
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": 11317.587869045215,
+          "fd": 11317.592360137494,
+          "scaled_error": 3.9682400071757035e-07,
+          "same_gradient_engine_fd": 11317.59291529306,
+          "same_gradient_engine_scaled_error": 4.458764228905733e-07
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": 11317.587869045215,
+          "fd": 11317.610275000334,
+          "scaled_error": 1.979742593522123e-06,
+          "same_gradient_engine_fd": 11317.611373669934,
+          "same_gradient_engine_scaled_error": 2.0768185036576055e-06
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 32303.10146748977,
+          "fd": 32302.860084892018,
+          "scaled_error": 7.472427933761965e-06,
+          "same_gradient_engine_fd": 32302.860224808683,
+          "same_gradient_engine_scaled_error": 7.468096564371271e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 32303.10146748977,
+          "fd": 32303.113939269675,
+          "scaled_error": 3.860859955449444e-07,
+          "same_gradient_engine_fd": 32303.114174283106,
+          "same_gradient_engine_scaled_error": 3.9336124891323503e-07
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 32303.10146748977,
+          "fd": 32303.117113769986,
+          "scaled_error": 4.843582171975999e-07,
+          "same_gradient_engine_fd": 32303.119951393455,
+          "same_gradient_engine_scaled_error": 5.722018093761593e-07
+        }
+      ]
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "uniform",
+      "n": 77843,
+      "loss": 82004.69115274161,
+      "gradient": [
+        -275154.2801617136,
+        -51134.71197359301,
+        -966386.1146137756,
+        -88246.74341205324,
+        -301.59586133739845,
+        -52401.29172533758,
+        -27470.349294281637
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -60100.317496001626,
+          "fd": -59824.29080904694,
+          "scaled_error": 0.004592765869715193
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -60100.317496001626,
+          "fd": -61866.57352445763,
+          "scaled_error": 0.02854943999375932
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -60100.317496001626,
+          "fd": -54842.32565504499,
+          "scaled_error": 0.08748692286536495
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": 12981.456703807515,
+          "fd": 12553.870482443017,
+          "scaled_error": 0.0329382311338823
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": 12981.456703807515,
+          "fd": 14295.22864636965,
+          "scaled_error": 0.09190282821364833
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": 12981.456703807515,
+          "fd": 12261.362047865987,
+          "scaled_error": 0.05547102088553137
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 26905.683888499017,
+          "fd": 26772.438531334046,
+          "scaled_error": 0.004952312593768622
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 26905.683888499017,
+          "fd": 26907.502418180226,
+          "scaled_error": 6.758448454061342e-05
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 26905.683888499017,
+          "fd": 24631.436986965127,
+          "scaled_error": 0.08452663425909161
+        }
+      ]
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "paper_ld",
+      "n": 77843,
+      "loss": 82114.54352370006,
+      "gradient": [
+        -306947.6450510237,
+        -53097.42854379657,
+        -945519.0207479366,
+        -98981.83612037096,
+        -3335.127651803222,
+        -58937.569296640984,
+        -16427.730549467276
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -65879.93081618505,
+          "fd": -62991.430678011966,
+          "scaled_error": 0.04384491760066408
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -65879.93081618505,
+          "fd": -64843.23219920042,
+          "scaled_error": 0.015736182539067525
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -65879.93081618505,
+          "fd": -195969.04672653181,
+          "scaled_error": 0.6638248135782471
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": 11765.031857832624,
+          "fd": 12808.875182672637,
+          "scaled_error": 0.08149375413167304
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": 11765.031857832624,
+          "fd": 13808.951158716807,
+          "scaled_error": 0.14801408719546183
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": 11765.031857832624,
+          "fd": -123270.29062726069,
+          "scaled_error": 1.0954409355081933
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 32004.16591229675,
+          "fd": 29383.63153647515,
+          "scaled_error": 0.0818810395809981
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 32004.16591229675,
+          "fd": 45693.575456971295,
+          "scaled_error": 0.2995915598149149
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 32004.16591229675,
+          "fd": 191217.71104255458,
+          "scaled_error": 0.8326296986936824
+        }
+      ]
+    }
+  ],
+  "strict_stress_gradient": [
+    {
+      "library": "lcbinint",
+      "profile": "uniform",
+      "tolerance": 1e-05,
+      "n": 183,
+      "loss": 162.49804254620773,
+      "gradient": [
+        -38638.98704287251,
+        -4429.670927384149,
+        -131300.48331464184,
+        -3464.3927760988504,
+        -94.90261082718887,
+        -3567.0631596720705,
+        -2444.0409097816346
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -2451.0257063197846,
+          "fd": -2450.9612514665946,
+          "scaled_error": 2.6297093916154377e-05,
+          "same_gradient_engine_fd": -2450.9612504044753,
+          "same_gradient_engine_scaled_error": 2.6297527252809588e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -2451.0257063197846,
+          "fd": -2451.0302130110517,
+          "scaled_error": 1.8386926620492994e-06,
+          "same_gradient_engine_fd": -2451.030203457094,
+          "same_gradient_engine_scaled_error": 1.8347947337231762e-06
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -2451.0257063197846,
+          "fd": -2451.030904410345,
+          "scaled_error": 2.1207772415861604e-06,
+          "same_gradient_engine_fd": -2451.030936001075,
+          "same_gradient_engine_scaled_error": 2.133665966314594e-06
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -4614.03427547884,
+          "fd": -4614.131097179381,
+          "scaled_error": 2.098373420735716e-05,
+          "same_gradient_engine_fd": -4614.1310964283375,
+          "same_gradient_engine_scaled_error": 2.098357144048536e-05
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -4614.03427547884,
+          "fd": -4614.030777302957,
+          "scaled_error": 7.581599255254422e-07,
+          "same_gradient_engine_fd": -4614.030761166532,
+          "same_gradient_engine_scaled_error": 7.616571741610063e-07
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -4614.03427547884,
+          "fd": -4614.019929334745,
+          "scaled_error": 3.109240902491345e-06,
+          "same_gradient_engine_fd": -4614.019481522291,
+          "same_gradient_engine_scaled_error": 3.2062953297125152e-06
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 3492.7765445900627,
+          "fd": 3492.783224903633,
+          "scaled_error": 1.9126046879908772e-06,
+          "same_gradient_engine_fd": 3492.7832187976546,
+          "same_gradient_engine_scaled_error": 1.910856521525329e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 3492.7765445900627,
+          "fd": 3492.7811147980487,
+          "scaled_error": 1.3084724853418276e-06,
+          "same_gradient_engine_fd": 3492.7810943415234,
+          "same_gradient_engine_scaled_error": 1.3026156915596826e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 3492.7765445900627,
+          "fd": 3492.785306050905,
+          "scaled_error": 2.508445287833982e-06,
+          "same_gradient_engine_fd": 3492.785133005327,
+          "same_gradient_engine_scaled_error": 2.4589016894727638e-06
+        }
+      ]
+    },
+    {
+      "library": "lcbinint",
+      "profile": "uniform",
+      "tolerance": 1e-07,
+      "n": 183,
+      "loss": 162.49804195354426,
+      "gradient": [
+        -38638.98688614859,
+        -4429.670906268484,
+        -131300.48252966246,
+        -3464.392776996741,
+        -94.9026118215237,
+        -3567.0631479866074,
+        -2444.040871648901
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -2451.0257047652008,
+          "fd": -2450.9612100081313,
+          "scaled_error": 2.631337441468206e-05,
+          "same_gradient_engine_fd": -2450.961208206905,
+          "same_gradient_engine_scaled_error": 2.6314109301329322e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -2451.0257047652008,
+          "fd": -2451.030172778701,
+          "scaled_error": 1.8229124838179145e-06,
+          "same_gradient_engine_fd": -2451.030166263024,
+          "same_gradient_engine_scaled_error": 1.8202541464791516e-06
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -2451.0257047652008,
+          "fd": -2451.033593828811,
+          "scaled_error": 3.2186680875773543e-06,
+          "same_gradient_engine_fd": -2451.0336567402646,
+          "same_gradient_engine_scaled_error": 3.244335320322244e-06
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -4614.034249357968,
+          "fd": -4614.1310921566965,
+          "scaled_error": 2.0988306745942557e-05,
+          "same_gradient_engine_fd": -4614.13109082315,
+          "same_gradient_engine_scaled_error": 2.0988017738415174e-05
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -4614.034249357968,
+          "fd": -4614.030565849703,
+          "scaled_error": 7.983270315081908e-07,
+          "same_gradient_engine_fd": -4614.0305495427465,
+          "same_gradient_engine_scaled_error": 8.018612393963769e-07
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -4614.034249357968,
+          "fd": -4614.023916502674,
+          "scaled_error": 2.2394405276785956e-06,
+          "same_gradient_engine_fd": -4614.023443863857,
+          "same_gradient_engine_scaled_error": 2.3418755750644427e-06
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 3492.776535093138,
+          "fd": 3492.78322182613,
+          "scaled_error": 1.9144425998673807e-06,
+          "same_gradient_engine_fd": 3492.7832181520557,
+          "same_gradient_engine_scaled_error": 1.9133906973830895e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 3492.776535093138,
+          "fd": 3492.7813286287796,
+          "scaled_error": 1.3724121811521623e-06,
+          "same_gradient_engine_fd": 3492.7813032396666,
+          "same_gradient_engine_scaled_error": 1.3651431665802213e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 3492.776535093138,
+          "fd": 3492.7843334600084,
+          "scaled_error": 2.2327078129447736e-06,
+          "same_gradient_engine_fd": 3492.784126038373,
+          "same_gradient_engine_scaled_error": 2.1733221868006103e-06
+        }
+      ]
+    },
+    {
+      "library": "lcbinint",
+      "profile": "paper_ld",
+      "tolerance": 1e-05,
+      "n": 183,
+      "loss": 174.55828062795447,
+      "gradient": [
+        -47400.79986734559,
+        -3738.955816331838,
+        -34100.63523008842,
+        -13858.178124837359,
+        -427.18939971655556,
+        -5227.153711565036,
+        14387.999587727805
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -8600.074455467646,
+          "fd": -8599.899257337853,
+          "scaled_error": 2.03716991870464e-05,
+          "same_gradient_engine_fd": -8599.89924904923,
+          "same_gradient_engine_scaled_error": 2.0372662972141386e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -8600.074455467646,
+          "fd": -8600.07556467508,
+          "scaled_error": 1.2897647541540463e-07,
+          "same_gradient_engine_fd": -8600.075351623103,
+          "same_gradient_engine_scaled_error": 1.0420320997513805e-07
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -8600.074455467646,
+          "fd": -8600.0742969361,
+          "scaled_error": 1.8433741084726507e-08,
+          "same_gradient_engine_fd": -8600.073117321472,
+          "same_gradient_engine_scaled_error": 1.5559704522909093e-07
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -512.8844686322467,
+          "fd": -513.0530334076866,
+          "scaled_error": 0.00032855234150025545,
+          "same_gradient_engine_fd": -513.0530163221181,
+          "same_gradient_engine_scaled_error": 0.00032851905068143435
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -512.8844686322467,
+          "fd": -512.8824014960287,
+          "scaled_error": 4.0304129768266805e-06,
+          "same_gradient_engine_fd": -512.8825875445386,
+          "same_gradient_engine_scaled_error": 3.6676636223227776e-06
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -512.8844686322467,
+          "fd": -512.8875076820805,
+          "scaled_error": 5.925373085237202e-06,
+          "same_gradient_engine_fd": -512.8873164466086,
+          "same_gradient_engine_scaled_error": 5.552514695823583e-06
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 7602.121590384755,
+          "fd": 7602.10262101765,
+          "scaled_error": 2.4952727840407423e-06,
+          "same_gradient_engine_fd": 7602.1026393232205,
+          "same_gradient_engine_scaled_error": 2.492864828494393e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 7602.121590384755,
+          "fd": 7602.123753490275,
+          "scaled_error": 2.8453963521598597e-07,
+          "same_gradient_engine_fd": 7602.124359836182,
+          "same_gradient_engine_scaled_error": 3.6429967406661573e-07
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 7602.121590384755,
+          "fd": 7602.123005412409,
+          "scaled_error": 1.8613585347314762e-07,
+          "same_gradient_engine_fd": 7602.122836203762,
+          "same_gradient_engine_scaled_error": 1.6387777908472966e-07
+        }
+      ]
+    },
+    {
+      "library": "lcbinint",
+      "profile": "paper_ld",
+      "tolerance": 1e-07,
+      "n": 183,
+      "loss": 174.55828008072825,
+      "gradient": [
+        -47400.79970434869,
+        -3738.9557939389883,
+        -34100.63439995806,
+        -13858.178127270476,
+        -427.1894006686526,
+        -5227.153699094226,
+        14387.999630230112
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -8600.074454732314,
+          "fd": -8599.8991656011,
+          "scaled_error": 2.038228065770385e-05,
+          "same_gradient_engine_fd": -8599.899162592947,
+          "same_gradient_engine_scaled_error": 2.038263043999259e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -8600.074454732314,
+          "fd": -8600.075363092685,
+          "scaled_error": 1.0562237335549038e-07,
+          "same_gradient_engine_fd": -8600.075354716806,
+          "same_gradient_engine_scaled_error": 1.0464844261087652e-07
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -8600.074454732314,
+          "fd": -8600.072953882433,
+          "scaled_error": 1.7451591717810963e-07,
+          "same_gradient_engine_fd": -8600.073002199339,
+          "same_gradient_engine_scaled_error": 1.6889772093038996e-07
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -512.8844406723028,
+          "fd": -513.0529876751666,
+          "scaled_error": 0.00032851772996685976,
+          "same_gradient_engine_fd": -513.0529856052135,
+          "same_gradient_engine_scaled_error": 0.00032851369671271335
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -512.8844406723028,
+          "fd": -512.8823971830343,
+          "scaled_error": 3.984307392647166e-06,
+          "same_gradient_engine_fd": -512.882376511925,
+          "same_gradient_engine_scaled_error": 4.024611031497345e-06
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -512.8844406723028,
+          "fd": -512.8907125140358,
+          "scaled_error": 1.2228417438587314e-05,
+          "same_gradient_engine_fd": -512.8901111248751,
+          "same_gradient_engine_scaled_error": 1.1055882048236391e-05
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 7602.121581305465,
+          "fd": 7602.102653365961,
+          "scaled_error": 2.4898233081421797e-06,
+          "same_gradient_engine_fd": 7602.102648422857,
+          "same_gradient_engine_scaled_error": 2.4904735350099386e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 7602.121581305465,
+          "fd": 7602.124461786274,
+          "scaled_error": 3.7890471583378873e-07,
+          "same_gradient_engine_fd": 7602.12443689312,
+          "same_gradient_engine_scaled_error": 3.7563021743214036e-07
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 7602.121581305465,
+          "fd": 7602.120086616537,
+          "scaled_error": 1.9661470969547019e-07,
+          "same_gradient_engine_fd": 7602.119805980578,
+          "same_gradient_engine_scaled_error": 2.335301886067687e-07
+        }
+      ]
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "uniform",
+      "tolerance": 1e-05,
+      "n": 183,
+      "loss": 162.4984453667275,
+      "gradient": [
+        -38638.670542551175,
+        -4429.6103232704,
+        -131298.3858295577,
+        -3464.514488245954,
+        -94.90606652723983,
+        -3567.0302162881703,
+        -2443.7323778390446
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -2451.091684122582,
+          "fd": -2450.697468172791,
+          "scaled_error": 0.00016083280455996083
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -2451.091684122582,
+          "fd": -2448.829021764709,
+          "scaled_error": 0.0009231243255933262
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -2451.091684122582,
+          "fd": -2459.326820712704,
+          "scaled_error": 0.003348532826448528
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -4613.917054564624,
+          "fd": -4613.6672722940375,
+          "scaled_error": 5.413670589055167e-05
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -4613.917054564624,
+          "fd": -4615.62566467677,
+          "scaled_error": 0.00037017952413727367
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -4613.917054564624,
+          "fd": -4603.750770726833,
+          "scaled_error": 0.0022033954485013866
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 3492.811562400117,
+          "fd": 3492.7060937258148,
+          "scaled_error": 3.019592452042488e-05
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 3492.811562400117,
+          "fd": 3490.9834781814193,
+          "scaled_error": 0.0005233847248952598
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 3492.811562400117,
+          "fd": 3489.095333961245,
+          "scaled_error": 0.0010639647666300825
+        }
+      ]
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "uniform",
+      "tolerance": 1e-07,
+      "n": 183,
+      "loss": 162.4980458658742,
+      "gradient": [
+        -38638.989114444594,
+        -4429.672930435191,
+        -131300.7040738078,
+        -3464.4012651843736,
+        -94.90318012882906,
+        -3567.0618729212356,
+        -2444.02583209348
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -2451.030513093522,
+          "fd": -2450.962950354665,
+          "scaled_error": 2.7565033766973285e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -2451.030513093522,
+          "fd": -2451.0391443214985,
+          "scaled_error": 3.5214566019325554e-06
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -2451.030513093522,
+          "fd": -2451.1203836254936,
+          "scaled_error": 3.666508286243335e-05
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -4614.029655442312,
+          "fd": -4614.13153084834,
+          "scaled_error": 2.207899912404518e-05
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -4614.029655442312,
+          "fd": -4614.019237499178,
+          "scaled_error": 2.2578838697754606e-06
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -4614.029655442312,
+          "fd": -4614.091171603718,
+          "scaled_error": 1.3332237946347398e-05
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 3492.780969289391,
+          "fd": 3492.783285477543,
+          "scaled_error": 6.631353744193526e-07
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 3492.780969289391,
+          "fd": 3492.7861367251007,
+          "scaled_error": 1.479459522378333e-06
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 3492.780969289391,
+          "fd": 3492.808074085474,
+          "scaled_error": 7.760173335565872e-06
+        }
+      ]
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "paper_ld",
+      "tolerance": 1e-05,
+      "n": 183,
+      "loss": 174.55987821634548,
+      "gradient": [
+        -47377.64064743889,
+        -3736.5614975689778,
+        -34053.84371128025,
+        -13854.215239699435,
+        -427.1142647439869,
+        -5224.681065950107,
+        14386.005801642008
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -8597.473720598433,
+          "fd": -8611.036354685524,
+          "scaled_error": 0.0015750292448494245
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -8597.473720598433,
+          "fd": -8579.394869222766,
+          "scaled_error": 0.0021028097279730457
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -8597.473720598433,
+          "fd": -8592.539851548509,
+          "scaled_error": 0.000573874281011582
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -511.20274247071546,
+          "fd": -529.4416384725764,
+          "scaled_error": 0.03444930409039914
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -511.20274247071546,
+          "fd": -501.00213529873366,
+          "scaled_error": 0.019954132332469145
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -511.20274247071546,
+          "fd": -508.079739276468,
+          "scaled_error": 0.006109128404033116
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 7599.5386425851475,
+          "fd": 7610.743438397946,
+          "scaled_error": 0.001472234073253334
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 7599.5386425851475,
+          "fd": 7585.742885949287,
+          "scaled_error": 0.0018153413364535508
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 7599.5386425851475,
+          "fd": 7607.82184121922,
+          "scaled_error": 0.0010887740021978552
+        }
+      ]
+    },
+    {
+      "library": "autodiff_vbm",
+      "profile": "paper_ld",
+      "tolerance": 1e-07,
+      "n": 183,
+      "loss": 174.55828538983263,
+      "gradient": [
+        -47401.088672995786,
+        -3739.1008126143233,
+        -34109.911267567266,
+        -13857.589706266985,
+        -427.16169685428224,
+        -5227.117933111444,
+        14386.88265434587
+      ],
+      "directions": [
+        {
+          "direction": 0,
+          "h": 0.0001,
+          "ad": -8599.737713368231,
+          "fd": -8599.88841047695,
+          "scaled_error": 1.7523146990455775e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-05,
+          "ad": -8599.737713368231,
+          "fd": -8599.953661122583,
+          "scaled_error": 2.511033929497765e-05
+        },
+        {
+          "direction": 0,
+          "h": 1e-06,
+          "ad": -8599.737713368231,
+          "fd": -8600.03287968425,
+          "scaled_error": 3.432153343455637e-05
+        },
+        {
+          "direction": 1,
+          "h": 0.0001,
+          "ad": -513.2419620082778,
+          "fd": -513.0579908758648,
+          "scaled_error": 0.00035844912542452574
+        },
+        {
+          "direction": 1,
+          "h": 1e-05,
+          "ad": -513.2419620082778,
+          "fd": -512.9377069678753,
+          "scaled_error": 0.0005928101420467797
+        },
+        {
+          "direction": 1,
+          "h": 1e-06,
+          "ad": -513.2419620082778,
+          "fd": -513.2907503195838,
+          "scaled_error": 9.505004965630388e-05
+        },
+        {
+          "direction": 2,
+          "h": 0.0001,
+          "ad": 7601.935831056294,
+          "fd": 7602.090171688189,
+          "scaled_error": 2.0302394263874417e-05
+        },
+        {
+          "direction": 2,
+          "h": 1e-05,
+          "ad": 7601.935831056294,
+          "fd": 7602.0712338277,
+          "scaled_error": 1.7811300005121148e-05
+        },
+        {
+          "direction": 2,
+          "h": 1e-06,
+          "ad": 7601.935831056294,
+          "fd": 7601.981784716827,
+          "scaled_error": 6.044957990490446e-06
+        }
+      ]
+    }
+  ],
+  "gradient_quality_certified": false,
+  "full_hmc_run": false,
+  "comparison_basis": "same requested tolerances; actual errors and gradient agreement differ",
+  "initial_monolithic_microlux_ld_gate": {
+    "exit_code": -15,
+    "peak_rss": 9278795776,
+    "finished_unix": 1792383034.7064946
+  }
+}

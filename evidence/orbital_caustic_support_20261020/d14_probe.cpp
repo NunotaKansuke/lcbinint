@@ -1,0 +1,7 @@
+#include <bits/stdc++.h>
+#include "lcbinint/magnification/binary_caustic_tree.hpp"
+#include "lcbinint/magnification/algebraic_boundary/cells.hpp"
+using namespace lcbinint;
+int main(){std::ifstream in("evidence/algebraic_lom_profile_20261019/geometry.txt");double s,q,x,y;int n=0,certified=0;double total=0;algebraic_boundary::PositiveD14Cache cache;algebraic_boundary::D14EventPolicyScope policy(algebraic_boundary::D14EventPolicy::PositiveReal);
+while(in>>s>>q>>x>>y){if(magnification::detail::binary_caustic_disk_clearance(s,q,{x,y},.001249456839,.001249456839)>.001249456839)continue;const auto pf=algebraic_boundary::PrimaryFrame::from({x,y,.001249456839,q,s,true});auto start=std::chrono::steady_clock::now();auto result=algebraic_boundary::classify_cells(pf,nullptr,nullptr,true,&cache);double elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();total+=elapsed;n++;bool accepted=result.positive_roots.assurance==algebraic_boundary::PositiveRootAssurance::PositiveRealCertified;certified+=accepted;std::cout<<n<<" seconds "<<elapsed<<" certified "<<accepted<<" tier "<<result.positive_roots.stats.chain_tier<<" cells "<<result.cells.size()<<" reason "<<result.positive_roots.stats.reason<<std::endl;cache.valid=accepted;cache.result=result.positive_roots;cache.anchor=pf;if(n>=16||total>10)break;}
+std::cout<<"total "<<total<<" n "<<n<<" certified "<<certified<<std::endl;}

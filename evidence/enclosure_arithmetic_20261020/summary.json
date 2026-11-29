@@ -1,0 +1,107 @@
+{
+  "accepted_production_change": false,
+  "restored_native_sha256": "1e5e956fddb2c750500b5319424af189e7325bfaa49643c20fae1e28ffd76c45",
+  "same_geometry_route_counts": {
+    "1": 104,
+    "7": 306
+  },
+  "same_geometry_max_scaled_value_difference": 5.330850098800437e-07,
+  "timing_rows": [
+    {
+      "ld": "uniform",
+      "kind": "value",
+      "seconds": {
+        "static": 0.18517576484009624,
+        "kepler": 0.37085465295240283
+      },
+      "cycles": {
+        "static": 632226295.0,
+        "kepler": 992220561.0
+      }
+    },
+    {
+      "ld": "uniform",
+      "kind": "native_gradient",
+      "seconds": {
+        "static": 0.395081341965124,
+        "kepler": 0.6638234751299024
+      },
+      "cycles": {
+        "static": 1024835600.0,
+        "kepler": 2228882728.0
+      }
+    },
+    {
+      "ld": "uniform",
+      "kind": "jax_likelihood",
+      "seconds": {
+        "static": 0.2295707929879427,
+        "kepler": 0.2433599610812962
+      },
+      "cycles": {
+        "static": 616332997.0,
+        "kepler": 961816514.0
+      }
+    },
+    {
+      "ld": "uniform",
+      "kind": "likelihood_gradient",
+      "seconds": {
+        "static": 0.21409191004931927,
+        "kepler": 0.54654660099186
+      },
+      "cycles": {
+        "static": 845666443.0,
+        "kepler": 1453071609.0
+      }
+    },
+    {
+      "ld": "paper_ld",
+      "kind": "value",
+      "seconds": {
+        "static": 0.164395997999236,
+        "kepler": 0.3796792000066489
+      },
+      "cycles": {
+        "static": 648441553.0,
+        "kepler": 1027970751.0
+      }
+    },
+    {
+      "ld": "paper_ld",
+      "kind": "native_gradient",
+      "seconds": {
+        "static": 0.40133313299156725,
+        "kepler": 0.8261193470098078
+      },
+      "cycles": {
+        "static": 1065439037.0,
+        "kepler": 2212966984.0
+      }
+    },
+    {
+      "ld": "paper_ld",
+      "kind": "jax_likelihood",
+      "seconds": {
+        "static": 0.22703317110426724,
+        "kepler": 0.24754051095806062
+      },
+      "cycles": {
+        "static": 618854788.0,
+        "kepler": 978261202.0
+      }
+    },
+    {
+      "ld": "paper_ld",
+      "kind": "likelihood_gradient",
+      "seconds": {
+        "static": 0.31512626307085156,
+        "kepler": 0.41486275801435113
+      },
+      "cycles": {
+        "static": 850075464.0,
+        "kepler": 1581968038.0
+      }
+    }
+  ]
+}

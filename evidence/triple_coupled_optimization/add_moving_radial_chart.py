@@ -1,0 +1,29 @@
+from pathlib import Path
+p=Path('src/lcbinint/magnification/algebraic_boundary/triple/gradient_radial_chart.hpp');s=p.read_text().replace('struct RadialComplexPair {double center,scale;};','''struct RadialComplexPair {double center,scale;std::array<double,8> center_motion{},scale_motion{};bool material=false;};
+// Holomorphic stationary-root transport: F=0, F_t=0 implies R_p=-F_p/F_R.
+// Conjugate-looking factors here are independent analytic factors, not a
+// conjugation of the complex radius. This is the extension used by the root
+// solver above, with the eight canonical real parameters differentiated.
+inline bool complex_radial_motion(Complex R,Complex t,const Geometry& p,bool chart,RadialComplexPair& out){
+ const Complex one(1),i(0,1),inv=std::conj(inverse_conjugate(one+t*t)),ri=std::conj(inverse_conjugate(R));const double sign=chart?-1.:1.;
+ const Complex w=sign*(one-t*t+2.*i*t)*inv,wb=sign*(one-t*t-2.*i*t)*inv,z=R*w,zb=R*wb;
+ const auto inverse=[](Complex v){return std::conj(inverse_conjugate(v));};
+ const Complex u1=inverse(zb-Complex(p.a)),v1=inverse(z-Complex(p.a)),u2=inverse(zb-Complex(p.bx,-p.by)),v2=inverse(z-Complex(p.bx,p.by));
+ const Complex radial=R-(1-p.m1-p.m2)*ri,g=radial*w-Complex(p.X,p.Y)-p.m1*u1-p.m2*u2,gb=radial*wb-Complex(p.X,-p.Y)-p.m1*v1-p.m2*v2;
+ const auto f=complex_event(R,t,p,chart);const Complex invfr=inverse(f.r);
+ const std::array<Complex,8> fp{g+gb,i*(gb-g),2*p.rho,-((w*ri-u1)*gb+g*(wb*ri-v1)),-((w*ri-u2)*gb+g*(wb*ri-v2)),p.m1*(u1*u1*gb+g*v1*v1),p.m2*(u2*u2*gb+g*v2*v2),-i*p.m2*(u2*u2*gb-g*v2*v2)};
+ for(int j=0;j<8;++j){const Complex motion=-fp[j]*invfr;if(!std::isfinite(motion.real())||!std::isfinite(motion.imag()))return false;out.center_motion[j]=motion.real();out.scale_motion[j]=(R.imag()<0?-1:1)*motion.imag();}out.material=true;return true;
+}''').replace('double hi,const Geometry&p) {','double hi,const Geometry&p,bool with_motion=false) {');s=s.replace(' return RadialComplexPair{R.real(),scale};',' RadialComplexPair out{R.real(),scale};if(with_motion)complex_radial_motion(R,t,p,chart,out);return out;');p.write_text(s)
+p=Path('src/lcbinint/magnification/algebraic_boundary/triple/patterson_stream.hpp');s=p.read_text();s=s.replace('double angular_error=0;bool value_ready=false;','double angular_error=0;std::array<double,8> motion{};bool value_ready=false;');s=s.replace('std::shared_ptr<Curve> curve;};','std::shared_ptr<Curve> curve;std::array<double,8> center_motion{},scale_motion{},lower_motion{},upper_motion{};bool material=false;};')
+pos=s.index(' struct RuleView')
+s=s[:pos]+''' std::array<std::array<double,8>,2> transport(const Cell& cell,double x,const std::array<double,2>& node)const{
+  std::array<std::array<double,8>,2> out{};for(int j=0;j<8;++j){out[0][j]=base_[j]+slope_[j]*(node[0]-origin_);out[1][j]=slope_[j];}
+  if(cell.kind!=1||!cell.material)return out;const auto u=cell.coordinates(x);const double span=cell.coordinates.b-cell.coordinates.a,fraction=(u[0]-cell.coordinates.a)/span,sh=std::sinh(u[0]),ch=std::cosh(u[0]);
+  for(int j=0;j<8;++j){const double up=cell.lower_motion[j]+fraction*(cell.upper_motion[j]-cell.lower_motion[j]);out[0][j]=cell.center_motion[j]+cell.scale_motion[j]*sh+cell.scale*ch*up;out[1][j]=cell.scale_motion[j]/cell.scale+sh/ch*up+(cell.upper_motion[j]-cell.lower_motion[j])/span;}return out;
+ }
+''' +s[pos:]
+s=s.replace('bool point(double R,Point*& output,const AngularTopology* predicted=nullptr){','bool point(double R,Point*& output,const AngularTopology* predicted=nullptr,const std::array<double,8>* transported_motion=nullptr){');s=s.replace('  auto found=context_->points.find(R);if(found!=context_->points.end()&&found->second.value_ready){','  std::array<double,8> motion;for(int j=0;j<8;++j)motion[j]=transported_motion?(*transported_motion)[j]:base_[j]+slope_[j]*(R-origin_);\n  auto found=context_->points.find(R);if(found!=context_->points.end()&&found->second.value_ready&&found->second.motion==motion){');s=s.replace('  std::array<double,8> motion;for(int j=0;j<8;++j)motion[j]=base_[j]+slope_[j]*(R-origin_);\n','');s=s.replace('  value.value_ready=true;if(found','  value.value_ready=true;value.motion=motion;if(found');s=s.replace('map_.a,map_.b,p_);if(!pair)','map_.a,map_.b,p_,true);if(!pair)');old='''   for(int k=0;k<n;++k)cells_.push_back({1,{lo+(hi-lo)*k/n,lo+(hi-lo)*(k+1)/n,i==0&&k==0&&map_.left,i+1==pairs.size()&&k+1==n&&map_.right},p.center,p.scale});''';new='''   std::array<double,8> lower{},upper{};const bool material=p.material&&(i==0||pairs[i-1].material)&&(i+1==pairs.size()||pairs[i+1].material);
+   if(material)for(int j=0;j<8;++j){const double va=i?.5*(pairs[i-1].center_motion[j]+p.center_motion[j]):base_[j]+slope_[j]*(a-origin_),vb=i+1<pairs.size()?.5*(p.center_motion[j]+pairs[i+1].center_motion[j]):base_[j]+slope_[j]*(b-origin_);
+    lower[j]=(va-p.center_motion[j]-p.scale_motion[j]*std::sinh(lo))/(p.scale*std::cosh(lo));upper[j]=(vb-p.center_motion[j]-p.scale_motion[j]*std::sinh(hi))/(p.scale*std::cosh(hi));}
+   for(int k=0;k<n;++k){Cell c{1,{lo+(hi-lo)*k/n,lo+(hi-lo)*(k+1)/n,i==0&&k==0&&map_.left,i+1==pairs.size()&&k+1==n&&map_.right},p.center,p.scale};c.material=material;c.center_motion=p.center_motion;c.scale_motion=p.scale_motion;for(int j=0;j<8;++j){c.lower_motion[j]=lower[j]+(upper[j]-lower[j])*k/n;c.upper_motion[j]=lower[j]+(upper[j]-lower[j])*(k+1)/n;}cells_.push_back(std::move(c));}'''
+assert old in s;s=s.replace(old,new);s=s.replace('Point* cached=nullptr;if(!point(node[0],cached,predicted_ok?&predicted:nullptr))','const auto material=transport(cell,x,node);Point* cached=nullptr;if(!point(node[0],cached,predicted_ok?&predicted:nullptr,&material[0]))');s=s.replace('value.uniform[j]+slope_[j]*value.f0','value.uniform[j]+material[1][j]*value.f0').replace('value.limb[j]+slope_[j]*value.fh','value.limb[j]+material[1][j]*value.fh');p.write_text(s)

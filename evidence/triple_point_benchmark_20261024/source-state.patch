@@ -1,0 +1,166 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 2566ca41..60d190ec 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -108,6 +108,7 @@ if(LCBININT_BUILD_TESTS)
+     add_executable(test_core tests/unit/test_core.cpp)
+     target_link_libraries(test_core PRIVATE lcbinint_lightcurve)
+     add_test(NAME unit_core COMMAND test_core)
++    add_subdirectory(tests/triple_algebraic)
+ endif()
+ 
+ add_executable(benchmark_point_hex EXCLUDE_FROM_ALL tests/diagnostics/benchmark_point_hex.cpp)
+@@ -144,9 +145,17 @@ if(LCBININT_BUILD_PYTHON)
+     pybind11_add_module(lcbinint_python
+         python/lcbinint_pybind.cpp
+         python/bind_lc.cpp
++        python/bind_triple_algebraic.cpp
+         python/bind_obs.cpp
+         python/bind_jax_ir.cpp)
+     target_link_libraries(lcbinint_python PRIVATE lcbinint_lightcurve)
++    if(LCBININT_BUILD_TESTS)
++        add_test(NAME triple_public_api COMMAND ${Python3_EXECUTABLE}
++            ${CMAKE_CURRENT_SOURCE_DIR}/tests/triple_algebraic/test_public.py
++            --build ${CMAKE_CURRENT_BINARY_DIR})
++        set_tests_properties(triple_public_api PROPERTIES
++            ENVIRONMENT "OPENBLAS_NUM_THREADS=1;PYTHONDONTWRITEBYTECODE=1")
++    endif()
+     if(LCBININT_ENABLE_JAX_FFI)
+         execute_process(
+             COMMAND ${Python3_EXECUTABLE} -c
+diff --git a/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp b/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
+index f9a6aa60..27ebfbbf 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "quadrature_error_policy.hpp"
+ #if defined(__AVX2__)
+ #include <immintrin.h>
+ #endif
+@@ -175,7 +176,7 @@ struct AdaptiveConfig {
+     // unchanged; retain the incumbent for matched research comparisons.
+     bool gradient_local_refinement=false;
+     int gradient_split_min_level=4;
+-    double gradient_difference_safety=2.0;
++    double gradient_difference_safety=QuadratureErrorPolicy::difference_safety;
+     // Lightweight two-dimensional gradient mode.  It keeps the accepted
+     // value snapshot fixed, gives ValueFirst an explicit post-value work
+     // cap, and only selects the angular dimension when its ledger is clearly
+@@ -190,8 +191,8 @@ struct AdaptiveConfig {
+     // The floor prevents an accidentally cancelling embedded difference from
+     // hiding unresolved radial structure.
+     RadialErrorEstimator radial_error_estimator=RadialErrorEstimator::HybridEmbedded;
+-    double nested_difference_safety=2.0;
+-    double weighted_detail_floor_fraction=0.125;
++    double nested_difference_safety=QuadratureErrorPolicy::difference_safety;
++    double weighted_detail_floor_fraction=QuadratureErrorPolicy::weighted_detail_floor;
+     bool preserve_radial_offset=false; // explicit atlas experiment only
+     // Research-only two-dimensional controller.  The incumbent V2 angular
+     // gate/fallback is unchanged while this is false.  When enabled, a
+diff --git a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
+index 46d9a2a1..7f46bf5f 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/tangent/adaptive_radial.hpp
+@@ -1,4 +1,5 @@
+ #pragma once
++#include "../quadrature_error_policy.hpp"
+ #include "fused_motion.hpp"
+ #if defined(__AVX2__)
+ #include <immintrin.h>
+@@ -178,7 +179,7 @@ struct AdaptiveConfig {
+     // unchanged; retain the incumbent for matched research comparisons.
+     bool gradient_local_refinement=false;
+     int gradient_split_min_level=4;
+-    double gradient_difference_safety=2.0;
++    double gradient_difference_safety=QuadratureErrorPolicy::difference_safety;
+     // Lightweight two-dimensional gradient mode.  It keeps the accepted
+     // value snapshot fixed, gives ValueFirst an explicit post-value work
+     // cap, and only selects the angular dimension when its ledger is clearly
+@@ -193,8 +194,8 @@ struct AdaptiveConfig {
+     // The floor prevents an accidentally cancelling embedded difference from
+     // hiding unresolved radial structure.
+     RadialErrorEstimator radial_error_estimator=RadialErrorEstimator::HybridEmbedded;
+-    double nested_difference_safety=2.0;
+-    double weighted_detail_floor_fraction=0.125;
++    double nested_difference_safety=QuadratureErrorPolicy::difference_safety;
++    double weighted_detail_floor_fraction=QuadratureErrorPolicy::weighted_detail_floor;
+     bool preserve_radial_offset=false; // explicit atlas experiment only
+     // Research-only two-dimensional controller.  The incumbent V2 angular
+     // gate/fallback is unchanged while this is false.  When enabled, a
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 98d2c249..f894f35f 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -1,5 +1,7 @@
+ #include "lcbinint/magnification/finite_source_magnifier.hpp"
+ #include "lcbinint/magnification/algebraic_boundary.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
++#include "lcbinint/magnification/algebraic_boundary/triple/frame.hpp"
+ #include "lcbinint/magnification/algebraic_boundary_autodiff.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/fused_gradient.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/source_disk_gradient.hpp"
+@@ -7855,6 +7857,48 @@ FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_deep_solve(
+     return result;
+ }
+ 
++FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_triple_mag(
++    const model::TripleLensGeometry& geometry, SourcePosition source,
++    double source_radius, const AlgebraicBoundarySettings& settings) const
++{
++    namespace kernel=lcbinint::algebraic_boundary::triple;
++    if(settings_.limb_darkening_d!=0)
++        throw std::invalid_argument("triple algebraic supports uniform and linear limb darkening only");
++    std::array<kernel::Complex,3> lenses;
++    for(int j=0;j<3;++j)lenses[j]={geometry.lens_positions[j].x,geometry.lens_positions[j].y};
++    for(double mass:geometry.masses)if(!(mass>0) || !std::isfinite(mass))
++        throw std::invalid_argument("triple algebraic requires positive masses");
++    if(std::abs(geometry.masses[0]+geometry.masses[1]+geometry.masses[2]-1)>1e-12)
++        throw std::invalid_argument("triple algebraic masses must sum to one");
++    const auto frame=kernel::primary_frame(lenses,{source.x,source.y},source_radius,
++        geometry.masses[1],geometry.masses[2]);
++    const auto& p=frame.geometry;
++    const std::array<double,8> identity{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
++    // Repeated identical epochs reuse the complete geometry plan. A different
++    // source or radius cannot accidentally borrow a sibling epoch's support.
++    thread_local std::optional<kernel::RadialEventPlan> cached_plan;
++    if(!cached_plan || cached_plan->identity!=identity)
++        cached_plan=kernel::radial_event_plan(p,1000000);
++    kernel::IntegrationOptions options;
++    options.absolute_tolerance=settings.absolute_tolerance;
++    options.relative_tolerance=settings.relative_tolerance;
++    const auto value=kernel::integrate(p,settings_.limb_darkening_c,options,&*cached_plan);
++    FiniteSourceResult out;
++    out.decision={FiniteSourceMethod::algebraic_boundary,
++        static_cast<int>(value.value_evaluations),"triple_algebraic_nested_fejer"};
++    out.magnification=value.magnification>0?value.magnification:std::numeric_limits<double>::quiet_NaN();
++    out.error_estimate=value.error_estimate;
++    out.refinement_level=value.refinements;
++    out.value_converged=value.converged;
++    out.frontier_discovery_completed=value.support.completed;
++    out.seed_support_proven=value.support_complete;
++    // This is a support-completeness statement, not an enclosure of flux error.
++    out.integral_support_certified=value.support_complete;
++    out.converged=value.converged && value.support_complete;
++    out.diagnostic_stop=value.reason;
++    return out;
++}
++
+ FiniteSourceResult FiniteSourceMagnifier::triple_mag(
+     const model::TripleLensGeometry& geometry,
+     SourcePosition source,
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.hpp b/src/lcbinint/magnification/finite_source_magnifier.hpp
+index 0ba623a0..b9afd918 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.hpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.hpp
+@@ -216,6 +216,10 @@ public:
+         int resolution,
+         const std::vector<SourcePosition>* center_image_seeds = nullptr,
+         const PointSourceMagnifier* point_magnifier_hint = nullptr) const;
++    FiniteSourceResult algebraic_boundary_triple_mag(
++        const model::TripleLensGeometry& geometry, SourcePosition source,
++        double source_radius, const AlgebraicBoundarySettings& settings) const;
++
+     FiniteSourceResult triple_mag(
+         const model::TripleLensGeometry& geometry,
+         SourcePosition source,

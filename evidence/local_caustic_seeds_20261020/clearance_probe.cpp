@@ -1,0 +1,5 @@
+#include <bits/stdc++.h>
+#include "lcbinint/magnification/binary_caustic_tree.hpp"
+using namespace lcbinint;
+int main(){std::vector<std::array<double,4>> data;std::ifstream in("evidence/local_caustic_seeds_20261020/static-0.0.txt");double s,q,x,y;while(in>>s>>q>>x>>y)data.push_back({s,q,x,y});std::ifstream rows("evidence/local_caustic_seeds_20261020/route-before.csv");std::string line;std::getline(rows,line);const double r=.0012494568390355699;
+while(std::getline(rows,line)){int i=std::stoi(line);auto g=data[i];std::cout<<i;for(double width:{0.,.125*r}){magnification::detail::BinaryCausticTree tree;double lower=tree.clearance(g[0],g[1],{g[2],g[3]},3*r,width);std::cout<<" first_failure "<<tree.failure;for(int repeat=0;repeat<2;++repeat)lower=tree.clearance(g[0],g[1],{g[2],g[3]},3*r,width);int depth=0,empty=0;for(auto&n:tree.nodes_){depth=std::max(depth,n.depth);empty+=n.disks.empty();}std::cout<<" lower "<<lower<<" nodes "<<tree.nodes_.size()<<" depth "<<depth<<" empty "<<empty;}std::cout<<'\n';}}

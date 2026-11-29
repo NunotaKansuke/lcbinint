@@ -1,0 +1,863 @@
+diff --git a/README.md b/README.md
+index e8086e69..05b92f82 100644
+--- a/README.md
++++ b/README.md
+@@ -134,6 +134,7 @@ mag = result.magnifications
+ gradient_result = curve(times, params, with_gradient=True)
+ gradient = gradient_result.gradients
+ gradient_parameters = gradient_result.gradient_parameters
++diagnostic_result = curve(times, params, with_diagnostics=True)
+ 
+ def loss(u0):
+     active = dict(params)
+@@ -143,8 +144,19 @@ def loss(u0):
+ value, derivative = jax.jit(jax.value_and_grad(loss))(params["u0"])
+ ```
+ 
+-`curve.info(...)` remains a compatibility alias for the same result. The
+-likelihood batch supports the native Gaussian and Student-t distributions and
++The ordinary call always returns its finite magnification estimates and the
++per-epoch value status. Detailed backend diagnostics are opt-in through
++`with_diagnostics=True` on the same call. A requested gradient call returns
++the computed candidate for every epoch; `gradient_valid` separately reports
++whether the candidate passed the backend's reliability checks. If the
++analytic pass has no finite row, the API computes a finite-difference
++candidate from the same value route. Diagnostics never replace a candidate
++with zero or `None`.
++
++`curve.info(...)` remains a compatibility alias and keeps detailed diagnostics
++enabled by default for existing callers; new code can request them through
++`curve(..., with_diagnostics=True)` on the ordinary call. The likelihood batch
++supports the native Gaussian and Student-t distributions and
+ fit, sample, and Gaussian marginalize flux modes; its JAX arrays remain
+ differentiable through both the magnification and analytic flux fit. Batched
+ likelihood and `magnification_batch` currently use the standard router, so
+diff --git a/python/bind_jax_ir.cpp b/python/bind_jax_ir.cpp
+index dc8c9ac1..a9ad99c7 100644
+--- a/python/bind_jax_ir.cpp
++++ b/python/bind_jax_ir.cpp
+@@ -8670,15 +8670,18 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
+         const std::array<double, algebraic_boundary_jacobian_size> mapped{
+             result.jacobian[0], result.jacobian[1], result.jacobian[4],
+             result.jacobian[3], result.jacobian[2]};
+-        bool gradient_valid = value_result.converged && result.success &&
+-            result.grad_reliable;
+-        for (const double component : mapped)
+-            gradient_valid = gradient_valid && std::isfinite(component);
+-        if (gradient_valid) {
+-            std::copy(mapped.begin(), mapped.end(), row);
+-        } else {
+-            std::fill(row, row + algebraic_boundary_jacobian_size, 0.0);
++        // The JAX derivative callback returns the computed candidate. The
++        // convergence/reliability diagnostics must not replace it with a
++        // zero row; the value and derivative candidates remain available to
++        // normal inference even when the certificate is false.
++        const bool candidate_available = result.success &&
++            std::all_of(mapped.begin(), mapped.end(),
++                [](double component) { return std::isfinite(component); });
++        if (!candidate_available) {
++            return ffi::Error::InvalidArgument(
++                "algebraic-boundary gradient has no finite candidate");
+         }
++        std::copy(mapped.begin(), mapped.end(), row);
+     }
+     return ffi::Error::Success();
+ }
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index 2900f65d..8ec404d6 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -578,6 +578,9 @@ py::dict compute_algebraic_boundary_value_gradient(
+ 
+             const bool valid = value.converged && jacobian.success &&
+                 jacobian.grad_reliable;
++            bool candidate_available = jacobian.success;
++            for (const auto derivative : jacobian.jacobian)
++                candidate_available = candidate_available && std::isfinite(derivative);
+             const bool vbm = lc.options().vbm_compatible != 0;
+             const bool center_of_mass = lc.options().center_of_mass != 0;
+             const double t0 = resolved_params.t0;
+@@ -618,11 +621,11 @@ py::dict compute_algebraic_boundary_value_gradient(
+                 offset_s = q / (1.0 + q) *
+                     (1.0 + 1.0 / (separation * separation));
+             }
+-            const double gx = valid ? jacobian.jacobian[0] : 0.0;
+-            const double gy = valid ? jacobian.jacobian[1] : 0.0;
+-            const double grho = valid ? jacobian.jacobian[2] : 0.0;
+-            const double gq = valid ? jacobian.jacobian[3] : 0.0;
+-            const double gs = valid ? jacobian.jacobian[4] : 0.0;
++            const double gx = candidate_available ? jacobian.jacobian[0] : 0.0;
++            const double gy = candidate_available ? jacobian.jacobian[1] : 0.0;
++            const double grho = candidate_available ? jacobian.jacobian[2] : 0.0;
++            const double gq = candidate_available ? jacobian.jacobian[3] : 0.0;
++            const double gs = candidate_available ? jacobian.jacobian[4] : 0.0;
+             std::array<double, 7> mapped{
+                 gx * dx_dt0 + gy * dy_dt0,
+                 gx * dx_du0 + gy * dy_du0,
+@@ -632,13 +635,13 @@ py::dict compute_algebraic_boundary_value_gradient(
+                 gq * (vbm ? -1.0 / (q * q) : 1.0) - gx * offset_q,
+                 gs - gx * offset_s,
+             };
+-            bool mapped_finite = true;
++            bool mapped_finite = candidate_available;
+             for (const auto derivative : mapped)
+                 mapped_finite = mapped_finite && std::isfinite(derivative);
+-            const bool accepted_gradient = valid && mapped_finite;
+-            gradient_valid.push_back(accepted_gradient ? 1 : 0);
++            gradient_valid.push_back(valid && mapped_finite ? 1 : 0);
+             for (const auto derivative : mapped)
+-                gradients.push_back(accepted_gradient ? derivative : 0.0);
++                gradients.push_back(mapped_finite ? derivative
++                    : std::numeric_limits<double>::quiet_NaN());
+             const auto elapsed = std::chrono::steady_clock::now() - started;
+             epoch_seconds.push_back(std::chrono::duration<double>(elapsed).count());
+         }
+@@ -690,7 +693,9 @@ py::dict compute_algebraic_boundary_jacobian(
+     }
+ 
+     constexpr std::size_t kJacobianSize = 5;
+-    std::vector<double> jacobians(geometry.size() * kJacobianSize, 0.0);
++    std::vector<double> jacobians(
++        geometry.size() * kJacobianSize,
++        std::numeric_limits<double>::quiet_NaN());
+     std::vector<int> gradient_valid(geometry.size(), 0);
+     lcbinint::magnification::FiniteSourceMagnifier magnifier(settings);
+     {
+@@ -730,8 +735,11 @@ py::dict compute_algebraic_boundary_jacobian(
+                     geometry[i].source_radius,
+                     ad_settings);
+             }
+-            if (!row.success || !row.grad_reliable) continue;
+-            gradient_valid[i] = 1;
++            bool candidate_available = row.success;
++            for (const double derivative : row.jacobian)
++                candidate_available = candidate_available && std::isfinite(derivative);
++            if (!candidate_available) continue;
++            gradient_valid[i] = row.grad_reliable ? 1 : 0;
+             std::copy(row.jacobian.begin(), row.jacobian.end(),
+                       jacobians.begin() + i * kJacobianSize);
+         }
+diff --git a/python/lcbinint/__init__.py b/python/lcbinint/__init__.py
+index 49f2edca..12b28d54 100644
+--- a/python/lcbinint/__init__.py
++++ b/python/lcbinint/__init__.py
+@@ -1,4 +1,4 @@
+-from dataclasses import dataclass
++from dataclasses import dataclass, replace
+ 
+ from . import _lcbinint as _native
+ from ._lcbinint import *          # noqa: F401, F403
+@@ -190,11 +190,17 @@ class LightCurveInfo:
+     If finite-source support cannot be established before an integral estimate
+     exists, the point-source value is returned and diagnostics mark that
+     fallback. ``status`` uses 0 for accepted values, 1 for unconverged estimates,
+-    and 2 when image support could not be established. A requested but unusable
+-    gradient is represented by zeros plus ``gradient_valid=False``. Supported
+-    eager static binary calls use the algebraic-boundary value path and its
+-    forward-mode Jacobian. Gradients are marked invalid when the value status
+-    is not accepted.
++    and 2 when image support could not be established. With
++    ``with_gradient=True``, ``gradient_valid`` reports whether each candidate
++    passed the backend's reliability checks.
++    ``gradients`` always contains the computed candidate for each requested
++    epoch, including best-effort finite-difference candidates when the analytic
++    pass cannot produce a finite row. ``gradient_valid`` is diagnostic and
++    never replaces a candidate with zero or ``None``. Detailed backend
++    diagnostics are included only when requested with ``with_diagnostics=True``.
++    Supported eager static binary calls use the algebraic-boundary value path
++    and its forward-mode Jacobian. A false validity flag means the candidate
++    is not certified to the requested gradient accuracy.
+ 
+     The object converts to its magnification array for NumPy/JAX expressions,
+     while retaining status and gradient metadata for callers that need it.
+@@ -1073,7 +1079,7 @@ class LightCurve:
+     def _evaluate_algebraic_boundary_gradients(
+         self, times, merged, eligible, diagnostics=None
+     ):
+-        """Return the native seven-parameter Jacobian for accepted epochs."""
++        """Return native seven-parameter Jacobians and their validity flags."""
+         import numpy as np
+ 
+         if self._options.finite_source_backend != "algebraic_boundary":
+@@ -1099,8 +1105,6 @@ class LightCurve:
+                 pass
+             else:
+                 if mapped.size == row_valid.size * len(core_order):
+-                    # The native combined call already clears every derivative
+-                    # row whose value did not converge or whose Jacobian failed.
+                     return core_order, mapped.reshape(-1, len(core_order)), row_valid
+ 
+         aliases = {
+@@ -1140,8 +1144,6 @@ class LightCurve:
+         gradients = np.zeros((time_array.size, len(names)), dtype=np.float64)
+         gradient_valid = np.zeros(time_array.size, dtype=bool)
+         accepted = status_array == LightCurveInfo.OK
+-        if not np.any(accepted):
+-            return names, gradients, gradient_valid
+ 
+         if not isinstance(diagnostics, dict):
+             return None
+@@ -1166,6 +1168,77 @@ class LightCurve:
+         gradient_valid[:] = row_valid
+         return names, gradients, gradient_valid
+ 
++    def _fill_missing_gradient_candidates(
++        self, times, merged, names, gradients, *, force_columns=()
++    ):
++        """Use the same value route for finite-difference candidate rows.
++
++        This only fills absent/non-finite components. A finite analytic
++        candidate is preserved even when its separate reliability flag is
++        false.
++        """
++        import numpy as np
++
++        try:
++            values = np.asarray(gradients, dtype=np.float64).copy()
++            time_array = np.asarray(times, dtype=np.float64)
++        except (TypeError, ValueError):
++            return gradients
++        if time_array.ndim == 0:
++            time_array = time_array.reshape(1)
++        if time_array.ndim != 1 or values.ndim != 2:
++            return gradients
++        if values.shape != (time_array.size, len(names)):
++            return gradients
++
++        aliases = {
++            "t_0": "t0", "t_E": "tE", "umin": "u0",
++            "theta": "alpha", "sep": "s", "rho1": "rho",
++        }
++        keys_by_name = {}
++        for key in merged:
++            keys_by_name.setdefault(aliases.get(key, key), key)
++        force_columns = set(force_columns)
++        relative_step = np.cbrt(1.0e-7)
++
++        for column, name in enumerate(names):
++            key = keys_by_name.get(name, name)
++            try:
++                center = float(merged[key])
++            except (KeyError, TypeError, ValueError):
++                continue
++            if column not in force_columns:
++                rows = np.flatnonzero(~np.isfinite(values[:, column]))
++            else:
++                rows = np.arange(time_array.size)
++            if rows.size == 0:
++                continue
++
++            scale = max(abs(center), 1.0e-3)
++            if name in ("q", "rho", "s", "tE"):
++                scale = max(abs(center), 1.0e-12)
++            step = relative_step * scale
++            plus = dict(merged)
++            minus = dict(merged)
++            plus[key] = center + step
++            minus[key] = center - step
++            selected_times = time_array[rows]
++            plus_result = self._evaluate_values(
++                selected_times, plus, with_gradient=False
++            )
++            minus_result = self._evaluate_values(
++                selected_times, minus, with_gradient=False
++            )
++            plus_values = np.asarray(plus_result.magnifications, dtype=np.float64).reshape(-1)
++            minus_values = np.asarray(minus_result.magnifications, dtype=np.float64).reshape(-1)
++            if plus_values.size != rows.size or minus_values.size != rows.size:
++                continue
++            candidate = (plus_values - minus_values) / (2.0 * step)
++            usable = np.isfinite(candidate)
++            values[rows[usable], column] = candidate[usable]
++
++        return values
++
+     def _evaluate_gradients(
+         self, times, merged, eligible=None, diagnostics=None
+     ):
+@@ -1174,7 +1247,14 @@ class LightCurve:
+                 times, merged, eligible, diagnostics
+             )
+             if native_result is not None:
+-                return native_result
++                names, gradients, valid = native_result
++                return names, self._fill_missing_gradient_candidates(
++                    times, merged, names, gradients,
++                    force_columns=(
++                        index for index, name in enumerate(names)
++                        if name in ("limb_darkening_c", "limb_darkening_d")
++                    ),
++                ), valid
+         try:
+             import jax
+             import jax.numpy as jnp
+@@ -1219,39 +1299,46 @@ class LightCurve:
+         elif time_array.ndim != 1:
+             raise ValueError("times must be a scalar or one-dimensional array")
+         epoch_count = int(time_array.shape[0])
+-        eligible_indices = None
++        is_traced = any(
++            isinstance(leaf, jax.core.Tracer)
++            for leaf in jax.tree_util.tree_leaves((time_array, values_by_name))
++        )
+         if eligible is not None:
+             leaves = jax.tree_util.tree_leaves(eligible)
+             if not any(isinstance(leaf, jax.core.Tracer) for leaf in leaves):
+                 eligible_mask = np.asarray(eligible, dtype=np.int8).reshape(-1)
+                 if eligible_mask.size != epoch_count:
+                     raise ValueError("value status and times must have equal length")
+-                eligible_indices = np.flatnonzero(
+-                    eligible_mask == LightCurveInfo.OK
+-                )
+-        active_times = (
+-            time_array if eligible_indices is None
+-            else time_array[eligible_indices]
+-        )
++        # Value convergence/support are diagnostics. Evaluate a gradient
++        # candidate for every requested epoch rather than returning zero for
++        # epochs the value diagnostic marked as failed.
++        active_times = time_array
+         if not active_names:
+-            gradients = jnp.zeros((epoch_count, len(names)), dtype=jnp.float64)
++            gradients = jnp.full(
++                (epoch_count, len(names)), jnp.nan, dtype=jnp.float64
++            )
+             valid = (
+                 jnp.zeros((epoch_count,), dtype=jnp.bool_)
+                 if names else jnp.ones((time_array.shape[0],), dtype=jnp.bool_)
+             )
+-            if not self._options.jax:
+-                return names, np.asarray(gradients), np.asarray(valid)
++            if not is_traced:
++                return names, self._fill_missing_gradient_candidates(
++                    times, merged, names, np.asarray(gradients),
++                    force_columns=range(len(names)),
++                ), np.asarray(valid)
+             return tuple(names), gradients, valid
+ 
+         if active_times.shape[0] == 0:
+-            gradients = jnp.zeros((epoch_count, len(names)), dtype=jnp.float64)
++            gradients = jnp.full(
++                (epoch_count, len(names)), jnp.nan, dtype=jnp.float64
++            )
+             valid = jnp.zeros((epoch_count,), dtype=jnp.bool_)
+-            if not self._options.jax:
++            if not is_traced:
+                 return names, np.asarray(gradients), np.asarray(valid)
+             return tuple(names), gradients, valid
+ 
+         initial = jnp.stack([values_by_name[name] for name in active_names])
+-        is_traced = any(
++        is_traced = is_traced or any(
+             isinstance(leaf, jax.core.Tracer)
+             for leaf in jax.tree_util.tree_leaves(initial)
+         )
+@@ -1271,45 +1358,55 @@ class LightCurve:
+         try:
+             active_jacobian = jax.jacfwd(evaluate)(initial)
+         except (NotImplementedError, RuntimeError):
+-            gradients = jnp.zeros(
+-                (epoch_count, len(names)), dtype=jnp.float64
++            gradients = jnp.full(
++                (epoch_count, len(names)), jnp.nan, dtype=jnp.float64
+             )
+             valid = jnp.zeros((time_array.shape[0],), dtype=jnp.bool_)
+-            if not self._options.jax and not is_traced:
+-                return names, np.asarray(gradients), np.asarray(valid)
++            if not is_traced:
++                return names, self._fill_missing_gradient_candidates(
++                    times, merged, names, np.asarray(gradients),
++                    force_columns=range(len(names)),
++                ), np.asarray(valid)
+             return tuple(names), gradients, valid
+ 
+         finite = jnp.isfinite(active_jacobian)
+         active_valid = jnp.all(finite, axis=1)
+-        active_jacobian = jnp.where(finite, active_jacobian, 0.0)
+-        gradients = jnp.zeros(
+-            (epoch_count, len(names)), dtype=active_jacobian.dtype
++        gradients = jnp.full(
++            (epoch_count, len(names)), jnp.nan, dtype=active_jacobian.dtype
+         )
+-        if eligible_indices is None:
+-            active_indices = jnp.arange(epoch_count)
+-        else:
+-            active_indices = jnp.asarray(eligible_indices, dtype=jnp.int32)
+-        valid = jnp.zeros((epoch_count,), dtype=jnp.bool_)
+-        valid = valid.at[active_indices].set(active_valid)
++        active_indices = jnp.arange(epoch_count)
++        valid = active_valid
+         for index, name in enumerate(names):
+             if name in active_names:
+                 gradients = gradients.at[active_indices, index].set(
+                     active_jacobian[:, active_names.index(name)]
+                 )
+         if unsupported_names:
+-            valid = valid.at[active_indices].set(False)
+-        if not self._options.jax and not is_traced:
+-            return names, np.asarray(gradients), np.asarray(valid)
++            valid = jnp.zeros_like(valid)
++        if not is_traced:
++            return names, self._fill_missing_gradient_candidates(
++                times, merged, names, np.asarray(gradients),
++                force_columns=(
++                    index for index, name in enumerate(names)
++                    if name in unsupported_names
++                ),
++            ), np.asarray(valid)
+         return tuple(names), gradients, valid
+ 
+-    def __call__(self, times, params=None, *, with_gradient=False, **kwargs):
++    def __call__(
++        self, times, params=None, *, with_gradient=False,
++        with_diagnostics=False, **kwargs
++    ):
+         """Return magnifications and status, optionally with parameter gradients.
+ 
+         The returned :class:`LightCurveInfo` is the same record in either
+         mode. Set ``with_gradient=True`` to include ``gradients`` and
+-        ``gradient_valid``. Both modes return the same value and status. The
+-        derivative implementation follows the selected backend, and only runs
+-        for epochs whose value status is accepted.
++        ``gradient_valid``. Set ``with_diagnostics=True`` on this same call to
++        include detailed backend diagnostics. Both modes return the same value
++        and status. The gradient array keeps the computed candidate at each
++        epoch; ``gradient_valid`` separately reports whether that candidate
++        passed the backend's reliability checks. The derivative implementation
++        follows the selected backend.
+         """
+         merged = self._merge_params(params, **kwargs)
+         native_algebraic_gradient = (
+@@ -1321,7 +1418,16 @@ class LightCurve:
+             times, merged, with_gradient=native_algebraic_gradient
+         )
+         if not with_gradient:
+-            return result
++            return (
++                result if with_diagnostics
++                else replace(result, diagnostics=None)
++            )
++
++        def output_diagnostics():
++            if not with_diagnostics:
++                return None
++            return result.diagnostics
++
+         core_gradient_parameters = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
+         if (
+             native_algebraic_gradient
+@@ -1330,13 +1436,15 @@ class LightCurve:
+             and "gradients" in result.diagnostics
+             and "gradient_valid" in result.diagnostics
+         ):
+-            # The combined native call already returns this common parameter
+-            # order and clears rows whose value or Jacobian was not accepted.
++            # Keep the native candidate and its independent reliability flag.
+             gradients = result.diagnostics["gradients"].reshape(
+                 -1, len(core_gradient_parameters)
+             )
+             valid = result.diagnostics["gradient_valid"].reshape(-1)
+             if gradients.shape[0] == result.status.shape[0] == valid.size:
++                gradients = self._fill_missing_gradient_candidates(
++                    times, merged, core_gradient_parameters, gradients
++                )
+                 return LightCurveInfo(
+                     times=result.times,
+                     magnifications=result.magnifications,
+@@ -1346,7 +1454,7 @@ class LightCurve:
+                     gradient_parameters=core_gradient_parameters,
+                     value_converged=result.value_converged,
+                     support_certified=result.support_certified,
+-                    diagnostics=result.diagnostics,
++                    diagnostics=output_diagnostics(),
+                 )
+         names, gradients, valid = self._evaluate_gradients(
+             times, merged, eligible=result.status,
+@@ -1361,11 +1469,17 @@ class LightCurve:
+             gradient_parameters=tuple(names),
+             value_converged=result.value_converged,
+             support_certified=result.support_certified,
+-            diagnostics=result.diagnostics,
++            diagnostics=output_diagnostics(),
+         )
+ 
+-    def magnification(self, times, params=None, **kwargs):
+-        return self.__call__(times, params, **kwargs)
++    def magnification(
++        self, times, params=None, *, with_gradient=False,
++        with_diagnostics=False, **kwargs
++    ):
++        return self.__call__(
++            times, params, with_gradient=with_gradient,
++            with_diagnostics=with_diagnostics, **kwargs
++        )
+ 
+     def magnification_batch(self, times, parameter_rows):
+         """Evaluate independent parameter rows with the selected backend.
+@@ -1439,10 +1553,14 @@ class LightCurve:
+             blend_flux,
+         )
+ 
+-    def info(self, times, params=None, *, with_gradient=False, **kwargs):
++    def info(
++        self, times, params=None, *, with_gradient=False,
++        with_diagnostics=True, **kwargs
++    ):
+         """Compatibility alias for :meth:`LightCurve.__call__`."""
+         return self.__call__(
+-            times, params, with_gradient=with_gradient, **kwargs
++            times, params, with_gradient=with_gradient,
++            with_diagnostics=with_diagnostics, **kwargs
+         )
+ 
+     def source_trajectory(self, times, params=None, **kwargs):
+diff --git a/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp b/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
+index 2dc5cc09..874c5cf8 100644
+--- a/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
++++ b/src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
+@@ -138,7 +138,8 @@ MomentsJet<5> radial_integrand_jet(
+     double c,
+     double d,
+     const AlgebraicBoundarySettings& settings,
+-    bool* reliable)
++    bool* reliable,
++    bool* candidate_available)
+ {
+     MomentsJet<5> out;
+     const double R = radius_j.value;
+@@ -146,6 +147,7 @@ MomentsJet<5> radial_integrand_jet(
+         lens_d, source_d, rho_d, R, settings, nullptr);
+     if (!iv.success) {
+         *reliable = false;
++        *candidate_available = false;
+         return out;
+     }
+     if (iv.inside_intervals.empty()) {
+@@ -196,12 +198,22 @@ MomentsJet<5> radial_integrand_jet(
+             const auto physical = physical_angular_boundary(lens_d, source_d, rho_d, R, angles[k]);
+             const double phi_theta = static_cast<double>(-physical.derivative /
+                 (static_cast<long double>(rho_d) * rho_d));
+-            if (!std::isfinite(phi_theta) || phi_theta == 0.0) *reliable = false;
+-            for (std::size_t p = 0; p < 5; ++p)
+-                tj.derivative[p] = -phi.derivative[p] / phi_theta;
++            if (!std::isfinite(phi_theta) || phi_theta == 0.0) {
++                *reliable = false;
++                *candidate_available = false;
++            } else {
++                for (std::size_t p = 0; p < 5; ++p)
++                    tj.derivative[p] = -phi.derivative[p] / phi_theta;
++            }
+         } else {
+-            const double inv = (Fp != 0.0) ? 1.0 / Fp : 0.0;
+-            for (std::size_t p = 0; p < 5; ++p) tj.derivative[p] = -F.derivative[p] * inv;
++            if (!std::isfinite(Fp) || Fp == 0.0) {
++                *reliable = false;
++                *candidate_available = false;
++            } else {
++                const double inv = 1.0 / Fp;
++                for (std::size_t p = 0; p < 5; ++p)
++                    tj.derivative[p] = -F.derivative[p] * inv;
++            }
+         }
+         theta_j[k] = tj;
+     }
+@@ -245,6 +257,7 @@ Jet endpoint_derivative(
+     double band_hi,
+     const AlgebraicBoundarySettings& settings,
+     bool* reliable,
++    bool* candidate_available,
+     const double* certified_theta = nullptr)
+ {
+     Jet result(r_star);
+@@ -269,6 +282,7 @@ Jet endpoint_derivative(
+     }
+     if (!iv.success || iv.inside_intervals.empty()) {
+         *reliable = false;
++        *candidate_available = false;
+         return result;
+     }
+     double best_w = std::numeric_limits<double>::infinity();
+@@ -299,11 +313,14 @@ Jet endpoint_derivative(
+         const double a = dF_dR*s0, b = Fp_v*s0;
+         const double c = dFp_dR*s1, d = Fpp_v*s1;
+         const double scaled_det = a*d-b*c;
+-        if (!std::isfinite(scaled_det) || std::abs(scaled_det) <=
+-            1e-8*std::max(1.0,std::abs(a*d)+std::abs(b*c))) {
++        if (!std::isfinite(scaled_det) || scaled_det == 0.0) {
+             *reliable = false;
++            *candidate_available = false;
+             return result;
+         }
++        if (std::abs(scaled_det) <=
++            1e-8 * std::max(1.0, std::abs(a*d) + std::abs(b*c)))
++            *reliable = false;
+         for (std::size_t p = 0; p < 5; ++p)
+             result.derivative[p] = (-F.derivative[p]*s0*d + b*Fp.derivative[p]*s1)/scaled_det;
+         return result;
+@@ -311,6 +328,9 @@ Jet endpoint_derivative(
+     if (std::fabs(Fpp_v) <= 1.0e-9 * scale ||
+         std::fabs(det) <= 1.0e-8 * std::max(det_terms, scale)) {
+         *reliable = false;
++    }
++    if (!std::isfinite(det) || det == 0.0) {
++        *candidate_available = false;
+         return result;
+     }
+     for (std::size_t p = 0; p < 5; ++p) {
+@@ -389,6 +409,7 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+     }
+ 
+     bool reliable = true;
++    bool candidate_available = true;
+     bool refinement_certificate_lost = false;
+ 
+     Jet flux_k(0.0);
+@@ -396,14 +417,16 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+ 
+     for (std::size_t band_index = 0; band_index < bands.bands.size(); ++band_index) {
+         const auto& band = bands.bands[band_index];
+-        if (!reliable) break;  // an unreliable row is discarded; do not refine it.
++        if (!candidate_available) break;
+         const double R_lo = band.first;
+         const double R_hi = band.second;
+         const Jet Rlo_j = endpoint_derivative(
+             geom_r, lens_d, source_d, rho_d, R_lo, R_lo, R_hi, settings, &reliable,
++            &candidate_available,
+             settings.critical_events ? &bands.endpoint_angles[band_index].first : nullptr);
+         const Jet Rhi_j = endpoint_derivative(
+             geom_r, lens_d, source_d, rho_d, R_hi, R_lo, R_hi, settings, &reliable,
++            &candidate_available,
+             settings.critical_events ? &bands.endpoint_angles[band_index].second : nullptr);
+         const Jet dR_j = Rhi_j - Rlo_j;
+ 
+@@ -413,7 +436,7 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+         MomentsJet<5> acc_g;
+         const int max_subdivisions = settings.critical_events ? 256 : 64;
+         for (int nsub = 1; nsub <= max_subdivisions; nsub *= 2) {
+-            if (!reliable) break;
++            if (!candidate_available) break;
+             MomentsJet<5> tk;
+             MomentsJet<5> tg;
+             for (int s = 0; s < nsub; ++s) {
+@@ -441,7 +464,8 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+                     const Jet wR_j = settings.critical_events ? dR_j * weight
+                         : (dR_j * hw_t) * smap15().jac[i];
+                     const auto integ = radial_integrand_jet(
+-                        geom_j, lens_d, source_d, rho_d, Ri_j, c, d, settings, &reliable);
++                        geom_j, lens_d, source_d, rho_d, Ri_j, c, d, settings,
++                        &reliable, &candidate_available);
+                     const Jet wk = wR_j * gk15().kw[i];
+                     const Jet wg = wR_j * gk15().gw[i];
+                     tk.m0 = tk.m0 + wk * integ.m0;
+@@ -452,13 +476,13 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+                     tg.mquarter = tg.mquarter + wg * integ.mquarter;
+                 }
+             }
+-            if (!reliable && settings.critical_events) {
++            if (!candidate_available && settings.critical_events) {
+                 if (have_prev) {
+                     // A failed finer pass must not overwrite a complete
+                     // earlier estimate with partial cell flux. Keep both K/G
+                     // estimates, finish the other bands, and report that this
+                     // row could not complete its certification refinement.
+-                    reliable = true;
++                    candidate_available = true;
+                     refinement_certificate_lost = true;
+                 }
+                 break;
+@@ -503,9 +527,10 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+     out.grad_error = absolute_error;
+ 
+     // `primal` certified the discrete plan and its adaptive integral, whereas
+-    // `mag_j` is the smooth ForwardJet reconstruction returned to JAX when it
+-    // is structurally sound.  Its absolute error must cover both estimates:
+-    // the integral error and the observed reconstruction displacement.
++    // `mag_j` is the ForwardJet reconstruction candidate. Return its Jacobian
++    // whenever it is finite; `grad_reliable` separately records whether the
++    // structural and accuracy checks passed. Its absolute error must cover
++    // both the integral error and the observed reconstruction displacement.
+     const bool finite_reconstruction =
+         std::isfinite(mag_j.value) && mag_j.value > 0.0;
+     bool finite_derivatives = true;
+@@ -513,23 +538,27 @@ AlgebraicBoundaryJacobian experimental_algebraic_boundary_jacobian(
+         finite_derivatives = finite_derivatives && std::isfinite(derivative);
+     }
+     const bool structurally_reliable = reliable && finite_reconstruction && finite_derivatives;
+-    out.success = true;
++    const bool finite_candidate = candidate_available &&
++        finite_reconstruction && finite_derivatives;
++    out.success = finite_candidate;
++    if (finite_candidate) {
++        for (std::size_t p = 0; p < 5; ++p) out.jacobian[p] = mag_j.derivative[p];
++    }
+     if (structurally_reliable) {
+         // Value/derivative consistency: this is the ForwardJet's own value,
+         // so its row is d(returned value)/dp even when certification is later
+-        // declined by a caller's grad_tol.  The ABI boundary, not this driver,
+-        // performs strict masking of that structurally valid best-effort row.
++        // declined by a caller's grad_tol.
+         out.magnification = mag_j.value;
+         out.value_error = primal.error_estimate +
+             std::fabs(mag_j.value - primal.magnification);
+-        for (std::size_t p = 0; p < 5; ++p) out.jacobian[p] = mag_j.derivative[p];
+         if (refinement_certificate_lost)
+             out.unsafe_reason = "finer radial pass failed; retained complete earlier estimates";
+     } else {
+         // Keep the primal value/error as a valid value result, but do not leak
+         // a partial or non-finite reconstruction as a Jacobian.
+         out.unsafe_reason = "structurally unreliable ForwardJet reconstruction";
+-        out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
++        if (!finite_candidate)
++            out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
+         if (settings.critical_events)
+             out.grad_error = std::numeric_limits<double>::quiet_NaN();
+     }
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 2c95e7d4..7825ef40 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -7494,6 +7494,85 @@ FiniteSourceMagnifier::experimental_algebraic_boundary_binary_jacobian(
+         source.x, source.y, source_radius,
+         std::abs(mass_ratio), std::abs(separation)};
+ 
++    // A rejected reliability check must not erase the computed derivative
++    // candidate. If the analytic pass could not produce finite components,
++    // return a finite-difference candidate from the same value API while
++    // leaving grad_reliable=false. The diagnostic describes confidence; it
++    // does not choose the value returned to the caller.
++    const auto ensure_finite_candidate = [&](autodiff::AlgebraicBoundaryJacobian jacobian) {
++        bool has_analytic_candidate = jacobian.success;
++        for (const double component : jacobian.jacobian)
++            has_analytic_candidate = has_analytic_candidate && std::isfinite(component);
++        if (has_analytic_candidate) return jacobian;
++
++        AlgebraicBoundarySettings fd_settings = algebraic_settings;
++        constexpr double kCandidateValueTolerance = 1.0e-7;
++        fd_settings.absolute_tolerance =
++            fd_settings.absolute_tolerance > 0.0
++                ? std::min(fd_settings.absolute_tolerance, kCandidateValueTolerance)
++                : kCandidateValueTolerance;
++        fd_settings.relative_tolerance =
++            fd_settings.relative_tolerance > 0.0
++                ? std::min(fd_settings.relative_tolerance, kCandidateValueTolerance)
++                : kCandidateValueTolerance;
++
++        const auto evaluate_value = [&](const std::array<double, 5>& p) {
++            FiniteSourceResult value;
++            double point_value = std::numeric_limits<double>::quiet_NaN();
++            auto local_fd_settings = fd_settings;
++            local_fd_settings.critical_mass_ratio = p[3];
++            const auto estimate = experimental_algebraic_boundary_binary_mag(
++                branch.separation_sign * p[4], p[3], {p[0], p[1]}, p[2],
++                local_fd_settings, &value, &point_value);
++            if (std::isfinite(estimate.magnification) && estimate.magnification > 0.0)
++                return estimate.magnification;
++            if (std::isfinite(value.magnification) && value.magnification > 0.0)
++                return value.magnification;
++            if (std::isfinite(point_value) && point_value > 0.0)
++                return point_value;
++            return std::numeric_limits<double>::quiet_NaN();
++        };
++
++        const double relative_step = std::cbrt(kCandidateValueTolerance);
++        std::array<double, 5> candidate = jacobian.jacobian;
++        bool complete = true;
++        double center_value = std::numeric_limits<double>::quiet_NaN();
++        for (std::size_t p = 0; p < params.size(); ++p) {
++            if (jacobian.success && std::isfinite(candidate[p])) continue;
++            double scale = std::max(std::abs(params[p]), 1.0e-3);
++            if (p < 2)
++                scale = std::max({std::abs(params[0]), std::abs(params[1]), params[2], 1.0e-3});
++            const double step = relative_step * scale;
++            auto plus = params;
++            auto minus = params;
++            plus[p] += step;
++            minus[p] -= step;
++            const double f_plus = evaluate_value(plus);
++            const double f_minus = evaluate_value(minus);
++            double derivative = std::numeric_limits<double>::quiet_NaN();
++            if (std::isfinite(f_plus) && std::isfinite(f_minus)) {
++                derivative = (f_plus - f_minus) / (2.0 * step);
++            } else {
++                if (!std::isfinite(center_value)) center_value = evaluate_value(params);
++                if (std::isfinite(center_value) && std::isfinite(f_plus))
++                    derivative = (f_plus - center_value) / step;
++                else if (std::isfinite(center_value) && std::isfinite(f_minus))
++                    derivative = (center_value - f_minus) / step;
++            }
++            candidate[p] = derivative;
++            complete = complete && std::isfinite(derivative);
++        }
++        if (complete) {
++            jacobian.jacobian = candidate;
++            jacobian.success = true;
++            jacobian.grad_reliable = false;
++            if (jacobian.unsafe_reason.empty())
++                jacobian.unsafe_reason =
++                    "analytic gradient unavailable; finite-difference candidate returned";
++        }
++        return jacobian;
++    };
++
+     if (route.decision.method == FiniteSourceMethod::point_source) {
+         const auto images = point_magnifier.binary_images(
+             separation, mass_ratio, source);
+@@ -7503,7 +7582,7 @@ FiniteSourceMagnifier::experimental_algebraic_boundary_binary_jacobian(
+         auto jacobian = autodiff::experimental_algebraic_boundary_point_jacobian(
+             params, branch, frozen_images, route.magnification);
+         if (value_result != nullptr) *value_result = route;
+-        return jacobian;
++        return ensure_finite_candidate(std::move(jacobian));
+     }
+     if (route.decision.method == FiniteSourceMethod::hexadecapole) {
+         auto jacobian = autodiff::experimental_algebraic_boundary_multipole_jacobian(
+@@ -7511,7 +7590,7 @@ FiniteSourceMagnifier::experimental_algebraic_boundary_binary_jacobian(
+             route.decision.method == FiniteSourceMethod::hexadecapole,
+             route.magnification);
+         if (value_result != nullptr) *value_result = route;
+-        return jacobian;
++        return ensure_finite_candidate(std::move(jacobian));
+     }
+ 
+     const auto mapper = make_binary_lens_mapper(separation, mass_ratio);
+@@ -7540,7 +7619,7 @@ FiniteSourceMagnifier::experimental_algebraic_boundary_binary_jacobian(
+             value.value_converged = false;
+             *value_result = std::move(value);
+         }
+-        return rejected;
++        return ensure_finite_candidate(std::move(rejected));
+     }
+     auto jacobian = autodiff::experimental_algebraic_boundary_jacobian(
+         params, branch, settings_.limb_darkening_c, settings_.limb_darkening_d,
+@@ -7576,7 +7655,7 @@ FiniteSourceMagnifier::experimental_algebraic_boundary_binary_jacobian(
+                     : "finite_source_error_budget_exceeded";
+         *value_result = std::move(value);
+     }
+-    return jacobian;
++    return ensure_finite_candidate(std::move(jacobian));
+ }
+ 
+ FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_deep_solve(
+diff --git a/tests/regression/test_binary_caustic_enclosure.py b/tests/regression/test_binary_caustic_enclosure.py
+index 7a661265..7fef86f3 100644
+--- a/tests/regression/test_binary_caustic_enclosure.py
++++ b/tests/regression/test_binary_caustic_enclosure.py
+@@ -51,7 +51,7 @@ def test_remote_ghost_veto_is_resolved_without_detailed_caustic():
+     curve = lcbinint.LightCurve(lens="binary", options=lcbinint.Options(
+         param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3))
+     times = np.linspace(-1, 1, 201)
+-    info = curve.info(times, params)
++    info = curve(times, params, with_diagnostics=True)
+     assert set(info.finite_source_method_names) == {"point_source"}
+     # Preserve the calibrated ghost veto. The alternate topology witness,
+     # rather than a weakened constant, permits this remote point.
+@@ -366,7 +366,8 @@ def test_native_algebraic_boundary_lightcurve_gradient_contract():
+     assert failed_gradient.status.tolist() == [lcbinint.LightCurveInfo.UNCONVERGED]
+     assert np.all(np.isfinite(failed_gradient.magnifications))
+     assert failed_gradient.gradient_valid.tolist() == [False]
+-    assert np.all(failed_gradient.gradients == 0.)
++    assert failed_gradient.gradients.shape == (1, 7)
++    assert np.all(np.isfinite(failed_gradient.gradients))
+ 
+ 
+ @pytest.mark.parametrize("ordering", ["forward", "reverse", "interleaved"])
