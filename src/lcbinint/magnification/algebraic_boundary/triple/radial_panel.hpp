@@ -261,9 +261,10 @@ public:
                 const double R=mapped[0],weight=rule.w[k-1]*mapped[1]*scale0;
                 const double weighth=limb_rule.w[k-1]*mapped[1]*scaleh;
                 if(!radii_[slot]) {
+                    typename decltype(SharedRadiusCache<Gradient>::radii)::iterator next;
                     if(shared_) {
-                        auto found=shared_->radii.find(R);
-                        if(found!=shared_->radii.end())radii_[slot]=found->second;
+                        next=shared_->radii.lower_bound(R);
+                        if(next!=shared_->radii.end() && next->first==R)radii_[slot]=next->second;
                     }
                     if(!radii_[slot]) {
                         radii_[slot]=std::make_shared<RadiusWorkspace<Gradient>>();
@@ -272,7 +273,6 @@ public:
                             inherited=&*band_topology_;
                             double distance=INFINITY;
                             if(shared_) {
-                                auto next=shared_->radii.lower_bound(R);
                                 auto consider=[&](const auto& entry) {
                                     if(entry.first>safe_lo_ && entry.first<safe_hi_ && entry.second->topology.completed &&
                                        entry.second->topology.roots.size()==band_topology_->roots.size() &&
@@ -287,7 +287,7 @@ public:
                         if(!radii_[slot]->initialize(R,geometry_,angular_options_,uniform_source_,repair_relative_*.2,shared_?shared_->coefficients.get():nullptr,inherited)) {
                             reason=radii_[slot]->reason;return false;
                         }
-                        if(shared_)shared_->radii.emplace(R,radii_[slot]);
+                        if(shared_)shared_->radii.emplace_hint(next,R,radii_[slot]);
                         ++radial_evaluations;
                     } else ++reused_radii;
                 } else ++reused_radii;

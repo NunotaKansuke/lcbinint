@@ -302,7 +302,10 @@ inline std::optional<Disk> image_ball(Complex z,const Geometry&p){
    remainder+=weight*r*r/lower;
    q+=weight*r*(2*d+r)/(lower*lower);
   }
-  if(beta+remainder<r*(1-eps)&&q<1-eps){ok=true;break;}
+  // Every positive term of q increases with r. Larger disks cannot
+  // recover contraction once this bound reaches unity.
+  if(!(q<1-eps))break;
+  if(beta+remainder<r*(1-eps)){ok=true;break;}
  }
  if(!ok)return dominant_image_ball(z,p);return Disk{z,{},r,0};
 }
@@ -372,7 +375,22 @@ inline std::optional<std::pair<I,I>> arc_motion(const Disk&disk,double phi,doubl
 inline bool parent_contains(const Disk&parent,const Disk&child){return fast_abs(parent.z-child.z)+child.r<parent.r*(1-eps);}
 inline std::optional<RadialEvent> event_from_arc(const Disk&parent,double phi,double half,const Geometry&p,double relative_tolerance=0,int* quad_events=nullptr,const std::pair<I,I>* supplied_motion=nullptr){
  double angle=phi;Complex z=parent.z;
- for(int j=0;j<12;++j){auto image=branch_at(angle,z,p);if(!image || !parent_contains(parent,*image))return std::nullopt;z=image->z;auto e=std::polar(1.,angle);auto f=stationary_motion(C<double>{z.real(),z.imag()},e.real(),e.imag(),p);if(!f || f->second==0)return std::nullopt;double step=f->first/f->second;if(!std::isfinite(step))return std::nullopt;double next=angle-step;if(!(next>phi-half && next<phi+half))return std::nullopt;angle=next;if(fast_abs(step)<1e-13)break;}
+ // These Newton iterates only propose the stationary phase. The narrow
+ // sign bracket or the physical inclusion below still verifies the event
+ // and its membership in this particular branch.
+ for(int j=0;j<12;++j) {
+  const auto e=std::polar(1.,angle);
+  z=solve_image(z,Complex(p.X,p.Y)+p.rho*e,p);
+  if(!(fast_abs(z-parent.z)<parent.r))return std::nullopt;
+  const auto f=stationary_motion(C<double>{z.real(),z.imag()},e.real(),e.imag(),p);
+  if(!f || f->second==0)return std::nullopt;
+  const double step=f->first/f->second;
+  if(!std::isfinite(step))return std::nullopt;
+  const double next=angle-step;
+  if(!(next>phi-half && next<phi+half))return std::nullopt;
+  angle=next;
+  if(fast_abs(step)<1e-13)break;
+ }
  if(relative_tolerance>0) {
   auto point=branch_at(angle,z,p);
   auto whole=supplied_motion?std::optional<std::pair<I,I>>(*supplied_motion):arc_motion(parent,phi,half,p);
@@ -506,8 +524,13 @@ inline RadialEventPlan event_plan(const Geometry&p,const std::vector<Complex>&pr
   }
   if(a.depth>=18){out.reason="regular_branch_unresolved";return out;}
   for(int side:{-1,1}) {
-   Arc child{a.phi+side*a.half*.5,a.half*.5,a.depth+1};auto b=ball_for(child,ball.z);auto witness=branch_at(child.phi,ball.z,p);
-   if(b && witness && parent_contains(ball,*witness) && parent_contains(*b,*witness))branches.push_back({child,*b});
+   Arc child{a.phi+side*a.half*.5,a.half*.5,a.depth+1};auto b=ball_for(child,ball.z);
+   bool same=b && parent_contains(ball,*b);
+   if(b && !same) {
+    auto witness=branch_at(child.phi,b->z,p);
+    same=witness && parent_contains(ball,*witness) && parent_contains(*b,*witness);
+   }
+   if(same)branches.push_back({child,*b});
    else branches.push_back({child,ball,branch.model});
   }
  }
@@ -639,8 +662,32 @@ private:
         }
         if(!angular_detail::enclosure::environment_ok()){out.reason="floating_environment";return out;}
         prepare_lens(p);
+        // A nearby source disk may already have a certified polar cover
+        // even when the current disk narrowly misses the caustic. Reuse
+        // that search domain before trying to continue every individual
+        // image branch around the source circle.
+        if(try_global_first && event_budget>=32768 &&
+           tree_->encloses_critical_point({p.X,p.Y},2*p.rho)) {
+            const auto& nearby=nearby_source_cover();
+            if(!nearby.boxes.empty() && nearby.boxes.size()<=96 && nearby.nearby(p)) {
+                CertifiedRadialCover cover;
+                auto& domain=cover.prepared;
+                domain.identity={p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by};
+                if(event_detail::radial_domain(p,domain) && domain.rmin>=nearby.rlo && domain.rmax<=nearby.rhi) {
+                    cover.unresolved={{domain.rmin,domain.rmax}};
+                    auto local=radial_event_plan(p,8192,relative_tolerance*.1,nullptr,&cover);
+                    if(local.completed){local.reason="nearby_source_cover";return local;}
+                    out.boxes=std::min(8192,local.boxes);
+                    event_budget-=out.boxes;
+                }
+            }
+        }
         const int expected=tree_->count({p.X,p.Y},p.rho);
-        if(expected<0)return contact_plan(p,relative_tolerance,event_budget,try_global_first);
+        if(expected<0) {
+            auto contact=contact_plan(p,relative_tolerance,event_budget,try_global_first && out.boxes==0);
+            contact.boxes+=out.boxes;
+            return contact;
+        }
         std::vector<Complex> proposals;
         // Root positions are reusable proposals, not flux/support results.
         // The caustic tree independently supplies N. N disjoint point-source
@@ -673,6 +720,7 @@ private:
         // Do not discard a nearly finished regular frontier at 256 boxes and
         // repeat the whole proof in the global planner. Continue it in place.
         auto result=regular_support_detail::event_plan(p,proposals,std::min(1024,event_budget),relative_tolerance/8,allow_omission,nullptr,origin);
+        result.boxes+=out.boxes;
         if(result.completed && !result.events.empty()) {
             const auto e=result.events.back();
             Complex z=std::polar(e.radius,(e.reciprocal?regular_support_detail::pi:0)+2*std::atan(e.coordinate));

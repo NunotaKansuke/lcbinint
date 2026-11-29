@@ -8258,7 +8258,7 @@ template<bool Gradient> auto triple_algebraic_epoch(
     kernel::RadialEventPlan plan;
     if(accuracy.relative_tolerance>=1e-4)
         plan=triple_support_preparation().plan(frame.geometry,accuracy.relative_tolerance,options.event_box_budget,!Gradient,
-            !Gradient && finite.limb_darkening_c==0);
+            !Gradient);
     else plan=triple_strict_support(frame.geometry,options.event_box_budget);
     const auto complete=[](const auto& result) {
         bool valid=result.converged&&result.support_complete;

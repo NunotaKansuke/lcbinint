@@ -131,6 +131,25 @@ inline RadialEventPlan projected_radial_event_plan(const Geometry&p,int max_boxe
     if(!interval_detail::environment_ok()){out.reason="floating_environment";return out;}
     if(max_boxes<1){out.reason="event_box_budget";return out;}
     if(!event_detail::radial_domain(p,out))return out;
+    // For nearby sources the enlarged disk has already excluded the
+    // complement of these boxes in both charts. Try the remaining boxes
+    // directly before constructing a fresh degree-28 projection.
+    int nearby_work=0;
+    const auto& nearby=nearby_source_cover();
+    if(try_global_first && !components && max_boxes>=32768 && !nearby.boxes.empty() &&
+       nearby.boxes.size()<=96 && nearby.nearby(p) && out.rmin>=nearby.rlo && out.rmax<=nearby.rhi) {
+        cover.unresolved={{out.rmin,out.rmax}};
+        auto direct=radial_event_plan(p,8192,flux_tolerance,nullptr,&cover);
+        if(direct.completed) {
+            direct.reason="nearby_source_cover";
+            return direct;
+        }
+        // Record this attempt on the final plan, keeping the remaining
+        // search budget independent of its diagnostic counter.
+        nearby_work=std::min(8192,direct.boxes);
+        max_boxes-=nearby_work;
+        cover.unresolved.clear();
+    }
     const bool partial=components && components->identity==out.identity && !components->images.empty();
     // Geometry-only projection may finish without any image seeds. Build
     // partial components only if unresolved coverage actually needs them.
@@ -213,13 +232,13 @@ inline RadialEventPlan projected_radial_event_plan(const Geometry&p,int max_boxe
     int first_boxes=0;
     if(try_global_first && !components && !cover.unresolved.empty() && remaining>=16384) {
         auto direct=radial_event_plan(p,8192,flux_tolerance,nullptr,&cover);
-        if(direct.completed)return direct;
+        if(direct.completed){direct.boxes+=nearby_work;return direct;}
         first_boxes=std::min(8192,direct.boxes);
         remaining-=first_boxes;
     }
     auto result=radial_event_plan(p,remaining,flux_tolerance,
         cover.unresolved.empty()?components:fallback_components(),&cover);
-    result.boxes+=first_boxes;
+    result.boxes+=nearby_work+first_boxes;
     return result;
 }
 }

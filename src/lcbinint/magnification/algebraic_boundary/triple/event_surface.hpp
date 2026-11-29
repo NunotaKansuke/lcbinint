@@ -3,6 +3,9 @@
 #include "radial_polynomial.hpp"
 #if defined(__SSE2__)
 #include <emmintrin.h>
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+#include <immintrin.h>
+#endif
 #endif
 namespace lcbinint::algebraic_boundary::triple::surface_detail {
 using I=angular_detail::I<double>;
@@ -180,8 +183,48 @@ inline void split_midpoint_row(const Tensor& parent,int row,I fraction,Tensor& l
         }
     }
 }
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+// Four intervals per register, with -lo and hi both rounded toward +inf.
+// Embedded rounding applies only to the instruction, never to the caller's
+// FP environment. The runtime CPU check leaves portable builds unchanged.
+template<int Degree,bool Angular>
+__attribute__((target("avx512f")))
+inline std::pair<Tensor,Tensor> split_directed(const Tensor& parent,I fraction) {
+    constexpr int up=_MM_FROUND_TO_POS_INF|_MM_FROUND_NO_EXC;
+    Tensor left,right;
+    const auto low=_mm512_set1_pd(fraction.lo),high=_mm512_set1_pd(fraction.hi);
+    constexpr int rows=Angular?9:7;
+    for(int row=0;row<rows;row+=4) {
+        __m512d work[Degree+1];
+        for(int j=0;j<=Degree;++j) {
+            alignas(64) double lanes[8]{};
+            for(int k=0;k<4 && row+k<rows;++k) {
+                const auto v=Angular?parent.b[row+k][j]:parent.b[j][row+k];
+                lanes[2*k]=-v.lo;lanes[2*k+1]=v.hi;
+            }
+            work[j]=_mm512_load_pd(lanes);
+        }
+        for(int level=0;level<=Degree;++level) {
+            const int last=Degree-level;
+            alignas(64) double l[8],r[8];
+            _mm512_store_pd(l,work[0]);_mm512_store_pd(r,work[last]);
+            for(int k=0;k<4 && row+k<rows;++k) {
+                (Angular?left.b[row+k][level]:left.b[level][row+k])={-l[2*k],l[2*k+1]};
+                (Angular?right.b[row+k][last]:right.b[last][row+k])={-r[2*k],r[2*k+1]};
+            }
+            for(int j=0;j<last;++j) {
+                const auto delta=_mm512_sub_round_pd(work[j+1],work[j],up);
+                const auto positive=_mm512_cmp_pd_mask(delta,_mm512_setzero_pd(),_CMP_GE_OQ);
+                const auto weight=_mm512_mask_blend_pd(positive,low,high);
+                work[j]=_mm512_fmadd_round_pd(delta,weight,work[j],up);
+            }
+        }
+    }
+    return {left,right};
+}
+#endif
 inline std::pair<Tensor,Tensor> split(const Tensor& parent,int axis,I fraction){
-    if(fraction.lo==.4375 && fraction.hi==.4375)return split_weight<1>(parent,axis,fraction);
+
     if(fraction.lo>=0 && fraction.lo<=fraction.hi && fraction.hi<=1) {
         // Convex combinations stay within the parent hull up to rounding.
         // Leave room for endpoint differences, products and additions in all
@@ -192,6 +235,11 @@ inline std::pair<Tensor,Tensor> split(const Tensor& parent,int axis,I fraction){
             bounded=bounded && parent.b[i][j].lo>-limit && parent.b[i][j].hi<limit &&
                 parent.b[i][j].lo<=parent.b[i][j].hi;
         if(bounded) {
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+            if(parent.nr==8 && parent.nt==6 && __builtin_cpu_supports("avx512f"))
+                return axis?split_directed<6,true>(parent,fraction):split_directed<8,false>(parent,fraction);
+#endif
+            if(fraction.lo==.4375 && fraction.hi==.4375)return split_weight<1>(parent,axis,fraction);
             if(parent.nr==8 && parent.nt==6 && fraction.lo>=.5-1e-10 &&
                fraction.hi<=.5+1e-10) {
                 Tensor left,right;
@@ -229,6 +277,41 @@ inline bool excludes_zero(const Tensor& t,bool angular_difference=false) {
         if(!positive && !negative)return false;
     }
     return positive || negative;
+}
+// F and its angular derivative must vanish together. Elevate the
+// derivative to F's angular degree so that both use the SAME Bernstein
+// weights. A separating line through the origin excludes the whole box.
+inline bool excludes_stationary_pair(const Tensor& tensor) {
+    if(tensor.nt!=6 || tensor.nr!=8)return false;
+    auto centre=[&](int r,int t){const auto b=tensor.b[r][t];return .5*b.lo+.5*b.hi;};
+    auto corner=[&](int r,int t){
+        const double v=centre(r,t);
+        return Complex(v,t==0?6*(centre(r,1)-v):6*(v-centre(r,5)));
+    };
+    const auto a=corner(0,0),b=corner(8,6),c=corner(0,6),d=corner(8,0);
+    const auto u=b-a,v=d-c;
+    const auto axis=std::max(std::abs(u.real()),std::abs(u.imag()))>
+                    std::max(std::abs(v.real()),std::abs(v.imag()))?u:v;
+    const double scale=std::max(std::abs(axis.real()),std::abs(axis.imag()));
+    if(!(scale>0 && std::isfinite(scale)))return false;
+    double x=axis.imag()/scale,y=-axis.real()/scale;
+    if(x*a.real()+y*a.imag()<0){x=-x;y=-y;}
+    for(const auto& row:tensor.b)for(int j=0;j<=6;++j) {
+        // Dot against the elevated pair without taking interval differences
+        // of correlated copies of the same coefficient.
+        const I mid=row[j],prev=row[j?j-1:0],next=row[j<6?j+1:6];
+        if(!mid.valid())return false;
+        const double m=x+y*(2*j-6),l=-y*j,h=y*(6-j);
+        const double vm=m>=0?mid.lo:mid.hi,vl=l>=0?prev.lo:prev.hi,vh=h>=0?next.lo:next.hi;
+        const double value=m*vm+l*vl+h*vh;
+        const double magnitude=std::max({std::abs(mid.lo),std::abs(mid.hi),
+            std::abs(vl),std::abs(vh)});
+        // |x|,|y|<=1. The absolute error from forming the three weights,
+        // three products and their sum is below 64 epsilon M.
+        if(!(value>64*std::numeric_limits<double>::epsilon()*magnitude+
+                   64*std::numeric_limits<double>::denorm_min() && std::isfinite(value)))return false;
+    }
+    return true;
 }
 // Search-order heuristic only: every split retains both children. Tensor
 // differences already include each box's coordinate widths. Balance the

@@ -24,6 +24,18 @@ int main(){
   auto fast=original,wide=original;bool fast_quad=false,wide_quad=false;
   check(refine_event_center(fast,p,true,&fast_quad),"adaptive event precision");
   check(refine_event_center(wide,p,false,&wide_quad) && wide_quad,"forced quad event precision");
+  // Independently certify the same neighbourhood with a quad full-box
+  // Jacobian. Both contractions must enclose the same simple fold.
+  const double eps=std::numeric_limits<double>::epsilon();
+  const double dr=32*eps*(1+std::abs(wide.radius));
+  const double dt=32*eps*(1+std::abs(wide.coordinate));
+  const event_detail::Box box{wide.radius-dr,wide.radius+dr,
+      wide.coordinate-dt,wide.coordinate+dt,wide.reciprocal};
+  const auto mixed=event_detail::prove_quad(box,p,nullptr,false,true,event_detail::BoxPrecision::binary64);
+  const auto quad=event_detail::prove_quad(box,p);
+  check(mixed.kind==2 && quad.kind==2,"mixed and quad uniqueness proofs");
+  check(mixed.r.lo<=quad.r.hi && quad.r.lo<=mixed.r.hi &&
+        mixed.t.lo<=quad.t.hi && quad.t.lo<=mixed.t.hi,"certified fold enclosures overlap");
   check(fast.radius_lo<=wide.radius_hi && wide.radius_lo<=fast.radius_hi &&
         fast.coordinate_lo<=wide.coordinate_hi && wide.coordinate_lo<=fast.coordinate_hi,
         "double and quad event enclosures overlap");

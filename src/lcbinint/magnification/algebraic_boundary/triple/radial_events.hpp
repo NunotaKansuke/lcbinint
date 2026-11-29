@@ -43,7 +43,7 @@ struct PhysicalExclusionData {
         }
     }
 };
-inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalExclusionData* prepared=nullptr,Box* contracted=nullptr) {
+inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalExclusionData* prepared=nullptr,Box* contracted=nullptr,Box* other_tip=nullptr) {
     std::optional<PhysicalExclusionData> local;
     if(!prepared){local.emplace(p);prepared=&*local;}
     const double eps=std::numeric_limits<double>::epsilon();
@@ -250,6 +250,7 @@ inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalEx
     const I x_domain(box.rlo-r-curvature-guard,box.rhi-r+guard),y_domain(-dv-guard,dv+guard);
     const auto overlap=[](I a,I b){return I(std::max(a.lo,b.lo),std::min(a.hi,b.hi));};
     Box result{INFINITY,-INFINITY,INFINITY,-INFINITY,box.reciprocal};
+    Box first_tip{};bool have_first=false;
     for(int side:{-1,1}) {
         if(side==1?plus:minus)continue;
         const Complex target=(side*p.rho)*axis-g;
@@ -274,6 +275,13 @@ inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalEx
             }
         }
         if(tt.lo>tt.hi)continue;
+        const Box tip{rr.lo,rr.hi,tt.lo,tt.hi,box.reciprocal};
+        if(other_tip && have_first && rr.hi>rr.lo && tt.hi>tt.lo &&
+           first_tip.rhi>first_tip.rlo && first_tip.thi>first_tip.tlo &&
+           (rr.lo>first_tip.rhi || rr.hi<first_tip.rlo || tt.lo>first_tip.thi || tt.hi<first_tip.tlo)) {
+            *contracted=first_tip;*other_tip=tip;return false;
+        }
+        first_tip=tip;have_first=true;
         result.rlo=std::min(result.rlo,rr.lo);result.rhi=std::max(result.rhi,rr.hi);
         result.tlo=std::min(result.tlo,tt.lo);result.thi=std::max(result.thi,tt.hi);
     }
@@ -410,12 +418,30 @@ inline Proof prove_physical(const Box& b,const Geometry& p) {
     fm.r=midpoint(f->r);fm.rt=midpoint(f->rt);fm.tt=midpoint(f->tt);
     return proof_from_jets(b,*f,fm);
 }
+// Keep the whole-box Jacobian in binary64 intervals. Only the two
+// residuals at the centre suffer severe cancellation near a stationary
+// limb. Enclose those in hardware extended precision and round outwards
+// before applying the ordinary interval Krawczyk proof.
+inline Proof prove_wide_center(const Box& b,const Geometry& p) {
+    if constexpr(std::numeric_limits<long double>::digits!=64)return {};
+    using W=angular_detail::I<long double>;
+    const auto jac=physical(I(b.rlo,b.rhi),I(b.tlo,b.thi),p,b.reciprocal);
+    if(!jac)return {};
+    const double r=b.rlo+(b.rhi-b.rlo)*.5,t=b.tlo+(b.thi-b.tlo)*.5;
+    const auto center=physical_detail::Ray<W>(W(r),p).angular(W(t),b.reciprocal);
+    if(!center)return {};
+    auto narrow=[](W x) {
+        return I(interval_detail::down(double(x.lo)),interval_detail::up(double(x.hi)));
+    };
+    auto fm=*jac;fm.v=narrow(center->v);fm.t=narrow(center->t);
+    return proof_from_jets(b,*jac,fm);
+}
 inline Proof prove_surface(const Box& box,const surface_detail::Tensor& polynomial,const Geometry&) {
     namespace surface=surface_detail;
     // A broad box cannot use the local inclusion test. Do not finish
     // computing coefficient extrema after its exclusion sign is lost.
     if(box.rhi-box.rlo>.02*(1+box.rhi) || box.thi-box.tlo>.05) {
-        if(surface::excludes_zero(polynomial) || surface::excludes_zero(polynomial,true))return {1,{},{}};
+        if(surface::excludes_zero(polynomial) || surface::excludes_zero(polynomial,true) || surface::excludes_stationary_pair(polynomial))return {1,{},{}};
         return {};
     }
     const I value=surface::hull(polynomial);
@@ -424,6 +450,7 @@ inline Proof prove_surface(const Box& box,const surface_detail::Tensor& polynomi
     // Positive chart widths/degrees do not change this exclusion sign.
     // Scale derivatives only when a local uniqueness test actually needs them.
     if(difference.sign()==1 || difference.sign()==-1)return {1,{},{}};
+    if(surface::excludes_stationary_pair(polynomial))return {1,{},{}};
     const I rw=I(box.rhi)-I(box.rlo),tw=I(box.thi)-I(box.tlo);
     const I scale_t=I(polynomial.nt)*surface::inverse(tw),scale_r=I(polynomial.nr)*surface::inverse(rw);
     const I theta=difference*scale_t;
@@ -445,10 +472,25 @@ inline Proof prove_surface(const Box& box,const surface_detail::Tensor& polynomi
     fm.r=midpoint(f.r);fm.rt=midpoint(f.rt);fm.tt=midpoint(f.tt);
     return proof_from_jets(box,f,fm);
 }
-inline Proof prove_quad(const Box& b,const Geometry& p,BasicCoefficientCache<__float128>* cache=nullptr,bool natural=false,bool physical_equations=true) {
+enum class BoxPrecision { binary128, binary64 };
+inline Proof prove_quad(const Box& b,const Geometry& p,BasicCoefficientCache<__float128>* cache=nullptr,
+        bool natural=false,bool physical_equations=true,BoxPrecision precision=BoxPrecision::binary128) {
     using Q=__float128;using IQ=angular_detail::I<Q>;
     Proof out;
-    auto direct=physical_equations?physical(IQ(Q(b.rlo),Q(b.rhi)),IQ(Q(b.tlo),Q(b.thi)),p,b.reciprocal):std::nullopt;
+    std::optional<Jet<IQ>> direct;
+    if(physical_equations && precision==BoxPrecision::binary64) {
+        // The full-box Jacobian needs an enclosure. Its binary64 interval
+        // endpoints convert exactly to quad. Cancellation at the centre
+        // still requires a quad residual and a quad Krawczyk contraction.
+        const auto enclosure=physical(I(b.rlo,b.rhi),I(b.tlo,b.thi),p,b.reciprocal);
+        if(!enclosure)return out;
+        auto wide=[](I x){return IQ(Q(x.lo),Q(x.hi));};
+        direct.emplace();
+        direct->v=wide(enclosure->v);direct->t=wide(enclosure->t);
+        direct->r=wide(enclosure->r);direct->rt=wide(enclosure->rt);direct->tt=wide(enclosure->tt);
+    } else if(physical_equations) {
+        direct=physical(IQ(Q(b.rlo),Q(b.rhi)),IQ(Q(b.tlo),Q(b.thi)),p,b.reciprocal);
+    }
     auto f=direct?*direct:cache?cache->evaluate(b.rlo,b.rhi,IQ(Q(b.tlo),Q(b.thi)),b.reciprocal,natural):
         evaluate(IQ(Q(b.rlo),Q(b.rhi)),IQ(Q(b.tlo),Q(b.thi)),p,b.reciprocal);
     if(f.v.sign()==1 || f.v.sign()==-1 || f.t.sign()==1 || f.t.sign()==-1) {
@@ -564,7 +606,8 @@ inline bool refine_event_center(RadialEvent& event,const Geometry& p,bool double
     const double tw=32*std::numeric_limits<double>::epsilon()*(1+std::abs(td));
     Box box{std::max(event.radius_lo,rd-rw),std::min(event.radius_hi,rd+rw),
         std::max(event.coordinate_lo,td-tw),std::min(event.coordinate_hi,td+tw),event.reciprocal};
-    auto proof=prove_quad(box,p,nullptr,false,true);
+    auto proof=prove_quad(box,p,nullptr,false,true,BoxPrecision::binary64);
+    if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,true);
     if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,false);
     // A fixed absolute arithmetic-floor box can contain both folds of a
     // tiny image. Newton supplies only a proposal: shrink its neighbourhood
@@ -751,6 +794,11 @@ struct NearbySourceCover {
     }
 };
 
+inline NearbySourceCover& nearby_source_cover() {
+    static thread_local NearbySourceCover cover;
+    return cover;
+}
+
 inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
                                        double flux_tolerance=0,const PartialComponents* components=nullptr,
                                        const CertifiedRadialCover* radial_cover=nullptr) {
@@ -827,7 +875,7 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
     };
     if(!narrowed || !radial_cover->unresolved.empty()) {
         const auto radial_base=surface_detail::radial_base(out.rmin,out.rmax,p);
-        static thread_local NearbySourceCover nearby_cover;
+        auto& nearby_cover=nearby_source_cover();
         const bool eligible=max_boxes>=8192 && narrowed;
         if(eligible && !nearby_cover.nearby(p)) {
             nearby_cover.anchor=p;
@@ -873,8 +921,17 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
         // retained tensor already certifies every point, so restrictions
         // and child tensors cannot add useful information.
         const bool local_box=box.rhi-box.rlo<=.02*(1+box.rhi) && box.thi-box.tlo<=.05;
-        Box affine=box;
-        if(local_box && physical_exclusion(box,p,&physical_data,&affine))continue;
+        Box affine=box,other{};
+        auto enqueue_tips=[&]() {
+            for(const Box& tip:{affine,other}) {
+                const auto tensor=surface_detail::restrict(node.polynomial,box.rlo,box.rhi,box.tlo,box.thi,
+                    tip.rlo,tip.rhi,tip.tlo,tip.thi);
+                pending.push_back({tip,tensor});
+            }
+            ++out.contractions;
+        };
+        if(local_box && physical_exclusion(box,p,&physical_data,&affine,&other))continue;
+        if(other.rhi>other.rlo){enqueue_tips();continue;}
         auto did_contract=[&] {return affine.rlo!=box.rlo || affine.rhi!=box.rhi ||
             affine.tlo!=box.tlo || affine.thi!=box.thi;};
         auto proof=did_contract()?prove_physical(affine,p):prove_surface(box,node.polynomial,p);
@@ -903,7 +960,8 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
             continue;
         }
         Box proof_region=box;
-        if(!local_box && physical_exclusion(box,p,&physical_data,&affine))continue;
+        if(!local_box && physical_exclusion(box,p,&physical_data,&affine,&other))continue;
+        if(other.rhi>other.rlo){enqueue_tips();continue;}
         if(proof.kind==0 && did_contract()) {
             auto tensor=surface_detail::restrict(node.polynomial,box.rlo,box.rhi,box.tlo,box.thi,
                 affine.rlo,affine.rhi,affine.tlo,affine.thi);
@@ -977,12 +1035,13 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
                     double_solved=true;break;
                 }
             }
-            if(double_solved) {
+            if(double_solved || radius_goal>0) {
                 const double dr=std::max(radius_goal,32*std::numeric_limits<double>::epsilon()*(1+std::abs(rd)));
                 const double dt=std::max(radius_goal,32*std::numeric_limits<double>::epsilon()*(1+std::abs(td)));
                 Box tiny{std::max(initial.rlo,rd-dr),std::min(initial.rhi,rd+dr),
                     std::max(initial.tlo,td-dt),std::min(initial.thi,td+dt),box.reciprocal};
                 auto fine=prove_physical(tiny,p);
+                if(fine.kind==0 && radius_goal>0)fine=prove_wide_center(tiny,p);
                 if(fine.kind==0)fine=prove(tiny,p,&cache);
                 if(fine.kind==2) {
                     publish({rd,td,fine.r.lo,fine.r.hi,box.reciprocal,fine.t.lo,fine.t.hi},proof_region);

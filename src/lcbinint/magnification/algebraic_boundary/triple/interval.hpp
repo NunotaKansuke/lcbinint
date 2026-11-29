@@ -41,11 +41,21 @@ inline Interval<double> endpoints(__m128d signed_bounds) {
     return {-_mm_cvtsd_f64(signed_bounds),
             _mm_cvtsd_f64(_mm_unpackhi_pd(signed_bounds,signed_bounds))};
 }
+// Leave NaNs and +infinity unchanged. For -infinity the same bit
+// increment as a finite negative input gives the largest negative finite value.
+inline Interval<double> outward_endpoints(__m128d bounds) {
+    const auto keep=_mm_cmpnlt_pd(bounds,_mm_set1_pd(INFINITY));
+    return endpoints(_mm_or_pd(_mm_and_pd(keep,bounds),_mm_andnot_pd(keep,packed_up(bounds))));
+}
 #endif
 template<class T> inline Interval<T> operator-(Interval<T> a){return {-a.hi,-a.lo};}
 template<class T> inline Interval<T> operator+(Interval<T> a,Interval<T> b){
     if(a.zero())return b;
     if(b.zero())return a;
+#if defined(__SSE2__)
+    if constexpr(std::is_same_v<T,double>)
+        return outward_endpoints(_mm_add_pd(signed_endpoints(a),signed_endpoints(b)));
+#endif
     return {down(a.lo+b.lo),up(a.hi+b.hi)};
 }
 template<class T> inline Interval<T> operator-(Interval<T> a,Interval<T> b){return a+(-b);}
@@ -65,6 +75,9 @@ template<class T> inline Interval<T> operator*(Interval<T> a,Interval<T> b){
         else if(b.hi<=0){l=a.hi*b.lo;h=a.lo*b.lo;}
         else{l=std::min(a.lo*b.hi,a.hi*b.lo);h=std::max(a.lo*b.lo,a.hi*b.hi);}
     }
+#if defined(__SSE2__)
+    if constexpr(std::is_same_v<T,double>)return outward_endpoints(signed_endpoints({l,h}));
+#endif
     return {down(l),up(h)};
 }
 }

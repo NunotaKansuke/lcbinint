@@ -633,22 +633,27 @@ inline AngularTopology continued_topology(double R,const Geometry& p,const Angul
     if(options.uniform_shortcuts && options.allow_quad)physical_sign.emplace(R,p);
     std::optional<point_polynomial_detail::Cache<double>::Radius> point_polynomial;
     std::optional<point_polynomial_detail::Cache<long double>::Radius> wide_point_polynomial;
-    if(cache && cache->identity==std::array<double,8>{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by} &&
-       ++cache->point_sign_requests>=cache->point_sign_threshold) {
-        // Polynomial signs imply physical signs only away from lens poles.
-        // Verify absence of poles on this whole radius circle once.
-        const auto r2=I<double>(R)*I<double>(R);
-        if(std::abs((r2-I<double>(p.a)*I<double>(p.a)).sign())==1 &&
-           std::abs((r2-I<double>(p.bx)*I<double>(p.bx)-I<double>(p.by)*I<double>(p.by)).sign())==1) {
-            if(options.endpoint_tolerance>=1e-10) {
-                if(!cache->point_signs)cache->point_signs=std::make_shared<const point_polynomial_detail::Cache<double>>(cache->lens_context?cache->lens_context->table<double>(p):point_polynomial_detail::Cache<double>(p));
-                point_polynomial=cache->point_signs->at(R);
-            } else if(!options.uniform_shortcuts && std::numeric_limits<long double>::digits==64) {
-                if(!cache->wide_point_signs)cache->wide_point_signs=std::make_shared<const point_polynomial_detail::Cache<long double>>(cache->lens_context?cache->lens_context->table<long double>(p):point_polynomial_detail::Cache<long double>(p));
-                wide_point_polynomial=cache->wide_point_signs->at(R);
+    if(cache)++cache->point_sign_requests;
+    bool tried_polynomial=false;
+    auto prepare_polynomial=[&]() {
+        tried_polynomial=true;
+        if(cache && cache->identity==std::array<double,8>{p.X,p.Y,p.rho,p.m1,p.m2,p.a,p.bx,p.by} &&
+           cache->point_sign_requests>=cache->point_sign_threshold) {
+            // Polynomial signs imply physical signs only away from lens poles.
+            // Verify absence of poles on this whole radius circle once.
+            const auto r2=I<double>(R)*I<double>(R);
+            if(std::abs((r2-I<double>(p.a)*I<double>(p.a)).sign())==1 &&
+               std::abs((r2-I<double>(p.bx)*I<double>(p.bx)-I<double>(p.by)*I<double>(p.by)).sign())==1) {
+                if(options.endpoint_tolerance>=1e-10) {
+                    if(!cache->point_signs)cache->point_signs=std::make_shared<const point_polynomial_detail::Cache<double>>(cache->lens_context?cache->lens_context->table<double>(p):point_polynomial_detail::Cache<double>(p));
+                    point_polynomial=cache->point_signs->at(R);
+                } else if(!options.uniform_shortcuts && std::numeric_limits<long double>::digits==64) {
+                    if(!cache->wide_point_signs)cache->wide_point_signs=std::make_shared<const point_polynomial_detail::Cache<long double>>(cache->lens_context?cache->lens_context->table<long double>(p):point_polynomial_detail::Cache<long double>(p));
+                    wide_point_polynomial=cache->wide_point_signs->at(R);
+                }
             }
         }
-    }
+    };
     for(auto root:inherited.roots) {
         const double angle=root.lo+(root.hi-root.lo)*.5;
         double coordinate=std::tan(angle*.5);bool chart=std::abs(coordinate)>1;
@@ -690,12 +695,13 @@ inline AngularTopology continued_topology(double R,const Geometry& p,const Angul
         const double sign_width=std::max(options.endpoint_tolerance*.2,64*eps*(1+std::abs(coordinate)));
         const double left=std::nextafter(coordinate-sign_width,-INFINITY),right=std::nextafter(coordinate+sign_width,INFINITY);
         auto sign_at=[&](double t) {
-            if(point_polynomial){const int sign=point_polynomial->sign(t,chart);if(sign)return sign;}
-            if(wide_point_polynomial){const int sign=wide_point_polynomial->sign(t,chart);if(sign)return sign;}
             if(physical_sign) {
                 const int sign=(*physical_sign)(t,chart);
                 if(sign)return sign;
             }
+            if(!tried_polynomial)prepare_polynomial();
+            if(point_polynomial){const int sign=point_polynomial->sign(t,chart);if(sign)return sign;}
+            if(wide_point_polynomial){const int sign=wide_point_polynomial->sign(t,chart);if(sign)return sign;}
             const auto value=proof_ray.value(I<double>(t),chart);
             return value?value->sign():0;
         };

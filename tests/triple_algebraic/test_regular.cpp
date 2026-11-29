@@ -185,6 +185,28 @@ int main(){
   }
   require(!tr::projected_radial_event_plan(p,1,1e-5).completed,"projected budget fails closed");
  }
+ // A certified cover for a larger source disk remains valid when the
+ // smaller source crosses a caustic. Its stationary events must be found
+ // anew on either side, even if their number changes.
+ {
+  tr::Geometry p{-.087243824247718094,-.52604606110908503,.03,.2,.08,1.,-.4,.6};
+  tr::nearby_source_cover().prepare(p);
+  for(double x:{p.X,-.087211699298757425}) {
+   if(x!=p.X)p.Y=-.5259953857930596;
+   p.X=x;
+   auto nearby=tr::projected_radial_event_plan(p,100000,1e-5,nullptr,nullptr,
+       tr::projected_event_detail::NoComponents{},true);
+   auto full=tr::radial_event_plan(p,100000,1e-5);
+   require(nearby.completed && full.completed && nearby.events.size()==full.events.size(),
+           "moving source event count");
+   require(nearby.resultant_nodes==0,"nearby cover bypasses projection");
+   for(std::size_t j=0;j<full.events.size();++j) {
+    auto a=nearby.events[j],b=full.events[j];
+    require(a.radius_lo<=b.radius_hi && b.radius_lo<=a.radius_hi,
+            "nearby-source and global fold radii disagree");
+   }
+  }
+ }
  // Carry event proposals across queries without reusing their proofs.
  // The resultant must still certify coverage, and a lens change invalidates
  // the proposals before they can influence the next query.

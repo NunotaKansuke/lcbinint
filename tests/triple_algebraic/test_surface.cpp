@@ -8,6 +8,21 @@ int main(){
   int reference=1;for(int j=1;j<=k;++j)reference=reference*(n-j+1)/j;
   if(angular_detail::choose(n,k)!=reference)throw std::runtime_error("cached exact binomial coefficient");
  }
+ // F=(r-r0)+(3/32)t(r-r0+c). Both scalar hulls straddle zero.
+ // For c>0 the equations cannot vanish together. For c=0 an entire
+ // common-zero line is present, including at either radial edge.
+ for(double r0:{0.,.375,.5,1.})for(double c:{0.,.25}) {
+  surface_detail::Tensor tensor;
+  for(int i=0;i<=8;++i)for(int j=0;j<=6;++j) {
+   const double r=i/8.-r0;
+   tensor.b[i][j]=surface_detail::I(r+(j/64.)*(r+c));
+  }
+  const bool excluded=surface_detail::excludes_stationary_pair(tensor);
+  if(c==0 && excluded)throw std::runtime_error("lost a common Bernstein root");
+  if(r0==.5 && c>0 && (!excluded || surface_detail::excludes_zero(tensor) ||
+        surface_detail::excludes_zero(tensor,true)))
+   throw std::runtime_error("joint Bernstein exclusion missed separated hulls");
+ }
  Geometry p{.1,.15,.15,.2,.08,1.,-.4,.6};
  // Forming the angular coefficients needs only the radial derivative.
  // Compare its factored interval arithmetic to the full two-variable jet.
