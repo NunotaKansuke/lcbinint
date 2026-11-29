@@ -1344,32 +1344,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
         const QuarticCoeffs pc=with_jac&&fused_gradient::precise_tangent_replay
             ?boundary_quartic_extended(R,pf):boundary_quartic(R,pf);
 #endif
-#ifdef BOUNDARY_FRONTIER_COST_PROFILE
-        QuarticSturmCertificate cert=[&] {
-            V2ProfileTimer timer(&V2Profile::dynamic_count_ms);
-            if constexpr(PlainValue) {
-                if(adaptive_cfg && adaptive_cfg->reuse_frontier_count_kernel) {
-                    QuarticSturmCertificate result;
-                    result.root_count=boundary_quartic_count(pc.p);
-                    result.certified=result.root_count>=0;
-                    return result;
-                }
-            }
-            return certify_quartic(pc.p);
-        }();
-#else
-        QuarticSturmCertificate cert=[&] {
-            if constexpr(PlainValue) {
-                if(adaptive_cfg && adaptive_cfg->reuse_frontier_count_kernel) {
-                    QuarticSturmCertificate result;
-                    result.root_count=boundary_quartic_count(pc.p);
-                    result.certified=result.root_count>=0;
-                    return result;
-                }
-            }
-            return certify_quartic(pc.p);
-        }();
-#endif
+        QuarticSturmCertificate cert;
         if(physical_topology || precise_boundary_required(R,pf)) {
             using Wide=__float128;
             const auto quantities=local_fold_quantities<Wide>(Wide(R)+radius_lo,Wide(0),pf);
@@ -1384,6 +1359,16 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
             const auto counted=quartic_sturm_detail::count_chain(coefficients);
             cert.certified=quartic_sturm_detail::stable(counted,2);
             cert.root_count=counted.count;
+        } else {
+#ifdef BOUNDARY_FRONTIER_COST_PROFILE
+            V2ProfileTimer timer(&V2Profile::dynamic_count_ms);
+#endif
+            if(adaptive_cfg && adaptive_cfg->reuse_frontier_count_kernel) {
+                cert.root_count=boundary_quartic_count(pc.p);
+                cert.certified=cert.root_count>=0;
+            } else {
+                cert=certify_quartic(pc.p);
+            }
         }
         if(!cert.certified || cert.root_count<0 || (cert.root_count&1))
             return reject(AdaptiveSampleRejectReason::DegenerateChart);
@@ -1514,6 +1499,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
         V2ProfileTimer arc_body_timer(&V2Profile::mapped_arc_body_ms);
 #endif
         PhiValDtheta endpoint_e{},endpoint_l{};
+        PhiGrad ge{},gl{};
 #if !defined(BOUNDARY_ADAPTIVE_DISABLE_ENDPOINT_CACHE)
         // For nonnegative normalized LD value-only integration, angular endpoint
         // boundary-strip sensitivity is at most the uniform-brightness term.
@@ -1525,8 +1511,10 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
         if(cached_endpoint) {
             endpoint_e=cached_endpoint->values[0];endpoint_l=cached_endpoint->values[1];
         }
-        auto pe=cached_endpoint?cached_endpoint->roots[0]:polish_endpoint(R,a[0],pf,6,&endpoint_e,endpoint_tolerance),
-             pl=cached_endpoint?cached_endpoint->roots[1]:polish_endpoint(R,a[1],pf,6,&endpoint_l,endpoint_tolerance);
+        auto pe=cached_endpoint?cached_endpoint->roots[0]:polish_endpoint(R,a[0],pf,6,&endpoint_e,endpoint_tolerance,
+                 std::numeric_limits<double>::infinity(),false,with_jac?&ge:nullptr),
+             pl=cached_endpoint?cached_endpoint->roots[1]:polish_endpoint(R,a[1],pf,6,&endpoint_l,endpoint_tolerance,
+                 std::numeric_limits<double>::infinity(),false,with_jac?&gl:nullptr);
 #else
         auto pe=polish_endpoint(R,a[0],pf),pl=polish_endpoint(R,a[1],pf);
 #endif
@@ -1540,8 +1528,8 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
                 (adaptive_cfg?adaptive_cfg->tol.mu_rtol:kAngularKRelTol)*(a[1]-a[0]));
             if(physical_topology || angular_uncertainty>angular_budget) {
                 physical_endpoint_refinement=true;
-                pe=polish_endpoint(R,pe.theta,pf,6,&endpoint_e,0,a[1]-a[0],true);
-                pl=polish_endpoint(R,pl.theta,pf,6,&endpoint_l,0,a[1]-a[0],true);
+                pe=polish_endpoint(R,pe.theta,pf,6,&endpoint_e,0,a[1]-a[0],true,with_jac?&ge:nullptr);
+                pl=polish_endpoint(R,pl.theta,pf,6,&endpoint_l,0,a[1]-a[0],true,with_jac?&gl:nullptr);
             }
         }
         const double te=pe.theta,tl=pl.theta;
@@ -1550,15 +1538,15 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
         // No flag override: transformed arithmetic still requires resolvable endpoints.
         if(!pe.reliable||!pl.reliable)
             return reject(AdaptiveSampleRejectReason::EndpointUnreliable);
-        PhiGrad ge{},gl{};
-        if(with_jac){
-            if(physical_endpoint_refinement) {
-                double angular;
-                const auto first=fused_precise_phi(R,te,pf,&angular);
-                ge={first.phi,angular,first.dP};
-                const auto last=fused_precise_phi(R,tl,pf,&angular);
-                gl={last.phi,angular,last.dP};
-            } else {ge=phi_grad(R,te,pf);gl=phi_grad(R,tl,pf);}
+        if(with_jac) {
+            // A cached root has a residual and angular slope only. A new
+            // physical refinement above has already supplied its gradient.
+#if !defined(BOUNDARY_ADAPTIVE_DISABLE_ENDPOINT_CACHE)
+            const bool need_gradient=cached_endpoint && !physical_endpoint_refinement;
+#else
+            const bool need_gradient=!physical_endpoint_refinement;
+#endif
+            if(need_gradient){ge=phi_grad(R,te,pf);gl=phi_grad(R,tl,pf);}
         }
         else{
 #if !defined(BOUNDARY_ADAPTIVE_DISABLE_ENDPOINT_CACHE)
@@ -2443,15 +2431,15 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
     auto result=adaptive_detail::integrate(workspace,radial_cfg,evaluate);
     bool deferred_children=false;
     for(const auto& panel:workspace.panels)deferred_children|=panel.active && panel.depth>0;
-    // A value-converged mesh may have no deferred children even when a
-    // close-root geometry screen found a gradient-sensitive epoch. Replay
-    // its tangents on the existing fixed Gaussian rules in that case too;
-    // the trigger is geometric and does not estimate derivative error.
+    // Replay on the selected value mesh even when it has no deferred children:
+    // near a fold an unsplit panel can still have sensitive derivatives.
+    // Only converged uniform meshes may try the shorter local replay rule.
     if(cfg.tangent_replay && with_jacobian && !workspace.panels.empty()) {
         const fused_gradient::ComTangentScope com_coordinates(fused_gradient::com_tangent_frame(p.a,p.rho));
         AdaptiveResult tangent;
         try {
-            tangent=fused_gradient::gaussian_replay(workspace,radial_cfg,evaluate,result.stats.node_evaluations);
+            tangent=fused_gradient::gaussian_replay(workspace,radial_cfg,evaluate,result.stats.node_evaluations,
+                u==0.0 && result.value_converged);
         } catch(const fused_gradient::GaussianReplayFailure& failure) {
             const auto used=result.stats.node_evaluations+failure.node_evaluations;
             AdaptiveConfig retry_cfg=cfg;

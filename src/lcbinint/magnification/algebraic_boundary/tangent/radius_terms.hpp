@@ -61,7 +61,7 @@ inline PolishResult polish_endpoint(double R, double theta,
                                     PhiValDtheta* final_phi = nullptr,
                                     double angular_tolerance = 0.0,
                                     double maximum_step = std::numeric_limits<double>::infinity(),
-                                    bool physical = false) {
+                                    bool physical = false, PhiGrad* final_gradient = nullptr) {
     V2Profile* prof = v2_profile_current();
     if (prof) ++prof->endpoint_calls;
     V2ProfileTimer endpoint_timer(&V2Profile::endpoint_ms);
@@ -71,6 +71,19 @@ inline PolishResult polish_endpoint(double R, double theta,
         double angular;
         const auto value=fused_precise_phi<false>(R,angle,pf,&angular);
         return PhiValDtheta{value.phi,angular};
+    };
+    // The caller needs both the slope used to validate the final root and
+    // its parameter derivatives. Evaluate the lens map once at that angle.
+    const auto finish=[&](double angle) {
+        if(!final_gradient)return evaluate(angle);
+        if(physical) {
+            double slope;
+            const auto v=fused_precise_phi(R,angle,pf,&slope);
+            *final_gradient={v.phi,slope,v.dP};
+        } else {
+            *final_gradient=phi_grad(R,angle,pf);
+        }
+        return PhiValDtheta{final_gradient->phi,final_gradient->dphi_dtheta};
     };
 #ifdef BOUNDARY_ENDPOINT_WORK_PROBE
     double visited[7]{}; int nvisited=0;
@@ -102,7 +115,7 @@ inline PolishResult polish_endpoint(double R, double theta,
         // ledger, rather than this stopping tolerance, decides acceptance.
         if(final_phi && angular_tolerance>0 && std::isfinite(step) &&
            std::fabs(step)<=angular_tolerance) {
-            *final_phi=g;
+            *final_phi=final_gradient?finish(th):g;
             return {th,dth,true};
         }
 #ifdef BOUNDARY_ADAPTIVE_STATIONARY_ENDPOINT
@@ -115,7 +128,7 @@ inline PolishResult polish_endpoint(double R, double theta,
         if (final_phi && th == previous &&
             std::signbit(th) == std::signbit(previous)) {
             if(prof)++prof->endpoint_stationary_stops;
-            *final_phi = g;
+            *final_phi = final_gradient?finish(th):g;
             const bool reliable = std::fabs(g.dphi_dtheta) >= 1e-13;
             if (prof && !reliable) ++prof->endpoint_unreliable;
             return {th, g.dphi_dtheta, reliable};
@@ -130,7 +143,7 @@ inline PolishResult polish_endpoint(double R, double theta,
 #ifdef BOUNDARY_ENDPOINT_WORK_PROBE
     record(th);
 #endif
-    PhiValDtheta g = evaluate(th);
+    PhiValDtheta g = finish(th);
     if (final_phi) *final_phi = g;
     const bool reliable = std::fabs(g.dphi_dtheta) >= 1e-13;
     if (prof && !reliable) ++prof->endpoint_unreliable;

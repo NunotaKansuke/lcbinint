@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry.hpp"
+#include <boost/math/quadrature/gauss_kronrod.hpp>
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -14,7 +15,15 @@ struct GaussianReplayFailure {
  int rejection=-1;
  int order=0;
 };
-struct GaussianRule {std::vector<double> x,w;};
+struct GaussianFoldNode {
+ long double offset_sine;
+ long double jacobian_sine;
+ double double_jacobian_sine;
+};
+struct GaussianRule {
+ std::vector<double> x,w;
+ std::vector<GaussianFoldNode> fold;
+};
 struct IncompleteTangentCandidate:std::runtime_error {
  std::size_t node_evaluations;
  IncompleteTangentCandidate(const char* message,std::size_t nodes):
@@ -53,6 +62,27 @@ inline std::vector<AdaptivePanel> gaussian_panel_pieces(const AdaptivePanel& pan
  }
  return {panel};
 }
+inline void prepare_fold_nodes(GaussianRule& rule) {
+ constexpr long double pi=3.1415926535897932384626433832795029L;
+ // Whole fold panels share these angles even when their radii differ.
+ for(double x:rule.x) {
+  const long double t=(1.L+x)*.5L;
+  rule.fold.push_back({sinl(kAngularPi*.5L*std::min(t,1-t)),sinl(pi*t),
+                       std::sin(kAngularPi*((1+x)*.5))});
+ }
+}
+
+// Store nodes in the descending order used by the root continuation.
+inline GaussianRule make_kronrod31_rule() {
+ using K=boost::math::quadrature::gauss_kronrod<double,31>;
+ GaussianRule rule;
+ for (int i=15;i>=-15;--i) {
+  rule.x.push_back(i<0?-K::abscissa()[-i]:K::abscissa()[i]);
+  rule.w.push_back(K::weights()[std::abs(i)]);
+ }
+ prepare_fold_nodes(rule);
+ return rule;
+}
 inline GaussianRule make_gaussian_rule(int n){
  GaussianRule rule;rule.x.resize(n);rule.w.resize(n);
  constexpr long double pi=3.1415926535897932384626433832795029L;
@@ -67,6 +97,7 @@ inline GaussianRule make_gaussian_rule(int n){
   const double w=double(2/((1-z*z)*dp*dp));
   rule.x[i]=double(z);rule.x[n-i-1]=double(-z);rule.w[i]=rule.w[n-i-1]=w;
  }
+ prepare_fold_nodes(rule);
  return rule;
 }
 // Each immutable table is initialized once, with C++ thread-safe local statics.
@@ -75,6 +106,7 @@ template<int N> inline const GaussianRule& fixed_gaussian_rule() {
 }
 inline const GaussianRule& gaussian_rule(int n) {
  switch(n) {
+ case 31:{static const auto rule=make_kronrod31_rule();return rule;}
  case 64:return fixed_gaussian_rule<64>();
  case 128:return fixed_gaussian_rule<128>();
  case 14:return fixed_gaussian_rule<14>();
@@ -86,12 +118,11 @@ inline const GaussianRule& gaussian_rule(int n) {
  default:throw std::invalid_argument("unsupported deferred Gaussian order");
  }
 }
-// Only value-driven h children defer their tangents. Unsplit panels retain
-// the original fused estimate. On accepted children, 2*(2^level-1) Gauss
-// points integrate polynomials through degree 4*(2^level-1)-1. No derivative
-// error is estimated or used to choose the order or the accepted value mesh.
+// Replay on the accepted radial mesh. For a single regular panel K31 also
+// accumulates the embedded G15 result from the odd-indexed samples. The
+// comparison chooses only a local replay rule and never changes the mesh.
 template<class Eval>
-inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr){
+inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr,bool* embedded_agrees=nullptr){
  AdaptiveResult result;std::array<adaptive_detail::Sum,5> sum;
  adaptive_detail::Sum value_sum;
  bool valid=true;AdaptiveStop failure=AdaptiveStop::TopologyUnresolved;
@@ -141,42 +172,61 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
    anchors.emplace_back(workspace.samples[id].R,&workspace.samples[id]);
   std::sort(anchors.begin(),anchors.end(),[](const auto&a,const auto&b){return a.first<b.first;});
   AdaptiveSample previous;bool have_previous=false;
+  const bool whole_fold=!hot && panel.xl==-1 && panel.xr==1 &&
+      (panel.depth==0 || !cfg.fold_maps || (panel.map.left && panel.map.right));
+  std::array<adaptive_detail::Sum,6> embedded;
   for(size_t k=0;k<rule.x.size();++k){
    const double x=mid+half*rule.x[k];
    auto map=panel.map;if(hot&&panel.weighted)map.left=map.right=true;
    if(panel.depth==0||!cfg.fold_maps)map.left=map.right=true;
-   auto mapped=map(x);
-   if(panel.left_radius_lo!=0 || panel.right_radius_lo!=0) {
-    const long double a=(long double)panel.map.a+panel.left_radius_lo;
-    const long double b=(long double)panel.map.b+panel.right_radius_lo,t=(1.L+x)*.5L,w=b-a;
-    constexpr long double pi=3.1415926535897932384626433832795029L;
-    if(map.left && map.right) {
-     const long double z=std::sin(pi*.5L*(t<=.5L?t:1-t));
-     mapped={double(t<=.5L?a+w*z*z:b-w*z*z),double(pi*w*.25L*std::sin(pi*t))};
-    } else if(map.left)mapped={double(a+w*t*t),double(w*t)};
-    else if(map.right)mapped={double(b-w*(1-t)*(1-t)),double(w*(1-t))};
-    else mapped={double(a+w*t),double(w*.5L)};
-   }
-   double jac=mapped[1]*half;
-   if(hot&&!hot->real){
-    const double lo=map(panel.xl)[0],hi=map(panel.xr)[0];
-    FoldRadialMap hyperbolic{std::asinh((lo-hot->center)/hot->scale),std::asinh((hi-hot->center)/hot->scale),map.left&&panel.xl==-1,map.right&&panel.xr==1};
-    const auto y=hyperbolic(rule.x[k]);mapped[0]=hot->center+hot->scale*std::sinh(y[0]);jac=hot->scale*std::cosh(y[0])*y[1];
-   }
-   double radius_lo=0;
-   if(!hot) {
-    const long double a=(long double)panel.map.a+panel.left_radius_lo;
-    const long double b=(long double)panel.map.b+panel.right_radius_lo;
-    const long double t=(1.L+x)*.5L,w=b-a;
-    long double radius;
-    if(map.left&&map.right) {
-     const long double z=sinl(kAngularPi*.5L*(t<=.5L?t:1-t));
-     radius=t<=.5L?a+w*z*z:b-w*z*z;
-    } else if(map.left)radius=a+w*t*t;
-    else if(map.right)radius=b-w*(1-t)*(1-t);
-    else radius=a+w*t;
+   std::array<double,2> mapped{};
+   double jac=0,radius_lo=0;
+   if(whole_fold) {
+    const auto& node=rule.fold[k];
+    const long double a=(long double)map.a+panel.left_radius_lo;
+    const long double b=(long double)map.b+panel.right_radius_lo;
+    const long double w=b-a,z=node.offset_sine;
+    const long double radius=x<=0?a+w*z*z:b-w*z*z;
     mapped[0]=double(radius);
     radius_lo=double(radius-(long double)mapped[0]);
+    if(panel.left_radius_lo!=0 || panel.right_radius_lo!=0) {
+     constexpr long double pi=3.1415926535897932384626433832795029L;
+     jac=double(pi*w*.25L*node.jacobian_sine);
+    } else jac=kAngularPi*(map.b-map.a)*.25*node.double_jacobian_sine;
+   } else {
+    mapped=map(x);
+    if(panel.left_radius_lo!=0 || panel.right_radius_lo!=0) {
+     const long double a=(long double)panel.map.a+panel.left_radius_lo;
+     const long double b=(long double)panel.map.b+panel.right_radius_lo,t=(1.L+x)*.5L,w=b-a;
+     constexpr long double pi=3.1415926535897932384626433832795029L;
+     if(map.left && map.right) {
+      const long double z=std::sin(pi*.5L*(t<=.5L?t:1-t));
+      mapped={double(t<=.5L?a+w*z*z:b-w*z*z),double(pi*w*.25L*std::sin(pi*t))};
+     } else if(map.left)mapped={double(a+w*t*t),double(w*t)};
+     else if(map.right)mapped={double(b-w*(1-t)*(1-t)),double(w*(1-t))};
+     else mapped={double(a+w*t),double(w*.5L)};
+    }
+    jac=mapped[1]*half;
+    if(hot&&!hot->real){
+     const double lo=map(panel.xl)[0],hi=map(panel.xr)[0];
+     FoldRadialMap hyperbolic{std::asinh((lo-hot->center)/hot->scale),std::asinh((hi-hot->center)/hot->scale),map.left&&panel.xl==-1,map.right&&panel.xr==1};
+     const auto y=hyperbolic(rule.x[k]);mapped[0]=hot->center+hot->scale*std::sinh(y[0]);jac=hot->scale*std::cosh(y[0])*y[1];
+    }
+
+    if(!hot) {
+     const long double a=(long double)panel.map.a+panel.left_radius_lo;
+     const long double b=(long double)panel.map.b+panel.right_radius_lo;
+     const long double t=(1.L+x)*.5L,w=b-a;
+     long double radius;
+     if(map.left&&map.right) {
+      const long double z=sinl(kAngularPi*.5L*(t<=.5L?t:1-t));
+      radius=t<=.5L?a+w*z*z:b-w*z*z;
+     } else if(map.left)radius=a+w*t*t;
+     else if(map.right)radius=b-w*(1-t)*(1-t);
+     else radius=a+w*t;
+     mapped[0]=double(radius);
+     radius_lo=double(radius-(long double)mapped[0]);
+    }
    }
    if(hot&&hot->real){
     const double matching=std::min(hot->scale*.25,1e-10*(1+std::fabs(hot->center)));
@@ -213,9 +263,23 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
    ++result.stats.node_evaluations;
    if(!sample.reliable && anchor && primal_nodes+result.stats.node_evaluations<cfg.max_node_evals){sample=eval(R,jac,panel.evaluator_cell,nullptr,true,radius_lo,level,nullptr);++result.stats.node_evaluations;}
    if(!sample.reliable){valid=false;failed_radius=R;failed_rejection=int(sample.reject_reason);break;}
+   if(embedded_agrees && (k%2)==1) {
+    const double weight=boost::math::quadrature::gauss<double,15>::weights()[std::abs(int(k)-15)/2];
+    for(int axis=0;axis<6;++axis)embedded[axis].add(weight*sample.value[axis]);
+   }
    value_sum.add(rule.w[k]*sample.value[0]);
    for(int j=0;j<5;++j){valid=valid && std::isfinite(sample.value[j+1]);sum[j].add(rule.w[k]*sample.value[j+1]);}
    sample.R=R;previous=std::move(sample);have_previous=true;
+  }
+  if(embedded_agrees && valid) {
+   // Require componentwise agreement, including cancelling gradients. The
+   // absolute floor keeps a vanishing component from requiring exact equality.
+   *embedded_agrees=true;
+   for(int axis=0;axis<6;++axis) {
+    const double high=axis==0?value_sum.get():sum[axis-1].get();
+    if(!(std::abs(high-embedded[axis].get())<=1e-10*std::max(1.e-12,std::abs(high))))
+     *embedded_agrees=false;
+   }
   }
   if(!valid)break;
  }
@@ -241,7 +305,7 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
 
 template<class Eval>
 inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const AdaptiveConfig& cfg,
-    Eval&& eval,std::size_t primal_nodes) {
+    Eval&& eval,std::size_t primal_nodes,bool regular_uniform_mesh=false) {
  const PreciseTangentScope precision_scope;
  {
   AdaptiveResult result;
@@ -255,20 +319,37 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
   replay_config.max_node_evals=std::max(cfg.max_node_evals,primal_nodes+completion_nodes);
   std::array<adaptive_detail::Sum,5> sums;
   adaptive_detail::Sum value_sum;
+  bool try_embedded=regular_uniform_mesh && cfg.fused_value_mesh && !com_tangent_replay &&
+      cfg.tol.mu_rtol>=1e-6;
   for(const auto& panel:workspace.panels)if(panel.active) {
    const auto selected=gaussian_panel_pieces(panel);
    bool computed=false;
    GaussianReplayFailure last_failure{AdaptiveStop::TopologyUnresolved,0};
    std::array<double,5> candidate{};
    double candidate_value=0;
-   for(int order:{64,30,14}) {
+   // G15 is embedded in K31, so testing agreement adds no radial solves.
+   // Reserve the full original retry budget, including split pieces and
+   // cold retries, before spending up to two evaluations per probe node.
+   const bool screen=try_embedded && panel.depth==0 &&
+       panel.level==cfg.initial_level && selected.size()==1 && !gaussian_panel_pair(panel) &&
+       primal_nodes+result.stats.node_evaluations+completion_nodes+2*31<cfg.max_node_evals;
+   for(int order:{31,64,30,14}) {
+    if(order==31 && !screen)continue;
+    bool agrees=false;
     try {
      const auto piece=gaussian_replay_fixed(workspace,replay_config,eval,
-         primal_nodes+result.stats.node_evaluations,0,order,&selected);
+         primal_nodes+result.stats.node_evaluations,0,order,&selected,order==31?&agrees:nullptr);
      result.stats.node_evaluations+=piece.stats.node_evaluations;
+     if(order==31 && !agrees) {
+      // One failed probe is enough to use the original rules for the
+      // remaining panels of this epoch.
+      try_embedded=false;
+      continue;
+     }
      candidate=piece.grad_mu;candidate_value=piece.mu;computed=true;break;
     } catch(const GaussianReplayFailure& failure) {
      result.stats.node_evaluations+=failure.node_evaluations;
+     if(order==31)try_embedded=false;
      last_failure=failure;
     }
    }

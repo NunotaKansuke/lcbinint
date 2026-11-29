@@ -45,7 +45,8 @@ struct FusedGradientResult {
 // like epoch_seeded_radial_frontier. Reuse seeds prepared by the value caller.
 // Value tolerances select the mesh. Close discriminant pairs use regularized
 // replay; ordinary accepted h children use fixed Gaussian quadrature.
-// No derivative error controls refinement; finite gradients remain uncertified.
+// Values control mesh refinement. An embedded check can shorten replay on
+// a fixed panel; finite gradients remain uncertified.
 FusedGradientResult epoch_fused_gradient(const LensParams& p,double limb_darkening,
     const std::vector<std::array<double,2>>& primary_image_seeds,
     const FusedGradientOptions& options={},

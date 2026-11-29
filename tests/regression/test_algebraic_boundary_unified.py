@@ -499,6 +499,28 @@ def test_point_value_matches_independent_vbm_lightcurve():
     np.testing.assert_allclose(result.magnifications, reference, rtol=2e-12, atol=2e-12)
 
 
+def test_uniform_panel_replay_matches_independent_contour_derivatives():
+    vb = pytest.importorskip("VBMicrolensing").VBMicrolensing()
+    vb.Tol = vb.RelTol = 1e-9
+    p = dict(s=1.2, q=10., u0=.03, alpha=-.08, rho=.003, tE=1., t0=.1)
+    times = [.05]
+    result = curve(tol=1e-4)(times, p, with_gradient=True, with_diagnostics=True)
+    assert result.support_required[0] and result.gradient_valid[0]
+    # VBM takes log(s), log(q), u0, alpha, log(rho), log(tE), t0.
+    names = ("s", "q", "u0", "alpha", "rho", "tE", "t0")
+    log_params = {"s", "q", "rho", "tE"}
+    theta = np.array([np.log(p[n]) if n in log_params else p[n] for n in names])
+    jac = np.array([result.gradients[0, result.gradient_parameters.index(n)] *
+                    (p[n] if n in log_params else 1.) for n in names])
+    for step in (1e-6, 2e-6):
+        fd = []
+        for delta in step * np.eye(len(theta)):
+            plus = vb.BinaryLightCurve((theta + delta).tolist(), times)[0][0]
+            minus = vb.BinaryLightCurve((theta - delta).tolist(), times)[0][0]
+            fd.append((plus - minus) / (2 * step))
+        np.testing.assert_allclose(jac, fd, rtol=2e-5, atol=2e-5)
+
+
 def test_quadratic_ld_is_explicitly_unsupported():
     p = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.01, s=1.2,
              limb_darkening_d=.2)

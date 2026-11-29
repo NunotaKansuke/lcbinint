@@ -1281,6 +1281,33 @@ int main()
                 [](double value){return value!=0;}))return 153;
         }
         const auto replay=tangent::fused_gradient::gaussian_replay(workspace,config,evaluator,0);
+        {
+            auto regular=config;
+            regular.fused_value_mesh=true;
+            regular.tol.mu_rtol=1e-4;
+            const auto smooth=[](double radius,double jac,int,const tangent::AdaptiveSample*,
+                                 bool,double,int,tangent::AdaptiveHermiteJet*) {
+                tangent::AdaptiveSample sample;
+                for(int axis=0;axis<6;++axis)sample.value[axis]=(axis+1)*jac*(1+radius);
+                return sample;
+            };
+            const auto short_rule=tangent::fused_gradient::gaussian_replay(workspace,regular,smooth,0,true);
+            if(short_rule.stats.node_evaluations!=31 || std::fabs(short_rule.mu-1.5)>1e-12)return 195;
+            for(int axis=0;axis<5;++axis)
+                if(std::fabs(short_rule.grad_mu[axis]-1.5*(axis+2))>1e-12)return 196;
+
+            // A flat value cannot authorize the short rule when a tangent is sharply peaked.
+            const auto sharp=[](double r,double jac,int,const tangent::AdaptiveSample*,
+                                bool,double,int,tangent::AdaptiveHermiteJet*) {
+                tangent::AdaptiveSample sample;
+                sample.value[0]=jac;
+                sample.value[1]=jac/(1+10000*(r-.477)*(r-.477));
+                return sample;
+            };
+            const auto expected=tangent::fused_gradient::gaussian_replay(workspace,regular,sharp,0);
+            const auto recovered=tangent::fused_gradient::gaussian_replay(workspace,regular,sharp,0,true);
+            if(recovered.stats.node_evaluations!=31+64 || recovered.grad_mu!=expected.grad_mu)return 197;
+        }
         auto changed_tolerance=config;
         changed_tolerance.tol.mu_rtol=.5;
 
