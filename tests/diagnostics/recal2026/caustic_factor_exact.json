@@ -1,0 +1,12952 @@
+{
+  "status": "EXACT_FACTOR_IDENTITY",
+  "seconds": 35.172257372993045,
+  "variables": [
+    "l",
+    "nu",
+    "x",
+    "y"
+  ],
+  "terms": [
+    {
+      "powers": [
+        16,
+        1,
+        6,
+        0
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        1,
+        4,
+        2
+      ],
+      "numerator": -12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        1,
+        2,
+        4
+      ],
+      "numerator": -12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        1,
+        0,
+        6
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        8,
+        0
+      ],
+      "numerator": 1,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        6,
+        2
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        6,
+        0
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        4,
+        4
+      ],
+      "numerator": 6,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        4,
+        2
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        2,
+        6
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        2,
+        4
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        0,
+        8
+      ],
+      "numerator": 1,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        16,
+        0,
+        0,
+        6
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        2,
+        5,
+        0
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        2,
+        3,
+        2
+      ],
+      "numerator": 48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        2,
+        1,
+        4
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        7,
+        0
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        5,
+        2
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        5,
+        0
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        3,
+        4
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        3,
+        2
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        1,
+        6
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        1,
+        1,
+        4
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        9,
+        0
+      ],
+      "numerator": -8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        7,
+        2
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        7,
+        0
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        5,
+        4
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        5,
+        2
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        3,
+        6
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        3,
+        4
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        1,
+        8
+      ],
+      "numerator": -8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        15,
+        0,
+        1,
+        6
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        3,
+        4,
+        0
+      ],
+      "numerator": -60,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        3,
+        2,
+        2
+      ],
+      "numerator": -72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        3,
+        0,
+        4
+      ],
+      "numerator": -12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        6,
+        0
+      ],
+      "numerator": -216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        4,
+        2
+      ],
+      "numerator": -472,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        4,
+        0
+      ],
+      "numerator": 60,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        2,
+        4
+      ],
+      "numerator": -296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        2,
+        2
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        0,
+        6
+      ],
+      "numerator": -40,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        2,
+        0,
+        4
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        8,
+        0
+      ],
+      "numerator": -36,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        6,
+        2
+      ],
+      "numerator": -112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        6,
+        0
+      ],
+      "numerator": 276,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        4,
+        4
+      ],
+      "numerator": -120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        4,
+        2
+      ],
+      "numerator": 596,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        2,
+        6
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        2,
+        4
+      ],
+      "numerator": 364,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        0,
+        8
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        1,
+        0,
+        6
+      ],
+      "numerator": 44,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        10,
+        0
+      ],
+      "numerator": 28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        8,
+        2
+      ],
+      "numerator": 116,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        8,
+        0
+      ],
+      "numerator": 104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        6,
+        4
+      ],
+      "numerator": 184,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        6,
+        2
+      ],
+      "numerator": 328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        6,
+        0
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        4,
+        6
+      ],
+      "numerator": 136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        4,
+        4
+      ],
+      "numerator": 360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        4,
+        2
+      ],
+      "numerator": -64,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        2,
+        8
+      ],
+      "numerator": 44,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        2,
+        6
+      ],
+      "numerator": 152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        2,
+        4
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        0,
+        10
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        14,
+        0,
+        0,
+        8
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        4,
+        3,
+        0
+      ],
+      "numerator": 80,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        4,
+        1,
+        2
+      ],
+      "numerator": 48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        3,
+        5,
+        0
+      ],
+      "numerator": 664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        3,
+        3,
+        2
+      ],
+      "numerator": 1232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        3,
+        3,
+        0
+      ],
+      "numerator": -80,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        3,
+        1,
+        4
+      ],
+      "numerator": 568,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        3,
+        1,
+        2
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        7,
+        0
+      ],
+      "numerator": 720,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        5,
+        2
+      ],
+      "numerator": 1648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        5,
+        0
+      ],
+      "numerator": -840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        3,
+        4
+      ],
+      "numerator": 1136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        3,
+        2
+      ],
+      "numerator": -1712,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        1,
+        6
+      ],
+      "numerator": 208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        2,
+        1,
+        4
+      ],
+      "numerator": -872,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        9,
+        0
+      ],
+      "numerator": -80,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        7,
+        2
+      ],
+      "numerator": -256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        7,
+        0
+      ],
+      "numerator": -1200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        5,
+        4
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        5,
+        2
+      ],
+      "numerator": -2752,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        5,
+        0
+      ],
+      "numerator": 120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        3,
+        6
+      ],
+      "numerator": -128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        3,
+        4
+      ],
+      "numerator": -1904,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        3,
+        2
+      ],
+      "numerator": 400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        1,
+        8
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        1,
+        6
+      ],
+      "numerator": -352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        1,
+        1,
+        4
+      ],
+      "numerator": 280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        11,
+        0
+      ],
+      "numerator": -56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        9,
+        2
+      ],
+      "numerator": -248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        9,
+        0
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        7,
+        4
+      ],
+      "numerator": -432,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        7,
+        2
+      ],
+      "numerator": -592,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        7,
+        0
+      ],
+      "numerator": 224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        5,
+        6
+      ],
+      "numerator": -368,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        5,
+        4
+      ],
+      "numerator": -768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        5,
+        2
+      ],
+      "numerator": 480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        3,
+        8
+      ],
+      "numerator": -152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        3,
+        6
+      ],
+      "numerator": -432,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        3,
+        4
+      ],
+      "numerator": 288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        1,
+        10
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        1,
+        8
+      ],
+      "numerator": -88,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        13,
+        0,
+        1,
+        6
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        5,
+        2,
+        0
+      ],
+      "numerator": -60,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        5,
+        0,
+        2
+      ],
+      "numerator": -12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        4,
+        4,
+        0
+      ],
+      "numerator": -1038,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        4,
+        2,
+        2
+      ],
+      "numerator": -1308,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        4,
+        2,
+        0
+      ],
+      "numerator": 60,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        4,
+        0,
+        4
+      ],
+      "numerator": -398,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        4,
+        0,
+        2
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        6,
+        0
+      ],
+      "numerator": -2840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        4,
+        2
+      ],
+      "numerator": -6024,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        4,
+        0
+      ],
+      "numerator": 1276,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        2,
+        4
+      ],
+      "numerator": -3336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        2,
+        2
+      ],
+      "numerator": 1848,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        0,
+        6
+      ],
+      "numerator": -152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        3,
+        0,
+        4
+      ],
+      "numerator": 700,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        8,
+        0
+      ],
+      "numerator": -1008,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        6,
+        2
+      ],
+      "numerator": -2368,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        6,
+        0
+      ],
+      "numerator": 4572,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        4,
+        4
+      ],
+      "numerator": -1760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        4,
+        2
+      ],
+      "numerator": 10092,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        4,
+        0
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        2,
+        6
+      ],
+      "numerator": -448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        2,
+        4
+      ],
+      "numerator": 5764,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        2,
+        2
+      ],
+      "numerator": -480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        0,
+        8
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        0,
+        6
+      ],
+      "numerator": 244,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        2,
+        0,
+        4
+      ],
+      "numerator": -296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        10,
+        0
+      ],
+      "numerator": 396,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        8,
+        2
+      ],
+      "numerator": 1404,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        8,
+        0
+      ],
+      "numerator": 2628,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        6,
+        4
+      ],
+      "numerator": 1848,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        6,
+        2
+      ],
+      "numerator": 6624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        6,
+        0
+      ],
+      "numerator": -1284,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        4,
+        6
+      ],
+      "numerator": 1080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        4,
+        4
+      ],
+      "numerator": 5480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        4,
+        2
+      ],
+      "numerator": -3212,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        2,
+        8
+      ],
+      "numerator": 252,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        2,
+        6
+      ],
+      "numerator": 1600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        2,
+        4
+      ],
+      "numerator": -1964,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        0,
+        10
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        0,
+        8
+      ],
+      "numerator": 116,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        1,
+        0,
+        6
+      ],
+      "numerator": -36,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        12,
+        0
+      ],
+      "numerator": 70,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        10,
+        2
+      ],
+      "numerator": 340,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        10,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        8,
+        4
+      ],
+      "numerator": 666,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        8,
+        2
+      ],
+      "numerator": 504,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        8,
+        0
+      ],
+      "numerator": -644,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        6,
+        6
+      ],
+      "numerator": 664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        6,
+        4
+      ],
+      "numerator": 864,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        6,
+        2
+      ],
+      "numerator": -1568,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        6,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        4,
+        8
+      ],
+      "numerator": 346,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        4,
+        6
+      ],
+      "numerator": 688,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        4,
+        4
+      ],
+      "numerator": -1208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        4,
+        2
+      ],
+      "numerator": 144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        2,
+        10
+      ],
+      "numerator": 84,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        2,
+        8
+      ],
+      "numerator": 240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        2,
+        6
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        2,
+        4
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        0,
+        12
+      ],
+      "numerator": 6,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        0,
+        10
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        0,
+        8
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        12,
+        0,
+        0,
+        6
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        6,
+        1,
+        0
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        5,
+        3,
+        0
+      ],
+      "numerator": 936,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        5,
+        1,
+        2
+      ],
+      "numerator": 424,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        5,
+        1,
+        0
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        4,
+        5,
+        0
+      ],
+      "numerator": 4968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        4,
+        3,
+        2
+      ],
+      "numerator": 9680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        4,
+        3,
+        0
+      ],
+      "numerator": -1104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        4,
+        1,
+        4
+      ],
+      "numerator": 4840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        4,
+        1,
+        2
+      ],
+      "numerator": -464,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        7,
+        0
+      ],
+      "numerator": 6016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        5,
+        2
+      ],
+      "numerator": 13536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        5,
+        0
+      ],
+      "numerator": -7648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        3,
+        4
+      ],
+      "numerator": 8640,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        3,
+        2
+      ],
+      "numerator": -17152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        3,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        1,
+        6
+      ],
+      "numerator": 1120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        1,
+        4
+      ],
+      "numerator": -9632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        3,
+        1,
+        2
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        9,
+        0
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        7,
+        2
+      ],
+      "numerator": -416,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        7,
+        0
+      ],
+      "numerator": -12576,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        5,
+        4
+      ],
+      "numerator": -1008,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        5,
+        2
+      ],
+      "numerator": -28832,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        5,
+        0
+      ],
+      "numerator": 2112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        3,
+        6
+      ],
+      "numerator": -672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        3,
+        4
+      ],
+      "numerator": -19040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        3,
+        2
+      ],
+      "numerator": 7424,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        1,
+        8
+      ],
+      "numerator": -104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        1,
+        6
+      ],
+      "numerator": -2784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        2,
+        1,
+        4
+      ],
+      "numerator": 5248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        11,
+        0
+      ],
+      "numerator": -696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        9,
+        2
+      ],
+      "numerator": -2776,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        9,
+        0
+      ],
+      "numerator": -3024,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        7,
+        4
+      ],
+      "numerator": -4272,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        7,
+        2
+      ],
+      "numerator": -8768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        7,
+        0
+      ],
+      "numerator": 4992,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        5,
+        6
+      ],
+      "numerator": -3120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        5,
+        4
+      ],
+      "numerator": -8992,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        5,
+        2
+      ],
+      "numerator": 11536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        5,
+        0
+      ],
+      "numerator": -216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        3,
+        8
+      ],
+      "numerator": -1048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        3,
+        6
+      ],
+      "numerator": -3776,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        3,
+        4
+      ],
+      "numerator": 7584,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        3,
+        2
+      ],
+      "numerator": -912,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        1,
+        10
+      ],
+      "numerator": -120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        1,
+        8
+      ],
+      "numerator": -528,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        1,
+        6
+      ],
+      "numerator": 1040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        1,
+        1,
+        4
+      ],
+      "numerator": -696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        13,
+        0
+      ],
+      "numerator": -56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        11,
+        2
+      ],
+      "numerator": -304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        11,
+        0
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        9,
+        4
+      ],
+      "numerator": -680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        9,
+        2
+      ],
+      "numerator": 88,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        9,
+        0
+      ],
+      "numerator": 952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        7,
+        6
+      ],
+      "numerator": -800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        7,
+        4
+      ],
+      "numerator": -144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        7,
+        2
+      ],
+      "numerator": 2768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        7,
+        0
+      ],
+      "numerator": -672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        5,
+        8
+      ],
+      "numerator": -520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        5,
+        6
+      ],
+      "numerator": -400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        5,
+        4
+      ],
+      "numerator": 2784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        5,
+        2
+      ],
+      "numerator": -1056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        3,
+        10
+      ],
+      "numerator": -176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        3,
+        8
+      ],
+      "numerator": -296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        3,
+        6
+      ],
+      "numerator": 1072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        3,
+        4
+      ],
+      "numerator": -352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        1,
+        12
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        1,
+        10
+      ],
+      "numerator": -72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        1,
+        8
+      ],
+      "numerator": 104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        11,
+        0,
+        1,
+        6
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        7,
+        0,
+        0
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        6,
+        2,
+        0
+      ],
+      "numerator": -512,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        6,
+        0,
+        2
+      ],
+      "numerator": 48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        6,
+        0,
+        0
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        5,
+        4,
+        0
+      ],
+      "numerator": -4548,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        5,
+        2,
+        2
+      ],
+      "numerator": -6360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        5,
+        2,
+        0
+      ],
+      "numerator": 588,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        5,
+        0,
+        4
+      ],
+      "numerator": -2900,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        5,
+        0,
+        2
+      ],
+      "numerator": -172,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        6,
+        0
+      ],
+      "numerator": -12292,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        4,
+        2
+      ],
+      "numerator": -28116,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        4,
+        0
+      ],
+      "numerator": 6384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        2,
+        4
+      ],
+      "numerator": -16924,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        2,
+        2
+      ],
+      "numerator": 11512,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        2,
+        0
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        0,
+        6
+      ],
+      "numerator": -1100,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        0,
+        4
+      ],
+      "numerator": 6600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        4,
+        0,
+        2
+      ],
+      "numerator": 128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        8,
+        0
+      ],
+      "numerator": -6204,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        6,
+        2
+      ],
+      "numerator": -14448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        6,
+        0
+      ],
+      "numerator": 24248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        4,
+        4
+      ],
+      "numerator": -10280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        4,
+        2
+      ],
+      "numerator": 59192,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        4,
+        0
+      ],
+      "numerator": -1240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        2,
+        6
+      ],
+      "numerator": -2032,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        2,
+        4
+      ],
+      "numerator": 37832,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        2,
+        2
+      ],
+      "numerator": -5808,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        0,
+        8
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        0,
+        6
+      ],
+      "numerator": 2888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        3,
+        0,
+        4
+      ],
+      "numerator": -4664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        10,
+        0
+      ],
+      "numerator": 1896,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        8,
+        2
+      ],
+      "numerator": 6872,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        8,
+        0
+      ],
+      "numerator": 18996,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        6,
+        4
+      ],
+      "numerator": 9296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        6,
+        2
+      ],
+      "numerator": 47232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        6,
+        0
+      ],
+      "numerator": -10848,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        4,
+        6
+      ],
+      "numerator": 5616,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        4,
+        4
+      ],
+      "numerator": 37800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        4,
+        2
+      ],
+      "numerator": -31248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        4,
+        0
+      ],
+      "numerator": 132,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        2,
+        8
+      ],
+      "numerator": 1352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        2,
+        6
+      ],
+      "numerator": 9888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        2,
+        4
+      ],
+      "numerator": -22304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        2,
+        2
+      ],
+      "numerator": 1208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        0,
+        10
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        0,
+        8
+      ],
+      "numerator": 324,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        0,
+        6
+      ],
+      "numerator": -1968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        2,
+        0,
+        4
+      ],
+      "numerator": 1012,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        12,
+        0
+      ],
+      "numerator": 676,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        10,
+        2
+      ],
+      "numerator": 3080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        10,
+        0
+      ],
+      "numerator": 1404,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        8,
+        4
+      ],
+      "numerator": 5580,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        8,
+        2
+      ],
+      "numerator": 5044,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        8,
+        0
+      ],
+      "numerator": -9600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        6,
+        6
+      ],
+      "numerator": 5040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        6,
+        4
+      ],
+      "numerator": 6776,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        6,
+        2
+      ],
+      "numerator": -23712,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        6,
+        0
+      ],
+      "numerator": 2420,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        4,
+        8
+      ],
+      "numerator": 2300,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        4,
+        6
+      ],
+      "numerator": 4104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        4,
+        4
+      ],
+      "numerator": -18880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        4,
+        2
+      ],
+      "numerator": 5684,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        2,
+        10
+      ],
+      "numerator": 456,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        2,
+        8
+      ],
+      "numerator": 1036,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        2,
+        6
+      ],
+      "numerator": -4896,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        2,
+        4
+      ],
+      "numerator": 3596,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        0,
+        12
+      ],
+      "numerator": 20,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        0,
+        10
+      ],
+      "numerator": 68,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        0,
+        8
+      ],
+      "numerator": -128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        1,
+        0,
+        6
+      ],
+      "numerator": 332,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        14,
+        0
+      ],
+      "numerator": 28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        12,
+        2
+      ],
+      "numerator": 172,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        12,
+        0
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        10,
+        4
+      ],
+      "numerator": 444,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        10,
+        2
+      ],
+      "numerator": -664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        10,
+        0
+      ],
+      "numerator": -700,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        8,
+        6
+      ],
+      "numerator": 620,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        8,
+        4
+      ],
+      "numerator": -960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        8,
+        2
+      ],
+      "numerator": -2580,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        8,
+        0
+      ],
+      "numerator": 1624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        6,
+        8
+      ],
+      "numerator": 500,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        6,
+        6
+      ],
+      "numerator": -560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        6,
+        4
+      ],
+      "numerator": -3480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        6,
+        2
+      ],
+      "numerator": 3256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        6,
+        0
+      ],
+      "numerator": -224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        4,
+        10
+      ],
+      "numerator": 228,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        4,
+        8
+      ],
+      "numerator": -40,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        4,
+        6
+      ],
+      "numerator": -2024,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        4,
+        4
+      ],
+      "numerator": 1880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        4,
+        2
+      ],
+      "numerator": -192,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        2,
+        12
+      ],
+      "numerator": 52,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        2,
+        10
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        2,
+        8
+      ],
+      "numerator": -428,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        2,
+        6
+      ],
+      "numerator": 232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        2,
+        4
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        0,
+        14
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        0,
+        12
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        0,
+        10
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        10,
+        0,
+        0,
+        8
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        7,
+        1,
+        0
+      ],
+      "numerator": 168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        6,
+        3,
+        0
+      ],
+      "numerator": 2224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        6,
+        1,
+        2
+      ],
+      "numerator": 144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        6,
+        1,
+        0
+      ],
+      "numerator": -200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        5,
+        5,
+        0
+      ],
+      "numerator": 10992,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        5,
+        3,
+        2
+      ],
+      "numerator": 24512,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        5,
+        3,
+        0
+      ],
+      "numerator": -2592,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        5,
+        1,
+        4
+      ],
+      "numerator": 14032,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        5,
+        1,
+        2
+      ],
+      "numerator": 720,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        5,
+        1,
+        0
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        7,
+        0
+      ],
+      "numerator": 17016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        5,
+        2
+      ],
+      "numerator": 41448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        5,
+        0
+      ],
+      "numerator": -18936,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        3,
+        4
+      ],
+      "numerator": 30312,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        3,
+        2
+      ],
+      "numerator": -51904,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        3,
+        0
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        1,
+        6
+      ],
+      "numerator": 5880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        1,
+        4
+      ],
+      "numerator": -33736,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        4,
+        1,
+        2
+      ],
+      "numerator": -1072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        9,
+        0
+      ],
+      "numerator": 1320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        7,
+        2
+      ],
+      "numerator": 1632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        7,
+        0
+      ],
+      "numerator": -44112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        5,
+        4
+      ],
+      "numerator": -1488,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        5,
+        2
+      ],
+      "numerator": -110064,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        5,
+        0
+      ],
+      "numerator": 5872,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        3,
+        6
+      ],
+      "numerator": -2592,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        3,
+        4
+      ],
+      "numerator": -83440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        3,
+        2
+      ],
+      "numerator": 31424,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        3,
+        0
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        1,
+        8
+      ],
+      "numerator": -792,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        1,
+        6
+      ],
+      "numerator": -17488,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        1,
+        4
+      ],
+      "numerator": 25232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        3,
+        1,
+        2
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        11,
+        0
+      ],
+      "numerator": -2784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        9,
+        2
+      ],
+      "numerator": -11200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        9,
+        0
+      ],
+      "numerator": -15240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        7,
+        4
+      ],
+      "numerator": -17472,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        7,
+        2
+      ],
+      "numerator": -43424,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        7,
+        0
+      ],
+      "numerator": 27216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        5,
+        6
+      ],
+      "numerator": -13056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        5,
+        4
+      ],
+      "numerator": -42928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        5,
+        2
+      ],
+      "numerator": 70000,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        5,
+        0
+      ],
+      "numerator": -1296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        3,
+        8
+      ],
+      "numerator": -4576,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        3,
+        6
+      ],
+      "numerator": -16544,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        3,
+        4
+      ],
+      "numerator": 55088,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        3,
+        2
+      ],
+      "numerator": -8288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        1,
+        10
+      ],
+      "numerator": -576,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        1,
+        8
+      ],
+      "numerator": -1800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        1,
+        6
+      ],
+      "numerator": 12304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        2,
+        1,
+        4
+      ],
+      "numerator": -6800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        13,
+        0
+      ],
+      "numerator": -384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        11,
+        2
+      ],
+      "numerator": -2016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        11,
+        0
+      ],
+      "numerator": 624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        9,
+        4
+      ],
+      "numerator": -4320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        9,
+        2
+      ],
+      "numerator": 1952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        9,
+        0
+      ],
+      "numerator": 9720,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        7,
+        6
+      ],
+      "numerator": -4800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        7,
+        4
+      ],
+      "numerator": 2080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        7,
+        2
+      ],
+      "numerator": 28256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        7,
+        0
+      ],
+      "numerator": -8520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        5,
+        8
+      ],
+      "numerator": -2880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        5,
+        6
+      ],
+      "numerator": 768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        5,
+        4
+      ],
+      "numerator": 28752,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        5,
+        2
+      ],
+      "numerator": -17656,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        5,
+        0
+      ],
+      "numerator": 120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        3,
+        10
+      ],
+      "numerator": -864,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        3,
+        8
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        3,
+        6
+      ],
+      "numerator": 11616,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        3,
+        4
+      ],
+      "numerator": -11288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        3,
+        2
+      ],
+      "numerator": 560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        1,
+        12
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        1,
+        10
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        1,
+        8
+      ],
+      "numerator": 1400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        1,
+        6
+      ],
+      "numerator": -2152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        1,
+        1,
+        4
+      ],
+      "numerator": 440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        15,
+        0
+      ],
+      "numerator": -8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        13,
+        2
+      ],
+      "numerator": -56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        13,
+        0
+      ],
+      "numerator": 136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        11,
+        4
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        11,
+        2
+      ],
+      "numerator": 672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        11,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        9,
+        6
+      ],
+      "numerator": -280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        9,
+        4
+      ],
+      "numerator": 1320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        9,
+        2
+      ],
+      "numerator": 784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        9,
+        0
+      ],
+      "numerator": -1960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        7,
+        8
+      ],
+      "numerator": -280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        7,
+        6
+      ],
+      "numerator": 1280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        7,
+        4
+      ],
+      "numerator": 1760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        7,
+        2
+      ],
+      "numerator": -5120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        7,
+        0
+      ],
+      "numerator": 1120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        5,
+        10
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        5,
+        8
+      ],
+      "numerator": 600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        5,
+        6
+      ],
+      "numerator": 1696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        5,
+        4
+      ],
+      "numerator": -4432,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        5,
+        2
+      ],
+      "numerator": 1440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        3,
+        12
+      ],
+      "numerator": -56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        3,
+        10
+      ],
+      "numerator": 96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        3,
+        8
+      ],
+      "numerator": 688,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        3,
+        6
+      ],
+      "numerator": -1344,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        3,
+        4
+      ],
+      "numerator": 288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        1,
+        14
+      ],
+      "numerator": -8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        1,
+        12
+      ],
+      "numerator": -8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        1,
+        10
+      ],
+      "numerator": 80,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        1,
+        8
+      ],
+      "numerator": -72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        9,
+        0,
+        1,
+        6
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        8,
+        0,
+        0
+      ],
+      "numerator": -27,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        7,
+        2,
+        0
+      ],
+      "numerator": -480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        7,
+        0,
+        2
+      ],
+      "numerator": 864,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        7,
+        0,
+        0
+      ],
+      "numerator": 36,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        6,
+        4,
+        0
+      ],
+      "numerator": -4232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        6,
+        2,
+        2
+      ],
+      "numerator": -6960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        6,
+        2,
+        0
+      ],
+      "numerator": 236,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        6,
+        0,
+        4
+      ],
+      "numerator": -4776,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        6,
+        0,
+        2
+      ],
+      "numerator": -2172,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        6,
+        0,
+        0
+      ],
+      "numerator": -8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        6,
+        0
+      ],
+      "numerator": -15624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        4,
+        2
+      ],
+      "numerator": -41160,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        4,
+        0
+      ],
+      "numerator": 4836,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        2,
+        4
+      ],
+      "numerator": -29304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        2,
+        2
+      ],
+      "numerator": 15288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        2,
+        0
+      ],
+      "numerator": 444,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        0,
+        6
+      ],
+      "numerator": -3768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        0,
+        4
+      ],
+      "numerator": 14036,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        5,
+        0,
+        2
+      ],
+      "numerator": 1612,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        8,
+        0
+      ],
+      "numerator": -12318,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        6,
+        2
+      ],
+      "numerator": -31736,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        6,
+        0
+      ],
+      "numerator": 35316,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        4,
+        4
+      ],
+      "numerator": -26676,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        4,
+        2
+      ],
+      "numerator": 101412,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        4,
+        0
+      ],
+      "numerator": 1452,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        2,
+        6
+      ],
+      "numerator": -7416,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        2,
+        4
+      ],
+      "numerator": 76908,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        2,
+        2
+      ],
+      "numerator": -13144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        2,
+        0
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        0,
+        8
+      ],
+      "numerator": -158,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        0,
+        6
+      ],
+      "numerator": 10812,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        0,
+        4
+      ],
+      "numerator": -15220,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        4,
+        0,
+        2
+      ],
+      "numerator": -280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        10,
+        0
+      ],
+      "numerator": 3696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        8,
+        2
+      ],
+      "numerator": 14544,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        8,
+        0
+      ],
+      "numerator": 45996,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        6,
+        4
+      ],
+      "numerator": 21728,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        6,
+        2
+      ],
+      "numerator": 124400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        6,
+        0
+      ],
+      "numerator": -18552,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        4,
+        6
+      ],
+      "numerator": 14880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        4,
+        4
+      ],
+      "numerator": 112712,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        4,
+        2
+      ],
+      "numerator": -68264,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        4,
+        0
+      ],
+      "numerator": 120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        2,
+        8
+      ],
+      "numerator": 4272,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        2,
+        6
+      ],
+      "numerator": 36208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        2,
+        4
+      ],
+      "numerator": -58920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        2,
+        2
+      ],
+      "numerator": 7984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        0,
+        10
+      ],
+      "numerator": 272,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        0,
+        8
+      ],
+      "numerator": 1900,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        0,
+        6
+      ],
+      "numerator": -9464,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        3,
+        0,
+        4
+      ],
+      "numerator": 7544,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        12,
+        0
+      ],
+      "numerator": 1920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        10,
+        2
+      ],
+      "numerator": 8928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        10,
+        0
+      ],
+      "numerator": 4500,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        8,
+        4
+      ],
+      "numerator": 16608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        8,
+        2
+      ],
+      "numerator": 15308,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        8,
+        0
+      ],
+      "numerator": -35928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        6,
+        6
+      ],
+      "numerator": 15552,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        6,
+        4
+      ],
+      "numerator": 19048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        6,
+        2
+      ],
+      "numerator": -97408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        6,
+        0
+      ],
+      "numerator": 8136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        4,
+        8
+      ],
+      "numerator": 7488,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        4,
+        6
+      ],
+      "numerator": 10296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        4,
+        4
+      ],
+      "numerator": -89232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        4,
+        2
+      ],
+      "numerator": 22696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        4,
+        0
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        2,
+        10
+      ],
+      "numerator": 1632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        2,
+        8
+      ],
+      "numerator": 2180,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        2,
+        6
+      ],
+      "numerator": -29440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        2,
+        4
+      ],
+      "numerator": 17528,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        2,
+        2
+      ],
+      "numerator": -1600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        0,
+        12
+      ],
+      "numerator": 96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        0,
+        10
+      ],
+      "numerator": 124,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        0,
+        8
+      ],
+      "numerator": -1688,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        0,
+        6
+      ],
+      "numerator": 3096,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        2,
+        0,
+        4
+      ],
+      "numerator": -1456,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        14,
+        0
+      ],
+      "numerator": 120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        12,
+        2
+      ],
+      "numerator": 728,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        12,
+        0
+      ],
+      "numerator": -1140,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        10,
+        4
+      ],
+      "numerator": 1848,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        10,
+        2
+      ],
+      "numerator": -4968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        10,
+        0
+      ],
+      "numerator": -4500,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        8,
+        6
+      ],
+      "numerator": 2520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        8,
+        4
+      ],
+      "numerator": -8508,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        8,
+        2
+      ],
+      "numerator": -16628,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        8,
+        0
+      ],
+      "numerator": 13800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        6,
+        8
+      ],
+      "numerator": 1960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        6,
+        6
+      ],
+      "numerator": -7152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        6,
+        4
+      ],
+      "numerator": -22856,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        6,
+        2
+      ],
+      "numerator": 32352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        6,
+        0
+      ],
+      "numerator": -2220,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        4,
+        10
+      ],
+      "numerator": 840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        4,
+        8
+      ],
+      "numerator": -2988,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        4,
+        6
+      ],
+      "numerator": -14056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        4,
+        4
+      ],
+      "numerator": 24816,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        4,
+        2
+      ],
+      "numerator": -3396,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        2,
+        12
+      ],
+      "numerator": 168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        2,
+        10
+      ],
+      "numerator": -552,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        2,
+        8
+      ],
+      "numerator": -3556,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        2,
+        6
+      ],
+      "numerator": 6496,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        2,
+        4
+      ],
+      "numerator": -1604,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        0,
+        14
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        0,
+        12
+      ],
+      "numerator": -36,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        0,
+        10
+      ],
+      "numerator": -228,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        0,
+        8
+      ],
+      "numerator": 232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        1,
+        0,
+        6
+      ],
+      "numerator": -428,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        16,
+        0
+      ],
+      "numerator": 1,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        14,
+        2
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        14,
+        0
+      ],
+      "numerator": -52,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        12,
+        4
+      ],
+      "numerator": 28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        12,
+        2
+      ],
+      "numerator": -308,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        12,
+        0
+      ],
+      "numerator": 196,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        10,
+        6
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        10,
+        4
+      ],
+      "numerator": -756,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        10,
+        2
+      ],
+      "numerator": 680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        10,
+        0
+      ],
+      "numerator": 1120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        8,
+        8
+      ],
+      "numerator": 70,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        8,
+        6
+      ],
+      "numerator": -980,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        8,
+        4
+      ],
+      "numerator": 764,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        8,
+        2
+      ],
+      "numerator": 3920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        8,
+        0
+      ],
+      "numerator": -2170,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        6,
+        10
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        6,
+        8
+      ],
+      "numerator": -700,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        6,
+        6
+      ],
+      "numerator": 176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        6,
+        4
+      ],
+      "numerator": 4928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        6,
+        2
+      ],
+      "numerator": -4040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        6,
+        0
+      ],
+      "numerator": 280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        4,
+        12
+      ],
+      "numerator": 28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        4,
+        10
+      ],
+      "numerator": -252,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        4,
+        8
+      ],
+      "numerator": -196,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        4,
+        6
+      ],
+      "numerator": 2592,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        4,
+        4
+      ],
+      "numerator": -2076,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        4,
+        2
+      ],
+      "numerator": 200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        2,
+        14
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        2,
+        12
+      ],
+      "numerator": -28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        2,
+        10
+      ],
+      "numerator": -88,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        2,
+        8
+      ],
+      "numerator": 480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        2,
+        6
+      ],
+      "numerator": -200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        2,
+        4
+      ],
+      "numerator": -56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        0,
+        16
+      ],
+      "numerator": 1,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        0,
+        14
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        0,
+        12
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        0,
+        10
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        0,
+        8
+      ],
+      "numerator": 6,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        8,
+        0,
+        0,
+        6
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        7,
+        3,
+        0
+      ],
+      "numerator": 320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        7,
+        1,
+        2
+      ],
+      "numerator": -1728,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        7,
+        1,
+        0
+      ],
+      "numerator": 144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        6,
+        5,
+        0
+      ],
+      "numerator": 3744,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        6,
+        3,
+        2
+      ],
+      "numerator": 13632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        6,
+        3,
+        0
+      ],
+      "numerator": 992,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        6,
+        1,
+        4
+      ],
+      "numerator": 9888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        6,
+        1,
+        2
+      ],
+      "numerator": 5088,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        6,
+        1,
+        0
+      ],
+      "numerator": -208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        7,
+        0
+      ],
+      "numerator": 13680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        5,
+        2
+      ],
+      "numerator": 37968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        5,
+        0
+      ],
+      "numerator": -2712,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        3,
+        4
+      ],
+      "numerator": 34896,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        3,
+        2
+      ],
+      "numerator": -29488,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        3,
+        0
+      ],
+      "numerator": -2064,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        1,
+        6
+      ],
+      "numerator": 10608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        1,
+        4
+      ],
+      "numerator": -26776,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        1,
+        2
+      ],
+      "numerator": -3936,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        5,
+        1,
+        0
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        9,
+        0
+      ],
+      "numerator": 2560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        7,
+        2
+      ],
+      "numerator": 6144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        7,
+        0
+      ],
+      "numerator": -42648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        5,
+        4
+      ],
+      "numerator": 3072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        5,
+        2
+      ],
+      "numerator": -120264,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        5,
+        0
+      ],
+      "numerator": -7704,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        3,
+        6
+      ],
+      "numerator": -2048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        3,
+        4
+      ],
+      "numerator": -112584,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        3,
+        2
+      ],
+      "numerator": 18016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        3,
+        0
+      ],
+      "numerator": -112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        1,
+        8
+      ],
+      "numerator": -1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        1,
+        6
+      ],
+      "numerator": -34968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        1,
+        4
+      ],
+      "numerator": 24696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        4,
+        1,
+        2
+      ],
+      "numerator": 176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        11,
+        0
+      ],
+      "numerator": -4000,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        9,
+        2
+      ],
+      "numerator": -17312,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        9,
+        0
+      ],
+      "numerator": -25120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        7,
+        4
+      ],
+      "numerator": -29248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        7,
+        2
+      ],
+      "numerator": -79616,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        7,
+        0
+      ],
+      "numerator": 33936,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        5,
+        6
+      ],
+      "numerator": -23872,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        5,
+        4
+      ],
+      "numerator": -88128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        5,
+        2
+      ],
+      "numerator": 98000,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        5,
+        0
+      ],
+      "numerator": 2368,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        3,
+        8
+      ],
+      "numerator": -9248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        3,
+        6
+      ],
+      "numerator": -37888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        3,
+        4
+      ],
+      "numerator": 95984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        3,
+        2
+      ],
+      "numerator": -8672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        3,
+        0
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        1,
+        10
+      ],
+      "numerator": -1312,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        1,
+        8
+      ],
+      "numerator": -4256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        1,
+        6
+      ],
+      "numerator": 31920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        1,
+        4
+      ],
+      "numerator": -10336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        3,
+        1,
+        2
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        13,
+        0
+      ],
+      "numerator": -672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        11,
+        2
+      ],
+      "numerator": -3648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        11,
+        0
+      ],
+      "numerator": 1968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        9,
+        4
+      ],
+      "numerator": -8160,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        9,
+        2
+      ],
+      "numerator": 8048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        9,
+        0
+      ],
+      "numerator": 24240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        7,
+        6
+      ],
+      "numerator": -9600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        7,
+        4
+      ],
+      "numerator": 12512,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        7,
+        2
+      ],
+      "numerator": 78592,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        7,
+        0
+      ],
+      "numerator": -20688,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        5,
+        8
+      ],
+      "numerator": -6240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        5,
+        6
+      ],
+      "numerator": 8928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        5,
+        4
+      ],
+      "numerator": 90080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        5,
+        2
+      ],
+      "numerator": -46032,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        5,
+        0
+      ],
+      "numerator": -744,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        3,
+        10
+      ],
+      "numerator": -2112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        3,
+        8
+      ],
+      "numerator": 2672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        3,
+        6
+      ],
+      "numerator": 41344,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        3,
+        4
+      ],
+      "numerator": -35824,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        3,
+        2
+      ],
+      "numerator": 304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        1,
+        12
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        1,
+        10
+      ],
+      "numerator": 176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        1,
+        8
+      ],
+      "numerator": 5616,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        1,
+        6
+      ],
+      "numerator": -10480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        2,
+        1,
+        4
+      ],
+      "numerator": 856,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        15,
+        0
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        13,
+        2
+      ],
+      "numerator": -112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        13,
+        0
+      ],
+      "numerator": 552,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        11,
+        4
+      ],
+      "numerator": -336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        11,
+        2
+      ],
+      "numerator": 2928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        11,
+        0
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        9,
+        6
+      ],
+      "numerator": -560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        9,
+        4
+      ],
+      "numerator": 6360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        9,
+        2
+      ],
+      "numerator": 752,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        9,
+        0
+      ],
+      "numerator": -10920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        7,
+        8
+      ],
+      "numerator": -560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        7,
+        6
+      ],
+      "numerator": 7200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        7,
+        4
+      ],
+      "numerator": 3456,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        7,
+        2
+      ],
+      "numerator": -32352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        7,
+        0
+      ],
+      "numerator": 7320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        5,
+        10
+      ],
+      "numerator": -336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        5,
+        8
+      ],
+      "numerator": 4440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        5,
+        6
+      ],
+      "numerator": 4896,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        5,
+        4
+      ],
+      "numerator": -33328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        5,
+        2
+      ],
+      "numerator": 12328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        5,
+        0
+      ],
+      "numerator": 120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        3,
+        12
+      ],
+      "numerator": -112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        3,
+        10
+      ],
+      "numerator": 1392,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        3,
+        8
+      ],
+      "numerator": 2912,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        3,
+        6
+      ],
+      "numerator": -13280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        3,
+        4
+      ],
+      "numerator": 6024,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        3,
+        2
+      ],
+      "numerator": 560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        1,
+        14
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        1,
+        12
+      ],
+      "numerator": 168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        1,
+        10
+      ],
+      "numerator": 624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        1,
+        8
+      ],
+      "numerator": -1384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        1,
+        6
+      ],
+      "numerator": 1016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        1,
+        1,
+        4
+      ],
+      "numerator": 440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        15,
+        0
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        13,
+        2
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        13,
+        0
+      ],
+      "numerator": -136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        11,
+        4
+      ],
+      "numerator": 168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        11,
+        2
+      ],
+      "numerator": -672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        11,
+        0
+      ],
+      "numerator": -112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        9,
+        6
+      ],
+      "numerator": 280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        9,
+        4
+      ],
+      "numerator": -1320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        9,
+        2
+      ],
+      "numerator": -784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        9,
+        0
+      ],
+      "numerator": 1960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        7,
+        8
+      ],
+      "numerator": 280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        7,
+        6
+      ],
+      "numerator": -1280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        7,
+        4
+      ],
+      "numerator": -1760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        7,
+        2
+      ],
+      "numerator": 5120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        7,
+        0
+      ],
+      "numerator": -1120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        5,
+        10
+      ],
+      "numerator": 168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        5,
+        8
+      ],
+      "numerator": -600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        5,
+        6
+      ],
+      "numerator": -1696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        5,
+        4
+      ],
+      "numerator": 4432,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        5,
+        2
+      ],
+      "numerator": -1440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        3,
+        12
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        3,
+        10
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        3,
+        8
+      ],
+      "numerator": -688,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        3,
+        6
+      ],
+      "numerator": 1344,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        3,
+        4
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        1,
+        14
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        1,
+        12
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        1,
+        10
+      ],
+      "numerator": -80,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        1,
+        8
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        7,
+        0,
+        1,
+        6
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        6,
+        0
+      ],
+      "numerator": -1248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        4,
+        2
+      ],
+      "numerator": -6816,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        4,
+        0
+      ],
+      "numerator": -1056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        2,
+        4
+      ],
+      "numerator": -9888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        2,
+        2
+      ],
+      "numerator": 960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        2,
+        0
+      ],
+      "numerator": -296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        0,
+        6
+      ],
+      "numerator": -4320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        0,
+        4
+      ],
+      "numerator": 2016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        0,
+        2
+      ],
+      "numerator": -72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        6,
+        0,
+        0
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        8,
+        0
+      ],
+      "numerator": -6912,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        6,
+        2
+      ],
+      "numerator": -21504,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        6,
+        0
+      ],
+      "numerator": -1632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        4,
+        4
+      ],
+      "numerator": -23040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        4,
+        2
+      ],
+      "numerator": 8928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        4,
+        0
+      ],
+      "numerator": 648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        2,
+        6
+      ],
+      "numerator": -9216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        2,
+        4
+      ],
+      "numerator": 22752,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        2,
+        2
+      ],
+      "numerator": -7440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        2,
+        0
+      ],
+      "numerator": 564,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        0,
+        8
+      ],
+      "numerator": -768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        0,
+        6
+      ],
+      "numerator": 12192,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        0,
+        4
+      ],
+      "numerator": -7064,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        5,
+        0,
+        2
+      ],
+      "numerator": -20,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        10,
+        0
+      ],
+      "numerator": 2304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        8,
+        2
+      ],
+      "numerator": 9984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        8,
+        0
+      ],
+      "numerator": 30912,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        6,
+        4
+      ],
+      "numerator": 16896,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        6,
+        2
+      ],
+      "numerator": 98048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        6,
+        0
+      ],
+      "numerator": 12492,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        4,
+        6
+      ],
+      "numerator": 13824,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        4,
+        4
+      ],
+      "numerator": 108672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        4,
+        2
+      ],
+      "numerator": 15772,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        4,
+        0
+      ],
+      "numerator": 3216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        2,
+        8
+      ],
+      "numerator": 5376,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        2,
+        6
+      ],
+      "numerator": 46848,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        2,
+        4
+      ],
+      "numerator": -6956,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        2,
+        2
+      ],
+      "numerator": 12952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        2,
+        0
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        0,
+        10
+      ],
+      "numerator": 768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        0,
+        8
+      ],
+      "numerator": 5312,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        0,
+        6
+      ],
+      "numerator": -10236,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        0,
+        4
+      ],
+      "numerator": 8968,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        4,
+        0,
+        2
+      ],
+      "numerator": 128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        12,
+        0
+      ],
+      "numerator": 1664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        10,
+        2
+      ],
+      "numerator": 8448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        10,
+        0
+      ],
+      "numerator": 4544,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        8,
+        4
+      ],
+      "numerator": 17280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        8,
+        2
+      ],
+      "numerator": 17472,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        8,
+        0
+      ],
+      "numerator": -32352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        6,
+        6
+      ],
+      "numerator": 17920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        6,
+        4
+      ],
+      "numerator": 24448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        6,
+        2
+      ],
+      "numerator": -102016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        6,
+        0
+      ],
+      "numerator": -3224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        4,
+        8
+      ],
+      "numerator": 9600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        4,
+        6
+      ],
+      "numerator": 13952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        4,
+        4
+      ],
+      "numerator": -113984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        4,
+        2
+      ],
+      "numerator": -11064,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        4,
+        0
+      ],
+      "numerator": -812,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        2,
+        10
+      ],
+      "numerator": 2304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        2,
+        8
+      ],
+      "numerator": 1728,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        2,
+        6
+      ],
+      "numerator": -51328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        2,
+        4
+      ],
+      "numerator": -6056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        2,
+        2
+      ],
+      "numerator": -6024,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        0,
+        12
+      ],
+      "numerator": 128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        0,
+        10
+      ],
+      "numerator": -704,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        0,
+        8
+      ],
+      "numerator": -7008,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        0,
+        6
+      ],
+      "numerator": 1784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        3,
+        0,
+        4
+      ],
+      "numerator": -4796,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        14,
+        0
+      ],
+      "numerator": 96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        12,
+        2
+      ],
+      "numerator": 608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        12,
+        0
+      ],
+      "numerator": -1824,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        10,
+        4
+      ],
+      "numerator": 1632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        10,
+        2
+      ],
+      "numerator": -9088,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        10,
+        0
+      ],
+      "numerator": -6240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        8,
+        6
+      ],
+      "numerator": 2400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        8,
+        4
+      ],
+      "numerator": -18080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        8,
+        2
+      ],
+      "numerator": -26560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        8,
+        0
+      ],
+      "numerator": 23604,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        6,
+        8
+      ],
+      "numerator": 2080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        6,
+        6
+      ],
+      "numerator": -17920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        6,
+        4
+      ],
+      "numerator": -42048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        6,
+        2
+      ],
+      "numerator": 63200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        6,
+        0
+      ],
+      "numerator": -648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        4,
+        10
+      ],
+      "numerator": 1056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        4,
+        8
+      ],
+      "numerator": -8800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        4,
+        6
+      ],
+      "numerator": -29184,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        4,
+        4
+      ],
+      "numerator": 58760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        4,
+        2
+      ],
+      "numerator": 4264,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        4,
+        0
+      ],
+      "numerator": 132,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        2,
+        12
+      ],
+      "numerator": 288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        2,
+        10
+      ],
+      "numerator": -1664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        2,
+        8
+      ],
+      "numerator": -7264,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        2,
+        6
+      ],
+      "numerator": 22336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        2,
+        4
+      ],
+      "numerator": 6088,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        2,
+        2
+      ],
+      "numerator": 1208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        0,
+        14
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        0,
+        12
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        0,
+        10
+      ],
+      "numerator": 192,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        0,
+        8
+      ],
+      "numerator": 3172,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        0,
+        6
+      ],
+      "numerator": 1112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        2,
+        0,
+        4
+      ],
+      "numerator": 1012,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        14,
+        0
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        12,
+        2
+      ],
+      "numerator": -608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        12,
+        0
+      ],
+      "numerator": 888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        10,
+        4
+      ],
+      "numerator": -1632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        10,
+        2
+      ],
+      "numerator": 3984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        10,
+        0
+      ],
+      "numerator": 3396,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        8,
+        6
+      ],
+      "numerator": -2400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        8,
+        4
+      ],
+      "numerator": 6920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        8,
+        2
+      ],
+      "numerator": 13612,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        8,
+        0
+      ],
+      "numerator": -9540,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        6,
+        8
+      ],
+      "numerator": -2080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        6,
+        6
+      ],
+      "numerator": 5600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        6,
+        4
+      ],
+      "numerator": 20360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        6,
+        2
+      ],
+      "numerator": -22160,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        6,
+        0
+      ],
+      "numerator": 924,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        4,
+        10
+      ],
+      "numerator": -1056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        4,
+        8
+      ],
+      "numerator": 1800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        4,
+        6
+      ],
+      "numerator": 13368,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        4,
+        4
+      ],
+      "numerator": -16248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        4,
+        2
+      ],
+      "numerator": -484,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        2,
+        12
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        2,
+        10
+      ],
+      "numerator": -112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        2,
+        8
+      ],
+      "numerator": 3124,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        2,
+        6
+      ],
+      "numerator": -4048,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        2,
+        4
+      ],
+      "numerator": -1692,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        0,
+        14
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        0,
+        12
+      ],
+      "numerator": -136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        0,
+        10
+      ],
+      "numerator": -100,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        0,
+        8
+      ],
+      "numerator": -420,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        1,
+        0,
+        6
+      ],
+      "numerator": -284,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        14,
+        0
+      ],
+      "numerator": 28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        12,
+        2
+      ],
+      "numerator": 172,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        12,
+        0
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        10,
+        4
+      ],
+      "numerator": 444,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        10,
+        2
+      ],
+      "numerator": -664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        10,
+        0
+      ],
+      "numerator": -700,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        8,
+        6
+      ],
+      "numerator": 620,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        8,
+        4
+      ],
+      "numerator": -960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        8,
+        2
+      ],
+      "numerator": -2580,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        8,
+        0
+      ],
+      "numerator": 1624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        6,
+        8
+      ],
+      "numerator": 500,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        6,
+        6
+      ],
+      "numerator": -560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        6,
+        4
+      ],
+      "numerator": -3480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        6,
+        2
+      ],
+      "numerator": 3256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        6,
+        0
+      ],
+      "numerator": -224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        4,
+        10
+      ],
+      "numerator": 228,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        4,
+        8
+      ],
+      "numerator": -40,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        4,
+        6
+      ],
+      "numerator": -2024,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        4,
+        4
+      ],
+      "numerator": 1880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        4,
+        2
+      ],
+      "numerator": -192,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        2,
+        12
+      ],
+      "numerator": 52,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        2,
+        10
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        2,
+        8
+      ],
+      "numerator": -428,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        2,
+        6
+      ],
+      "numerator": 232,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        2,
+        4
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        0,
+        14
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        0,
+        12
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        0,
+        10
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        6,
+        0,
+        0,
+        8
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        9,
+        0
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        7,
+        2
+      ],
+      "numerator": 6144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        7,
+        0
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        5,
+        4
+      ],
+      "numerator": 9216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "numerator": 4608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        5,
+        0
+      ],
+      "numerator": 1008,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        3,
+        6
+      ],
+      "numerator": 6144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        3,
+        4
+      ],
+      "numerator": 4608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        3,
+        2
+      ],
+      "numerator": 3040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        3,
+        0
+      ],
+      "numerator": 216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        1,
+        8
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        1,
+        6
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        1,
+        4
+      ],
+      "numerator": 2032,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        1,
+        2
+      ],
+      "numerator": 472,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        5,
+        1,
+        0
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        11,
+        0
+      ],
+      "numerator": -1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        9,
+        2
+      ],
+      "numerator": -7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        9,
+        0
+      ],
+      "numerator": -11520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        7,
+        4
+      ],
+      "numerator": -15360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        7,
+        2
+      ],
+      "numerator": -46080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        7,
+        0
+      ],
+      "numerator": -6912,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        5,
+        6
+      ],
+      "numerator": -15360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        5,
+        4
+      ],
+      "numerator": -69120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        5,
+        2
+      ],
+      "numerator": -23808,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        5,
+        0
+      ],
+      "numerator": -3480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        3,
+        8
+      ],
+      "numerator": -7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        3,
+        6
+      ],
+      "numerator": -46080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        3,
+        4
+      ],
+      "numerator": -26880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        3,
+        2
+      ],
+      "numerator": -7216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        3,
+        0
+      ],
+      "numerator": -864,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        1,
+        10
+      ],
+      "numerator": -1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        1,
+        8
+      ],
+      "numerator": -11520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        1,
+        6
+      ],
+      "numerator": -9984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        1,
+        4
+      ],
+      "numerator": -3736,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        4,
+        1,
+        2
+      ],
+      "numerator": -736,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        13,
+        0
+      ],
+      "numerator": -256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        11,
+        2
+      ],
+      "numerator": -1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        11,
+        0
+      ],
+      "numerator": 1408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        9,
+        4
+      ],
+      "numerator": -3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        9,
+        2
+      ],
+      "numerator": 7040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        9,
+        0
+      ],
+      "numerator": 14144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        7,
+        6
+      ],
+      "numerator": -5120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        7,
+        4
+      ],
+      "numerator": 14080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        7,
+        2
+      ],
+      "numerator": 57600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        7,
+        0
+      ],
+      "numerator": -2624,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        5,
+        8
+      ],
+      "numerator": -3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        5,
+        6
+      ],
+      "numerator": 14080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        5,
+        4
+      ],
+      "numerator": 87936,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        5,
+        2
+      ],
+      "numerator": 6080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        5,
+        0
+      ],
+      "numerator": -1096,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        3,
+        10
+      ],
+      "numerator": -1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        3,
+        8
+      ],
+      "numerator": 7040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        3,
+        6
+      ],
+      "numerator": 59648,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        3,
+        4
+      ],
+      "numerator": 20032,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        3,
+        2
+      ],
+      "numerator": -1328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        3,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        1,
+        12
+      ],
+      "numerator": -256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        1,
+        10
+      ],
+      "numerator": 1408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        1,
+        8
+      ],
+      "numerator": 15168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        1,
+        6
+      ],
+      "numerator": 11328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        1,
+        4
+      ],
+      "numerator": -488,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        3,
+        1,
+        2
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        13,
+        0
+      ],
+      "numerator": 384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        11,
+        2
+      ],
+      "numerator": 2304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        11,
+        0
+      ],
+      "numerator": -960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        9,
+        4
+      ],
+      "numerator": 5760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        9,
+        2
+      ],
+      "numerator": -3520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        9,
+        0
+      ],
+      "numerator": -11616,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        7,
+        6
+      ],
+      "numerator": 7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        7,
+        4
+      ],
+      "numerator": -4480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        7,
+        2
+      ],
+      "numerator": -41856,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        7,
+        0
+      ],
+      "numerator": 5664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        5,
+        8
+      ],
+      "numerator": 5760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        5,
+        6
+      ],
+      "numerator": -1920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        5,
+        4
+      ],
+      "numerator": -55872,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        5,
+        2
+      ],
+      "numerator": 6208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        5,
+        0
+      ],
+      "numerator": 984,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        3,
+        10
+      ],
+      "numerator": 2304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        3,
+        8
+      ],
+      "numerator": 320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        3,
+        6
+      ],
+      "numerator": -32640,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        3,
+        4
+      ],
+      "numerator": -4064,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        3,
+        2
+      ],
+      "numerator": 2960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        1,
+        12
+      ],
+      "numerator": 384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        1,
+        10
+      ],
+      "numerator": 320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        1,
+        8
+      ],
+      "numerator": -7008,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        1,
+        6
+      ],
+      "numerator": -4608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        2,
+        1,
+        4
+      ],
+      "numerator": 2040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        13,
+        0
+      ],
+      "numerator": -240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        11,
+        2
+      ],
+      "numerator": -1376,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        11,
+        0
+      ],
+      "numerator": 360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        9,
+        4
+      ],
+      "numerator": -3280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        9,
+        2
+      ],
+      "numerator": 936,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        9,
+        0
+      ],
+      "numerator": 5160,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        7,
+        6
+      ],
+      "numerator": -4160,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        7,
+        4
+      ],
+      "numerator": 144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        7,
+        2
+      ],
+      "numerator": 16768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        7,
+        0
+      ],
+      "numerator": -3264,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        5,
+        8
+      ],
+      "numerator": -2960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        5,
+        6
+      ],
+      "numerator": -1584,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        5,
+        4
+      ],
+      "numerator": 19152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        5,
+        2
+      ],
+      "numerator": -4720,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        5,
+        0
+      ],
+      "numerator": -216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        3,
+        10
+      ],
+      "numerator": -1120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        3,
+        8
+      ],
+      "numerator": -1656,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        3,
+        6
+      ],
+      "numerator": 8640,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        3,
+        4
+      ],
+      "numerator": -928,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        3,
+        2
+      ],
+      "numerator": -912,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        1,
+        12
+      ],
+      "numerator": -176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        1,
+        10
+      ],
+      "numerator": -504,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        1,
+        8
+      ],
+      "numerator": 1096,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        1,
+        6
+      ],
+      "numerator": 528,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        1,
+        1,
+        4
+      ],
+      "numerator": -696,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        13,
+        0
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        11,
+        2
+      ],
+      "numerator": 304,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        11,
+        0
+      ],
+      "numerator": -56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        9,
+        4
+      ],
+      "numerator": 680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        9,
+        2
+      ],
+      "numerator": -88,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        9,
+        0
+      ],
+      "numerator": -952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        7,
+        6
+      ],
+      "numerator": 800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        7,
+        4
+      ],
+      "numerator": 144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        7,
+        2
+      ],
+      "numerator": -2768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        7,
+        0
+      ],
+      "numerator": 672,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        5,
+        8
+      ],
+      "numerator": 520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        5,
+        6
+      ],
+      "numerator": 400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        5,
+        4
+      ],
+      "numerator": -2784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        5,
+        2
+      ],
+      "numerator": 1056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        3,
+        10
+      ],
+      "numerator": 176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        3,
+        8
+      ],
+      "numerator": 296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        3,
+        6
+      ],
+      "numerator": -1072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        3,
+        4
+      ],
+      "numerator": 352,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        1,
+        12
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        1,
+        10
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        1,
+        8
+      ],
+      "numerator": -104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        5,
+        0,
+        1,
+        6
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        12,
+        0
+      ],
+      "numerator": 256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        10,
+        2
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        10,
+        0
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        8,
+        4
+      ],
+      "numerator": 3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        8,
+        2
+      ],
+      "numerator": 7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        8,
+        0
+      ],
+      "numerator": 768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        6,
+        6
+      ],
+      "numerator": 5120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        6,
+        4
+      ],
+      "numerator": 15360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        6,
+        2
+      ],
+      "numerator": 4096,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        6,
+        0
+      ],
+      "numerator": 320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        4,
+        8
+      ],
+      "numerator": 3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        4,
+        6
+      ],
+      "numerator": 15360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "numerator": 7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        4,
+        2
+      ],
+      "numerator": -192,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        4,
+        0
+      ],
+      "numerator": 162,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        2,
+        10
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        2,
+        8
+      ],
+      "numerator": 7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        2,
+        6
+      ],
+      "numerator": 6144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        2,
+        4
+      ],
+      "numerator": -1344,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        2,
+        2
+      ],
+      "numerator": -444,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        2,
+        0
+      ],
+      "numerator": 60,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        0,
+        12
+      ],
+      "numerator": 256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        0,
+        10
+      ],
+      "numerator": 1536,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        0,
+        8
+      ],
+      "numerator": 1792,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        0,
+        6
+      ],
+      "numerator": -832,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        0,
+        4
+      ],
+      "numerator": -350,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        4,
+        0,
+        2
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        12,
+        0
+      ],
+      "numerator": -512,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        10,
+        2
+      ],
+      "numerator": -3072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        10,
+        0
+      ],
+      "numerator": -1664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        8,
+        4
+      ],
+      "numerator": -7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        8,
+        2
+      ],
+      "numerator": -9600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        8,
+        0
+      ],
+      "numerator": 4800,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        6,
+        6
+      ],
+      "numerator": -10240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        6,
+        4
+      ],
+      "numerator": -21760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        6,
+        2
+      ],
+      "numerator": 11520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        6,
+        0
+      ],
+      "numerator": 3056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        4,
+        8
+      ],
+      "numerator": -7680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        4,
+        6
+      ],
+      "numerator": -24320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        4,
+        4
+      ],
+      "numerator": 5760,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        4,
+        2
+      ],
+      "numerator": 8944,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        4,
+        0
+      ],
+      "numerator": 716,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        2,
+        10
+      ],
+      "numerator": -3072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        2,
+        8
+      ],
+      "numerator": -13440,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        2,
+        6
+      ],
+      "numerator": -3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        2,
+        4
+      ],
+      "numerator": 8208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        2,
+        2
+      ],
+      "numerator": 1560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        0,
+        12
+      ],
+      "numerator": -512,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        0,
+        10
+      ],
+      "numerator": -2944,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        0,
+        8
+      ],
+      "numerator": -2880,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        0,
+        6
+      ],
+      "numerator": 2320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        3,
+        0,
+        4
+      ],
+      "numerator": 716,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        12,
+        0
+      ],
+      "numerator": 576,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        10,
+        2
+      ],
+      "numerator": 3200,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        10,
+        0
+      ],
+      "numerator": 1344,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        8,
+        4
+      ],
+      "numerator": 7360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        8,
+        2
+      ],
+      "numerator": 7104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        8,
+        0
+      ],
+      "numerator": -5952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        6,
+        6
+      ],
+      "numerator": 8960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        6,
+        4
+      ],
+      "numerator": 14976,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        6,
+        2
+      ],
+      "numerator": -16608,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        6,
+        0
+      ],
+      "numerator": -1284,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        4,
+        8
+      ],
+      "numerator": 6080,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        4,
+        6
+      ],
+      "numerator": 15744,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        4,
+        4
+      ],
+      "numerator": -14112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        4,
+        2
+      ],
+      "numerator": -6100,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        4,
+        0
+      ],
+      "numerator": -168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        2,
+        10
+      ],
+      "numerator": 2176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        2,
+        8
+      ],
+      "numerator": 8256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        2,
+        6
+      ],
+      "numerator": -2208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        2,
+        4
+      ],
+      "numerator": -6620,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        2,
+        2
+      ],
+      "numerator": -480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        0,
+        12
+      ],
+      "numerator": 320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        0,
+        10
+      ],
+      "numerator": 1728,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        0,
+        8
+      ],
+      "numerator": 1248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        0,
+        6
+      ],
+      "numerator": -1804,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        2,
+        0,
+        4
+      ],
+      "numerator": -296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        12,
+        0
+      ],
+      "numerator": -320,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        10,
+        2
+      ],
+      "numerator": -1664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        10,
+        0
+      ],
+      "numerator": -600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        8,
+        4
+      ],
+      "numerator": -3520,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        8,
+        2
+      ],
+      "numerator": -2952,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        8,
+        0
+      ],
+      "numerator": 3156,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        6,
+        6
+      ],
+      "numerator": -3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        6,
+        4
+      ],
+      "numerator": -5552,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        6,
+        2
+      ],
+      "numerator": 8384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        6,
+        0
+      ],
+      "numerator": -76,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        4,
+        8
+      ],
+      "numerator": -2240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        4,
+        6
+      ],
+      "numerator": -4944,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        4,
+        4
+      ],
+      "numerator": 7272,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        4,
+        2
+      ],
+      "numerator": 988,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        2,
+        10
+      ],
+      "numerator": -640,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        2,
+        8
+      ],
+      "numerator": -2040,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        2,
+        6
+      ],
+      "numerator": 2016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        2,
+        4
+      ],
+      "numerator": 1532,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        0,
+        12
+      ],
+      "numerator": -64,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        0,
+        10
+      ],
+      "numerator": -296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        0,
+        8
+      ],
+      "numerator": -28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        1,
+        0,
+        6
+      ],
+      "numerator": 468,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        12,
+        0
+      ],
+      "numerator": 70,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        10,
+        2
+      ],
+      "numerator": 340,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        10,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        8,
+        4
+      ],
+      "numerator": 666,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        8,
+        2
+      ],
+      "numerator": 504,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        8,
+        0
+      ],
+      "numerator": -644,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        6,
+        6
+      ],
+      "numerator": 664,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        6,
+        4
+      ],
+      "numerator": 864,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        6,
+        2
+      ],
+      "numerator": -1568,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        6,
+        0
+      ],
+      "numerator": 112,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        4,
+        8
+      ],
+      "numerator": 346,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        4,
+        6
+      ],
+      "numerator": 688,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        4,
+        4
+      ],
+      "numerator": -1208,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        4,
+        2
+      ],
+      "numerator": 144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        2,
+        10
+      ],
+      "numerator": 84,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        2,
+        8
+      ],
+      "numerator": 240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        2,
+        6
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        2,
+        4
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        0,
+        12
+      ],
+      "numerator": 6,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        0,
+        10
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        0,
+        8
+      ],
+      "numerator": -4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        4,
+        0,
+        0,
+        6
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        11,
+        0
+      ],
+      "numerator": -256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        9,
+        2
+      ],
+      "numerator": -1280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        9,
+        0
+      ],
+      "numerator": -1408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        7,
+        4
+      ],
+      "numerator": -2560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        7,
+        2
+      ],
+      "numerator": -5632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        7,
+        0
+      ],
+      "numerator": -1056,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        5,
+        6
+      ],
+      "numerator": -2560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        5,
+        4
+      ],
+      "numerator": -8448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        5,
+        2
+      ],
+      "numerator": -3424,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        5,
+        0
+      ],
+      "numerator": -416,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        3,
+        8
+      ],
+      "numerator": -1280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        3,
+        6
+      ],
+      "numerator": -5632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        3,
+        4
+      ],
+      "numerator": -3680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        3,
+        2
+      ],
+      "numerator": -448,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        3,
+        0
+      ],
+      "numerator": -80,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        1,
+        10
+      ],
+      "numerator": -256,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        1,
+        8
+      ],
+      "numerator": -1408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        1,
+        6
+      ],
+      "numerator": -1312,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        1,
+        4
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        3,
+        1,
+        2
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        11,
+        0
+      ],
+      "numerator": 384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        9,
+        2
+      ],
+      "numerator": 1920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        9,
+        0
+      ],
+      "numerator": 1632,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        7,
+        4
+      ],
+      "numerator": 3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        7,
+        2
+      ],
+      "numerator": 6784,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        7,
+        0
+      ],
+      "numerator": -336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        5,
+        6
+      ],
+      "numerator": 3840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        5,
+        4
+      ],
+      "numerator": 10560,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        5,
+        2
+      ],
+      "numerator": 336,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        5,
+        0
+      ],
+      "numerator": -240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        3,
+        8
+      ],
+      "numerator": 1920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        3,
+        6
+      ],
+      "numerator": 7296,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        3,
+        4
+      ],
+      "numerator": 1680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        3,
+        2
+      ],
+      "numerator": -736,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        1,
+        10
+      ],
+      "numerator": 384,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        1,
+        8
+      ],
+      "numerator": 1888,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        1,
+        6
+      ],
+      "numerator": 1008,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        2,
+        1,
+        4
+      ],
+      "numerator": -496,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        11,
+        0
+      ],
+      "numerator": -240,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        9,
+        2
+      ],
+      "numerator": -1136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        9,
+        0
+      ],
+      "numerator": -840,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        7,
+        4
+      ],
+      "numerator": -2144,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        7,
+        2
+      ],
+      "numerator": -3264,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        7,
+        0
+      ],
+      "numerator": 720,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        5,
+        6
+      ],
+      "numerator": -2016,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        5,
+        4
+      ],
+      "numerator": -4752,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        5,
+        2
+      ],
+      "numerator": 1408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        5,
+        0
+      ],
+      "numerator": 120,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        3,
+        8
+      ],
+      "numerator": -944,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        3,
+        6
+      ],
+      "numerator": -3072,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        3,
+        4
+      ],
+      "numerator": 656,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        3,
+        2
+      ],
+      "numerator": 400,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        1,
+        10
+      ],
+      "numerator": -176,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        1,
+        8
+      ],
+      "numerator": -744,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        1,
+        6
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        1,
+        1,
+        4
+      ],
+      "numerator": 280,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        11,
+        0
+      ],
+      "numerator": 56,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        9,
+        2
+      ],
+      "numerator": 248,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        9,
+        0
+      ],
+      "numerator": 168,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        7,
+        4
+      ],
+      "numerator": 432,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        7,
+        2
+      ],
+      "numerator": 592,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        7,
+        0
+      ],
+      "numerator": -224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        5,
+        6
+      ],
+      "numerator": 368,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        5,
+        4
+      ],
+      "numerator": 768,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        5,
+        2
+      ],
+      "numerator": -480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        3,
+        8
+      ],
+      "numerator": 152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        3,
+        6
+      ],
+      "numerator": 432,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        3,
+        4
+      ],
+      "numerator": -288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        1,
+        10
+      ],
+      "numerator": 24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        1,
+        8
+      ],
+      "numerator": 88,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        3,
+        0,
+        1,
+        6
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        10,
+        0
+      ],
+      "numerator": 96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        8,
+        2
+      ],
+      "numerator": 416,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        8,
+        0
+      ],
+      "numerator": 480,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        6,
+        4
+      ],
+      "numerator": 704,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        6,
+        2
+      ],
+      "numerator": 1600,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        6,
+        0
+      ],
+      "numerator": 288,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        4,
+        6
+      ],
+      "numerator": 576,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        4,
+        4
+      ],
+      "numerator": 1920,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        4,
+        2
+      ],
+      "numerator": 704,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        4,
+        0
+      ],
+      "numerator": 60,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        2,
+        8
+      ],
+      "numerator": 224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        2,
+        6
+      ],
+      "numerator": 960,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        2,
+        4
+      ],
+      "numerator": 544,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "numerator": 72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        0,
+        10
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        0,
+        8
+      ],
+      "numerator": 160,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        0,
+        6
+      ],
+      "numerator": 128,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        2,
+        0,
+        4
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        10,
+        0
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        8,
+        2
+      ],
+      "numerator": -416,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        8,
+        0
+      ],
+      "numerator": -408,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        6,
+        4
+      ],
+      "numerator": -704,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        6,
+        2
+      ],
+      "numerator": -1376,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        6,
+        0
+      ],
+      "numerator": -36,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        4,
+        6
+      ],
+      "numerator": -576,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        4,
+        4
+      ],
+      "numerator": -1680,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        4,
+        2
+      ],
+      "numerator": -164,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        2,
+        8
+      ],
+      "numerator": -224,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        2,
+        6
+      ],
+      "numerator": -864,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        2,
+        4
+      ],
+      "numerator": -220,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        0,
+        10
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        0,
+        8
+      ],
+      "numerator": -152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        1,
+        0,
+        6
+      ],
+      "numerator": -92,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        10,
+        0
+      ],
+      "numerator": 28,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        8,
+        2
+      ],
+      "numerator": 116,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        8,
+        0
+      ],
+      "numerator": 104,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        6,
+        4
+      ],
+      "numerator": 184,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        6,
+        2
+      ],
+      "numerator": 328,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        6,
+        0
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        4,
+        6
+      ],
+      "numerator": 136,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        4,
+        4
+      ],
+      "numerator": 360,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        4,
+        2
+      ],
+      "numerator": -64,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        2,
+        8
+      ],
+      "numerator": 44,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        2,
+        6
+      ],
+      "numerator": 152,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        2,
+        4
+      ],
+      "numerator": -32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        0,
+        10
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        2,
+        0,
+        0,
+        8
+      ],
+      "numerator": 16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        9,
+        0
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        7,
+        2
+      ],
+      "numerator": -64,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        7,
+        0
+      ],
+      "numerator": -72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        5,
+        4
+      ],
+      "numerator": -96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        5,
+        2
+      ],
+      "numerator": -216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        5,
+        0
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        3,
+        6
+      ],
+      "numerator": -64,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        3,
+        4
+      ],
+      "numerator": -216,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        3,
+        2
+      ],
+      "numerator": -48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        1,
+        8
+      ],
+      "numerator": -16,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        1,
+        6
+      ],
+      "numerator": -72,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        1,
+        1,
+        4
+      ],
+      "numerator": -24,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        9,
+        0
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        7,
+        2
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        7,
+        0
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        5,
+        4
+      ],
+      "numerator": 48,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        5,
+        2
+      ],
+      "numerator": 96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        3,
+        6
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        3,
+        4
+      ],
+      "numerator": 96,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        1,
+        8
+      ],
+      "numerator": 8,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        1,
+        0,
+        1,
+        6
+      ],
+      "numerator": 32,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        8,
+        0
+      ],
+      "numerator": 1,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        6,
+        2
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        6,
+        0
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        4,
+        4
+      ],
+      "numerator": 6,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        4,
+        2
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        2,
+        6
+      ],
+      "numerator": 4,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        2,
+        4
+      ],
+      "numerator": 12,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        0,
+        8
+      ],
+      "numerator": 1,
+      "denominator": 1
+    },
+    {
+      "powers": [
+        0,
+        0,
+        0,
+        6
+      ],
+      "numerator": 4,
+      "denominator": 1
+    }
+  ]
+}
