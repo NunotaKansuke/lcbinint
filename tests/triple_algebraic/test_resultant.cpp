@@ -32,6 +32,21 @@ int main(){
  }
  using Ball=coefficient_ball_detail::Ball<long double>;
  std::mt19937_64 random(372906);int corners=0;
+ // Check every left and right edge of the degree-28 subdivision triangle.
+ for(int trial=0;trial<60;++trial){
+  resultant_detail::Coefficients work{};
+  for(auto& b:work){
+   const double x=trial==0?0.:std::ldexp(double(int(random()%2001)-1000),int(random()%2001)-1050);
+   b={std::nextafter(x,-INFINITY),std::nextafter(x,INFINITY)};
+  }
+  const auto halves=resultant_detail::split(work);
+  for(int level=0;level<=28;++level){
+   const auto equal=[](auto a,auto b){return a.lo==b.lo && a.hi==b.hi;};
+   require(equal(halves.first[level],work[0]) && equal(halves.second[28-level],work[28-level]),
+           "Bernstein subdivision differs from scalar triangle");
+   for(int j=0;j<28-level;++j)work[j]=surface_detail::bounded_midpoint(work[j],work[j+1]);
+  }
+ }
  for(int trial=0;trial<4000;++trial){
   auto draw=[&](){return std::ldexp(double(int(random()%2001)-1000)/1000,int(random()%1201)-600);};
   double a=draw(),b=draw();if(trial%31==0)a=-0.;

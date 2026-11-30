@@ -86,6 +86,16 @@ int main(){
    require(std::abs(fg.normalized.df0[4]-fd)<=1e-4+2e-4*std::abs(fd),"complex-fold scalar FD regression");
   }
  }
+ // Check all five fields of the complex Newton system on the real slice
+ // against independent automatic differentiation of the physical lens map.
+ for(bool chart:{false,true})for(double r:{.4,.9,1.4})for(double t:{-.7,-.1,.2,.8}){
+  const auto ref=physical_detail::physical(r,t,p,chart);
+  require(bool(ref),"physical event reference");
+  const auto jet=shape_gradient_detail::complex_event(r,t,p,chart);
+  const auto near=[](Complex x,double y){return std::abs(x-y)<3e-12*(1+std::abs(y));};
+  require(near(jet.v,ref->v)&&near(jet.r,ref->r)&&near(jet.t,ref->t)&&
+          near(jet.rt,ref->rt)&&near(jet.tt,ref->tt),"stationary event versus physical jet");
+ }
  int root_components=0;double root_worst=0;
  for(double r:{.45,.65,.85,1.05,1.25})for(double angle:{-2.,-1.,0.,1.,2.}){const auto pair=shape_gradient_detail::radial_complex_pair(r,angle,.25,1.5,p,true);if(!pair||!pair->material)continue;
   for(int j=0;j<8;++j)for(double h:{1e-5,3e-6}){auto plus=p,minus=p;plus.*fields[j]+=h;minus.*fields[j]-=h;const auto hi=shape_gradient_detail::radial_complex_pair(r,angle,.25,1.5,plus),lo=shape_gradient_detail::radial_complex_pair(r,angle,.25,1.5,minus);if(!hi||!lo||std::abs(hi->center-pair->center)>.01||std::abs(lo->center-pair->center)>.01)continue;

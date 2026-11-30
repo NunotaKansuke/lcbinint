@@ -94,9 +94,10 @@ template<bool Gradient,bool Fejer=false> class FirstOrderPanel {
  mutable bool winding_ready=false;mutable std::array<int,3> winding_phase{},lo_rank{},hi_rank{};
 #endif
 };
+ // Sorted contiguous keys, with stable pointees during insertions.
+ using PointMap=boost::container::flat_map<double,std::unique_ptr<Point>>;
  struct Context {
-  // Sorted contiguous keys, with stable pointees during insertions.
-  boost::container::flat_map<double,std::unique_ptr<Point>> points;
+  PointMap points;
   Context(){points.reserve(32);}
 #ifdef LCBININT_TRIPLE_BOUNDARY_CONTROL
 std::shared_ptr<const BoundaryControlAtlas> control;
@@ -254,8 +255,10 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
   if(cell.kind==1){sh=std::sinh(u[0]);ch=std::cosh(u[0]);out.node={cell.center+cell.scale*sh,cell.scale*ch*u[1]};}
   else if(cell.kind==2||cell.kind==3){half=std::sinh(u[0]*.5);sh=std::sinh(u[0]);if(cell.material)ch=std::cosh(u[0]);const double d=2*cell.scale*half*half;out.node={cell.kind==2?cell.center+d:cell.center-d,cell.scale*sh*u[1]};}
   out.node[0]=canonical_radius(out.node[0]);
-  for(int j=0;j<8;++j){out.material[0][j]=base_[j]+slope_[j]*(out.node[0]-origin_);out.material[1][j]=slope_[j];}
-  if(!cell.kind||cell.kind==4||!cell.material)return out;
+  if(!cell.kind||cell.kind==4||!cell.material){
+   for(int j=0;j<8;++j){out.material[0][j]=base_[j]+slope_[j]*(out.node[0]-origin_);out.material[1][j]=slope_[j];}
+   return out;
+  }
   const double span=cell.coordinates.b-cell.coordinates.a,fraction=(u[0]-cell.coordinates.a)/span,sign=cell.kind==2?1:-1;
   for(int j=0;j<8;++j){const double up=cell.lower_motion[j]+fraction*(cell.upper_motion[j]-cell.lower_motion[j]),stretch=(cell.upper_motion[j]-cell.lower_motion[j])/span;
    if(cell.kind==1){out.material[0][j]=cell.center_motion[j]+cell.scale_motion[j]*sh+cell.scale*ch*up;out.material[1][j]=cell.scale_motion[j]/cell.scale+sh/ch*up+stretch;}
@@ -404,14 +407,13 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
 
   return true;
  }
- bool point(double R,Point*& output,const AngularTopology* predicted=nullptr,const std::array<double,8>* transported_motion=nullptr){
-  if(R<=safe_lo_)R=std::nextafter(safe_lo_,map_.b);if(R>=safe_hi_)R=std::nextafter(safe_hi_,map_.a);
+ bool point(double R,typename PointMap::iterator found,Point*& output,const AngularTopology* predicted,const std::array<double,8>* transported_motion){
   std::array<double,8> motion;for(int j=0;j<8;++j)motion[j]=transported_motion?(*transported_motion)[j]:base_[j]+slope_[j]*(R-origin_);
   if(controlled_uniform())motion.fill(0);
 #ifdef LCBININT_TRIPLE_MULTIRATE_ARCS
   if(arc_sector_>=0)return lane_point(R,motion,output,predicted);
 #endif
-  auto found=context_->points.find(R);if(found!=context_->points.end()&&found->second->value_ready&&found->second->motion==motion){output=found->second.get();return true;}
+  if(found!=context_->points.end()&&found->second->value_ready&&found->second->motion==motion){output=found->second.get();return true;}
   AngularTopology topology;double seed_radius=R;Anchor anchor;if(predicted&&found==context_->points.end())topology=*predicted;else if(!proposal(R,topology,seed_radius,anchor))return false;
 
   Point value;const double gate=std::max(1e-12,relative_*(use_kronrod()?.03:.1)*active_patterson_tuning().angular_scale);
@@ -639,8 +641,14 @@ public:
     for(std::size_t k=0;k<rule.x.size();++k){const double x=rule.x[k];
      const double shape=(1-x)*(1+x);const auto mapped_value=mapped_transport(cell,x);const auto& node=mapped_value.node;AngularTopology predicted;
      const bool witness=node_level>=3&&k%2==0&&!weighted&&!uniform_;
-     const bool predicted_ok=predict(cell,x,predicted);
-     const auto& material=mapped_value.material;Point* cached=nullptr;if(!point(node[0],cached,predicted_ok?&predicted:nullptr,&material[0]))return false;const auto& value=cached->value;
+     // Only a new radius or an explicit boundary witness consumes a prediction.
+     const auto found=context_->points.find(node[0]);
+     bool needs_prediction=witness||found==context_->points.end();
+#if defined(LCBININT_TRIPLE_MULTIRATE_ARCS) && defined(LCBININT_TRIPLE_SECTOR_BOUNDARY_WITNESS)
+     needs_prediction=needs_prediction||(uniform_&&geometry_guard_&&node_level>=3&&k%2==0);
+#endif
+     const bool predicted_ok=needs_prediction&&predict(cell,x,predicted);
+     const auto& material=mapped_value.material;Point* cached=nullptr;if(!point(node[0],found,cached,predicted_ok?&predicted:nullptr,&material[0]))return false;const auto& value=cached->value;
      if(witness){if(!predicted_ok||predicted.arcs.size()!=cached->anchor.count)cell_geometry_ok=false;else{std::array<bool,3> used{};const double period=2*std::acos(-1.);for(std::size_t a=0;a<predicted.arcs.size();++a){const auto& guess=predicted.arcs[a];int chosen=-1;double best=INFINITY,shift=0;for(std::size_t j=0;j<cached->anchor.count;++j)if(!used[j]){const auto& actual=cached->anchor.arcs[j];const double turns=period*std::round((guess.lo+guess.hi-actual.lo-actual.hi)/(2*period)),distance=std::abs(guess.lo+guess.hi-actual.lo-actual.hi-2*turns);if(distance<best){best=distance;chosen=int(j);shift=turns;}}if(chosen<0){cell_geometry_ok=false;continue;}used[chosen]=true;const auto& actual=cached->anchor.arcs[chosen];const double width=actual.hi-actual.lo;if(std::abs(guess.lo-actual.lo-shift)+std::abs(guess.hi-actual.hi-shift)>
  4*geometry_resolution_budget()*width
  )cell_geometry_ok=false;

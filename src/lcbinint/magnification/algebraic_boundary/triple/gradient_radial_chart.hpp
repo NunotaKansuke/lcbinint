@@ -15,38 +15,74 @@ inline Z& operator-=(Z& a,Z b){a.re-=b.re;a.im-=b.im;return a;}
 inline Z conjugate(Z z){return {z.re,-z.im};}
 inline Z reciprocal(Z z){const double n=::lcbinint::algebraic_boundary::cabs2(z);if(n>32*std::numeric_limits<double>::min()&&std::isfinite(n))return ::lcbinint::algebraic_boundary::cdiv_fast(Z(1),z);return ::lcbinint::algebraic_boundary::crecip(z);}
 inline Complex pack(Z z){return {z.re,z.im};}
-inline physical_detail::Jet<Complex> event(Complex r,Complex t,const Geometry& p,bool chart){const Z radius(r.real(),r.imag()),coordinate(t.real(),t.imag());
-
- const Z one(1),i(0,1),inverse=reciprocal(one+coordinate*coordinate);
- const double sign=chart?-1.:1.;
- const Z w=sign*(one-coordinate*coordinate+2.*i*coordinate)*inverse;
- const Z wb=sign*(one-coordinate*coordinate-2.*i*coordinate)*inverse;
- const Z z=radius*w,zb=radius*wb,invR=reciprocal(radius);
- const Z radial=radius-(1-p.m1-p.m2)*invR;
- const Z radialR=one+(1-p.m1-p.m2)*invR*invR;
- Z g=radial*w-Z(p.X,p.Y),gb=radial*wb-Z(p.X,-p.Y);
- Z shear{},shearb{},third{},thirdb{};
- for(const auto& lens:std::array<std::pair<Z,double>,2>{{{Z(p.a),p.m1},{Z(p.bx,p.by),p.m2}}}) {
-  const Z u=reciprocal(zb-conjugate(lens.first)),v=reciprocal(z-lens.first);
-  g-=lens.second*u;gb-=lens.second*v;
-  const Z su=lens.second*u*u,sv=lens.second*v*v;
-  shear+=su;shearb+=sv;third+=su*u;thirdb+=sv*v;
- }
- const Z gr=radialR*w+wb*shear,grb=radialR*wb+w*shearb;
- const Z gt=i*(radial*w-zb*shear),gtb=-i*(radial*wb-z*shearb);
- const Z gtt=-radial*w-zb*shear+2.*zb*zb*third;
- const Z gttb=-radial*wb-z*shearb+2.*z*z*thirdb;
- const Z grt=i*(radialR*w-wb*shear+2.*zb*wb*third);
- const Z grtb=-i*(radialR*wb-w*shearb+2.*z*w*thirdb);
- const Z ft=-(gt*gb+g*gtb),theta_t=2.*inverse;
- physical_detail::Jet<Z> out;
- out.v=p.rho*p.rho-g*gb;out.r=-(gr*gb+g*grb);
- out.t=ft*theta_t;
- out.rt=-(grt*gb+gr*gtb+gt*grb+g*grtb)*theta_t;
- out.tt=-(gtt*gb+2.*gt*gtb+g*gttb)*theta_t*theta_t-ft*4.*coordinate*inverse*inverse;
- physical_detail::Jet<Complex> result;result.v=pack(out.v);result.r=pack(out.r);result.t=pack(out.t);result.rt=pack(out.rt);result.tt=pack(out.tt);return result;
-
+#if defined(__SSE2__)
+using TwoDoubles=double __attribute__((vector_size(16)));
+using TwoComplex=::lcbinint::algebraic_boundary::Cplx<TwoDoubles>;
+inline TwoComplex lanes(Z a,Z b){return {TwoDoubles{a.re,b.re},TwoDoubles{a.im,b.im}};}
+inline Z lane(TwoComplex z,int j){return {z.re[j],z.im[j]};}
+inline TwoComplex times(TwoComplex z,double factor){return {z.re*factor,z.im*factor};}
+inline TwoComplex reciprocal_lanes(TwoComplex z){
+ const auto norm=z.re*z.re+z.im*z.im;
+ const auto safe=[](double x){return x>32*std::numeric_limits<double>::min() && std::isfinite(x);};
+ if(!safe(norm[0]) || !safe(norm[1]))return lanes(reciprocal(lane(z,0)),reciprocal(lane(z,1)));
+ const TwoDoubles inv=TwoDoubles{1.,1.}/norm;
+ return {z.re*inv,(-z.im)*inv};
 }
+#endif
+template<class T> struct FactorJet {T g,gr,gt,gtt,grt;};
+
+inline Z times(Z z,double factor){return factor*z;}
+#if defined(__SSE2__)
+inline TwoComplex reciprocal(TwoComplex z){return reciprocal_lanes(z);}
+#endif
+
+// At complex radius the two factors are independent analytic functions.
+// Both satisfy the same derivative formulas with opposite angular phases.
+template<class T> FactorJet<T> factor_jet(T radial,T radialR,T unit,T other_unit,T other_z,
+        T source,T phase,const std::array<T,2>& poles,const Geometry& p){
+ const auto base=radial*unit,baseR=radialR*unit;
+ auto g=base-source;
+ T shear{},third{};
+ const std::array<double,2> masses{p.m1,p.m2};
+ for(int k=0;k<2;++k){
+  const auto inverse=reciprocal(other_z-poles[k]);
+  const auto deflection=times(inverse,masses[k]),square=deflection*inverse;
+  g=g-deflection;shear=shear+square;third=third+square*inverse;
+ }
+ const auto rs=other_unit*shear,zs=other_z*shear;
+ return {g,baseR+rs,phase*(base-zs),
+         times(base,-1)-zs+times(other_z,2)*other_z*third,
+         phase*(baseR-rs+times(other_z,2)*other_unit*third)};
+}
+
+inline physical_detail::Jet<Complex> event(Complex r,Complex t,const Geometry& p,bool chart){
+ const Z radius(r.real(),r.imag()),u(t.real(),t.imag()),one(1),i(0,1);
+ const Z u2=u*u,inv=reciprocal(one+u2),ri=reciprocal(radius);
+ const double sign=chart?-1.:1.,primary=1-p.m1-p.m2;
+ const Z w=sign*(one-u2+2.*i*u)*inv,wb=sign*(one-u2-2.*i*u)*inv;
+ const Z radial=radius-primary*ri,radialR=one+primary*ri*ri;
+ const Z source(p.X,p.Y),lens1(p.a),lens2(p.bx,p.by);
+ FactorJet<Z> a,b;
+#if defined(__SSE2__)
+ const auto both=factor_jet(lanes(radial,radial),lanes(radialR,radialR),lanes(w,wb),lanes(wb,w),
+     lanes(radius*wb,radius*w),lanes(source,conjugate(source)),lanes(i,-i),
+     {lanes(lens1,lens1),lanes(conjugate(lens2),lens2)},p);
+ const auto extract=[&](int j){return FactorJet<Z>{lane(both.g,j),lane(both.gr,j),lane(both.gt,j),
+                                                   lane(both.gtt,j),lane(both.grt,j)};};
+ a=extract(0);b=extract(1);
+#else
+ a=factor_jet(radial,radialR,w,wb,radius*wb,source,i,{lens1,conjugate(lens2)},p);
+ b=factor_jet(radial,radialR,wb,w,radius*w,conjugate(source),-i,{lens1,lens2},p);
+#endif
+ const Z ft=-(a.gt*b.g+a.g*b.gt),theta_t=2.*inv;
+ physical_detail::Jet<Complex> out;
+ out.v=pack(p.rho*p.rho-a.g*b.g);out.r=pack(-(a.gr*b.g+a.g*b.gr));
+ out.t=pack(ft*theta_t);
+ out.rt=pack(-(a.grt*b.g+a.gr*b.gt+a.gt*b.gr+a.g*b.grt)*theta_t);
+ out.tt=pack(-(a.gtt*b.g+2.*a.gt*b.gt+a.g*b.gtt)*theta_t*theta_t-ft*4.*u*inv*inv);
+ return out;
+}
+
 }
 inline physical_detail::Jet<Complex> complex_event(Complex radius,Complex coordinate,const Geometry& p,bool chart) {
  return binary_complex_detail::event(radius,coordinate,p,chart);

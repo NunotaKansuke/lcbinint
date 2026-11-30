@@ -215,7 +215,47 @@ inline Coefficients bernstein(const Geometry&p,double lo,double hi){
  return out;
 }
 inline bool excludes(const Coefficients&b){bool pos=true,neg=true;for(auto x:b){if(!x.valid())return false;pos=pos&&x.lo>0;neg=neg&&x.hi<0;if(!pos&&!neg)return false;}return pos||neg;}
-inline std::pair<Coefficients,Coefficients> split(Coefficients work){Coefficients left{},right{};left[0]=work[0];right[28]=work[28];for(int k=1;k<=28;++k){for(int j=0;j<=28-k;++j)work[j]=surface_detail::bounded_midpoint(work[j],work[j+1]);left[k]=work[0];right[28-k]=work[28-k];}return {left,right};}
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+__attribute__((target("avx512f"))) inline std::pair<Coefficients,Coefficients>
+split_wide(const Coefficients& work){
+ Coefficients left{},right{};left[0]=work.front();right[28]=work.back();
+ // Four signed interval pairs per vector, plus padding for the last shifted load.
+ alignas(64) double net[64]{};
+ for(int j=0;j<=28;++j)_mm_store_pd(net+2*j,interval_detail::signed_endpoints(work[j]));
+ const auto one=_mm512_set1_epi64(1);
+ for(int k=1;k<=28;++k){
+  for(int j=0;j<=28-k;j+=4){
+   const auto sum=_mm512_add_pd(_mm512_load_pd(net+2*j),_mm512_loadu_pd(net+2*j+2));
+   const auto mid=_mm512_mul_pd(sum,_mm512_set1_pd(.5));
+   const auto bits=_mm512_castpd_si512(mid);
+   const auto negative=_mm512_cmp_epi64_mask(bits,_mm512_setzero_si512(),_MM_CMPINT_LT);
+   auto next=_mm512_mask_sub_epi64(_mm512_add_epi64(bits,one),negative,bits,one);
+   next=_mm512_mask_mov_epi64(next,_mm512_cmp_pd_mask(mid,_mm512_setzero_pd(),_CMP_EQ_OQ),one);
+   _mm512_store_pd(net+2*j,_mm512_castsi512_pd(next));
+  }
+  left[k]=interval_detail::endpoints(_mm_load_pd(net));
+  right[28-k]=interval_detail::endpoints(_mm_load_pd(net+2*(28-k)));
+ }
+ return {left,right};
+}
+#endif
+inline std::pair<Coefficients,Coefficients> split(Coefficients work){
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+ if(__builtin_cpu_supports("avx512f"))return split_wide(work);
+#endif
+ Coefficients left{},right{};left[0]=work[0];right[28]=work[28];
+#if defined(__SSE2__)
+ __m128d net[29];
+ for(int j=0;j<=28;++j)net[j]=interval_detail::signed_endpoints(work[j]);
+ for(int k=1;k<=28;++k){
+  for(int j=0;j<=28-k;++j)net[j]=interval_detail::packed_up(_mm_mul_pd(_mm_add_pd(net[j],net[j+1]),_mm_set1_pd(.5)));
+  left[k]=interval_detail::endpoints(net[0]);right[28-k]=interval_detail::endpoints(net[28-k]);
+ }
+#else
+ for(int k=1;k<=28;++k){for(int j=0;j<=28-k;++j)work[j]=surface_detail::bounded_midpoint(work[j],work[j+1]);left[k]=work[0];right[28-k]=work[28-k];}
+#endif
+ return {left,right};
+}
 }
 #if defined(__GNUC__)
 #pragma GCC pop_options
