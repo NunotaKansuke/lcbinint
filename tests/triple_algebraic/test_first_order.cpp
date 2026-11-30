@@ -2,7 +2,33 @@
 #include <iostream>
 using namespace lcbinint::algebraic_boundary::triple;
 static void require(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+// A narrow image arc near the real-axis lens in public triple case 508.
+static void check_pole_limb_node() {
+ using Q=local_precision::Q;
+ const double r=10.000000000009305, mass=101.+1e-8;
+ Geometry p{-.91802067001104448,-.39668484446513819,1.,1e-8/mass,100./mass,10.,5.,0.};
+ const Q mid=Q(3.4435914146792998e-14),half=Q(8.6809234251379966e-14);
+ std::array<Q,8> dm{},dh{};
+ std::array<double,8> dr{},tangent{};
+ for(int j=0;j<8;++j){dm[j]=mid*(j+1);dh[j]=-half/(j+1);dr[j]=1e-12*(j+1);}
+ shape_gradient_detail::PoleLimbArc arc(r,p,half,dm,dh,1e-5),strict(r,p,half,dm,dh,1e-20);
+ for(double x:{-.5,0.,.5}){
+  const Q theta=mid+half*x;const double shape=1-x*x;
+  double flux=0;
+  require(arc.node(theta,x,shape,p,dr,flux,tangent),"near-pole enclosed node");
+  const auto q=local_precision::evaluate<true>(Q(r),theta,p);
+  const Q root=sqrtq(q.phi/shape),reference=Q(r)*half*root;
+  require(fabsq(flux-reference)<=1e-10*fabsq(reference),"near-pole flux versus binary128");
+  for(int j=0;j<8;++j){
+   const Q dphi=q.dp[j]+q.dR*dr[j]+q.dtheta*(dm[j]+x*dh[j]);
+   const Q expected=(dr[j]*half+r*dh[j])*root+r*half*dphi/(2*shape*root);
+   require(fabsq(tangent[j]-expected)<=1e-10*(fabsq(expected)+1./r),"near-pole tangent versus binary128");
+  }
+  require(!strict.node(theta,x,shape,p,dr,flux,tangent),"tight gate requests binary128");
+ }
+}
 int main(){
+ check_pole_limb_node();
  int physical_fields=0;
  for(int i=0;i<720;++i){Geometry p{.1+.02*std::sin(i*.41),.15,.015+.3*(1+std::sin(i*.27)),.2,.08,1.,-.4,.6};const double R=.1+1.8*(i+.5)/720,theta=i*.618;shape_gradient_detail::Ray ray(p,R);double ea,eb,curvature;const auto x=ray.sample<true,true>(theta,ea),y=ray.sample<true,true>(theta,eb,&curvature);const auto check=[&](double a,double b){require(std::isfinite(a)&&std::abs(a-b)<=2e-13*(1+std::abs(b)),"real physical kernel versus curvature reference");++physical_fields;};check(x.phi,y.phi);check(x.dR,y.dR);check(x.dtheta,y.dtheta);check(ray.angular_slope(theta),y.dtheta);check(ea,eb);for(int j=0;j<8;++j)check(x.dp[j],y.dp[j]);
   for(bool radial:{false,true}){shape_gradient_detail::Ray::Core core;double error=0;

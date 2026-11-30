@@ -8,6 +8,7 @@
 #include "cauchy_transport.hpp"
 #include "dyadic_packet_cache.hpp"
 #include "ordinary_moment_transport.hpp"
+#include "pole_limb_node.hpp"
 
 namespace lcbinint::algebraic_boundary::triple {
 // First-order physical transport shared by the gradient-owned frontier and
@@ -183,11 +184,13 @@ inline void endpoint_derivatives(const Evaluation<true>& jet,Endpoint& out){
  out.slope=jet.dtheta;
 }
 inline bool endpoint_impl(const Ray& ray,double R,const Geometry& p,double theta,double width,
-                     Endpoint& out,ShapeGradientResult& work,PolarMixedJet* mixed=nullptr,bool polished=false,const local_precision::Q* retained_wide=nullptr,const Ray::Core* retained_core=nullptr,double endpoint_relative=0,bool recover_roundoff=false) {
+                     Endpoint& out,ShapeGradientResult& work,PolarMixedJet* mixed=nullptr,bool polished=false,const local_precision::Q* retained_wide=nullptr,const Ray::Core* retained_core=nullptr,double endpoint_relative=0,bool recover_roundoff=false,
+                     std::optional<local_precision::Gradient>* wide_jet=nullptr) {
     LCBININT_COUPLED_SCOPE(endpoint);
     const double initial=theta,eps=std::numeric_limits<double>::epsilon();
     bool resolved=false,bailed=false;Evaluation<true> jet{};double roundoff=0;
     if(!mixed&&retained_wide){const auto q=ray.precise().evaluate(*retained_wide);++work.quad_samples;++work.evaluations;if(q.dtheta==0)return false;
+        if(wide_jet)*wide_jet=q;
         out.theta=double(*retained_wide);out.precise_theta=*retained_wide;out.wide=true;out.radial_motion=double(-q.dR/q.dtheta);out.slope=double(q.dtheta);out.error=4*eps*(1+std::abs(out.theta));for(int j=0;j<8;++j)out.motion[j]=double(-q.dp[j]/q.dtheta);return true;}
     if(!mixed&&polished){
         if(retained_core&&retained_core->theta==theta&&retained_core->angular!=0){ray.add_parameters(jet,*retained_core);roundoff=retained_core->roundoff;}
@@ -249,6 +252,7 @@ inline bool endpoint_impl(const Ray& ray,double R,const Geometry& p,double theta
         const auto q=ray.precise().evaluate(refined);
         ++work.quad_samples;++work.evaluations;
         if(q.dtheta==0 || !finiteq(q.dtheta))return false;
+        if(wide_jet)*wide_jet=q;
         out.theta=double(refined);out.precise_theta=refined;out.wide=true;out.error=4*eps*(1+std::abs(out.theta));out.radial_motion=double(-q.dR/q.dtheta);out.slope=double(q.dtheta);
         for(int j=0;j<8;++j)out.motion[j]=double(-q.dp[j]/q.dtheta);
     }
@@ -312,6 +316,7 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
             if(!retained_proof||!geometry_cores)return false;
             const auto saved=anchor->arcs[next_anchor.count];resolved_arcs[resolved_count++]={saved.lo,saved.hi};next_anchor.arcs[next_anchor.count++]=saved;continue;
         }
+        std::optional<local_precision::Gradient> wide_lo,wide_hi;
         Endpoint lo,hi;lo.theta=arc.lo;hi.theta=arc.hi;Ray::Core midpoint_core;bool have_midpoint=false;
         if(!full) {
             const auto* packet=transported&&next_anchor.count<transported->size()&&(*transported)[next_anchor.count].ready?&(*transported)[next_anchor.count]:nullptr;
@@ -339,8 +344,8 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
                 if(std::abs(dl)<width*.25)l+=dl;if(std::abs(dh)<width*.25)h+=dh;
             }
             const bool polished=anchor&&anchor->radius==R&&anchor->count==topology.arcs.size();const auto* frozen=polished?&anchor->arcs[next_anchor.count]:nullptr;
-            if(!endpoint_impl(ray,R,p,l,width,lo,work,nullptr,polished,frozen&&frozen->wide_lo?&frozen->precise_lo:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][0]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff)){work.reason="gradient_replay_left_endpoint";return false;}
-            if(!endpoint_impl(ray,R,p,h,width,hi,work,nullptr,polished,frozen&&frozen->wide_hi?&frozen->precise_hi:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][1]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff)){work.reason="gradient_replay_right_endpoint";return false;}
+            if(!endpoint_impl(ray,R,p,l,width,lo,work,nullptr,polished,frozen&&frozen->wide_lo?&frozen->precise_lo:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][0]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff,with_limb?&wide_lo:nullptr)){work.reason="gradient_replay_left_endpoint";return false;}
+            if(!endpoint_impl(ray,R,p,h,width,hi,work,nullptr,polished,frozen&&frozen->wide_hi?&frozen->precise_hi:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][1]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff,with_limb?&wide_hi:nullptr)){work.reason="gradient_replay_right_endpoint";return false;}
             }
             if(!(lo.slope>0 && hi.slope<0)){work.reason="gradient_replay_endpoint_orientation";return false;}
             if(!(hi.theta>lo.theta) || resolved_count==resolved_arcs.size())return false;
@@ -434,6 +439,7 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
         const int maximum=std::max(level,8);packet_cache_detail::DyadicPacketCache<AngularPoint> cache;
         double previous=0;bool accepted=false;
         local_precision::Arc<true> precise;
+        std::optional<PoleLimbArc> pole_arc;
         // These velocities belong to the endpoints and are shared by every promoted node.
         std::array<local_precision::Q,8> precise_mid,precise_half;
         for(int current_level=2;current_level<=maximum;++current_level) {
@@ -471,8 +477,12 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
                         else if(!local_precision::endpoint(ray.precise_value(),lo.theta,p,precise.lo))return false;
                         if(hi.wide)precise.hi=hi.precise_theta;
                         else if(!local_precision::endpoint(ray.precise_value(),hi.theta,p,precise.hi))return false;
-                        const auto lq=ray.precise().evaluate(precise.lo),
-                                   hq=ray.precise().evaluate(precise.hi);
+                        // Endpoint polishing may already have evaluated the full
+                        // promoted jet at this exact angle.
+                        if(!wide_lo)wide_lo=ray.precise().evaluate(precise.lo);
+                        if(!wide_hi)wide_hi=ray.precise().evaluate(precise.hi);
+                        const auto& lq=*wide_lo;
+                        const auto& hq=*wide_hi;
                         for(int j=0;j<8;++j){precise.dlo[j]=-(lq.dp[j]+lq.dR*Q(motion[j]))/lq.dtheta;
                             precise.dhi[j]=-(hq.dp[j]+hq.dR*Q(motion[j]))/hq.dtheta;}
                     }
@@ -480,18 +490,24 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
                         precise_mid[j]=(precise.dhi[j]+precise.dlo[j])/2;
                         precise_half[j]=(precise.dhi[j]-precise.dlo[j])/2;
                     }
+                    if(std::abs(R-p.a)<1e-5*R && std::max(fabsq(precise.lo),fabsq(precise.hi))<Q(1e-6))
+                        pole_arc.emplace(R,p,(precise.hi-precise.lo)/2,precise_mid,precise_half,value_gate);
                     precise.ready=true;
                 }
                 const Q halfq=(precise.hi-precise.lo)/2,xq=Q(x);
-                const auto q=ray.precise().evaluate(precise.lo+halfq*(1+xq));++work.quad_samples;
-                if(!(q.phi>0) || !finiteq(q.phi))return false;
-                const Q root=sqrtq(q.phi/Q(shape));flux=double(Q(R)*halfq*root);
-                // The promoted nodes use the same affine endpoint motion as
-                // the binary64 nodes. Share the expensive quad division across RHS.
-                const Q A=Q(R)*halfq/(2*root*Q(shape)), B=halfq*root+A*q.dR;
-                const Q C=A*q.dtheta, D=Q(R)*root+C*xq;
-                for(int j=0;j<8;++j) {
-                    tangent[j]=double(A*q.dp[j]+B*Q(motion[j])+C*precise_mid[j]+D*precise_half[j]);
+                const Q node_theta=precise.lo+halfq*(1+xq);
+                const bool enclosed=pole_arc && pole_arc->node(node_theta,x,shape,p,motion,flux,tangent);
+                if(!enclosed) {
+                    const auto q=ray.precise().evaluate(node_theta);++work.quad_samples;
+                    if(!(q.phi>0) || !finiteq(q.phi))return false;
+                    const Q root=sqrtq(q.phi/Q(shape));flux=double(Q(R)*halfq*root);
+                    // The promoted nodes use the same affine endpoint motion as
+                    // the binary64 nodes. Share the expensive quad division across RHS.
+                    const Q A=Q(R)*halfq/(2*root*Q(shape)), B=halfq*root+A*q.dR;
+                    const Q C=A*q.dtheta, D=Q(R)*root+C*xq;
+                    for(int j=0;j<8;++j) {
+                        tangent[j]=double(A*q.dp[j]+B*Q(motion[j])+C*precise_mid[j]+D*precise_half[j]);
+                    }
                 }
             } else {
                 const double root=std::sqrt(jet.phi/shape);flux=R*half*root;
