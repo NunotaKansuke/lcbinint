@@ -16,8 +16,8 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
     options.angular.uniform_shortcuts=!trace && options.relative_tolerance>=1e-4;
     if(trace)trace->relative_tolerance=options.relative_tolerance;
     // Gradient instantiation carries values and first derivatives through
-    // the SAME adaptive frontier. The controller observes values only for
-    // all calls; no completed-primal / tangent-replay pass follows.
+    // the same adaptive frontier. First-order uniform panels also use
+    // nested tangent differences when choosing radial refinements.
     const bool loose_value=options.relative_tolerance>=1e-4;
     // Root inclusion/count proofs are shared with values. Gradient endpoint
     // motion and its local precision repairs remain independently controlled.

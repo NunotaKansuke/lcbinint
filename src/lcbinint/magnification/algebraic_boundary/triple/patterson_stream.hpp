@@ -719,6 +719,18 @@ public:
        // This bound enters the ordinary requested value-error budget.
       }
      }
+     // A flat flux can coexist with a rapidly changing boundary tangent.
+     // Compare each material derivative on this same cell before selecting
+     // which cell to refine. Express its relative change in flux units for
+     // the existing global radial controller.
+     if(uniform_ && cell.level>0) {
+      const double flux=std::abs(cell_value[0]);
+      for(int j=0;j<8;++j) {
+       const double fine=next.df0[j]-start.df0[j],coarse=cell.accepted.df0[j];
+       const double scale=std::max({flux,std::abs(fine),std::abs(coarse)});
+       if(scale>0)local_error=std::max(local_error,flux*(std::abs(fine-coarse)/scale));
+      }
+     }
      cell_error+=local_error;
     }
     next_cells.push_back(cell_value);
@@ -776,9 +788,7 @@ if(weighted)detail+=uniform_weight_*panel_detail::interpolation_detail(rule,samp
 };
 template<bool Gradient> using PattersonPanel=FirstOrderPanel<Gradient,false>;
 template<bool Gradient> using FejerPanel=FirstOrderPanel<Gradient,true>;
-// Internal comparison/reference route. No mixed spatial/parameter jets and
-// no derivative-error controller; production dispatch is unchanged until
-// this route establishes a matched speed advantage.
+// Internal Fejer comparison using the same first-order transport as Patterson.
 template<bool Gradient=true> IntegrationResult<Gradient> integrate_fejer_first_order(const Geometry& p,double limb,IntegrationOptions options={},const RadialEventPlan* plan=nullptr){
  static_assert(Gradient,"dedicated derivative stream");
  return integrate_coupled<Gradient,FejerPanel>(p,limb,options,plan);

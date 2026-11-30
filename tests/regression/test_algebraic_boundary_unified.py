@@ -843,6 +843,33 @@ def test_triple_contact_tangent_with_moving_source(limb):
     assert result.gradients[1, result.gradient_parameters.index("alpha")] == pytest.approx(numerical, rel=1e-4)
 
 
+@pytest.mark.parametrize(("case_id", "offset"), [("1175", 0.), ("1175", -.001), ("1175", .001), ("0575", 0.)])
+def test_triple_uniform_mass_tangents_at_contact(case_id, offset):
+    case = json.loads((ROOT / f"evidence/triple_event_precision_20261029/inputs/{case_id}.json").read_text())
+    p = case["params"].copy()
+    p["q"] *= 1 + offset
+    p["q2"] *= 1 - offset
+    t = np.array(case["epochs"]) + offset*p["rho"]
+
+    def model(tol):
+        return lc.LightCurve(lens="triple", ld_c=0., options=lc.Options(
+            coordinates="vbm", tol=tol, reltol=tol))
+
+    result = model(1e-4)(t, p, with_gradient=True)
+    assert np.all(result.gradient_valid) and np.all(result.support_certified)
+    scalar = model(1e-8)
+    for name in ("q", "q2"):
+        estimates = []
+        for fraction in (1e-4, 5e-5):
+            h = fraction*min(p[name], p["rho"])
+            plus, minus = (scalar(t, dict(p, **{name: p[name]+sign*h})) for sign in (1, -1))
+            assert np.all(plus.value_converged) and np.all(minus.value_converged)
+            estimates.append((plus.magnifications-minus.magnifications)/(2*h))
+        numerical = (4*estimates[1]-estimates[0])/3
+        np.testing.assert_allclose(result.gradients[:, result.gradient_parameters.index(name)],
+                                   numerical, rtol=1e-4, atol=1e-7)
+
+
 @pytest.mark.parametrize(("case_id", "limb"), [("0868", .9), ("1175", .5)])
 def test_triple_limb_radius_tangent_at_grazing_contact(case_id, limb):
     case = json.loads((ROOT / f"evidence/triple_event_precision_20261029/inputs/{case_id}.json").read_text())
