@@ -53,7 +53,7 @@ struct Ray {
         for(int k=0;k<2;++k) {
             if(masses[k]==0)continue;
             const Complex delta=z-lenses[k];
-            const double distance=std::abs(delta)-R*half-pad*(1+R+std::abs(lenses[k]));
+            const double distance=complex_magnitude(delta)-R*half-pad*(1+R+complex_magnitude(lenses[k]));
             if(!(distance>0))return false;
             if(!retained){const Complex inverse=inverse_conjugate(delta);
                 g-=masses[k]*inverse;shear+=masses[k]*inverse*inverse;}
@@ -62,8 +62,8 @@ struct Ray {
         }
         const Complex gt=Complex(0,1)*(retained?z-std::conj(z)*retained->shear:radial*w-std::conj(z)*shear);
         first*=1+pad;second*=1+pad;
-        const double lower=(1-pad)*std::abs(gt)-half*second-pad;
-        const double upper=(1+pad)*std::abs(g)+half*first+pad;
+        const double lower=(1-pad)*complex_magnitude(gt)-half*second-pad;
+        const double upper=(1+pad)*complex_magnitude(g)+half*first+pad;
         return lower>0 && lower*lower>(1+pad)*upper*second;
     }
     // Stationary-point discovery needs only the angular slope. Do not build

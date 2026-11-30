@@ -24,6 +24,11 @@ int main(){
   auto topology=angular_topology(R,p);if(!topology.completed || topology.roots.empty())continue;
   std::array<std::optional<rp::Coefficients<8>>,2> caches;
   const rp::RadialCache<8> radial(p);
+  const auto scalar=radial.scalar_harmonics(R);
+  const auto differentiated=radial.at_harmonics(R,{});
+  for(std::size_t j=0;j<scalar.size();++j)
+   if(scalar[j].value!=differentiated[j].value)
+    throw std::runtime_error("chart discovery and transported harmonics disagree");
   for(auto arc:topology.arcs)for(bool local_center:{false,true})for(bool moving:{false,true}) {
    std::array<double,8> velocity{};if(moving)for(int k=0;k<8;++k)velocity[k]=.02*(k+1);
    rp::Arc<8> a;if(!a.initialize(R,p,arc.lo,arc.hi,velocity,&caches[moving],local_center,moving?&radial:nullptr))continue;

@@ -56,13 +56,13 @@ struct RadialComplexPair {double center,scale;std::array<double,8> center_motion
 // Conjugate-looking factors here are independent analytic factors, not a
 // conjugation of the complex radius. This is the extension used by the root
 // solver above, with the eight canonical real parameters differentiated.
-inline bool complex_radial_motion(Complex R,Complex t,const Geometry& p,bool chart,RadialComplexPair& out){
+inline bool complex_radial_motion(Complex R,Complex t,const Geometry& p,bool chart,RadialComplexPair& out,Complex radial_derivative){
  const Complex one(1),i(0,1),inv=std::conj(inverse_conjugate(one+t*t)),ri=std::conj(inverse_conjugate(R));const double sign=chart?-1.:1.;
  const Complex w=sign*(one-t*t+2.*i*t)*inv,wb=sign*(one-t*t-2.*i*t)*inv,z=R*w,zb=R*wb;
  const auto inverse=[](Complex v){return std::conj(inverse_conjugate(v));};
  const Complex u1=inverse(zb-Complex(p.a)),v1=inverse(z-Complex(p.a)),u2=inverse(zb-Complex(p.bx,-p.by)),v2=inverse(z-Complex(p.bx,p.by));
  const Complex radial=R-(1-p.m1-p.m2)*ri,g=radial*w-Complex(p.X,p.Y)-p.m1*u1-p.m2*u2,gb=radial*wb-Complex(p.X,-p.Y)-p.m1*v1-p.m2*v2;
- const auto f=complex_event(R,t,p,chart);const Complex invfr=inverse(f.r);
+ const Complex invfr=inverse(radial_derivative);
  const std::array<Complex,8> fp{g+gb,i*(gb-g),2*p.rho,-((w*ri-u1)*gb+g*(wb*ri-v1)),-((w*ri-u2)*gb+g*(wb*ri-v2)),p.m1*(u1*u1*gb+g*v1*v1),p.m2*(u2*u2*gb+g*v2*v2),-i*p.m2*(u2*u2*gb-g*v2*v2)};
  for(int j=0;j<8;++j){const Complex motion=-fp[j]*invfr;if(!std::isfinite(motion.real())||!std::isfinite(motion.imag()))return false;out.center_motion[j]=motion.real();out.scale_motion[j]=(R.imag()<0?-1:1)*motion.imag();}out.material=true;return true;
 }
@@ -76,15 +76,17 @@ inline std::optional<RadialComplexPair> radial_complex_pair(double radius,double
   // inverse_conjugate retains scaled division outside the normal range.
   const auto inverse_det=std::conj(inverse_conjugate(det));
   const auto dr=(-f.v*f.tt+f.t*f.t)*inverse_det,dt=(-f.r*f.t+f.rt*f.v)*inverse_det;
-  if(!std::isfinite(std::abs(dr)+std::abs(dt)) || std::abs(dr)>4*width || std::abs(dt)>4)return std::nullopt;
+  const double dr_size=complex_magnitude(dr),dt_size=complex_magnitude(dt);
+  if(!std::isfinite(dr_size+dt_size) || dr_size>4*width || dt_size>4)return std::nullopt;
   R+=dr;t+=dt;
   if(R.real()<lo-width || R.real()>hi+width || std::abs(R.imag())>width)return std::nullopt;
-  if(std::abs(dr)<1e-12*(1+std::abs(R)) && std::abs(dt)<1e-12*(1+std::abs(t))){converged=true;break;}
+  if(dr_size<1e-12*(1+complex_magnitude(R)) && dt_size<1e-12*(1+complex_magnitude(t))){converged=true;break;}
  }
- const auto f=complex_event(R,t,p,chart);
- if(!converged || std::abs(f.v)+std::abs(f.t)>1e-9*p.rho*p.rho)return std::nullopt;
+ if(!converged)return std::nullopt;
  const double scale=std::abs(R.imag());
  if(R.real()<=lo || R.real()>=hi || scale<1e-10*width || scale>.25*width)return std::nullopt;
- RadialComplexPair out{R.real(),scale};if(with_motion)complex_radial_motion(R,t,p,chart,out);return out;
+ const auto f=complex_event(R,t,p,chart);
+ if(!(complex_magnitude(f.v)+complex_magnitude(f.t)<=1e-9*p.rho*p.rho))return std::nullopt;
+ RadialComplexPair out{R.real(),scale};if(with_motion)complex_radial_motion(R,t,p,chart,out,f.r);return out;
 }
 }

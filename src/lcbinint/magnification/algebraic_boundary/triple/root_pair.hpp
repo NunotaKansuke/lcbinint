@@ -2,6 +2,7 @@
 #include "geometry.hpp"
 #include "gradient_quadrature.hpp"
 #include <optional>
+#include <mutex>
 #include "interval.hpp"
 namespace lcbinint::algebraic_boundary::triple::root_pair_detail {
 // Parameter jets are absent from the value instantiation. The polynomial
@@ -162,10 +163,10 @@ template<int N> RadialPolynomial<N> operator-(RadialPolynomial<N> a){for(int j=0
 template<int N> RadialPolynomial<N> operator+(RadialPolynomial<N> a,const RadialPolynomial<N>& b){a.degree=std::max(a.degree,b.degree);for(int j=0;j<=b.degree;++j)a.c[j]=a.c[j]+b.c[j];return a;}
 template<int N> RadialPolynomial<N> operator-(RadialPolynomial<N> a,const RadialPolynomial<N>& b){return a+(-b);}
 template<int N> RadialPolynomial<N> operator*(const RadialPolynomial<N>& a,const RadialPolynomial<N>& b){RadialPolynomial<N> c;c.degree=a.degree+b.degree;if(c.degree>8)throw std::logic_error("root-pair radial polynomial degree");for(int i=0;i<=a.degree;++i)for(int j=0;j<=b.degree;++j)c.c[i+j]=c.c[i+j]+a.c[i]*b.c[j];return c;}
-template<int N> struct RadialCache {
+template<int N> struct RadialCoefficientTable {
     using J=Jet<N>;using P=RadialPolynomial<N>;using C=coefficient_detail::C<P>;
     std::array<P,7> coefficients,harmonics;
-    explicit RadialCache(const Geometry& p) {
+    explicit RadialCoefficientTable(const Geometry& p) {
         J X(p.X),Y(p.Y),rho(p.rho),m1(p.m1),m2(p.m2),a(p.a),bx(p.bx),by(p.by);
         if constexpr(N==8){X.dp[0]=1;Y.dp[1]=1;rho.dp[2]=1;m1.dp[3]=1;m2.dp[4]=1;a.dp[5]=1;bx.dp[6]=1;by.dp[7]=1;}
         P R;R.degree=1;R.c[1]=J(1);
@@ -200,6 +201,31 @@ template<int N> struct RadialCache {
             result[k]=value;
         }
         return result;
+    }
+};
+template<int N> struct RadialCache : RadialCoefficientTable<N> {
+    using RadialCoefficientTable<N>::RadialCoefficientTable;
+};
+
+// Chart discovery needs only scalar harmonics. Build the parameter table
+// once, when a retained chart actually needs material derivatives.
+template<> class RadialCache<8> {
+    Geometry geometry_;
+    RadialCoefficientTable<0> scalar_;
+    mutable std::once_flag initialized_;
+    mutable std::optional<RadialCoefficientTable<8>> differentiated_;
+    const RadialCoefficientTable<8>& differentiated() const {
+        std::call_once(initialized_,[this]{ differentiated_.emplace(geometry_); });
+        return *differentiated_;
+    }
+public:
+    explicit RadialCache(const Geometry& p):geometry_(p),scalar_(p) {}
+    auto scalar_harmonics(double r) const {return scalar_.scalar_harmonics(r);}
+    auto at_harmonics(double r,const std::array<double,8>& motion) const {
+        return differentiated().at_harmonics(r,motion);
+    }
+    auto at(double r,const std::array<double,8>& motion) const {
+        return differentiated().at(r,motion);
     }
 };
 template<int N> struct Coefficients {
