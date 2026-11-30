@@ -8256,11 +8256,6 @@ template<bool Gradient> auto triple_algebraic_epoch(
     kernel::IntegrationOptions options;options.absolute_tolerance=accuracy.absolute_tolerance;
     options.relative_tolerance=accuracy.relative_tolerance;
     kernel::RadialEventPlan plan;
-    // Limb-darkened tangents retain the regular-image partition for quadrature.
-    if(accuracy.relative_tolerance>=1e-4)
-        plan=triple_support_preparation().plan(frame.geometry,accuracy.relative_tolerance,options.event_box_budget,!Gradient,
-            !Gradient || finite.limb_darkening_c==0);
-    else plan=triple_strict_support(frame.geometry,options.event_box_budget);
     const auto complete=[](const auto& result) {
         bool valid=result.converged&&result.support_complete;
         if constexpr(Gradient)valid=valid&&result.gradient_valid;
@@ -8276,6 +8271,51 @@ template<bool Gradient> auto triple_algebraic_epoch(
         out.value.diagnostic_stop=result.reason;
         if constexpr(Gradient){out.gradient=coordinates.pullback(result.normalized.df0);out.gradient_valid=result.gradient_valid;}
     };
+    // Removing a lens's own pole gives the source coordinate around which
+    // its local images form. When the source lies inside that lens's
+    // Einstein scale, centre the polar search there first. This estimate
+    // chooses coordinates only; the support and flux proofs remain required.
+    if(accuracy.relative_tolerance>=1e-4) {
+        auto scaled_offset_squared=[&](int i) {
+            // The reordered frame reconstructs its central mass by subtraction.
+            // Skip candidates whose relative roundoff could consume the tolerance.
+            const double mass=geometry.masses[i];
+            if(i!=0 && mass*accuracy.relative_tolerance<=16*std::numeric_limits<double>::epsilon())
+                return std::numeric_limits<double>::infinity();
+            auto offset=kernel::Complex(source.x,source.y)-lenses[i];
+            for(int j=0;j<3;++j)if(i!=j) {
+                const auto separation=lenses[i]-lenses[j];
+                if(separation==kernel::Complex{})return std::numeric_limits<double>::infinity();
+                offset+=geometry.masses[j]*kernel::inverse_conjugate(separation);
+            }
+            return std::norm(offset)/mass;
+        };
+        if(scaled_offset_squared(0)>1) {
+            const double second=scaled_offset_squared(1),third=scaled_offset_squared(2);
+            if(std::min(second,third)<1) {
+                const int primary=second<third?1:2;
+                const std::array<int,3> order{primary,0,3-primary};
+                const auto local=kernel::primary_frame<Gradient>(
+                    {lenses[primary],lenses[0],lenses[order[2]]},{source.x,source.y},rho,
+                    geometry.masses[0],geometry.masses[order[2]]);
+                auto local_plan=triple_reframed_support_preparation(primary-1).plan(local.geometry,
+                    accuracy.relative_tolerance,8192,!Gradient,!Gradient || finite.limb_darkening_c==0);
+                if(local_plan.completed) {
+                    const auto trial=kernel::integrate<Gradient>(local.geometry,finite.limb_darkening_c,options,&local_plan);
+                    if(complete(trial)) {
+                        assign(trial,local);
+                        if constexpr(Gradient)out.gradient=kernel::unpermute_physical_gradient(out.gradient,order);
+                        return out;
+                    }
+                }
+            }
+        }
+    }
+    // Limb-darkened tangents retain the regular-image partition for quadrature.
+    if(accuracy.relative_tolerance>=1e-4)
+        plan=triple_support_preparation().plan(frame.geometry,accuracy.relative_tolerance,options.event_box_budget,!Gradient,
+            !Gradient || finite.limb_darkening_c==0);
+    else plan=triple_strict_support(frame.geometry,options.event_box_budget);
     // A regular proposal can refuse and fall back to the full planner. Tight
     // exact-epoch plans are already full attempts, including explicit failure.
     // Share their support proof across modes; never cache a flux or tangent.

@@ -1050,6 +1050,15 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
         if(proof.kind==0 && (box.rhi-box.rlo)<.01*(1+box.rhi) && (box.thi-box.tlo)<.01) {
             auto local=prove_physical(box,p);
             if(local.kind!=0)proof=local;
+            else if(local.r.hi>local.r.lo && local.t.hi>local.t.lo) {
+                // An inconclusive uniqueness test still encloses every possible
+                // root. Carry that contraction into the subdivision below.
+                if(proof.r.hi>proof.r.lo && proof.t.hi>proof.t.lo) {
+                    proof.r={std::max(proof.r.lo,local.r.lo),std::min(proof.r.hi,local.r.hi)};
+                    proof.t={std::max(proof.t.lo,local.t.lo),std::min(proof.t.hi,local.t.hi)};
+                    if(proof.r.lo>proof.r.hi || proof.t.lo>proof.t.hi)continue;
+                } else proof=local;
+            }
         }
         bool local_quad=proof.kind==0 && (box.rhi-box.rlo)<1e-8*(1+box.rhi) && (box.thi-box.tlo)<1e-8;
         if(local_quad && box.rhi-box.rlo>256*std::numeric_limits<double>::epsilon()*(1+box.rhi)) {

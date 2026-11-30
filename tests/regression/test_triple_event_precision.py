@@ -253,3 +253,29 @@ def test_faint_ld_companion_keeps_mass_tangent_on_value_mesh():
     assert result.status[0] == 0 and result.gradient_valid[0]
     column = list(result.gradient_parameters).index("q2")
     assert result.gradients[0, column] == pytest.approx(.07115, abs=.01)
+
+
+@pytest.mark.parametrize("limb", [0., .5])
+def test_companion_centered_mass_pullback(limb):
+    # Contact 1221 is integrated about lens 2. Both mass derivatives must
+    # be returned in the original binary-pair mass convention.
+    params = dict(s=.5903644381947928, q=.6485347865856185,
+                  sep2=2.211515184497153, q2=.03214342700052165,
+                  ang=-.9710523285987862, t0=-1.6850361288035836,
+                  u0=-.02561648969947894, alpha=2.097993297189695,
+                  tE=1., rho=.001)
+    def curve(tol):
+        return lc.LightCurve(lens="triple", param_type="vbm", ld_c=limb,
+            options=lc.Options(finite_source_tol=tol, finite_source_reltol=tol))
+
+    result = curve(1e-4)([0.], params, with_gradient=True)
+    assert result.status[0] == 0 and result.gradient_valid[0]
+    strict = curve(1e-8)
+    step = 1e-7
+    for name in ("q", "q2"):
+        lo, hi = [strict([0.], dict(params, **{name: params[name] + sign * step}))
+                  for sign in (-1, 1)]
+        assert lo.status[0] == hi.status[0] == 0
+        derivative = (hi.magnifications[0] - lo.magnifications[0]) / (2 * step)
+        column = result.gradient_parameters.index(name)
+        assert result.gradients[0, column] == pytest.approx(derivative, rel=1e-4)
