@@ -891,3 +891,22 @@ def test_triple_unresolved_pole_limb_gradient():
     reference = (plus.magnifications[0] - minus.magnifications[0])/(2*h)
     analytic = result.gradients[1, result.gradient_parameters.index("u0")]
     np.testing.assert_allclose(analytic, reference, rtol=1e-4)
+
+
+@pytest.mark.parametrize("limb", [0., .5])
+@pytest.mark.parametrize("q_factor", [.95, 1., 1.05])
+def test_wide_radial_panel_mass_ratio_gradient(limb, q_factor):
+    params = dict(t0=0., tE=1., alpha=0., s=.8128172312067551,
+                  q=.002452972911891556*q_factor, rho=.5183622785278365,
+                  u0=-.15986627100973821)
+    times = np.array([-.050753582173949034, -.009284599891722117, .0321843823905048])
+    model = curve(limb, 1e-4)
+    result = model(times, params, with_gradient=True)
+    np.testing.assert_allclose(result.magnifications, model(times, params).magnifications,
+                               rtol=1e-12)
+    dq = result.gradients[:, result.gradient_parameters.index("q")]
+    scalar = curve(limb, 1e-8)
+    for step in [params["q"]*1e-4, params["q"]*5e-5]:
+        plus = scalar(times, dict(params, q=params["q"]+step)).magnifications
+        minus = scalar(times, dict(params, q=params["q"]-step)).magnifications
+        np.testing.assert_allclose(dq, (plus-minus)/(2*step), rtol=1e-4)

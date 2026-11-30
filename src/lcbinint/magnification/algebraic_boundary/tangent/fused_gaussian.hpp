@@ -122,7 +122,7 @@ inline const GaussianRule& gaussian_rule(int n) {
 // accumulates the embedded G15 result from the odd-indexed samples. The
 // comparison chooses only a local replay rule and never changes the mesh.
 template<class Eval>
-inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr,bool* embedded_agrees=nullptr){
+inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr,bool* embedded_agrees=nullptr,double agreement_rtol=1e-10){
  AdaptiveResult result;std::array<adaptive_detail::Sum,5> sum;
  adaptive_detail::Sum value_sum;
  bool valid=true;AdaptiveStop failure=AdaptiveStop::TopologyUnresolved;
@@ -277,7 +277,7 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
    *embedded_agrees=true;
    for(int axis=0;axis<6;++axis) {
     const double high=axis==0?value_sum.get():sum[axis-1].get();
-    if(!(std::abs(high-embedded[axis].get())<=1e-10*std::max(1.e-12,std::abs(high))))
+    if(!(std::abs(high-embedded[axis].get())<=agreement_rtol*std::max(1.e-12,std::abs(high))))
      *embedded_agrees=false;
    }
   }
@@ -301,6 +301,43 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
  result.mu=value_sum.get();
  result.stop=AdaptiveStop::Converged;
  return result;
+}
+
+// A single fold-mapped panel can span many radial scales around the origin.
+// A converged flux on that panel does not resolve a narrow derivative peak.
+// Subdivide only the tangent quadrature, in the original map coordinate.
+template<class Eval>
+inline bool resolve_wide_panel(AdaptiveWorkspace& workspace,const AdaptiveConfig& cfg,
+    Eval& eval,const AdaptivePanel& panel,std::size_t primal_nodes,std::size_t& used,
+    double& value,std::array<double,5>& gradient) {
+    struct Piece {double lo,hi; int depth;};
+    std::vector<Piece> pending{{panel.xl,panel.xr,0}};
+    adaptive_detail::Sum flux;
+    std::array<adaptive_detail::Sum,5> sums;
+    std::vector<AdaptivePanel> selected{panel};
+    const double tolerance=std::clamp(cfg.tol.mu_rtol*.1,1e-9,1e-5);
+    while(!pending.empty()) {
+        const auto piece=pending.back();
+        pending.pop_back();
+        selected[0].xl=piece.lo;
+        selected[0].xr=piece.hi;
+        bool agrees=false;
+        auto local=gaussian_replay_fixed(workspace,cfg,eval,primal_nodes+used,
+            0,31,&selected,&agrees,tolerance);
+        used+=local.stats.node_evaluations;
+        if(!agrees) {
+            if(piece.depth==8)return false;
+            const double mid=(piece.lo+piece.hi)*.5;
+            pending.push_back({mid,piece.hi,piece.depth+1});
+            pending.push_back({piece.lo,mid,piece.depth+1});
+            continue;
+        }
+        flux.add(local.mu);
+        for(int j=0;j<5;++j)sums[j].add(local.grad_mu[j]);
+    }
+    value=flux.get();
+    for(int j=0;j<5;++j)gradient[j]=sums[j].get();
+    return true;
 }
 
 template<class Eval>
@@ -333,7 +370,24 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
    const bool screen=try_embedded && panel.depth==0 &&
        panel.level==cfg.initial_level && selected.size()==1 && !gaussian_panel_pair(panel) &&
        primal_nodes+result.stats.node_evaluations+completion_nodes+2*31<cfg.max_node_evals;
+   // Level-zero panels can still require missing fold boundaries to be inserted.
+   // Refine the derivative only after the radial panel has been integrated.
+   if(!com_tangent_replay && panel.level>0 &&
+      primal_nodes+result.stats.node_evaluations+completion_nodes+62<cfg.max_node_evals &&
+      panel.map.a>0 && panel.map.b>16*panel.map.a &&
+      selected.size()==1 && !gaussian_panel_pair(panel)) {
+     try {
+       auto probe_config=cfg;
+       probe_config.max_node_evals-=completion_nodes;
+       computed=resolve_wide_panel(workspace,probe_config,eval,panel,primal_nodes,
+           result.stats.node_evaluations,candidate_value,candidate);
+     } catch(const GaussianReplayFailure& failure) {
+       result.stats.node_evaluations+=failure.node_evaluations;
+       last_failure=failure;
+     }
+   }
    for(int order:{31,64,30,14}) {
+    if(computed)break;
     if(order==31 && !screen)continue;
     bool agrees=false;
     try {
