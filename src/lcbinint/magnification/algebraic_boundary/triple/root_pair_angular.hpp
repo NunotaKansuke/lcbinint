@@ -246,6 +246,7 @@ template<int N,class Ray,class Work> std::optional<PairIntegral<N>> critical_arc
             if(std::max(std::abs(a-c),std::abs(b-c))>pi*.75)basis=(std::min(a,c)+std::max(b,c))*.5;
             root_pair_detail::Arc<N> active;
             {LCBININT_CHART_SCOPE(coefficients);if(!move_pair<N>(*model,basis,R,p,motion,&coefficients,radial,active))return std::nullopt;}
+            const Complex chart_unit(std::cos(basis),std::sin(basis));
             const double tl=std::tan((a-basis)*.5),th=std::tan((b-basis)*.5);
             const double m=active.pair.mean.value,h=active.half_width;
             const double ulo=std::asinh((tl-m)/h),uhi=std::asinh((th-m)/h);
@@ -351,11 +352,14 @@ template<int N,class Ray,class Work> std::optional<PairIntegral<N>> critical_arc
                             for(const auto& pole:active.poles)denominator*=((pole[2].value*t+pole[1].value)*t+pole[0].value);
                             const double ratio=scalar_q/denominator;if(!(ratio>0)||!std::isfinite(ratio))return std::nullopt;
                             const double density=2*active.inverse_rho*(-v)*ch*ch*std::sqrt(ratio);
-                            const double theta=basis+2*std::atan(t),jac=2*h*ch/one,root=density/(R*jac);
-                            double error=0;const auto jet=ray.sample(theta,error);++work.evaluations;
+                            const double jac=2*h*ch/one,root=density/(R*jac);
+                            // t already is tan((theta-basis)/2). Recover the
+                            // unit ray directly; fixed-angle RHS need no dphi/dtheta.
+                            const Complex unit=chart_unit*Complex((1-t*t)/one,2*t/one);
+                            double error=0;const auto jet=ray.template sample_real<true,true,false>(unit,0,error,nullptr);++work.evaluations;
                             std::array<double,N> rhs{};
                             if(error<=tangent_phi_roundoff*root*root){for(int k=0;k<N;++k)rhs[k]=jet.dp[k]+jet.dR*motion[k];}
-                            else{using W=local_precision::Q;const auto precise=local_precision::evaluate<true>(W(R),W(theta),p);++work.quad_samples;for(int k=0;k<N;++k)rhs[k]=double(precise.dp[k]+precise.dR*W(motion[k]));}
+                            else{using W=local_precision::Q;const double theta=basis+2*std::atan(t);const auto precise=ray.precise().evaluate(W(theta));++work.quad_samples;for(int k=0;k<N;++k)rhs[k]=double(precise.dp[k]+precise.dR*W(motion[k]));}
                             const double weight=rule.w[k]*span*fraction_width*node[1];
                             moments[0]+=weight*density;
                             for(int k=0;k<N;++k)result.gradient[k]+=weight*jac*(motion[k]*root+R*rhs[k]/(2*root));

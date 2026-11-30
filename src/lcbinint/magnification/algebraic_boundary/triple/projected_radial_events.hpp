@@ -141,6 +141,7 @@ inline RadialEventPlan projected_radial_event_plan(const Geometry&p,int max_boxe
         cover.unresolved={{out.rmin,out.rmax}};
         auto direct=radial_event_plan(p,8192,flux_tolerance,nullptr,&cover);
         if(direct.completed) {
+            direct.used_nearby_cover=true;
             direct.reason="nearby_source_cover";
             return direct;
         }

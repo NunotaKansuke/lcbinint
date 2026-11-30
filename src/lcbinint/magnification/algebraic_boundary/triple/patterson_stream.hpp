@@ -112,13 +112,13 @@ std::shared_ptr<const BoundaryControlAtlas> control;
  mutable bool trace_active_=true;
  std::array<double,8> base_{},slope_{};
  std::optional<AngularTopology> band_;std::vector<RadialEvent> events_;
- struct FoldHint {double radius,theta,square_slope,curvature;};std::vector<FoldHint> hints_;
+ struct FoldHint {double radius,theta,square_slope,curvature;};boost::container::small_vector<FoldHint,2> hints_;
  RadiusIntegral<true> accepted_;int level_=0,angular_level_=0;double radial_error_=INFINITY,inner_error_=0;
  // Hermite interpolation is only a root predictor. Every predicted endpoint
  // still passes physical Newton, orientation, membership and disjointness.
  struct Curve {int n=0,count=0;std::array<double,7> x{},w{},d{};std::array<std::array<std::array<double,4>,3>,7> data{};};
  struct Cell {int kind=0;FoldRadialMap coordinates;double center=0,scale=1;std::shared_ptr<Curve> curve;std::array<double,8> center_motion{},scale_motion{},lower_motion{},upper_motion{};bool material=false;
- RadiusIntegral<true> accepted{};double error=INFINITY,inner=0,detail=0;int level=0;
+ RadiusIntegral<true> accepted{};double error=INFINITY,inner=0,detail=0;int level=0;std::vector<std::shared_ptr<Curve>> local_curves;
  };
  std::vector<Cell> cells_;
  std::vector<std::array<double,2>> previous_cells_;
@@ -270,11 +270,10 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
   const auto& q=first_order_rule(level);return {q.x,q.w,q.interp};
  }
 
- bool build_curve(Cell& cell,int level,bool discovery=false){
-  const auto ordinary_rule=integration_rule(level,weighted_&&cell.kind==0);const auto& seed_rule=first_order_rule(2);const RuleView rule=discovery?RuleView{seed_rule.x,seed_rule.w,seed_rule.interp}:ordinary_rule;if(rule.x.size()>7)return false;
-  auto curve=std::make_shared<Curve>();curve->n=int(rule.x.size());
-  for(int k=0;k<curve->n;++k){const auto node=mapped(cell,rule.x[k]);auto it=context_->points.find(node[0]);if(it==context_->points.end()||it->second->anchor.radius!=node[0])return false;const auto& anchor=it->second->anchor;
-   if(!anchor.count||anchor.count>3||(k&&int(anchor.count)!=curve->count))return false;curve->count=int(anchor.count);curve->x[k]=rule.x[k];
+ std::shared_ptr<Curve> curve_window(const Cell& cell,const RuleView& rule,int first,int count)const{
+  auto curve=std::make_shared<Curve>();curve->n=count;
+  for(int k=0;k<curve->n;++k){const auto node=mapped(cell,rule.x[first+k]);auto it=context_->points.find(node[0]);if(it==context_->points.end()||it->second->anchor.radius!=node[0])return {};const auto& anchor=it->second->anchor;
+   if(!anchor.count||anchor.count>3||(k&&int(anchor.count)!=curve->count))return {};curve->count=int(anchor.count);curve->x[k]=rule.x[first+k];
    std::array<bool,3> used{};
    for(int a=0;a<curve->count;++a){int selected=a;double shift=0;
     if(k){double best=INFINITY;for(int b=0;b<curve->count;++b)if(!used[b]){const auto& arc=anchor.arcs[b];const double mean=.5*(arc.lo+arc.hi),ref=curve->data[k-1][a][0],delta=std::remainder(mean-ref,2*std::acos(-1.));if(std::abs(delta)<best){best=std::abs(delta);selected=b;shift=ref+delta-mean;}}}
@@ -283,10 +282,39 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
    }
   }
   double largest=0;for(int j=0;j<curve->n;++j){double w=1,d=0;for(int k=0;k<curve->n;++k)if(k!=j){const double dx=curve->x[j]-curve->x[k];w/=dx;d+=1/dx;}curve->w[j]=w;curve->d[j]=d;largest=std::max(largest,std::abs(w));}for(int j=0;j<curve->n;++j)curve->w[j]/=largest;
-  cell.curve=std::move(curve);return true;
+  return curve;
+ }
+ bool build_curve(Cell& cell,int level,bool discovery=false){
+  const auto ordinary=integration_rule(level,weighted_&&cell.kind==0);
+  const auto& seed=first_order_rule(2);
+  const RuleView rule=discovery?RuleView{seed.x,seed.w,seed.interp}:ordinary;
+  if(rule.x.size()>7)return false;
+  const auto curve=curve_window(cell,rule,0,int(rule.x.size()));
+  if(!curve)return false;
+  cell.curve=curve;
+  return true;
+ }
+ // A seven-node interpolant across an entire band can stop improving even
+ // as its physical endpoints converge. Local windows use the new slopes
+ // and positions already measured on the 15-node mesh.
+ void build_local_curves(Cell& cell,const RuleView& rule){
+  if(rule.x.size()!=15)return;
+  std::vector<std::shared_ptr<Curve>> windows;
+  for(int first:{0,4,8}){
+   auto window=curve_window(cell,rule,first,7);
+   if(!window)return;
+   windows.push_back(std::move(window));
+  }
+  cell.local_curves=std::move(windows);
  }
  bool predict(const Cell& cell,double x,AngularTopology& result)const{
-  if(!cell.curve||!band_)return false;const auto& c=*cell.curve;std::array<double,7> l{};double sum=0;
+  if(!cell.curve||!band_)return false;const Curve* selected=cell.curve.get();
+  if(!cell.local_curves.empty()){
+   selected=cell.local_curves.front().get();
+   for(const auto& window:cell.local_curves)
+    if(std::abs(window->x[3]-x)<std::abs(selected->x[3]-x))selected=window.get();
+  }
+  const auto& c=*selected;std::array<double,7> l{};double sum=0;
   for(int k=0;k<c.n;++k){const double dx=x-c.x[k];if(std::abs(dx)<8*std::numeric_limits<double>::epsilon())return false;l[k]=c.w[k]/dx;sum+=l[k];}if(!std::isfinite(sum)||sum==0)return false;
   result=*band_;result.arcs.resize(c.count);
   for(int a=0;a<c.count;++a){double mean=0,half=0;for(int k=0;k<c.n;++k){const double dx=x-c.x[k],lk=l[k]/sum,h=(1-2*dx*c.d[k])*lk*lk,q=dx*lk*lk;mean+=h*c.data[k][a][0]+q*c.data[k][a][2];half+=h*c.data[k][a][1]+q*c.data[k][a][3];}if(!(half>0&&std::isfinite(mean)&&std::isfinite(half)))return false;result.arcs[a]={mean-half,mean+half};}return true;
@@ -332,6 +360,22 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
   }
   return true;
  }
+ // A nested rule on one unchanged map gives independent differences for
+ // the uniform and limb fluxes and all their material derivatives. Keep the
+ // minimum order on complex maps or when the embedded comparison is ambiguous.
+ bool limb_rule_resolved(int level,const RadiusIntegral<true>& fine,const RadiusIntegral<true>& coarse)const {
+  if(Fejer || uniform_ || mixed_ || use_kronrod() || level<3 || cells_.size()!=1 || cells_[0].kind!=0)
+   return false;
+  if(!weighted_ && !spatially_resolved(cells_[0]))return false;
+  const double threshold=std::min(1e-7,relative_*.01);
+  const auto agrees=[threshold](double a,double b){
+   return std::isfinite(a) && std::isfinite(b) && std::abs(a-b)<=threshold*std::max(std::abs(a),std::abs(b));
+  };
+  if(!agrees(fine.f0,coarse.f0) || !agrees(fine.fh,coarse.fh))return false;
+  for(int j=0;j<8;++j)
+   if(!agrees(fine.df0[j],coarse.df0[j]) || !agrees(fine.dfh[j],coarse.dfh[j]))return false;
+  return true;
+ }
  bool proposal(double R,AngularTopology& topology,double& seed_radius,Anchor& anchor){
   seed_radius=R;anchor={};
   const auto exact=context_->points.find(R);if(exact!=context_->points.end()){topology=exact->second->topology;anchor=exact->second->anchor;return true;}
@@ -344,7 +388,7 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
   if(!topology.completed){reason="stream_topology_missing";return false;}
 
   if(anchor.count&&seed_radius!=R){
-   struct Root {std::size_t arc;bool high;double theta,radial;};std::vector<Root> roots;
+   struct Root {std::size_t arc;bool high;double theta,radial;};boost::container::small_vector<Root,6> roots;
    for(std::size_t i=0;i<anchor.count;++i){const auto& a=anchor.arcs[i];roots.push_back({i,false,a.lo,a.dlo});roots.push_back({i,true,a.hi,a.dhi});const double width=a.hi-a.lo,dl=a.dlo*(R-seed_radius),dh=a.dhi*(R-seed_radius);if(std::abs(dl)<width*.25)topology.arcs[i].lo+=dl;if(std::abs(dh)<width*.25)topology.arcs[i].hi+=dh;}
    auto ordered_hints=hints_;std::sort(ordered_hints.begin(),ordered_hints.end(),[&](auto a,auto b){return std::abs(R-a.radius)<std::abs(R-b.radius);});
    for(const auto& hint:ordered_hints){const double old=seed_radius-hint.radius,distance=R-hint.radius;if(!(old*distance>0&&std::abs(distance)<16*std::abs(old)&&hint.square_slope*old>0))continue;
@@ -631,6 +675,8 @@ public:
       next.df0[j]+=wu*(value.uniform[j]+(controlled_uniform()?0:material[1][j])*value.f0);next.dfh[j]+=wh*(value.limb[j]+material[1][j]*value.fh);}
     }
     if(use_kronrod()&&node_level==2)build_curve(cell,2);else if(!use_kronrod()&&node_level==3)build_curve(cell,3);
+    if(!uniform_ && !weighted && !mixed_ && !use_kronrod() && node_level==4 && !cell_geometry_ok)
+     build_local_curves(cell,rule);
     if(node_level==3&&!weighted&&!mixed_&&!use_kronrod()
     &&uniform_
     )cell_geometry_ok=spatially_resolved(cell);
@@ -685,11 +731,13 @@ if(weighted)detail+=uniform_weight_*panel_detail::interpolation_detail(rule,samp
    // Never accept a one/three-node coincidence as a geometry certificate.
    const auto tuning=active_patterson_tuning();
    // Unweighted LD charts can have nearly flat flux while their
-   // material angular transport still varies. Keep a fixed 31-node
+   // material angular transport still varies. Use a 31-node
    // Patterson floor, as a coordinate-resolution guard before the scalar
-   // convergence test. No derivative error enters the controller.
+   // convergence test unless the nested rules already agree on the material transport.
    const int default_minimum=mixed_?3:(use_kronrod()?2:((Fejer||!uniform_)?5:3));const int minimum=weighted_&&!uniform_?4:(map_.a>=tuning.selected_lo&&map_.b<=tuning.selected_hi&&tuning.minimum_radial?tuning.minimum_radial:default_minimum);
-   if(lev<minimum)radial_error_=INFINITY;
+   if(lev<minimum && !(have && !tuning.minimum_radial && lev+1==minimum
+                         && limb_rule_resolved(lev,next,previous)))
+    radial_error_=INFINITY;
 #if defined(LCBININT_TRIPLE_MULTIRATE_ARCS) && defined(LCBININT_TRIPLE_SECTOR_BOUNDARY_WITNESS)
    if(!boundary_ok){radial_error_=INFINITY;if(lev>=4)split_level=4;}
 #endif

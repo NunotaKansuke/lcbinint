@@ -803,3 +803,75 @@ def test_triple_contact_gradient_after_support_continuation():
         derivatives.append(result.gradients[0, result.gradient_parameters.index("sep2")])
     np.testing.assert_allclose(derivatives, -65670.71, atol=.05, rtol=0.)
     np.testing.assert_allclose(derivatives, derivatives[0], atol=.01, rtol=0.)
+
+
+@pytest.mark.parametrize("limb", [0., .5])
+def test_triple_contact_tangent_with_moving_source(limb):
+    case = json.loads((ROOT / "evidence/triple_event_precision_20261029/inputs/0575.json").read_text())
+    params = case["params"].copy()
+    epochs = np.asarray(case["epochs"])
+    model = lc.LightCurve(lens="triple", ld_c=limb,
+                          options=lc.Options(coordinates="vbm", tol=1e-4, reltol=1e-4))
+    for shift in (-.002, .002, .006):
+        trial = dict(params, u0=params["u0"] + shift*params["rho"])
+        result = model(epochs, trial, with_gradient=True)
+        assert np.all(result.gradient_valid) and np.all(result.support_certified)
+    # Check a tangent at the central contact epoch after moving the source.
+    strict = lc.LightCurve(lens="triple", ld_c=limb,
+                           options=lc.Options(coordinates="vbm", tol=1e-8, reltol=1e-8))
+    h = 5e-6
+    plus = strict(epochs[1:2], dict(trial, alpha=trial["alpha"]+h))
+    minus = strict(epochs[1:2], dict(trial, alpha=trial["alpha"]-h))
+    assert plus.value_converged[0] and minus.value_converged[0]
+    numerical = (plus.magnifications[0]-minus.magnifications[0])/(2*h)
+    assert result.gradients[1, result.gradient_parameters.index("alpha")] == pytest.approx(numerical, rel=1e-4)
+
+
+@pytest.mark.parametrize(("case_id", "limb"), [("0868", .9), ("1175", .5)])
+def test_triple_limb_radius_tangent_at_grazing_contact(case_id, limb):
+    case = json.loads((ROOT / f"evidence/triple_event_precision_20261029/inputs/{case_id}.json").read_text())
+    params = case["params"]
+    epoch = np.asarray(case["epochs"][:1])
+
+    def curve(tol):
+        return lc.LightCurve(lens="triple", ld_c=limb,
+                             options=lc.Options(coordinates="vbm", tol=tol, reltol=tol))
+
+    result = curve(1e-4)(epoch, params, with_gradient=True)
+    assert result.gradient_valid[0] and result.support_certified[0]
+    # Changing rho moves the caustic contact across the limb. Check the
+    # physical derivative against two step sizes on the tighter value mesh.
+    strict = curve(1e-8)
+    estimates = []
+    for fraction in (2e-4, 1e-4):
+        h = fraction * params["rho"]
+        plus = strict(epoch, dict(params, rho=params["rho"] + h))
+        minus = strict(epoch, dict(params, rho=params["rho"] - h))
+        assert plus.value_converged[0] and minus.value_converged[0]
+        estimates.append((plus.magnifications[0] - minus.magnifications[0]) / (2*h))
+    numerical = (4*estimates[1] - estimates[0]) / 3
+    analytic = result.gradients[0, result.gradient_parameters.index("rho")]
+    np.testing.assert_allclose(analytic, numerical, rtol=1e-5)
+
+
+def test_triple_unresolved_pole_limb_gradient():
+    case = json.loads((ROOT / "evidence/triple_event_precision_20261029/inputs/0508.json").read_text())
+    params = dict(case["params"], q=1e-9)
+    epochs = np.asarray(case["epochs"])
+
+    def curve(tol):
+        return lc.LightCurve(lens="triple", ld_c=.5,
+                             options=lc.Options(coordinates="vbm", tol=tol, reltol=tol))
+
+    result = curve(1e-4)(epochs, params, with_gradient=True)
+    assert result.gradient_valid[1] and result.support_certified[1]
+    # The radial extent of the secondary image is near the arithmetic floor.
+    # Resolve the impact-parameter derivative on a tighter, value-only mesh.
+    strict = curve(1e-9)
+    h = 5e-5
+    plus, minus = (strict(epochs[1:2], dict(params, u0=params["u0"] + sign*h))
+                   for sign in (1, -1))
+    assert plus.value_converged[0] and minus.value_converged[0]
+    reference = (plus.magnifications[0] - minus.magnifications[0])/(2*h)
+    analytic = result.gradients[1, result.gradient_parameters.index("u0")]
+    np.testing.assert_allclose(analytic, reference, rtol=1e-4)

@@ -65,6 +65,37 @@ int main(){
    }
   }
  }
+ // Plant a stationary limb near an off-axis companion in both angular
+ // charts. An independent promoted physical proof encloses the reference.
+ for(bool chart:{false,true})for(double side:{-1.,1.}) {
+  const double r=10.,t=.15;
+  const Complex z=(chart?-r:r)*Complex(1-t*t,2*t)/(1+t*t);
+  const Complex lens=z-Complex(2e-8,3e-8);
+  Geometry g{0,0,.5,.1,1e-7,1.,lens.real(),lens.imag()};
+  Complex mapped=z,shear{};
+  for(int j=0;j<3;++j) {
+   const Complex inverse=inverse_conjugate(z-g.lenses()[j]);
+   mapped-=g.masses()[j]*inverse;
+   shear+=g.masses()[j]*inverse*inverse;
+  }
+  const Complex normal=z-std::conj(z)*shear;
+  const Complex source=mapped+side*g.rho*normal/std::abs(normal);
+  g.X=source.real();g.Y=source.imag();
+  const event_detail::Box parent{r-1e-6,r+1e-6,t-1e-7,t+1e-7,chart};
+  const event_detail::Box local{r-3e-12,r+3e-12,t-3e-13,t+3e-13,chart};
+  const auto reference=event_detail::prove_quad(local,g);
+  check(reference.kind==2,"independent physical pole event");
+  std::array<event_detail::Box,2> tips{};
+  const int n=event_detail::pole_stationary_boxes(parent,g,2,tips);
+  check(n==2,"two enclosed pole tips");
+  bool matched=false;
+  for(const auto& tip:tips) {
+   check(tip.rhi-tip.rlo < (parent.rhi-parent.rlo)/100,"localized pole tip");
+   matched|=tip.rlo<=reference.r.hi && reference.r.lo<=tip.rhi &&
+            tip.tlo<=reference.t.hi && reference.t.lo<=tip.thi;
+  }
+  check(matched,"pole tips cover physical stationary point");
+ }
  // A 1e-8 companion at separation 100 has two radial folds only
  // about 1e-13 apart. A fixed 32*eps*(1+r) proposal cannot prove either
  // one unique, even when promoted Newton has already converged.

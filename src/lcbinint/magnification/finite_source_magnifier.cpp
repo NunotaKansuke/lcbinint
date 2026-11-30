@@ -8256,9 +8256,10 @@ template<bool Gradient> auto triple_algebraic_epoch(
     kernel::IntegrationOptions options;options.absolute_tolerance=accuracy.absolute_tolerance;
     options.relative_tolerance=accuracy.relative_tolerance;
     kernel::RadialEventPlan plan;
+    // Limb-darkened tangents retain the regular-image partition for quadrature.
     if(accuracy.relative_tolerance>=1e-4)
         plan=triple_support_preparation().plan(frame.geometry,accuracy.relative_tolerance,options.event_box_budget,!Gradient,
-            !Gradient);
+            !Gradient || finite.limb_darkening_c==0);
     else plan=triple_strict_support(frame.geometry,options.event_box_budget);
     const auto complete=[](const auto& result) {
         bool valid=result.converged&&result.support_complete;

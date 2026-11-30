@@ -78,7 +78,7 @@ struct Ray {
         const C tangent=z-conj(z)*shear;
         return parameter_scale*(-g.re*tangent.im+g.im*tangent.re);
     }
-    template<bool Parameters,bool Radial> Evaluation<true> sample_real(Complex unit,double theta,double& phi_error,Core* retained,double* curvature=nullptr)const{
+    template<bool Parameters,bool Radial,bool Angular=true> Evaluation<true> sample_real(Complex unit,double theta,double& phi_error,Core* retained,double* curvature=nullptr)const{
         using C=coefficient_detail::C<double>;using coefficient_detail::conj;
         const auto scale=[](C a,double b){return C(a.re*b,a.im*b);};
         const auto norm=[](C a){return a.re*a.re+a.im*a.im;};
@@ -94,7 +94,7 @@ struct Ray {
         const auto derivative=[&](C dg){return parameter_scale*(g.re*dg.re+g.im*dg.im);};
         const C first=scale(i1,p.m1)*i1,second=scale(i2,p.m2)*i2,shear=scale(i0,1-p.m1-p.m2)*i0+first+second;
         const C tangent=z-conj(z)*shear;
-        Evaluation<true> out{};out.phi=1-n*inverse_rho2;out.dtheta=derivative(C(-tangent.im,tangent.re));
+        Evaluation<true> out{};out.phi=1-n*inverse_rho2;if constexpr(Angular)out.dtheta=derivative(C(-tangent.im,tangent.re));
         if constexpr(Radial)out.dR=derivative(w+conj(w)*shear);
         if(curvature) {
             const C cubic=scale(i0,1-p.m1-p.m2)*i0*i0+first*i1+second*i2;
@@ -407,11 +407,21 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
             for(int j=0;j<8;++j)out.limb[j]+=chart->gradient[j];
             continue;
         }
-        if(paired_transport&&!full&&physical_resolved
-#ifndef LCBININT_TRIPLE_NONCONCAVE_MOMENTS
-            &&concave
+        // At tighter budgets the coefficient moments resolve small residuals.
+        // At ordinary budgets the nested physical samples carry all eight tangents.
+        bool use_moments=concave && value_gate<1e-8;
+#ifdef LCBININT_TRIPLE_NONCONCAVE_MOMENTS
+        use_moments=true;
 #endif
-        ){if(const auto packet=ordinary_moment_transport(R,p,lo,hi,motion,midpoint_core,value_gate,work,coefficients,scalar_coefficients,pair_table,concave)){out.fh+=packet->flux;for(int j=0;j<8;++j)out.limb[j]+=packet->gradient[j];if(angular_error)*angular_error+=packet->error;continue;}}
+        if(paired_transport && !full && physical_resolved && use_moments) {
+            if(const auto packet=ordinary_moment_transport(R,p,lo,hi,motion,midpoint_core,value_gate,
+                                                          work,coefficients,scalar_coefficients,pair_table,concave)) {
+                out.fh+=packet->flux;
+                for(int j=0;j<8;++j)out.limb[j]+=packet->gradient[j];
+                if(angular_error)*angular_error+=packet->error;
+                continue;
+            }
+        }
         if(ordinary){double error=0;if(const auto pair=ordinary_arc(*ordinary,value_gate,work,error)){if(angular_error)*angular_error+=error;out.fh+=pair->flux;for(int j=0;j<8;++j)out.limb[j]+=pair->gradient[j];continue;}}
         std::array<double,8> middle_motion{},half_motion{};
         for(int j=0;j<8;++j) {
@@ -424,9 +434,11 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
         const int maximum=std::max(level,8);packet_cache_detail::DyadicPacketCache<AngularPoint> cache;
         double previous=0;bool accepted=false;
         local_precision::Arc<true> precise;
+        // These velocities belong to the endpoints and are shared by every promoted node.
+        std::array<local_precision::Q,8> precise_mid,precise_half;
         for(int current_level=2;current_level<=maximum;++current_level) {
         const auto& rule=angular_rule_extended(current_level);const int m=1<<current_level;cache.prepare(current_level);
-        double total_flux=0;std::array<double,8> total_gradient{};
+        double total_flux=0;
         for(int k=1;k<m;++k) {
             const double x=rule.x[k-1],shape=full?1:(1-x)*(1+x),theta=mid+half*x;
             const unsigned slot=packet_cache_detail::slot(current_level,k);auto& point=cache[slot];
@@ -464,16 +476,22 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
                         for(int j=0;j<8;++j){precise.dlo[j]=-(lq.dp[j]+lq.dR*Q(motion[j]))/lq.dtheta;
                             precise.dhi[j]=-(hq.dp[j]+hq.dR*Q(motion[j]))/hq.dtheta;}
                     }
+                    for(int j=0;j<8;++j) {
+                        precise_mid[j]=(precise.dhi[j]+precise.dlo[j])/2;
+                        precise_half[j]=(precise.dhi[j]-precise.dlo[j])/2;
+                    }
                     precise.ready=true;
                 }
                 const Q halfq=(precise.hi-precise.lo)/2,xq=Q(x);
                 const auto q=ray.precise().evaluate(precise.lo+halfq*(1+xq));++work.quad_samples;
                 if(!(q.phi>0) || !finiteq(q.phi))return false;
                 const Q root=sqrtq(q.phi/Q(shape));flux=double(Q(R)*halfq*root);
+                // The promoted nodes use the same affine endpoint motion as
+                // the binary64 nodes. Share the expensive quad division across RHS.
+                const Q A=Q(R)*halfq/(2*root*Q(shape)), B=halfq*root+A*q.dR;
+                const Q C=A*q.dtheta, D=Q(R)*root+C*xq;
                 for(int j=0;j<8;++j) {
-                    const Q angle_motion=(precise.dlo[j]*(1-xq)+precise.dhi[j]*(1+xq))/2;
-                    tangent[j]=double(Q(motion[j])*halfq*root+Q(R)*(halfq*(q.dp[j]+q.dR*Q(motion[j])+q.dtheta*angle_motion)/(2*root*Q(shape))+
-                        root*(precise.dhi[j]-precise.dlo[j])/2));
+                    tangent[j]=double(A*q.dp[j]+B*Q(motion[j])+C*precise_mid[j]+D*precise_half[j]);
                 }
             } else {
                 const double root=std::sqrt(jet.phi/shape);flux=R*half*root;
@@ -491,12 +509,25 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
             // endpoint/radial motion and its conditional precision repair.
             const double weight=full?rule.w[k-1]:rule.norm_w[k-1];
             total_flux+=weight*point.flux;
-            for(int j=0;j<8;++j)total_gradient[j]+=weight*point.tangent[j];
+
         }
         cache.finish(current_level);
-        if(short_rule&&current_level==2){if(angular_error)*angular_error+=short_bound*std::abs(total_flux)/(1-short_bound);out.fh+=total_flux;for(int j=0;j<8;++j)out.limb[j]+=total_gradient[j];accepted=true;break;}
-        if(current_level>=3 && (std::abs(total_flux-previous)<=value_gate*std::abs(total_flux) || current_level==maximum)) {
-            if(angular_error)*angular_error+=std::abs(total_flux-previous);out.fh+=total_flux;for(int j=0;j<8;++j)out.limb[j]+=total_gradient[j];accepted=true;break;
+        const bool short_accept=short_rule && current_level==2;
+        const double difference=std::abs(total_flux-previous);
+        if(short_accept || (current_level>=3 && (difference<=value_gate*std::abs(total_flux) || current_level==maximum))) {
+            if(angular_error)*angular_error+=short_accept?short_bound*std::abs(total_flux)/(1-short_bound):difference;
+            // Only the accepted rule contributes a tangent. Its nodes already
+            // contain all physical derivatives, including precision repairs.
+            std::array<double,8> total_gradient{};
+            for(int k=1;k<m;++k) {
+                const auto& point=cache[packet_cache_detail::slot(current_level,k)];
+                const double weight=full?rule.w[k-1]:rule.norm_w[k-1];
+                for(int j=0;j<8;++j)total_gradient[j]+=weight*point.tangent[j];
+            }
+            out.fh+=total_flux;
+            for(int j=0;j<8;++j)out.limb[j]+=total_gradient[j];
+            accepted=true;
+            break;
         }
         previous=total_flux;
         }

@@ -13,7 +13,7 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
     const Geometry& p,double limb,IntegrationOptions options={},
     const RadialEventPlan* supplied_plan=nullptr,ValueIntegralTrace* trace=nullptr) {
     IntegrationResult<Gradient> out;p.validate();
-    options.angular.uniform_shortcuts=limb==0 && !trace && options.relative_tolerance>=1e-4;
+    options.angular.uniform_shortcuts=!trace && options.relative_tolerance>=1e-4;
     if(trace)trace->relative_tolerance=options.relative_tolerance;
     // Gradient instantiation carries values and first derivatives through
     // the SAME adaptive frontier. The controller observes values only for
@@ -72,7 +72,7 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
             // Projected contact folds outside regular image components can
             // arrive from different continuation seeds. An ulp in their cut
             // can change the accepted mesh for a steep material derivative.
-            if constexpr(Gradient)if(out.support.resultant_nodes>0 &&
+            if constexpr(Gradient)if((out.support.resultant_nodes>0 || out.support.used_nearby_cover) &&
                     !event_detail::inside_component({event.radius_lo,event.radius_hi,
                         event.coordinate_lo,event.coordinate_hi,event.reciprocal},out.support.component_images)) {
                 auto polished=event;
@@ -231,6 +231,10 @@ template<bool Gradient=false,template<bool>class PanelWorkspace=RadialPanel> inl
             }
         }
         auto shared=std::make_shared<SharedRadiusCache<Gradient>>();shared->requested_relative_tolerance=options.relative_tolerance;
+        // Coefficient polynomials depend on this epoch's geometry only.
+        // Component-specific root, node and motion caches stay in shared.
+        if constexpr(Gradient)if(!all_shared.empty())
+            shared->first_order_coefficients=all_shared.front()->first_order_coefficients;
         shared->coefficients=coefficients;all_shared.push_back(shared);
         std::vector<bool> occupied(unique.size()-1);
         struct OrientedEvent {RadialEvent event;int change;double angle_lo,angle_hi;};

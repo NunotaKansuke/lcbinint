@@ -43,6 +43,65 @@ struct PhysicalExclusionData {
         }
     }
 };
+// For the selected lens write z-l = c + S*u, |u|=1. Completing the
+// square in |H - m/conj(z-l)|=rho gives c=mH/D, S=m*rho/D,
+// D=|H|^2-rho^2, where H contains only the other deflections. At a
+// stationary limb u dot (z_theta-c_theta)=S_theta. These two circle
+// tips enclose every event even in a box containing the selected pole.
+inline int pole_stationary_boxes(const Box& box,const Geometry& p,int pole,
+                                 std::array<Box,2>& tips) {
+    using C=coefficient_detail::C<I>;
+    using physical_detail::square_value;
+    using physical_detail::reciprocal_value;
+    using physical_detail::real_scale;
+    const auto norm=[](C a){return square_value(a.re)+square_value(a.im);};
+    const auto sqrt_interval=[](I x){return I(interval_detail::down(std::sqrt(x.lo)),
+                                                interval_detail::up(std::sqrt(x.hi)));};
+    const I radius(box.rlo,box.rhi),t(box.tlo,box.thi),sign(box.reciprocal?-1:1);
+    const I t2=square_value(t),scale=sign*radius*reciprocal_value(I(1)+t2);
+    const C z{scale*(I(1)-t2),I(2)*scale*t},zt{-z.im,z.re};
+    const std::array<C,3> lens{C{},C{I(p.a)},C{I(p.bx),I(p.by)}};
+    const std::array<I,3> mass{I(1)-I(p.m1)-I(p.m2),I(p.m1),I(p.m2)};
+    C h=z-C{I(p.X),I(p.Y)},ht=zt;
+    for(int k=0;k<3;++k)if(k!=pole) {
+        const C d=z-lens[k];const I d2=norm(d);
+        if(!physical_detail::positive_value(d2))return -1;
+        const C inv=real_scale(d,reciprocal_value(d2));
+        h=h-real_scale(inv,mass[k]);
+        ht=ht+real_scale(coefficient_detail::conj(zt)*physical_detail::complex_square(inv),mass[k]);
+    }
+    const I D=norm(h)-square_value(I(p.rho));
+    if(!physical_detail::positive_value(D))return -1;
+    const I invD=reciprocal_value(D),factor=mass[pole]*invD;
+    const I rate=I(2)*(h.re*ht.re+h.im*ht.im)*invD;
+    const C c=real_scale(h,factor),v=zt-real_scale(ht,factor)+real_scale(c,rate);
+    const I S=factor*I(p.rho);
+    // Leave several proof widths across the image. At the radial arithmetic
+    // floor, changing the enclosure can change the material-gradient mesh.
+    const double pad=32*std::numeric_limits<double>::epsilon();
+    if(!(S.lo>8*pad*(1+box.rhi)))return -1;
+    const I St=-S*rate,v2=norm(v),disc=v2-square_value(St);
+    if(!physical_detail::positive_value(v2) || !physical_detail::positive_value(disc))return -1;
+    const I normal=sqrt_interval(disc),inv_v2=reciprocal_value(v2);
+    const C center=lens[pole]+c+real_scale(v,S*St*inv_v2);
+    const C off=real_scale(C{-v.im,v.re},S*normal*inv_v2);
+    int count=0;
+    for(const C& image:{center-off,center+off}) {
+        const I r2=norm(image);
+        if(!physical_detail::positive_value(r2))return -1;
+        const I r=sqrt_interval(r2),den=r+sign*image.re;
+        if(!physical_detail::positive_value(den))return -1;
+        const I angle=sign*image.im*reciprocal_value(den);
+        if(!angle.valid())return -1;
+        // Leave room for a subsequent strict interior uniqueness proof.
+        const double rl=std::max(box.rlo,r.lo-pad*(1+r.hi)),rh=std::min(box.rhi,r.hi+pad*(1+r.hi));
+        const double tl=std::max(box.tlo,angle.lo-pad),th=std::min(box.thi,angle.hi+pad);
+        if(rl>rh || tl>th)continue;
+        if(rl==rh || tl==th)return -1;
+        tips[count++]={rl,rh,tl,th,box.reciprocal};
+    }
+    return count;
+}
 inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalExclusionData* prepared=nullptr,Box* contracted=nullptr,Box* other_tip=nullptr) {
     std::optional<PhysicalExclusionData> local;
     if(!prepared){local.emplace(p);prepared=&*local;}
@@ -491,6 +550,10 @@ inline Proof prove_quad(const Box& b,const Geometry& p,BasicCoefficientCache<__f
     } else if(physical_equations) {
         direct=physical(IQ(Q(b.rlo),Q(b.rhi)),IQ(Q(b.tlo),Q(b.thi)),p,b.reciprocal);
     }
+    // A physical box crossing a pole needs the factored coefficients in
+    // its local radius interval. Avoid expanding in global powers of R
+    // before falling back to the same local polynomial.
+    if(physical_equations && !direct && cache)natural=true;
     auto f=direct?*direct:cache?cache->evaluate(b.rlo,b.rhi,IQ(Q(b.tlo),Q(b.thi)),b.reciprocal,natural):
         evaluate(IQ(Q(b.rlo),Q(b.rhi)),IQ(Q(b.tlo),Q(b.thi)),p,b.reciprocal);
     if(f.v.sign()==1 || f.v.sign()==-1 || f.t.sign()==1 || f.t.sign()==-1) {
@@ -588,6 +651,20 @@ inline bool refine_event_center(RadialEvent& event,const Geometry& p,bool double
     using namespace event_detail;
     if(used_quad)*used_quad=true;
     __float128 r=proposal_r,t=proposal_t;
+    // Give the promoted solve a hardware-precision predictor. Retain the
+    // binary128 correction and the original root-box checks before use.
+    if constexpr(std::numeric_limits<long double>::digits==64) {
+        const auto f=physical((long double)proposal_r,(long double)proposal_t,p,event.reciprocal);
+        if(f) {
+            const long double det=f->r*f->tt-f->t*f->rt;
+            if(std::isfinite(det) && det!=0) {
+                const long double nr=proposal_r+(-f->v*f->tt+f->t*f->t)/det;
+                const long double nt=proposal_t+(-f->r*f->t+f->rt*f->v)/det;
+                if(nr>=event.radius_lo && nr<=event.radius_hi &&
+                   nt>=event.coordinate_lo && nt<=event.coordinate_hi){r=nr;t=nt;}
+            }
+        }
+    }
     for(int j=0;j<16;++j) {
         // The physical jet has the same stationary roots away from lens
         // poles, without rebuilding the cleared degree-six polynomial.
@@ -606,7 +683,8 @@ inline bool refine_event_center(RadialEvent& event,const Geometry& p,bool double
     const double tw=32*std::numeric_limits<double>::epsilon()*(1+std::abs(td));
     Box box{std::max(event.radius_lo,rd-rw),std::min(event.radius_hi,rd+rw),
         std::max(event.coordinate_lo,td-tw),std::min(event.coordinate_hi,td+tw),event.reciprocal};
-    auto proof=prove_quad(box,p,nullptr,false,true,BoxPrecision::binary64);
+    auto proof=prove_wide_center(box,p);
+    if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,true,BoxPrecision::binary64);
     if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,true);
     if(proof.kind!=2)proof=prove_quad(box,p,nullptr,false,false);
     // A fixed absolute arithmetic-floor box can contain both folds of a
@@ -641,6 +719,7 @@ struct RadialEventPlan {
     bool completed=false;
     // A contraction proof can cover a local component without isolating its folds.
     bool unisolated_folds=false;
+    bool used_nearby_cover=false;
     const char* reason="not_started";
     int boxes=0,contractions=0,quad_refinements=0,quad_boxes=0,double_refinements=0;
     std::array<double,4> last_box{};
@@ -973,6 +1052,32 @@ inline RadialEventPlan radial_event_plan(const Geometry& p,int max_boxes=100000,
             if(local.kind!=0)proof=local;
         }
         bool local_quad=proof.kind==0 && (box.rhi-box.rlo)<1e-8*(1+box.rhi) && (box.thi-box.tlo)<1e-8;
+        if(local_quad && box.rhi-box.rlo>256*std::numeric_limits<double>::epsilon()*(1+box.rhi)) {
+            const double r=box.rlo+(box.rhi-box.rlo)*.5,t=box.tlo+(box.thi-box.tlo)*.5;
+            const double a=(box.reciprocal?-r:r)/(1+t*t);
+            const Complex z(a*(1-t*t),2*a*t);
+            bool handled=false;
+            for(int j=1;j<3;++j) {
+                if(!(physical_data.masses[j]>0 && physical_data.masses[j]<1e-5 &&
+                     std::abs(z-physical_data.lenses[j])<1e-5*(1+r)))continue;
+                std::array<Box,2> tips{};
+                const int count=pole_stationary_boxes(box,p,j,tips);
+                if(count<0)break;
+                if(count==2 && !(tips[0].rhi<tips[1].rlo || tips[1].rhi<tips[0].rlo ||
+                                 tips[0].thi<tips[1].tlo || tips[1].thi<tips[0].tlo))break;
+                double area=0;
+                for(int k=0;k<count;++k)area+=(tips[k].rhi-tips[k].rlo)*(tips[k].thi-tips[k].tlo);
+                if(area>=.3*(box.rhi-box.rlo)*(box.thi-box.tlo))break;
+                for(int k=0;k<count;++k) {
+                    const Box& tip=tips[k];
+                    pending.push_back({tip,surface_detail::restrict(node.polynomial,box.rlo,box.rhi,
+                        box.tlo,box.thi,tip.rlo,tip.rhi,tip.tlo,tip.thi)});
+                }
+                if(count)++out.contractions;
+                handled=true;break;
+            }
+            if(handled)continue;
+        }
         if(local_quad){
             // Reconstruct at this local R interval in binary64 before
             // promoting. A restricted global tensor may be wider purely

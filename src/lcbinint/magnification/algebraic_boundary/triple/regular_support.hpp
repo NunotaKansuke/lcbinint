@@ -676,7 +676,7 @@ private:
                 if(event_detail::radial_domain(p,domain) && domain.rmin>=nearby.rlo && domain.rmax<=nearby.rhi) {
                     cover.unresolved={{domain.rmin,domain.rmax}};
                     auto local=radial_event_plan(p,8192,relative_tolerance*.1,nullptr,&cover);
-                    if(local.completed){local.reason="nearby_source_cover";return local;}
+                    if(local.completed){local.used_nearby_cover=true;local.reason="nearby_source_cover";return local;}
                     out.boxes=std::min(8192,local.boxes);
                     event_budget-=out.boxes;
                 }
