@@ -353,6 +353,7 @@ struct AdaptivePanel {
     int cell=0,cell_end=0,evaluator_cell=-1,level=0,depth=0,parent=-1;
     bool active=true,resolved=false,value_resolved=false;
     bool weighted=false,split_ld=false;
+    bool joint_nodes=false,joint_converged=false;
     std::array<bool,5> gradient_resolved{};
     std::array<bool,5> gradient_invalid{};
     double left_uncertainty=0,right_uncertainty=0;
@@ -772,6 +773,35 @@ inline void estimate(AdaptivePanel& p,AdaptiveWorkspace& w,int input_components,
 inline void estimate(AdaptivePanel& p,AdaptiveWorkspace& w,int nc) {
     estimate(p,w,nc,AdaptiveConfig{});
 }
+// Compare the value and all five material tangents on two nested rules.
+inline bool joint_rule_agrees(const AdaptivePanel& panel,const AdaptiveWorkspace& workspace,
+                              const AdaptiveTolerance& tolerance) {
+    if(panel.level<4)return false;
+    const int low_level=panel.level-1;
+    const int stride=256/(1<<low_level);
+    const auto& coarse=radial_rule(low_level,panel.weighted);
+    const auto& limb=panel.split_ld?linear_radial_rule(low_level):coarse;
+    std::array<Sum,6> low;
+    for(size_t k=0;k<coarse.w.size();++k) {
+        const auto& node=workspace.samples[panel.samples[(k+1)*stride]];
+        for(int axis=0;axis<6;++axis) {
+            if(!node.component_finite[axis])return false;
+            if(panel.split_ld) {
+                const double uniform=axis?node.uniform_radial_grad[axis-1]:node.uniform_radial_value;
+                const double dark=axis?node.ld_radial_grad[axis-1]:node.ld_radial_value;
+                low[axis].add(coarse.w[k]*uniform+limb.w[k]*dark);
+            } else low[axis].add(coarse.w[k]*node.value[axis]);
+        }
+    }
+    const double relative=std::min(1e-7,.001*tolerance.mu_rtol);
+    for(int axis=0;axis<6;++axis) {
+        if(axis && !panel.gradient_resolved[axis-1])return false;
+        const double high=panel.q[axis];
+        if(!(std::abs(high-low[axis].get())<=relative*std::max(1e-12,std::abs(high))))return false;
+    }
+    return true;
+}
+
 // A normal callback call evaluates a NEW radial node. Existing radial samples
 // are never recomputed by radial refinement.  The angular research controller
 // may explicitly replace only the angular fields of an existing sample at the
@@ -1114,7 +1144,7 @@ AdaptiveResult integrate(AdaptiveWorkspace& w,const AdaptiveConfig& cfg,Evaluate
                 if(d<distance && w.samples[idx].reliable){distance=d;anchor=&w.samples[idx];}
             }
 #endif
-            fused_gradient::TangentScheduleScope tangent_schedule(cfg.fused_value_mesh && p.depth>0);
+            fused_gradient::TangentScheduleScope tangent_schedule(cfg.fused_value_mesh && p.depth>0 && !p.joint_nodes);
             auto start=cost_now();
             AdaptiveHermiteJet sample_jet{};
             const int evaluator_cell=p.evaluator_cell>=0?p.evaluator_cell:p.cell;
@@ -1200,14 +1230,16 @@ AdaptiveResult integrate(AdaptiveWorkspace& w,const AdaptiveConfig& cfg,Evaluate
             if(cfg.same_node_hermite_shadow)w.hermite_jets.push_back(sample_jet);
             if(fresh)++stats.unique_nodes;
             auto& stored=w.samples.back();
-            bool value_finite=true;
-            for(int j=0;j<nc;++j) {
-                const bool ok=std::isfinite(stored.value[j])&&std::isfinite(stored.inner[j])&&
-                    std::isfinite(stored.geometry[j])&&std::isfinite(stored.roundoff[j])&&
-                    stored.inner[j]>=0&&stored.geometry[j]>=0&&stored.roundoff[j]>=0;
-                stored.component_finite[j]=ok;
-                if(j==0)value_finite=value_finite&&ok;
-                else if(!ok) gradient_invalid_seen[j-1]=true;
+            bool value_finite=std::isfinite(stored.value[0]) &&
+                std::isfinite(stored.inner[0]) && stored.inner[0]>=0 &&
+                std::isfinite(stored.geometry[0]) && stored.geometry[0]>=0 &&
+                std::isfinite(stored.roundoff[0]) && stored.roundoff[0]>=0;
+            stored.component_finite[0]=value_finite;
+            for(int j=1;j<nc;++j) {
+                stored.component_finite[j]=std::isfinite(stored.value[j]) &&
+                    (!p.split_ld || (std::isfinite(stored.uniform_radial_grad[j-1]) &&
+                                     std::isfinite(stored.ld_radial_grad[j-1])));
+                if(!stored.component_finite[j])gradient_invalid_seen[j-1]=true;
             }
             if(p.split_ld)value_finite=value_finite&&std::isfinite(stored.ld_radial_value)&&
                 std::isfinite(stored.uniform_radial_value);
@@ -1552,6 +1584,7 @@ AdaptiveResult integrate(AdaptiveWorkspace& w,const AdaptiveConfig& cfg,Evaluate
         l.cell=r.cell=p.cell;l.cell_end=r.cell_end=p.cell_end;
         l.evaluator_cell=r.evaluator_cell=p.evaluator_cell;
         l.depth=r.depth=p.depth+1;
+        l.joint_nodes=r.joint_nodes=p.joint_nodes;
         l.left_uncertainty=p.left_uncertainty;r.right_uncertainty=p.right_uncertainty;
         l.left_radius_lo=p.left_radius_lo;r.right_radius_lo=p.right_radius_lo;
         l.xl=p.xl;l.xr=r.xl=0.5*(p.xl+p.xr);r.xr=p.xr;
@@ -1626,6 +1659,24 @@ AdaptiveResult integrate(AdaptiveWorkspace& w,const AdaptiveConfig& cfg,Evaluate
         ?AdaptiveStop::Converged:failure;
     out.assurance=value_valid?AccuracyAssurance::Estimated:AccuracyAssurance::None;
     out.numerical_status=(!value_valid||invalid||any_gradient_invalid)?Status::GRADIENT_UNRELIABLE:Status::OK;
+    if(out.value_converged)for(size_t i=0;i<w.panels.size();++i) {
+        auto& panel=w.panels[i];
+        if(!panel.active || !panel.joint_nodes)continue;
+        // Keep the value controller's accepted mesh intact for topology
+        // repairs. A tangent upgrade appends just the missing nested nodes.
+        const auto accepted=panel;
+        bool complete=joint_rule_agrees(panel,w,cfg.tol);
+        while(!complete) {
+            if(panel.level>=std::min(6,cfg.max_level) ||
+               stats.node_evaluations+(1<<panel.level)+432*w.panels.size()>=cfg.max_node_evals ||
+               refine(i,panel.level+1)!=AdaptiveStop::Converged)break;
+            complete=joint_rule_agrees(panel,w,cfg.tol);
+        }
+        const auto integral=panel.q;
+        panel=accepted;
+        panel.joint_converged=complete;
+        if(complete)std::copy(integral.begin()+1,integral.end(),panel.q.begin()+1);
+    }
     for(const auto& p:w.panels)if(p.active){++stats.panels;++stats.level_histogram[p.level];}
     out.stats=stats;return out;
 }

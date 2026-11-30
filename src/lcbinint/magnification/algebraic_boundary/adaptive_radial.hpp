@@ -1182,14 +1182,14 @@ AdaptiveResult integrate(AdaptiveWorkspace& w,const AdaptiveConfig& cfg,Evaluate
             if(cfg.same_node_hermite_shadow)w.hermite_jets.push_back(sample_jet);
             if(fresh)++stats.unique_nodes;
             auto& stored=w.samples.back();
-            bool value_finite=true;
-            for(int j=0;j<nc;++j) {
-                const bool ok=std::isfinite(stored.value[j])&&std::isfinite(stored.inner[j])&&
-                    std::isfinite(stored.geometry[j])&&std::isfinite(stored.roundoff[j])&&
-                    stored.inner[j]>=0&&stored.geometry[j]>=0&&stored.roundoff[j]>=0;
-                stored.component_finite[j]=ok;
-                if(j==0)value_finite=value_finite&&ok;
-                else if(!ok) gradient_invalid_seen[j-1]=true;
+            bool value_finite=std::isfinite(stored.value[0]) &&
+                std::isfinite(stored.inner[0]) && stored.inner[0]>=0 &&
+                std::isfinite(stored.geometry[0]) && stored.geometry[0]>=0 &&
+                std::isfinite(stored.roundoff[0]) && stored.roundoff[0]>=0;
+            stored.component_finite[0]=value_finite;
+            for(int j=1;j<nc;++j) {
+                stored.component_finite[j]=std::isfinite(stored.value[j]);
+                if(!stored.component_finite[j])gradient_invalid_seen[j-1]=true;
             }
             if(p.split_ld)value_finite=value_finite&&std::isfinite(stored.ld_radial_value)&&
                 std::isfinite(stored.uniform_radial_value);

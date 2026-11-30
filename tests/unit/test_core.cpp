@@ -1335,6 +1335,32 @@ int main()
             for(int axis=0;axis<5;++axis)
                 if(std::fabs(short_rule.grad_mu[axis]-1.5*(axis+2))>1e-12)return 196;
 
+            // Seven initial samples plus eight new odd slots resolve all five
+            // tangents. Completing the epoch must consume no replay samples.
+            tangent::AdaptiveWorkspace joint;
+            auto shared_panel=panel;
+            shared_panel.joint_nodes=true;
+            joint.panels.push_back(shared_panel);
+            auto shared_config=regular;
+            shared_config.initial_level=3;
+            shared_config.with_jacobian=true;
+            const auto signed_smooth=[&](double r,double jac,int cell,const tangent::AdaptiveSample* seed,
+                                         bool cold,double lo,int level,tangent::AdaptiveHermiteJet* jet) {
+                auto sample=smooth(r,jac,cell,seed,cold,lo,level,jet);
+                sample.value[3]*=-1;
+                return sample;
+            };
+            const auto first=tangent::adaptive_detail::integrate(joint,shared_config,signed_smooth);
+            if(!first.value_converged || first.stats.node_evaluations!=15 ||
+               !joint.panels[0].joint_converged)return 235;
+            const auto completed_joint=tangent::fused_gradient::gaussian_replay(
+                joint,shared_config,signed_smooth,first.stats.node_evaluations,true);
+            if(completed_joint.stats.node_evaluations!=0)return 236;
+            for(int axis=0;axis<5;++axis) {
+                const double expected=(axis==2?-1.5:1.5)*(axis+2);
+                if(std::fabs(completed_joint.grad_mu[axis]-expected)>1e-12)return 237;
+            }
+
             // A flat value cannot authorize the short rule when a tangent is sharply peaked.
             const auto sharp=[](double r,double jac,int,const tangent::AdaptiveSample*,
                                 bool,double,int,tangent::AdaptiveHermiteJet*) {
@@ -1346,6 +1372,46 @@ int main()
             const auto expected=tangent::fused_gradient::gaussian_replay(workspace,regular,sharp,0);
             const auto recovered=tangent::fused_gradient::gaussian_replay(workspace,regular,sharp,0,true);
             if(recovered.stats.node_evaluations!=31+64 || recovered.grad_mu!=expected.grad_mu)return 197;
+
+            // A peaked panel needs the full rule, while the neighboring smooth
+            // panel can still use its own embedded estimate after refinement.
+            tangent::AdaptiveWorkspace mixed;
+            mixed.panels.push_back(panel);
+            auto neighbor=panel;
+            neighbor.map={1.0,2.0,false,false};
+            neighbor.level=panel.level+1;
+            mixed.panels.push_back(neighbor);
+            const auto mixed_integrand=[&](double r,double jac,int cell,const tangent::AdaptiveSample* seed,
+                                          bool cold,double lo,int level,tangent::AdaptiveHermiteJet* jet) {
+                return r<1.0?sharp(r,jac,cell,seed,cold,lo,level,jet):
+                             smooth(r,jac,cell,seed,cold,lo,level,jet);
+            };
+            tangent::fused_gradient::RegularPanelIntegrals saved;
+            const auto split=tangent::fused_gradient::gaussian_replay(mixed,regular,mixed_integrand,0,true,&saved);
+            if(split.stats.node_evaluations!=31+64+15 ||
+               std::fabs(split.grad_mu[0]-expected.grad_mu[0]-5.0)>1e-12)return 211;
+
+            // A sharp tangent on a narrow span rejects both embedded rules,
+            // even when the flux alone would pass the first comparison.
+            tangent::AdaptiveWorkspace narrow;
+            narrow.panels.push_back(neighbor);
+            const auto shifted=[&](double r,double jac,int cell,const tangent::AdaptiveSample* seed,
+                                   bool cold,double lo,int level,tangent::AdaptiveHermiteJet* jet) {
+                return sharp(r-1,jac,cell,seed,cold,lo,level,jet);
+            };
+            const auto checked=tangent::fused_gradient::gaussian_replay(narrow,regular,shifted,0,true);
+            if(checked.stats.node_evaluations!=15+31+64 ||
+               std::abs(checked.grad_mu[0]-expected.grad_mu[0])>1e-12)return 197;
+
+            // The new complex pair changes only the chart on [1,2].
+            tangent::geometry_experiment::Pair pair;
+            pair.center=1.5;pair.scale=.01;pair.band_lo=1;pair.band_hi=2;
+            const std::vector<tangent::geometry_experiment::Pair> pairs{pair};
+            const tangent::geometry_experiment::Scope scope(pairs);
+            const auto full=tangent::fused_gradient::gaussian_replay(mixed,regular,mixed_integrand,0,true);
+            const auto reused=tangent::fused_gradient::gaussian_replay(mixed,regular,mixed_integrand,0,true,nullptr,&saved);
+            if(reused.stats.node_evaluations!=64 || reused.mu!=full.mu || reused.grad_mu!=full.grad_mu)
+                return 238;
         }
         auto changed_tolerance=config;
         changed_tolerance.tol.mu_rtol=.5;

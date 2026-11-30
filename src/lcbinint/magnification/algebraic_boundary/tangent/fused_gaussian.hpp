@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <vector>
 namespace lcbinint::algebraic_boundary::tangent::fused_gradient {
@@ -73,10 +74,10 @@ inline void prepare_fold_nodes(GaussianRule& rule) {
 }
 
 // Store nodes in the descending order used by the root continuation.
-inline GaussianRule make_kronrod31_rule() {
- using K=boost::math::quadrature::gauss_kronrod<double,31>;
+template<int N> inline GaussianRule make_kronrod_rule() {
+ using K=boost::math::quadrature::gauss_kronrod<double,N>;
  GaussianRule rule;
- for (int i=15;i>=-15;--i) {
+ for (int i=N/2;i>=-(N/2);--i) {
   rule.x.push_back(i<0?-K::abscissa()[-i]:K::abscissa()[i]);
   rule.w.push_back(K::weights()[std::abs(i)]);
  }
@@ -106,7 +107,8 @@ template<int N> inline const GaussianRule& fixed_gaussian_rule() {
 }
 inline const GaussianRule& gaussian_rule(int n) {
  switch(n) {
- case 31:{static const auto rule=make_kronrod31_rule();return rule;}
+ case 15:{static const auto rule=make_kronrod_rule<15>();return rule;}
+ case 31:{static const auto rule=make_kronrod_rule<31>();return rule;}
  case 64:return fixed_gaussian_rule<64>();
  case 128:return fixed_gaussian_rule<128>();
  case 14:return fixed_gaussian_rule<14>();
@@ -118,9 +120,8 @@ inline const GaussianRule& gaussian_rule(int n) {
  default:throw std::invalid_argument("unsupported deferred Gaussian order");
  }
 }
-// Replay on the accepted radial mesh. For a single regular panel K31 also
-// accumulates the embedded G15 result from the odd-indexed samples. The
-// comparison chooses only a local replay rule and never changes the mesh.
+// On a regular panel, both Kronrod rules contain their Gauss nodes
+// at the odd indices. Compare all six integrals on those same samples.
 template<class Eval>
 inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr,bool* embedded_agrees=nullptr,double agreement_rtol=1e-10){
  AdaptiveResult result;std::array<adaptive_detail::Sum,5> sum;
@@ -264,7 +265,10 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
    if(!sample.reliable && anchor && primal_nodes+result.stats.node_evaluations<cfg.max_node_evals){sample=eval(R,jac,panel.evaluator_cell,nullptr,true,radius_lo,level,nullptr);++result.stats.node_evaluations;}
    if(!sample.reliable){valid=false;failed_radius=R;failed_rejection=int(sample.reject_reason);break;}
    if(embedded_agrees && (k%2)==1) {
-    const double weight=boost::math::quadrature::gauss<double,15>::weights()[std::abs(int(k)-15)/2];
+    const int center=forced_order/2;
+    const int index=std::abs(int(k)-center)/2;
+    const double weight=forced_order==15?boost::math::quadrature::gauss<double,7>::weights()[index]:
+        boost::math::quadrature::gauss<double,15>::weights()[index];
     for(int axis=0;axis<6;++axis)embedded[axis].add(weight*sample.value[axis]);
    }
    value_sum.add(rule.w[k]*sample.value[0]);
@@ -340,9 +344,14 @@ inline bool resolve_wide_panel(AdaptiveWorkspace& workspace,const AdaptiveConfig
     return true;
 }
 
+// Lives for one frontier call. A geometry-only retry can reuse a completed
+// regular panel when the scalar mesh and its physical boundaries are identical.
+using RegularPanelIntegrals=std::vector<std::optional<AdaptiveVector>>;
+
 template<class Eval>
 inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const AdaptiveConfig& cfg,
-    Eval&& eval,std::size_t primal_nodes,bool regular_uniform_mesh=false) {
+    Eval&& eval,std::size_t primal_nodes,bool converged_value_mesh=false,
+    RegularPanelIntegrals* save=nullptr,const RegularPanelIntegrals* previous=nullptr) {
  const PreciseTangentScope precision_scope;
  {
   AdaptiveResult result;
@@ -356,9 +365,20 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
   replay_config.max_node_evals=std::max(cfg.max_node_evals,primal_nodes+completion_nodes);
   std::array<adaptive_detail::Sum,5> sums;
   adaptive_detail::Sum value_sum;
-  bool try_embedded=regular_uniform_mesh && cfg.fused_value_mesh && !com_tangent_replay &&
+  const bool try_embedded=converged_value_mesh && cfg.fused_value_mesh && !com_tangent_replay &&
       cfg.tol.mu_rtol>=1e-6;
-  for(const auto& panel:workspace.panels)if(panel.active) {
+  // Compare the flux and all five tangents separately, at a fraction of
+  // the flux tolerance. This selects a quadrature order on this panel only.
+  const double agreement_rtol=std::min(1e-7,cfg.tol.mu_rtol*.001);
+  if(save && converged_value_mesh)save->resize(workspace.panels.size());
+  for(size_t index=0;index<workspace.panels.size();++index) {
+   const auto& panel=workspace.panels[index];
+   if(!panel.active)continue;
+   if(converged_value_mesh && panel.joint_converged) {
+    value_sum.add(panel.q[0]);
+    for(int axis=0;axis<5;++axis)sums[axis].add(panel.q[axis+1]);
+    continue;
+   }
    const auto selected=gaussian_panel_pieces(panel);
    bool computed=false;
    GaussianReplayFailure last_failure{AdaptiveStop::TopologyUnresolved,0};
@@ -367,15 +387,21 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
    // G15 is embedded in K31, so testing agreement adds no radial solves.
    // Reserve the full original retry budget, including split pieces and
    // cold retries, before spending up to two evaluations per probe node.
-   const bool screen=try_embedded && panel.depth==0 &&
-       panel.level==cfg.initial_level && selected.size()==1 && !gaussian_panel_pair(panel) &&
-       primal_nodes+result.stats.node_evaluations+completion_nodes+2*31<cfg.max_node_evals;
-   // Level-zero panels can still require missing fold boundaries to be inserted.
-   // Refine the derivative only after the radial panel has been integrated.
-   if(!com_tangent_replay && panel.level>0 &&
-      primal_nodes+result.stats.node_evaluations+completion_nodes+62<cfg.max_node_evals &&
-      panel.map.a>0 && panel.map.b>16*panel.map.a &&
-      selected.size()==1 && !gaussian_panel_pair(panel)) {
+   const bool regular_panel=selected.size()==1 && !gaussian_panel_pair(panel);
+   if(previous && converged_value_mesh && regular_panel && index<previous->size() &&
+      (*previous)[index]) {
+     const auto& cached=*(*previous)[index];
+     value_sum.add(cached[0]);
+     for(int axis=0;axis<5;++axis)sums[axis].add(cached[axis+1]);
+     continue;
+   }
+   const bool probe_budget=primal_nodes+result.stats.node_evaluations+
+       completion_nodes+2*31<cfg.max_node_evals;
+   // Keep the subdivision check for wide panels with narrow derivative peaks.
+   const bool wide_panel=regular_panel && probe_budget && !com_tangent_replay &&
+       panel.level>0 && panel.map.a>0 && panel.map.b>16*panel.map.a;
+   const bool screen=try_embedded && regular_panel && probe_budget && !wide_panel;
+   if(wide_panel) {
      try {
        auto probe_config=cfg;
        probe_config.max_node_evals-=completion_nodes;
@@ -386,24 +412,26 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
        last_failure=failure;
      }
    }
-   for(int order:{31,64,30,14}) {
+   // Smooth, regular spans can finish on K15 when its embedded G7
+   // agrees in flux and every tangent. Keep the original K31 budget
+   // in reserve, including a possible cold retry at every node.
+   const bool cheap_screen=screen && panel.level<=4 && panel.map.a>0 &&
+       panel.map.b<=16*panel.map.a && !panel.depth &&
+       primal_nodes+result.stats.node_evaluations+completion_nodes+2*(15+31)<cfg.max_node_evals;
+   for(int order:{15,31,64,30,14}) {
     if(computed)break;
-    if(order==31 && !screen)continue;
+    if((order==15 && !cheap_screen) || (order==31 && !screen))continue;
     bool agrees=false;
     try {
      const auto piece=gaussian_replay_fixed(workspace,replay_config,eval,
-         primal_nodes+result.stats.node_evaluations,0,order,&selected,order==31?&agrees:nullptr);
+         primal_nodes+result.stats.node_evaluations,0,order,&selected,(order==15 || order==31)?&agrees:nullptr,agreement_rtol);
      result.stats.node_evaluations+=piece.stats.node_evaluations;
-     if(order==31 && !agrees) {
-      // One failed probe is enough to use the original rules for the
-      // remaining panels of this epoch.
-      try_embedded=false;
+     if((order==15 || order==31) && !agrees) {
       continue;
      }
      candidate=piece.grad_mu;candidate_value=piece.mu;computed=true;break;
     } catch(const GaussianReplayFailure& failure) {
      result.stats.node_evaluations+=failure.node_evaluations;
-     if(order==31)try_embedded=false;
      last_failure=failure;
     }
    }
@@ -418,6 +446,11 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
      if(!std::isfinite(candidate[axis]))
       throw GaussianReplayFailure{AdaptiveStop::TopologyUnresolved,result.stats.node_evaluations};
     }
+   }
+   if(save && converged_value_mesh && regular_panel && computed) {
+    auto& cached=(*save)[index].emplace();
+    cached[0]=candidate_value;
+    std::copy(candidate.begin(),candidate.end(),cached.begin()+1);
    }
    value_sum.add(candidate_value);
    for(int axis=0;axis<5;++axis)sums[axis].add(candidate[axis]);

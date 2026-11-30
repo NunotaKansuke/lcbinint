@@ -1100,7 +1100,7 @@ inline ArcSet adaptive_arc_intervals(
 
 // Reuses V2 arc/root continuation, endpoint IFT and vK. The adapter carries
 // numerical estimates separately from the radial interpolation detail.
-template <bool PlainValue=false, bool Uniform=false>
+template <bool PlainValue=false, bool Uniform=false, bool ReplayGradient=false>
 inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
     double input_u,const PrimaryFrame& pf,const CellPlan& cell,bool input_with_jac,
     bool warm,const AdaptiveSample* seed,
@@ -1108,7 +1108,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
     bool request_radial_hermite_jet=false,
     AdaptiveHermiteJet* hermite_jet_out=nullptr,
     const QuarticCoeffs* prepared_pc=nullptr,bool physical_topology=false) {
-    const bool with_jac=PlainValue?false:input_with_jac;
+    const bool with_jac=ReplayGradient || (!PlainValue && input_with_jac);
     const double u=Uniform?0.0:input_u;
 #ifdef BOUNDARY_FRONTIER_COST_PROFILE
     const auto mapped_header_start=V2Clock::now();
@@ -1118,7 +1118,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
     if(hermite_jet_out)*hermite_jet_out=AdaptiveHermiteJet{};
     const bool request_jet=!physical_topology && !PlainValue && request_radial_hermite_jet && hermite_jet_out && adaptive_cfg &&
         adaptive_cfg->same_node_hermite_shadow && !with_jac && u==0.0;
-    const bool angular_research_requested=!PlainValue && adaptive_cfg &&
+    const bool angular_research_requested=!ReplayGradient && !PlainValue && adaptive_cfg &&
         adaptive_cfg->angular_adaptive && u!=0.0;
     const bool angular_mode_requested=angular_research_requested;
     const bool angular_nested_requested=angular_mode_requested &&
@@ -1131,7 +1131,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
 #ifdef BOUNDARY_ADAPTIVE_LEGACY_SAMPLE_INIT
     out=AdaptiveSample{};
 #else
-    if(with_jac || (!PlainValue && active_atlas_samples) || angular_mode_requested)
+    if((!with_jac && !PlainValue && active_atlas_samples) || angular_mode_requested)
         out=AdaptiveSample{};
 #endif
     out.jac=jac;
@@ -1292,7 +1292,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
 #ifdef BOUNDARY_ADAPTIVE_LEGACY_SAMPLE_INIT
     out=AdaptiveSample{};
 #else
-    if(with_jac || (!PlainValue && active_atlas_samples) || angular_mode_requested)
+    if((!with_jac && !PlainValue && active_atlas_samples) || angular_mode_requested)
         out=AdaptiveSample{};
 #endif
     out.jac=jac;
@@ -1319,7 +1319,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
             reason==AdaptiveSampleRejectReason::ArcWidthUnresolved ||
             reason==AdaptiveSampleRejectReason::InnerPhiNonpositive ||
             reason==AdaptiveSampleRejectReason::RootContinuationMismatch))
-            return mapped_radius<PlainValue,Uniform>(R,jac,p,u,pf,cell,with_jac,false,nullptr,
+            return mapped_radius<PlainValue,Uniform,ReplayGradient>(R,jac,p,u,pf,cell,with_jac,false,nullptr,
                 adaptive_cfg,radius_lo,request_radial_hermite_jet,hermite_jet_out,nullptr,true);
         out.reliable=false;out.reject_reason=reason;return out;
     };
@@ -1394,7 +1394,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
         const bool retain_recursive_dispatch=(!PlainValue && active_atlas_samples) || angular_mode_requested;
 #endif
         if(retain_recursive_dispatch && !physical_topology) {
-            auto sample=mapped_radius<PlainValue,Uniform>(R,jac,p,u,pf,local,with_jac,warm,seed,
+            auto sample=mapped_radius<PlainValue,Uniform,ReplayGradient>(R,jac,p,u,pf,local,with_jac,warm,seed,
                                  adaptive_cfg,radius_lo,request_radial_hermite_jet,
                                  hermite_jet_out,&pc);
             return sample;
@@ -1875,12 +1875,15 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
             // the missing inner-error estimate; radial refinement cannot fix it.
             static const Cheb1<32> low;
             const auto& high=ang_rule();
-            double vh=0,vl=0;std::array<double,5> dh{},dd{};
+            double vh=0,vl=0;std::array<double,5> dh{};
             double half=0.5*width,mid=te+half;
-            const auto angular_sum=[&](const auto& rule,double& value,std::array<double,5>& derivative) {
+            const auto angular_sum=[&](const auto& rule,double& value,bool accumulate_gradient) {
+                // An affine arc map has two endpoint sensitivities shared
+                // by every parameter. Only the high rule contributes a tangent.
+                double entry_sensitivity=0,exit_sensitivity=0;
                 for(std::size_t index=0;index<rule.x.size();++index) {
                     const double theta=mid+half*rule.x[index];
-                    if(with_jac) {
+                    if(accumulate_gradient) {
                         const auto sample=[&]() {
                             if(!physical_endpoint_refinement)return phi_grad_quadrature(R,theta,pf);
                             double angular;
@@ -1890,12 +1893,11 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
                         if(!(sample.phi>0))return false;
                         const double root=std::sqrt(sample.phi);
                         value+=rule.w[index]*root;
-                        for(int axis=0;axis<5;++axis) {
-                            const double angle_motion=.5*((1-rule.x[index])*dte[axis]+
-                                (1+rule.x[index])*dtl[axis]);
-                            derivative[axis]+=rule.w[index]*(jac*sample.dP[axis]+
-                                sample.dphi_dtheta*angle_motion)/(2*root);
-                        }
+                        const double weight=rule.w[index]/(2*root);
+                        const double angular_weight=.5*weight*sample.dphi_dtheta;
+                        entry_sensitivity+=angular_weight*(1-rule.x[index]);
+                        exit_sensitivity+=angular_weight*(1+rule.x[index]);
+                        for(int axis=0;axis<5;++axis)dh[axis]+=weight*sample.dP[axis];
                     } else {
                         const double phi=physical_endpoint_refinement
                             ?fused_precise_phi<false>(R,theta,pf).phi:phi_val(R,theta,pf);
@@ -1903,14 +1905,16 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
                         value+=rule.w[index]*std::sqrt(phi);
                     }
                 }
+                if(accumulate_gradient)for(int axis=0;axis<5;++axis)
+                    dh[axis]=jac*dh[axis]+entry_sensitivity*dte[axis]+exit_sensitivity*dtl[axis];
                 return true;
             };
             bool angular_valid;
             if(with_jac&&precise_boundary_required(R,pf)) {
                 static const Cheb1<32> precise_low;
                 static const Cheb1<64> precise_high;
-                angular_valid=angular_sum(precise_high,vh,dh)&&angular_sum(precise_low,vl,dd);
-            } else angular_valid=angular_sum(high,vh,dh)&&angular_sum(low,vl,dd);
+                angular_valid=angular_sum(precise_high,vh,true)&&angular_sum(precise_low,vl,false);
+            } else angular_valid=angular_sum(high,vh,with_jac)&&angular_sum(low,vl,false);
             if(!angular_valid)return reject(AdaptiveSampleRejectReason::InnerPhiNonpositive);
             fh+=R*half*vh;efh+=R*half*std::fabs(vh-vl);
             if(with_jac)if(const auto* motion=fused_gradient::active_motion)
@@ -2003,7 +2007,10 @@ namespace lcbinint::algebraic_boundary::tangent {
 inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
     const TopologyResult& topo,const AdaptiveConfig& cfg,AdaptiveWorkspace& workspace,
     bool retain_matching_panels=false,
-    std::vector<std::pair<double,adaptive_detail::EventLocation>>* epoch_event_errors=nullptr) {
+    std::vector<std::pair<double,adaptive_detail::EventLocation>>* epoch_event_errors=nullptr,
+    bool retry_topology_yield=false,
+    fused_gradient::RegularPanelIntegrals* save_regular=nullptr,
+    const fused_gradient::RegularPanelIntegrals* previous_regular=nullptr) {
     // Research resume mode requires identical p, u and cfg. Only the radial
     // partition may change. The default always starts a fresh workspace.
     const ScopedFlushDenormals fp_guard;
@@ -2186,6 +2193,15 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
                 panel.weighted=true;panel.map.left=panel.map.right=false;
             }
         }
+        // Isolated, two-fold bands already have a nested product rule on
+        // the value nodes. Use it for the moving-coordinate tangents too.
+        panel.joint_nodes=cfg.fused_value_mesh && cfg.tangent_replay && cfg.with_jacobian &&
+            !retain_matching_panels && !cfg.angular_adaptive && panel.weighted &&
+            cfg.fold_maps && cfg.material_coordinate_motion && material_maps[i].derivatives_complete &&
+            !fused_gradient::com_tangent_frame(p.a,p.rho) && cfg.tol.mu_rtol>=1e-6 &&
+            panel.map.a>0 && panel.map.b<=16*panel.map.a &&
+            (!geometry_experiment::active || geometry_experiment::active->empty());
+        material_maps[i].joint_nodes=panel.joint_nodes;
         bool reused=false;
         for(std::size_t j=0;j<previous_panels;++j) {
             auto& old=workspace.panels[j];
@@ -2201,6 +2217,7 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
                ancestor.weighted!=panel.weighted || ancestor.split_ld!=panel.split_ld ||
                ancestor.left_radius_lo!=panel.left_radius_lo ||
                ancestor.right_radius_lo!=panel.right_radius_lo)continue;
+            old.joint_nodes=false;old.joint_converged=false;
             old.cell=panel.cell;old.cell_end=panel.cell_end;old.evaluator_cell=panel.evaluator_cell;
             for(auto& index:old.samples)
                 if(index>=0 && !workspace.samples[static_cast<std::size_t>(index)].reliable)
@@ -2258,14 +2275,15 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
             invalid.reject_reason=AdaptiveSampleRejectReason::Nonfinite;
             return invalid;
         }
+        const bool joint=material_maps[i].joint_nodes;
         const bool node_with_jacobian=with_jacobian &&
-            (!cfg.fused_value_mesh||fused_gradient::precise_tangent_replay)&&
+            (joint || !cfg.fused_value_mesh || fused_gradient::precise_tangent_replay)&&
             !fused_gradient::defer_sample_tangents;
         const bool node_plain_value_lane=!node_with_jacobian && !cfg.angular_adaptive &&
             !cfg.same_node_hermite_shadow && !active_atlas_samples;
         const bool thin_tangent=node_with_jacobian&&fused_gradient::com_tangent_frame(p.a,p.rho);
         const fused_gradient::ComTangentScope node_coordinates(fused_gradient::com_tangent_replay||thin_tangent);
-        const fused_gradient::PreciseTangentScope node_precision(thin_tangent);
+        const fused_gradient::PreciseTangentScope node_precision(thin_tangent || joint);
         const CellPlan& cell=integration_plan.spans[static_cast<std::size_t>(i)].cell;
         fused_gradient::Motion material_motion;
         const bool material_active=!fused_gradient::com_tangent_replay&&cfg.fold_maps&&cfg.material_coordinate_motion&&node_with_jacobian&&
@@ -2420,6 +2438,16 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
             return fast;
         }
 #endif
+        // Replay already has a value mesh. Specialize its fixed angular
+        // rule so uniform nodes only carry the endpoint tangents.
+        if(node_with_jacobian && !cfg.angular_adaptive && fused_gradient::precise_tangent_replay) {
+            const bool warm=!force_cold && active_topology.from_warm_d14;
+            const auto* anchor=force_cold?nullptr:seed;
+            if(u==0)return adaptive_detail::mapped_radius<false,true,true>(
+                R,jac,p,u,pf,cell,true,warm,anchor,&cfg,radius_lo,false,hermite_jet);
+            return adaptive_detail::mapped_radius<false,false,true>(
+                R,jac,p,u,pf,cell,true,warm,anchor,&cfg,radius_lo,false,hermite_jet);
+        }
         return adaptive_detail::mapped_radius(R,jac,p,u,pf,cell,node_with_jacobian,
                                               force_cold?false:active_topology.from_warm_d14,
                                               force_cold?nullptr:seed,&cfg,radius_lo,
@@ -2433,14 +2461,22 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
     for(const auto& panel:workspace.panels)deferred_children|=panel.active && panel.depth>0;
     // Replay on the selected value mesh even when it has no deferred children:
     // near a fold an unsplit panel can still have sensitive derivatives.
-    // Only converged uniform meshes may try the shorter local replay rule.
-    if(cfg.tangent_replay && with_jacobian && !workspace.panels.empty()) {
+    // Only converged value meshes may try the shorter local replay rule.
+    if(retry_topology_yield && result.stats.local_topology_yields>0) {
+        // The frontier will integrate a repaired partition (or resume with the
+        // witness recorded). This provisional result is used only for discovery.
+        result.grad_quality.fill(GradientQuality::Invalid);
+        result.grad_reason.fill(GradientReason::TopologyUnresolved);
+        result.gradient_stop_reason=AdaptiveStop::TopologyUnresolved;
+    } else if(cfg.tangent_replay && with_jacobian && !workspace.panels.empty()) {
         const fused_gradient::ComTangentScope com_coordinates(fused_gradient::com_tangent_frame(p.a,p.rho));
         AdaptiveResult tangent;
         try {
             tangent=fused_gradient::gaussian_replay(workspace,radial_cfg,evaluate,result.stats.node_evaluations,
-                u==0.0 && result.value_converged);
+                result.value_converged,save_regular,
+                result.stats.node_evaluations==0?previous_regular:nullptr);
         } catch(const fused_gradient::GaussianReplayFailure& failure) {
+            if(save_regular)save_regular->clear();
             const auto used=result.stats.node_evaluations+failure.node_evaluations;
             AdaptiveConfig retry_cfg=cfg;
             retry_cfg.tangent_replay=false;

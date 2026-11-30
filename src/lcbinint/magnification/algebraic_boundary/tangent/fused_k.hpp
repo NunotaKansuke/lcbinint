@@ -115,7 +115,7 @@ namespace lcbinint::algebraic_boundary::tangent::fused_gradient {
 struct MaterialMap {
     long double a=0,b=0;
     std::array<double,5> da{},db{};
-    bool valid=false,derivatives_complete=false;
+    bool valid=false,derivatives_complete=false,joint_nodes=false;
     Motion at(double R,double lo,double jac) const {
         Motion result;
         const long double width=b-a,x=((long double)R+lo-a)/width;

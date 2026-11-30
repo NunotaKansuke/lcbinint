@@ -589,7 +589,9 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         }
     }
     std::vector<std::pair<double,double>> weighted_spans;
-    auto run_integral=[&](bool retain) {
+    fused_gradient::RegularPanelIntegrals regular_integrals;
+    auto run_integral=[&](bool retain,bool can_retry) {
+        regular_integrals.clear();
         weighted_spans.clear();
         if(exploration_cfg.weighted_radial) {
             for(const auto& cell:topo.cells)if(cell.kind==ArcKind::kArcs) {
@@ -603,7 +605,8 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         }
 
         auto result=flux_adaptive_integrate(p,u,topo,exploration_cfg,workspace,retain,
-            cfg.collect_diagnostics?nullptr:&epoch_event_errors);
+            cfg.collect_diagnostics?nullptr:&epoch_event_errors,can_retry && cfg.fused_value_mesh && cfg.tangent_replay,
+            cfg.fused_value_mesh?&regular_integrals:nullptr);
 #ifdef BOUNDARY_FRONTIER_COST_PROFILE
         out.frontier.allocation_ms+=result.stats.allocation_ms;
         out.frontier.allocation_count+=result.stats.allocation_count;
@@ -618,7 +621,7 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         return result;
     };
     auto integration_start=adaptive_detail::Clock::now();
-    out.integral=run_integral(false);
+    out.integral=run_integral(false,cfg.max_panels>0);
     out.frontier.integration_ms+=adaptive_detail::ms(integration_start);
     // Integration nodes are exploration probes too. A newly observed count
     // change only splits its affected span; all unchanged panel samples and
@@ -641,7 +644,7 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
                 // panel and obtain additional quadrature witnesses in place.
                 exploration_cfg.yield_on_local_topology_change=false;
                 integration_start=adaptive_detail::Clock::now();
-                out.integral=run_integral(true);
+                out.integral=run_integral(true,pass+1<cfg.max_panels);
                 out.frontier.integration_ms+=adaptive_detail::ms(integration_start);
                 out.frontier.retained_nodes+=out.integral.stats.reused_nodes;
                 continue;
@@ -663,7 +666,7 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         topo.cells=std::move(split);++out.frontier.local_repairs;
         out.frontier.planning_ms+=adaptive_detail::ms(repair_start);
         integration_start=adaptive_detail::Clock::now();
-        auto repaired=run_integral(true);
+        auto repaired=run_integral(true,pass+1<cfg.max_panels);
         out.frontier.integration_ms+=adaptive_detail::ms(integration_start);
         out.frontier.retained_nodes+=repaired.stats.reused_nodes;
         out.integral=std::move(repaired);
@@ -691,6 +694,7 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
     // Newly discovered real folds still require the existing topology repair.
     const bool retain_geometry=std::all_of(pairs.begin(),pairs.end(),
         [](const auto&pair){return !pair.real || pair.existing || pair.upper_edge;});
+    const auto original_events=topo.events.size();
     bool geometry_ok=true;
     for(const auto&pair:pairs)if(pair.real){
         for(double r:{pair.left,pair.right}){
@@ -711,6 +715,13 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         for(size_t k=1;k<cuts.size();++k){auto c=cell;c.r_lo=cuts[k-1];c.r_hi=cuts[k];c.r_mid=.5*(c.r_lo+c.r_hi);c.n_crossings=-1;repaired_cells.push_back(c);}
     }
     for(size_t k=0;k<repaired_cells.size();++k)repaired_cells[k].index=int(k);
+    const bool unchanged_geometry=retain_geometry && topo.events.size()==original_events &&
+        repaired_cells.size()==topo.cells.size() &&
+        std::equal(repaired_cells.begin(),repaired_cells.end(),topo.cells.begin(),
+            [](const CellPlan& a,const CellPlan& b) {
+                return a.index==b.index && a.r_lo==b.r_lo && a.r_hi==b.r_hi && a.r_mid==b.r_mid &&
+                       a.kind==b.kind && a.n_crossings==b.n_crossings && a.status==b.status;
+            });
     topo.cells=std::move(repaired_cells);
     if(fused_gradient::com_tangent_frame(p.a,p.rho))
         pairs.erase(std::remove_if(pairs.begin(),pairs.end(),[](const auto& pair){return pair.upper_edge;}),pairs.end());
@@ -722,7 +733,8 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         if(extra_cfg.max_node_evals>0) {
             try {
                 out.integral=flux_adaptive_integrate(p,u,topo,extra_cfg,workspace,retain_geometry,
-                    cfg.collect_diagnostics?nullptr:&epoch_event_errors);
+                    cfg.collect_diagnostics?nullptr:&epoch_event_errors,false,nullptr,
+                    unchanged_geometry?&regular_integrals:nullptr);
             } catch(const fused_gradient::IncompleteTangentCandidate& failure) {
                 if(!(out.integral.mu>0) || !std::isfinite(out.integral.mu) ||
                    !std::all_of(out.integral.grad_mu.begin(),out.integral.grad_mu.end(),
