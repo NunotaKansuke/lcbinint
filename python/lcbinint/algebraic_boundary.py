@@ -74,7 +74,7 @@ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
 
 def lightcurve_value(
     curve, times, params=None, *, mu_atol=None, mu_rtol=None, with_gradient=False,
-    with_diagnostics=True,
+    with_diagnostics=True, _info_fields=False,
 ):
     """Routed algebraic-boundary values with error and method diagnostics.
 
@@ -84,6 +84,16 @@ def lightcurve_value(
     t, values, requested_atol, requested_rtol, scalar = _validated_value_request(
         curve, times, params, mu_atol, mu_rtol
     )
+    if _info_fields:
+        fields = curve._native._compact_algebraic_boundary(
+            t, values, requested_atol, requested_rtol, with_gradient
+        )
+        if with_gradient:
+            names = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
+            if fields["gradients"].shape[1] == 10:
+                names += ("q2", "sep2", "ang")
+            fields["gradient_parameters"] = names
+        return fields
     output = curve._native._evaluate_algebraic_boundary(
         t, values, requested_atol, requested_rtol, bool(with_gradient),
         bool(with_diagnostics),

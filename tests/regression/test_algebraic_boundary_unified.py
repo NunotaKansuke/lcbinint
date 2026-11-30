@@ -749,6 +749,22 @@ def test_default_call_preserves_reliability_without_detailed_diagnostics(limb, w
         np.testing.assert_array_equal(ordinary.gradient_valid, detailed.gradient_valid)
 
 
+@pytest.mark.parametrize("limb", [0., .5])
+@pytest.mark.parametrize("with_gradient", [False, True])
+def test_triple_compact_result_matches_detailed_fields(limb, with_gradient):
+    case = json.loads((ROOT / "evidence/triple_event_precision_20261029/inputs/0575.json").read_text())
+    model = lc.LightCurve(lens="triple", ld_c=limb,
+                          options=lc.Options(coordinates="vbm", finite_source_tol=1e-4,
+                                             finite_source_reltol=1e-4))
+    times = np.asarray(case["epochs"])[::-1]
+    ordinary = model(times, case["params"], with_gradient=with_gradient)
+    detailed = model(times, case["params"], with_gradient=with_gradient, with_diagnostics=True)
+    assert ordinary.diagnostics is None
+    for key, expected in vars(detailed).items():
+        if key != "diagnostics":
+            np.testing.assert_array_equal(getattr(ordinary, key), expected)
+
+
 def test_value_only_native_result_omits_optional_diagnostic_arrays():
     from lcbinint.algebraic_boundary import lightcurve_value
     model = curve(.5)

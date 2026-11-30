@@ -8,6 +8,7 @@ namespace lcbinint::algebraic_boundary::tangent::geometry_experiment {
 using Q=__float128;
 }
 #include "fused_geometry_exact.hpp"
+#include "stationary_brackets.hpp"
 namespace lcbinint::algebraic_boundary::tangent::geometry_experiment {
 struct Pair {double center=0,scale=0,left=0,right=0,band_lo=0,band_hi=0;bool real=false,existing=false,upper_edge=false,lower_edge=false;};
 // Existing support edges are normal image endpoints. Only mutually closest
@@ -128,19 +129,17 @@ inline std::vector<Pair> detect(const PrimaryFrame&pf,const TopologyResult&topo,
  auto c=re_detail::d14_expanded_from_struct(re_detail::d14_struct_build(pf.a,pf.m0,pf.X,pf.Y,pf.rho));
  std::vector<Pair> out=std::move(known);if(c.size()<3){if(complete_out)*complete_out=false;return out;}
  auto jet=[&](Q v){std::array<Q,4> j{};for(int k=int(c.size())-1;k>=0;--k){j[3]=j[3]*v+3*j[2];j[2]=j[2]*v+2*j[1];j[1]=j[1]*v+j[0];j[0]=j[0]*v+c[k];}return j;};
- auto approximate_jet=[&](long double v){std::array<long double,3> j{};long double norm=0;for(int k=int(c.size())-1;k>=0;--k){j[2]=j[2]*v+2*j[1];j[1]=j[1]*v+j[0];j[0]=j[0]*v+(long double)c[k];norm=norm*std::fabs(v)+std::fabs((long double)c[k]);}return std::make_pair(j,norm);};
- std::vector<Q> descending(c.rbegin(),c.rend());const int degree=int(c.size())-1;
+ const int degree=int(c.size())-1;
   using I=positive_detail::Interval<Q>;
   const auto polynomial=positive_detail::polynomial<I>(pf);
   auto dp=positive_detail::derivative(polynomial);
-  // The epoch polynomial is identical for every occupied band. Construct
-  // each precision once, rather than rebuilding D14 at every isolation call.
-  const auto dp_double=positive_detail::derivative(positive_detail::polynomial<positive_detail::Interval<double>>(pf));
   // All occupied bands use the same derivative polynomial. Build each
   // certification chain once per epoch, including unsuccessful interval builds.
   std::optional<positive_detail::Chain<I>> stationary_chain;
+  positive_detail::Chain<positive_detail::Interval<double>> narrow_chain;
   bool stationary_chain_ok=false;
   std::optional<exact_detail::Chain> exact_chain;
+  std::optional<StationaryBrackets> stationary;
 
 
  for(size_t start=0;start<topo.cells.size();){
@@ -231,15 +230,33 @@ inline std::vector<Pair> detect(const PrimaryFrame&pf,const TopologyResult&topo,
   return std::make_pair(stationary_roots,complete);
   };
   auto isolated=isolate(positive_detail::Interval<double>{});
+  if(!isolated.second) {
+   if(!stationary)stationary.emplace(pf);
+   isolated.second=stationary->inside(vl,vh,isolated.first);
+  }
   if(!isolated.second)isolated=isolate(I{});
   if(!isolated.second){
    // Bernstein coefficients can straddle zero at a subdivision boundary.
    // Use signed Sturm variations as a bounded independent isolation fallback.
-   if(!stationary_chain){stationary_chain.emplace();stationary_chain_ok=stationary_chain->build(dp);}
-   const auto& chain=*stationary_chain;
+   if(!stationary_chain){
+       stationary_chain.emplace();
+       stationary_chain_ok=stationary_chain->build(dp);
+       if(stationary_chain_ok) {
+           // Enclose the proven chain's coefficients in binary64 once.
+           // Only a definite sign variation can replace a binary128 evaluation.
+           narrow_chain.size=stationary_chain->size;
+           for(int i=0;i<narrow_chain.size;++i) {
+               const auto& src=stationary_chain->s[i];
+               auto& dst=narrow_chain.s[i];
+               dst.degree=src.degree;
+               for(int j=0;j<=src.degree;++j)dst.c[j]=outward_double(src.c[j]);
+           }
+       }
+   }
+   auto variation=[&](Q x,int side){return stationary_chain->variation(x,side,&narrow_chain);};
    if(stationary_chain_ok){
     struct SBracket{Q l,h;int vl,vh;};std::vector<SBracket> pending;
-    int a=chain.variation(vl,1),b=chain.variation(vh,-1);
+    int a=variation(vl,1),b=variation(vh,-1);
     bool ok=a>=b&&b>=0;if(ok)pending.push_back({vl,vh,a,b});
     std::vector<Q> roots;int steps=0;
     while(!pending.empty()&&steps++<512){auto bracket=pending.back();pending.pop_back();int n=bracket.vl-bracket.vh;if(!n)continue;
@@ -249,7 +266,7 @@ inline std::vector<Pair> detect(const PrimaryFrame&pf,const TopologyResult&topo,
        if((z[1]>0)==(jl[1]>0)){l=v;jl=z;}else h=v;Q next=v-step;v=next>l&&next<h?next:(l+h)/2;
       }if(found)roots.push_back(v);else ok=false;continue;
      }
-     Q mid=(bracket.l+bracket.h)/2;int count=chain.variation(mid,1);
+     Q mid=(bracket.l+bracket.h)/2;int count=variation(mid,1);
      if(count<0||count>bracket.vl||count<bracket.vh){ok=false;break;}
      pending.push_back({bracket.l,mid,bracket.vl,count});pending.push_back({mid,bracket.h,count,bracket.vh});
     }
@@ -279,6 +296,8 @@ inline std::vector<Pair> detect(const PrimaryFrame&pf,const TopologyResult&topo,
    const bool real_lower_candidate=!fused_gradient::com_tangent_frame(pf.a,pf.rho) &&
        eta<0 && v+b>=vl-lower_v_tol && v-b<=vl+2*b+lower_v_tol;
    if(!((v-b>vl || real_lower_candidate) && (v+b<vh || real_upper_candidate))){continue;}
+   int known=0;for(const auto&e:topo.events)if(e.physically_real){Q rr=Q(e.radius)+e.radius_lo;if(fabsq(rr*rr-v)<2*b)++known;}
+   if(known>=2){continue;}
    // Rouche: the quadratic term dominates all other Taylor terms on
    // |z-v|=2*b. Interval coefficients bound the original exact dyadic input.
    // This proves exactly two discriminant roots in the disk, and rejects
@@ -292,8 +311,6 @@ inline std::vector<Pair> detect(const PrimaryFrame&pf,const TopologyResult&topo,
     power=power*radius;
    }
    if(!(main_lower>remainder.hi)){continue;}
-   int known=0;for(const auto&e:topo.events)if(e.physically_real){Q rr=Q(e.radius)+e.radius_lo;if(fabsq(rr*rr-v)<2*b)++known;}
-   if(known>=2){continue;}
    Cplx<Q> z[2]={eta>0?Cplx<Q>(v,b):Cplx<Q>(v-b,0),eta>0?Cplx<Q>(v,-b):Cplx<Q>(v+b,0)};
    bool good=true;
    for(auto&root:z){bool converged=false;for(int i=0;i<24;++i){auto f=poly_eval_c(descending_band.data(),degree,root-vc_c),df=polyder_eval_c(descending_band.data(),degree,root-vc_c);if(cabs2(df)==0)break;auto step=f/df;root=root-step;

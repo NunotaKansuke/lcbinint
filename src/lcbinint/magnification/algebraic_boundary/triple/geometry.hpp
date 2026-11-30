@@ -117,6 +117,21 @@ template<class T> struct BoundaryT {
 };
 using Boundary=BoundaryT<double>;
 
+template<class T> inline std::array<T,7> harmonic_coefficients(const std::array<coefficient_detail::C<T>,4>& h) {
+    // For t=tan(theta/2), harmonic k contributes the real part of
+    // h[k]*(1+i*t)^(2*k)*(1+t*t)^(3-k), doubled for k>0.
+    // Even powers use only real parts, odd powers only imaginary parts.
+    // Opposite ends of the sextic share these sums and differences.
+    const T even06=h[0].re+T(2)*h[2].re;
+    const T delta06=T(2)*(h[1].re+h[3].re);
+    const T even24=T(3)*h[0].re-T(10)*h[2].re;
+    const T delta24=T(2)*(h[1].re-T(15)*h[3].re);
+    const T odd15=-T(4)*(h[1].im+T(3)*h[3].im);
+    const T delta15=T(8)*h[2].im;
+    return {even06+delta06,odd15-delta15,even24+delta24,
+        T(8)*(T(5)*h[3].im-h[1].im),even24-delta24,odd15+delta15,even06-delta06};
+}
+
 template<class T> inline BoundaryT<T> boundary_from_radius(T R,const Geometry& p) {
     using coefficient_detail::C;
     using coefficient_detail::conj;
@@ -146,18 +161,7 @@ template<class T> inline BoundaryT<T> boundary_from_radius(T R,const Geometry& p
         h[k]={rho2*area.re,rho2*area.im};
         for(int j=0;j+k<4;++j)h[k]=h[k]-n[j+k]*conj(n[j]);
     }
-    // For t=tan(theta/2), harmonic k contributes the real part of
-    // h[k]*(1+i*t)^(2*k)*(1+t*t)^(3-k), doubled for k>0.
-    // Even powers use only real parts, odd powers only imaginary parts.
-    // Opposite ends of the sextic share these sums and differences.
-    const T even06=h[0].re+T(2)*h[2].re;
-    const T delta06=T(2)*(h[1].re+h[3].re);
-    const T even24=T(3)*h[0].re-T(10)*h[2].re;
-    const T delta24=T(2)*(h[1].re-T(15)*h[3].re);
-    const T odd15=-T(4)*(h[1].im+T(3)*h[3].im);
-    const T delta15=T(8)*h[2].im;
-    out.coefficients={even06+delta06,odd15-delta15,even24+delta24,
-        T(8)*(T(5)*h[3].im-h[1].im),even24-delta24,odd15+delta15,even06-delta06};
+    out.coefficients=harmonic_coefficients(h);
     return out;
 }
 template<class T> inline BoundaryT<T> boundary_as(double radius,const Geometry& p) {

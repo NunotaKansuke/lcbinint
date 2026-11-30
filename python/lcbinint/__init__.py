@@ -958,10 +958,15 @@ class LightCurve:
         if self._options.finite_source_backend == "algebraic_boundary":
             from .algebraic_boundary import lightcurve_value
 
+            compact = not with_diagnostics and (not with_gradient or (
+                self._native.orbital_motion == "static" and not self.parallax
+            ))
             raw = lightcurve_value(
                 self, time_array, merged, with_gradient=with_gradient,
-                with_diagnostics=with_diagnostics,
+                with_diagnostics=with_diagnostics, _info_fields=compact,
             )
+            if "magnifications" in raw:
+                return LightCurveInfo(times=time_array, **raw)
             values = np.asarray(raw["mu"], dtype=float).reshape(-1)
             converged = np.asarray(raw["fully_converged"], dtype=bool).reshape(-1)
             # lightcurve_value has already checked every magnification.
@@ -1499,6 +1504,8 @@ class LightCurve:
             times, merged, with_gradient=native_algebraic_gradient,
             with_diagnostics=with_diagnostics,
         )
+        if result.gradients is not None:
+            return result
         if not with_gradient:
             return (
                 result if with_diagnostics or result.diagnostics is None

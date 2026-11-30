@@ -16,7 +16,38 @@ struct SupportRootResult {
 
 namespace bounded_detail {
 using Coefficient=boost::multiprecision::number<boost::multiprecision::cpp_int_backend<
-    256,256,boost::multiprecision::signed_magnitude,boost::multiprecision::checked,void>>;
+    256,256,boost::multiprecision::signed_magnitude,boost::multiprecision::unchecked,void>>;
+// The bounded subdivision only adds centres and divides by small powers of
+// two. Keep the 192-bit pass in two native unsigned limbs. Its 14 sums fit
+// in the signed 256-bit range (including the optional 224-bit input tier).
+struct WideCentre {
+    using Limb = unsigned __int128;
+    Limb lo=0, hi=0;
+    WideCentre()=default;
+    explicit WideCentre(const Integer& magnitude) {
+        lo=magnitude.convert_to<Limb>();
+        hi=(magnitude>>128).convert_to<Limb>();
+    }
+    WideCentre(Limb low,Limb high):lo(low),hi(high) {}
+    WideCentre operator-() const {return {-lo,~hi+(lo==0)};}
+    WideCentre& operator+=(WideCentre other) {
+        lo+=other.lo;
+        hi+=other.hi+(lo<other.lo);
+        return *this;
+    }
+    WideCentre operator>>(int bits) const {
+        // All callers shift by 1..14.
+        return {(lo>>bits)|(hi<<(128-bits)),Limb(__int128(hi)>>bits)};
+    }
+};
+inline int sign(WideCentre x,unsigned error) {
+    if (x.hi>>127) {
+        const auto absolute=-x;
+        return absolute.hi || absolute.lo>error ? -1 : 2;
+    }
+    if (x.hi || x.lo>error) return 1;
+    return !x.lo && !error ? 0 : 2;
+}
 template<class Int> struct BasicBox {
     double lo=0,hi=0;
     std::array<Int,15> b;
@@ -47,14 +78,8 @@ template<class Int> inline int variations(const BasicBox<Int>& box) {
 }
 template<class Int> inline Int floor_div(const Int& value,int bits) {
     if(!bits)return value;
-    if constexpr(std::is_same_v<Int,__int128>) {
-        // GCC implements an arithmetic right shift on the native signed type.
-        static_assert((__int128(-3)>>1)==-2);
-        return value>>bits;
-    } else {
-        const Int mask=(Int(1)<<bits)-1;
-        return value<0?-((-value+mask)>>bits):Int(value>>bits);
-    }
+    static_assert((__int128(-3)>>1)==-2, "bounded subdivision requires arithmetic right shift");
+    return value>>bits;
 }
 template<class Int> inline std::pair<BasicBox<Int>,BasicBox<Int>> split(const BasicBox<Int>& box) {
     BasicBox<Int> left,right;
@@ -94,11 +119,15 @@ template<class Int=Coefficient> inline BasicResult<Int> isolate_box(const Box& s
         const bool negative=value<0;
         const Integer absolute=negative?-value:value;
         const Integer center=absolute>>drop;
-        first.error|=(center<<drop)!=absolute;
+        // A nonzero coefficient rounded to zero already makes variations
+        // indeterminate at this precision. Retry before scaling the rest.
+        if(center==0 && absolute!=0)return out;
+        if(!first.error && drop && absolute!=0)
+            first.error=boost::multiprecision::lsb(absolute)<unsigned(drop);
         first.b[i]=negative?-Int(center):Int(center);
     }
     // At most precision bits initially, plus 14 summation bits and the small
-    // accumulated error. Even precision=224 stays below the checked 256 bits.
+    // accumulated error. Even precision=224 stays below the fixed 256 bits.
     first.count=variations(first);
     const double minimum=first.lo,maximum=first.hi;
     std::vector<LocalBox> pending;
@@ -160,7 +189,7 @@ inline SupportRootResult radial_support_roots(const PrimaryFrame& pf) {
     // A child coefficient is a floored convex combination. With 112
     // input bits even the largest unscaled degree-14 sum fits in 126 bits.
     if(accept(bounded_detail::isolate_box<__int128>(source,112)))return out;
-    if(accept(bounded_detail::isolate_box(source)))return out;
+    if(accept(bounded_detail::isolate_box<bounded_detail::WideCentre>(source)))return out;
     // Reuse the exact coefficients already formed; uncertainty never accepts
     // a sign, and does not require constructing the polynomial a second time.
     auto exact=isolate_bernstein(std::move(source));

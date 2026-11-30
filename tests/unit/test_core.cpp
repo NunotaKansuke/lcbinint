@@ -1087,6 +1087,25 @@ int main()
     if(exact::exact_angular_count({D(1),D(0),D(0),D(0),D(1)},1)!=0)return 118;
     if(exact::exact_angular_count({D(1),D(0),D(0),D(0),D(1)},0)!=-1)return 119;
     if(exact::radial_plan({1.,.5,0.,0.,0.}).completed)return 120;
+    {
+        namespace tangent = lcbinint::algebraic_boundary::tangent;
+        namespace geometry = tangent::geometry_experiment;
+        const tangent::PrimaryFrame frame{.463257853198521, .9997943134062203,
+            1.7549347484150302, -.0276398276132358, .07917486719018127};
+        const geometry::StationaryBrackets brackets(frame);
+        const geometry::exact_detail::Chain reference(frame);
+        for (int i=0; i<8; ++i) {
+            const double lo=.25*i, hi=lo+.25;
+            std::vector<__float128> roots;
+            if (!brackets.inside(lo,hi,roots) ||
+                int(roots.size())!=reference.variation(lo,1)-reference.variation(hi,-1)) return 229;
+            for (auto root:roots) {
+                const double left=std::nextafter(double(root),-INFINITY);
+                const double right=std::nextafter(double(root),INFINITY);
+                if (reference.variation(left,1)-reference.variation(right,-1)!=1) return 230;
+            }
+        }
+    }
     namespace bounded = exact::bounded_detail;
     for(int n=-101;n<=101;++n)for(int bits=0;bits<=14;++bits)
         if(bounded::floor_div(bounded::Coefficient(n),bits)!=
@@ -1112,6 +1131,26 @@ int main()
                 const exact::Integer center(box.b[i]);
                 if((center-box.error)*scale>lower.b[i] ||
                    (center+box.error)*scale<upper.b[i])return 122;
+            }
+        }
+    }
+    // Exercise carry across the 128-bit boundary and signed floor division
+    // at the top of the bounded solver's allowed coefficient range.
+    for (int bit : {0, 63, 127, 128, 191, 223}) {
+        for (int delta : {-1, 0, 1}) {
+            const exact::Integer magnitude=(exact::Integer(1)<<bit)+delta;
+            for (int polarity : {-1, 1}) {
+                const exact::Integer value=polarity*magnitude;
+                bounded::WideCentre centre(magnitude);
+                if (polarity<0) centre=-centre;
+                centre+=bounded::WideCentre(exact::Integer(3));
+                for (int shift=0;shift<=14;++shift) {
+                    const auto actual=bounded::floor_div(centre,shift);
+                    const exact::Integer expected=(value+3)>>shift;
+                    const auto unsigned_value=actual.hi>>127 ? -actual : actual;
+                    const exact::Integer decoded=(exact::Integer(unsigned_value.hi)<<128)+unsigned_value.lo;
+                    if ((actual.hi>>127 ? -decoded : decoded)!=expected) return 231;
+                }
             }
         }
     }

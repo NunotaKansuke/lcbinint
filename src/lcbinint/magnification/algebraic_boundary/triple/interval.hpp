@@ -24,6 +24,14 @@ template<class T> struct Interval {
     bool valid() const{return lo<=hi && lo>-T(INFINITY) && hi<T(INFINITY);}
     int sign() const{return !valid()?2:lo>0?1:hi<0?-1:zero()?0:2;}
 };
+// Quad comparisons are library calls on CPUs without binary128 hardware.
+template<> inline bool Interval<__float128>::zero() const {
+    using Bits=unsigned __int128;
+    Bits a,b;
+    std::memcpy(&a,&lo,sizeof a);
+    std::memcpy(&b,&hi,sizeof b);
+    return ((a|b)<<1)==0;
+}
 #if defined(__SSE2__)
 // Both lanes are finite. In the lower lane we store the negated lower bound,
 // so a step toward +infinity rounds both interval endpoints outward.
@@ -49,7 +57,7 @@ inline Interval<double> outward_endpoints(__m128d bounds) {
 }
 #endif
 template<class T> inline Interval<T> operator-(Interval<T> a){return {-a.hi,-a.lo};}
-template<class T> inline Interval<T> operator+(Interval<T> a,Interval<T> b){
+template<class T> [[gnu::always_inline]] inline Interval<T> operator+(Interval<T> a,Interval<T> b){
     if(a.zero())return b;
     if(b.zero())return a;
 #if defined(__SSE2__)
@@ -59,7 +67,7 @@ template<class T> inline Interval<T> operator+(Interval<T> a,Interval<T> b){
     return {down(a.lo+b.lo),up(a.hi+b.hi)};
 }
 template<class T> inline Interval<T> operator-(Interval<T> a,Interval<T> b){return a+(-b);}
-template<class T> inline Interval<T> operator*(Interval<T> a,Interval<T> b){
+template<class T> [[gnu::always_inline]] inline Interval<T> operator*(Interval<T> a,Interval<T> b){
     if(a.zero()||b.zero())return {};
     T l,h;
     if(a.lo>=0){

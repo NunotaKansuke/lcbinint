@@ -361,10 +361,69 @@ std::vector<lcbinint::model::MagnificationExecutionPlan> algebraic_boundary_exec
     return plan;
 }
 
+// Owned NumPy arrays for the ordinary LightCurveInfo result. Fill in caller
+// order while the GIL is released, including the status and finiteness checks.
+struct AlgebraicCurveArrays {
+    py::array_t<double> mu;
+    py::array_t<int8_t> status;
+    py::array_t<bool> value_ok, support, seeds, discovery, integrated;
+    py::array_t<double> gradients;
+    py::array_t<bool> valid;
+    const int columns;
+
+    AlgebraicCurveArrays(py::ssize_t rows, int ncols)
+        : mu(rows), status(rows), value_ok(rows), support(rows), seeds(rows),
+          discovery(rows), integrated(rows),
+          gradients({rows, static_cast<py::ssize_t>(ncols)}),
+          valid(ncols ? rows : 0), columns(ncols) {}
+
+    void value(std::size_t i, double estimate, bool value_converged,
+               bool fully_converged, bool certified, bool proven,
+               bool discovered, bool used_integrator) {
+        if (!std::isfinite(estimate))
+            throw std::runtime_error("algebraic_boundary: no finite mu candidate");
+        mu.mutable_data()[i] = estimate;
+        value_ok.mutable_data()[i] = value_converged;
+        support.mutable_data()[i] = certified;
+        seeds.mutable_data()[i] = proven;
+        discovery.mutable_data()[i] = discovered;
+        integrated.mutable_data()[i] = used_integrator;
+        // LightCurveInfo status precedence, also used by the diagnostic path.
+        status.mutable_data()[i] = !value_converged ? 1 :
+            used_integrator && !proven ? 2 : used_integrator && !certified ? 3 :
+            fully_converged ? 0 : 1;
+    }
+
+    template<std::size_t N>
+    void gradient(std::size_t i, const std::array<double,N>& row, bool reliable) {
+        for (double d : row)
+            if (!std::isfinite(d))
+                throw std::runtime_error("algebraic_boundary: no finite gradients candidate");
+        std::copy(row.begin(), row.end(), gradients.mutable_data() + i * N);
+        valid.mutable_data()[i] = reliable;
+    }
+
+    py::dict result() const {
+        py::dict out;
+        out["magnifications"] = mu;
+        out["status"] = status;
+        out["value_converged"] = value_ok;
+        out["support_certified"] = support;
+        out["seed_support_proven"] = seeds;
+        out["frontier_discovery_completed"] = discovery;
+        out["support_required"] = integrated;
+        if (columns) {
+            out["gradients"] = gradients;
+            out["gradient_valid"] = valid;
+        }
+        return out;
+    }
+};
+
 py::dict compute_algebraic_boundary_diagnostic(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
     const lcbi_params& params, double mu_atol, double mu_rtol,
-    bool with_diagnostics = true);
+    bool with_diagnostics = true, AlgebraicCurveArrays* compact = nullptr);
 
 py::array_t<double> compute_algebraic_boundary_magnification(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
@@ -377,7 +436,7 @@ py::array_t<double> compute_algebraic_boundary_magnification(
 py::dict compute_algebraic_boundary_diagnostic(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
     const lcbi_params& params, double mu_atol, double mu_rtol,
-    bool with_diagnostics)
+    bool with_diagnostics, AlgebraicCurveArrays* compact)
 {
     const auto tv = times_from_array(times);
     const auto order = orbital_epoch_order(lc, tv);
@@ -391,6 +450,28 @@ py::dict compute_algebraic_boundary_diagnostic(
         lcbinint::model::LensModel model(
             cpp_params, lcbinint::model::from_c_options(&options), lc.site());
         const auto count = tv.size();
+        auto evaluate = [&](auto&& record) {
+            py::gil_scoped_release release;
+            for (std::size_t position = 0; position < count; ++position) {
+                const auto i = order.empty() ? position : order[position];
+                const auto result = model.magnification(tv[i], plan[position]);
+                const bool integral = result.finite_source_method ==
+                    static_cast<int>(Method::algebraic_boundary);
+                const bool converged = result.status == lcbinint::EvaluationStatus::ok &&
+                    result.finite_source_converged;
+                const double estimate = std::isfinite(result.magnification)
+                    ? result.magnification : result.finite_source_magnification;
+                record(i, result, estimate, integral, converged);
+            }
+        };
+        if (compact) {
+            evaluate([&](auto i, const auto& result, double estimate, bool integral, bool converged) {
+                compact->value(i, estimate, integral ? result.finite_source_value_converged : converged,
+                    converged, result.integral_support_certified, result.seed_support_proven,
+                    result.frontier_discovery_completed, integral);
+            });
+            return compact->result();
+        }
         py::array_t<double> mu(count), point_mu(count);
         py::array_t<bool> values_ok(count), fully_ok(count), support(count);
         py::array_t<bool> seeds(count), discovery(count);
@@ -403,27 +484,17 @@ py::dict compute_algebraic_boundary_diagnostic(
         auto* seeds_data = seeds.mutable_data();
         auto* discovery_data = discovery.mutable_data();
         auto* methods_data = methods.mutable_data();
-        {
-            py::gil_scoped_release release;
-            for (std::size_t position = 0; position < count; ++position) {
-                const auto i = order.empty() ? position : order[position];
-                const auto result = model.magnification(tv[i], plan[position]);
-                const bool integral = result.finite_source_method ==
-                    static_cast<int>(Method::algebraic_boundary);
-                const bool converged = result.status == lcbinint::EvaluationStatus::ok &&
-                    result.finite_source_converged;
-                mu_data[i] = std::isfinite(result.magnification)
-                    ? result.magnification : result.finite_source_magnification;
-                point_data[i] = result.point_source_magnification;
-                values_data[i] = integral
-                    ? result.finite_source_value_converged : converged;
-                fully_data[i] = converged;
-                support_data[i] = result.integral_support_certified;
-                seeds_data[i] = result.seed_support_proven;
-                discovery_data[i] = result.frontier_discovery_completed;
-                methods_data[i] = result.finite_source_method;
-            }
-        }
+        evaluate([&](auto i, const auto& result, double estimate, bool integral, bool converged) {
+            mu_data[i] = estimate;
+            point_data[i] = result.point_source_magnification;
+            values_data[i] = integral
+                ? result.finite_source_value_converged : converged;
+            fully_data[i] = converged;
+            support_data[i] = result.integral_support_certified;
+            seeds_data[i] = result.seed_support_proven;
+            discovery_data[i] = result.frontier_discovery_completed;
+            methods_data[i] = result.finite_source_method;
+        });
         py::dict output;
         output["mu"] = std::move(mu);
         output["point_source_magnification"] = std::move(point_mu);
@@ -569,7 +640,7 @@ cached_binding_finite_source_magnifier(
 
 py::dict compute_algebraic_boundary_value_gradient(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
-    const lcbi_params& params)
+    const lcbi_params& params, AlgebraicCurveArrays* compact = nullptr)
 {
     using Method = lcbinint::magnification::FiniteSourceMethod;
     const auto tv = times_from_array(times);
@@ -598,15 +669,17 @@ py::dict compute_algebraic_boundary_value_gradient(
     const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax;
     std::vector<std::string> method_names, stops, gradient_stops;
     const auto count = geometry.size();
-    magnifications.reserve(count); point_source_magnifications.reserve(count);
-    errors.reserve(count); value_converged.reserve(count); converged.reserve(count);
-    support_certified.reserve(count); frontier_discovery_completed.reserve(count);
-    seed_support_proven.reserve(count); center_image_count.reserve(count);
-    augmented_seed_count.reserve(count); node_evaluations.reserve(count);
-    methods.reserve(count); gradient_valid.reserve(count);
-    gradients.reserve(count * 7); epoch_seconds.reserve(count);
-    method_names.reserve(count); stops.reserve(count);
+    if (!compact) {
+        magnifications.reserve(count); point_source_magnifications.reserve(count);
+        errors.reserve(count); value_converged.reserve(count); converged.reserve(count);
+        support_certified.reserve(count); frontier_discovery_completed.reserve(count);
+        seed_support_proven.reserve(count); center_image_count.reserve(count);
+        augmented_seed_count.reserve(count); node_evaluations.reserve(count);
+        methods.reserve(count); gradient_valid.reserve(count);
+        gradients.reserve(count * 7); epoch_seconds.reserve(count);
+        method_names.reserve(count); stops.reserve(count);
 
+    }
     auto& magnifier = cached_binding_finite_source_magnifier(settings);
     magnifier.clear_binary_epoch_caches();
     lcbinint::magnification::PointSourceMagnifier point;
@@ -616,7 +689,7 @@ py::dict compute_algebraic_boundary_value_gradient(
         py::gil_scoped_release release;
         for (std::size_t position = 0; position < count; ++position) {
             const auto i = order.empty() ? position : order[position];
-            const auto started = std::chrono::steady_clock::now();
+            const auto started = compact ? std::chrono::steady_clock::time_point{} : std::chrono::steady_clock::now();
             lcbinint::magnification::AlgebraicBoundarySettings ad_settings;
             ad_settings.absolute_tolerance = absolute_tolerance;
             ad_settings.relative_tolerance = relative_tolerance;
@@ -632,40 +705,44 @@ py::dict compute_algebraic_boundary_value_gradient(
                 &value,
                 &point_magnification, barycentric, &point);
 
-            source_x.push_back(geometry[i].source.x);
-            source_y.push_back(geometry[i].source.y);
-            local_gradients.insert(local_gradients.end(), jacobian.jacobian.begin(),
-                                   jacobian.jacobian.end());
-            const double estimate = value.magnification;
-            magnifications.push_back(estimate);
-            point_source_magnifications.push_back(point_magnification);
-            errors.push_back(value.error_estimate);
             const bool integral_route = value.decision.method == Method::algebraic_boundary;
-            value_converged.push_back(integral_route
-                ? value.value_converged : value.converged);
-            converged.push_back(value.converged);
-            support_certified.push_back(value.integral_support_certified);
-            frontier_discovery_completed.push_back(value.frontier_discovery_completed);
-            seed_support_proven.push_back(value.seed_support_proven);
-            center_image_count.push_back(value.center_image_count != 0
-                ? value.center_image_count : value.image_count);
-            augmented_seed_count.push_back(value.augmented_seed_count);
-            node_evaluations.push_back(value.decision.estimated_evaluations);
-            methods.push_back(static_cast<int>(value.decision.method));
-            safety_flags.push_back(value.point_source_safety_flags);
-            caustic_distances.push_back(value.caustic_distance);
-            method_names.emplace_back(
-                lcbinint::magnification::finite_source_method_name(value.decision.method));
-            stops.push_back(value.diagnostic_stop.empty()
-                ? "not_integrated" : value.diagnostic_stop);
+            if (!compact) {
+                source_x.push_back(geometry[i].source.x);
+                source_y.push_back(geometry[i].source.y);
+                local_gradients.insert(local_gradients.end(), jacobian.jacobian.begin(),
+                                       jacobian.jacobian.end());
+                const double estimate = value.magnification;
+                magnifications.push_back(estimate);
+                point_source_magnifications.push_back(point_magnification);
+                errors.push_back(value.error_estimate);
+                value_converged.push_back(integral_route
+                    ? value.value_converged : value.converged);
+                converged.push_back(value.converged);
+                support_certified.push_back(value.integral_support_certified);
+                frontier_discovery_completed.push_back(value.frontier_discovery_completed);
+                seed_support_proven.push_back(value.seed_support_proven);
+                center_image_count.push_back(value.center_image_count != 0
+                    ? value.center_image_count : value.image_count);
+                augmented_seed_count.push_back(value.augmented_seed_count);
+                node_evaluations.push_back(value.decision.estimated_evaluations);
+                methods.push_back(static_cast<int>(value.decision.method));
+                safety_flags.push_back(value.point_source_safety_flags);
+                caustic_distances.push_back(value.caustic_distance);
+                method_names.emplace_back(
+                    lcbinint::magnification::finite_source_method_name(value.decision.method));
+                stops.push_back(value.diagnostic_stop.empty()
+                    ? "not_integrated" : value.diagnostic_stop);
 
+            }
             const bool valid = (integral_route ? value.value_converged : value.converged) &&
                 jacobian.success && jacobian.grad_reliable;
             bool candidate_available = true;
             for (const auto derivative : jacobian.jacobian)
                 candidate_available = candidate_available && std::isfinite(derivative);
-            gradient_stops.push_back(jacobian.grad_reliable
-                ? "usable_uncertified" : jacobian.unsafe_reason);
+            if (!compact) {
+                gradient_stops.push_back(jacobian.grad_reliable
+                    ? "usable_uncertified" : jacobian.unsafe_reason);
+            }
             if (dynamic) {
                 gradient_valid.push_back(valid && candidate_available ? 1 : 0);
                 if (!candidate_available)
@@ -731,9 +808,17 @@ py::dict compute_algebraic_boundary_value_gradient(
             bool mapped_finite = candidate_available;
             for (const auto derivative : mapped)
                 mapped_finite = mapped_finite && std::isfinite(derivative);
-            gradient_valid.push_back(valid && mapped_finite ? 1 : 0);
+
             if (!mapped_finite)
                 throw std::runtime_error("algebraic_boundary: no finite mapped derivative candidate");
+            if (compact) {
+                compact->value(i, value.magnification, integral_route ? value.value_converged : value.converged,
+                    value.converged, value.integral_support_certified, value.seed_support_proven,
+                    value.frontier_discovery_completed, integral_route);
+                compact->gradient(i, mapped, valid);
+                continue;
+            }
+            gradient_valid.push_back(valid && mapped_finite ? 1 : 0);
             for (const auto derivative : mapped)
                 gradients.push_back(derivative);
             const auto elapsed = std::chrono::steady_clock::now() - started;
@@ -741,6 +826,7 @@ py::dict compute_algebraic_boundary_value_gradient(
         }
     }
 
+    if (compact) return compact->result();
     for (auto* values : {&magnifications, &point_source_magnifications, &errors,
                         &epoch_seconds, &source_x, &source_y, &caustic_distances})
         restore_epoch_order(*values, order);
@@ -1563,7 +1649,7 @@ lcbinint::SourcePosition lens_frame_source_position(
 }
 
 py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const TimesArray& times,
-    const lcbi_params& input,double atol,double rtol) {
+    const lcbi_params& input,double atol,double rtol, AlgebraicCurveArrays* compact = nullptr) {
     namespace kernel=lcbinint::algebraic_boundary::triple;
     const auto params=lc.apply_coords(input);
     if(lc.model().parallax || lc.model().xallarap!=LCBI_XALLARAP_NONE ||
@@ -1583,7 +1669,8 @@ py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const Time
     lcbinint::magnification::PointSourceMagnifier point_solver;
     {
         py::gil_scoped_release release;
-        for(double time:tv) {
+        for(std::size_t i=0;i<tv.size();++i) {
+            const double time=tv[i];
             const double tau=(time-params.t0)/params.tE,c=std::cos(params.theta),s=std::sin(params.theta);
             const kernel::Complex source=vbm?kernel::Complex(tau*c-params.umin*s,tau*s+params.umin*c):
                 kernel::Complex(tau*c+params.umin*s,params.umin*c-tau*s);
@@ -1599,6 +1686,14 @@ py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const Time
             const double ga=vbm?gx*(-tau*s-beta*c)+gy*(tau*c-beta*s):
                 gx*(-tau*s+beta*c)+gy*(-beta*s-tau*c);
             const std::array<double,10> row{gt0,gu0,gtE,ga,physical[2],lens[0],lens[1],lens[2],lens[3],lens[4]};
+            if (compact) {
+                const bool support = result.integral_support_certified;
+                compact->value(i, result.magnification, result.converged, result.converged,
+                    support, support, support, result.decision.method ==
+                    lcbinint::magnification::FiniteSourceMethod::algebraic_boundary);
+                compact->gradient(i, row, routed.gradient_valid);
+                continue;
+            }
             mu.push_back(result.magnification);errors.push_back(result.error_estimate);
             vc.push_back(result.converged);complete.push_back(result.integral_support_certified);
             valid.push_back(routed.gradient_valid);nodes.push_back(result.decision.estimated_evaluations);methods.push_back(int(result.decision.method));
@@ -1609,6 +1704,7 @@ py::dict triple_algebraic_gradient(const lcbinint::lc::LightCurve& lc,const Time
         }
     }
     py::dict output;
+    if (compact) return compact->result();
     output["mu"]=vec_to_numpy(std::move(mu));output["error_estimate"]=vec_to_numpy(std::move(errors));
     output["value_converged"]=vec_to_numpy(vc);output["fully_converged"]=vec_to_numpy(vc);
     output["support_certified"]=vec_to_numpy(complete);output["seed_support_proven"]=vec_to_numpy(complete);
@@ -2475,6 +2571,20 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             },
             py::arg("times"), py::arg("params"), py::arg("methods"),
             py::arg("resolutions"))
+        .def("_compact_algebraic_boundary",
+            [](const LC& lc, const TimesArray& times, py::dict d,
+               double atol, double rtol, bool gradient) {
+                const auto params = params_from_dict(d);
+                const bool triple = params.q2 > 0;
+                if (gradient && (lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax))
+                    throw std::invalid_argument("compact gradient requires static geometry");
+                AlgebraicCurveArrays out(times.size(), gradient ? (triple ? 10 : 7) : 0);
+                if (!gradient)
+                    return compute_algebraic_boundary_diagnostic(lc, times, params, atol, rtol, false, &out);
+                if (triple)
+                    return triple_algebraic_gradient(lc, times, params, atol, rtol, &out);
+                return compute_algebraic_boundary_value_gradient(lc, times, params, &out);
+            })
         .def("_evaluate_algebraic_boundary",
             [&](const LC& lc, const TimesArray& times, py::dict d,
                 double mu_atol, double mu_rtol, bool with_gradient, bool with_diagnostics) {

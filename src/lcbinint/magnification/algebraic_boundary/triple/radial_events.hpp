@@ -134,8 +134,7 @@ inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalEx
     const double du=dr+.5*box.rhi*chord*chord,dv=box.rhi*chord;
     std::array<double,3> lower_distance;
     std::array<Complex,3> inverses;
-    Complex off_axis_source=source;double off_axis_error=0;
-    Complex g=z-source,U{};double error=delta,U_error=0,U_condition=0,condition=1+complex_magnitude(z)+prepared->source_norm;
+    Complex g=z-source;double error=delta,condition=1+complex_magnitude(z)+prepared->source_norm;
     for(int j=0;j<3;++j) {
         const double distance=image_distance[j];
         double lower=distance-delta-64*eps*(1+distance);
@@ -151,11 +150,6 @@ inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalEx
         const auto inv=inverse_conjugate(z-lenses[j]);
         inverses[j]=inv;
         g-=masses[j]*inv;
-        if(j){off_axis_source+=masses[j]*inv;
-            off_axis_error+=(masses[j]+4*eps)*delta/(lower*distance)+4*eps/lower;
-            U+=masses[j]*std::conj(lenses[j])*inv*inv;
-            U_error+=(masses[j]+4*eps)*prepared->lens_norm[j]*(delta/distance/lower)*(1/distance+1/lower)+4*eps*prepared->lens_norm[j]/(lower*lower);
-            U_condition+=(masses[j]+4*eps)*complex_magnitude(lenses[j])/(lower*lower);}
         error+=(masses[j]+4*eps)*delta/(lower*distance)+4*eps/lower;
         if(j==0 && box.rlo>0) {
             // In this polar frame the primary-only map is h(R)*exp(i*theta),
@@ -173,9 +167,24 @@ inline bool physical_exclusion(const Box& box,const Geometry& p,const PhysicalEx
         }
         condition+=masses[j]/distance;
     }
-    error+=128*eps*condition;U_error+=128*eps*(1+U_condition);
+    error+=128*eps*condition;
     const double norm=complex_magnitude(g),margin=128*eps*(1+norm+p.rho+error);
     if(norm-error>p.rho+margin || norm+error<p.rho-margin)return true;
+    // Only boxes that can meet the source limb need the angular stationarity
+    // test. Reuse the inverses and distance bounds from the disk test.
+    Complex off_axis_source=source,U{};
+    double off_axis_error=0,U_error=0,U_condition=0;
+    for(int j=1;j<3;++j) {
+        const auto inv=inverses[j];
+        const double distance=image_distance[j],lower=lower_distance[j];
+        off_axis_source+=masses[j]*inv;
+        off_axis_error+=(masses[j]+4*eps)*delta/(lower*distance)+4*eps/lower;
+        U+=masses[j]*std::conj(lenses[j])*inv*inv;
+        U_error+=(masses[j]+4*eps)*prepared->lens_norm[j]*(delta/distance/lower)*
+            (1/distance+1/lower)+4*eps*prepared->lens_norm[j]/(lower*lower);
+        U_condition+=(masses[j]+4*eps)*complex_magnitude(lenses[j])/(lower*lower);
+    }
+    U_error+=128*eps*(1+U_condition);
     // g_theta=i(z-conj(z)*kappa)=i(g+source-U).
     // Re(conj(g)*i*g)=0 exactly. The primary lens has l_0=0,
     // so it cancels from U instead of inflating a shear error bound.

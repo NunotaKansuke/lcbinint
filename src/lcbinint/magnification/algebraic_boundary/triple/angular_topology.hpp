@@ -74,6 +74,20 @@ template<class T> int variations(const Polynomial<T>& b) {
 template<class T> I<T> power_value(const Polynomial<T>& p,int degree,I<T> x) {
     I<T> y=p[degree];for(int j=degree-1;j>=0;--j)y=y*x+p[j];return y;
 }
+// Horner at a single finite coordinate needs just its sign to select the
+// product extrema. Preserve exact zero coefficients and the outward step
+// after each operation, including when a nonzero product underflows.
+template<class T> I<T> power_at_point(const I<T>* p,int degree,T x) {
+    if(x==0)return p[0];
+    const bool negative=x<0;
+    I<T> y=p[degree];
+    for(int j=degree-1;j>=0;--j) {
+        if(y.zero()){y=p[j];continue;}
+        const T lower=negative?y.hi:y.lo,upper=negative?y.lo:y.hi;
+        y=I<T>(enclosure::down(lower*x),enclosure::up(upper*x))+p[j];
+    }
+    return y;
+}
 // Within the two compact charts, a degree-six Horner recurrence cannot
 // overflow if every input is below max/16. Establish this once per solve.
 template<class T> struct PowerEvaluator {
@@ -105,6 +119,8 @@ template<class T> struct PowerEvaluator {
             return endpoints(y);
         }
 #endif
+        if constexpr(std::is_same_v<T,__float128>)
+            if(x.lo==x.hi && finiteq(x.lo))return power_at_point(p.data(),degree,x.lo);
         return power_value(p,degree,x);
     }
 };
@@ -311,8 +327,7 @@ struct AngularCoefficientCache {
         }
         angular_detail::Polynomial<__float128> out;
         for(int k=0;k<7;++k) {
-            const auto& c=(*quad)[k];out[k]=c.c[c.degree];
-            for(int j=c.degree-1;j>=0;--j)out[k]=out[k]*IQ(radius)+c.c[j];
+            const auto& c=(*quad)[k];out[k]=angular_detail::power_at_point(c.c.data(),c.degree,__float128(radius));
         }
         return out;
     }
