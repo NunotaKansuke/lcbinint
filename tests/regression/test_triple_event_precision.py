@@ -1,4 +1,7 @@
 """Certified event refinement for wide, very faint triple components."""
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
 import lcbinint as lc
@@ -253,6 +256,27 @@ def test_faint_ld_companion_keeps_mass_tangent_on_value_mesh():
     assert result.status[0] == 0 and result.gradient_valid[0]
     column = list(result.gradient_parameters).index("q2")
     assert result.gradients[0, column] == pytest.approx(.07115, abs=.01)
+
+
+@pytest.mark.parametrize("limb", [.5, 1.])
+def test_full_circle_limb_mass_tangent_matches_scalar_difference(limb):
+    case = json.loads((Path(__file__).resolve().parents[2] /
+                       "evidence/triple_event_precision_20261029/inputs/0254.json").read_text())
+    p = case["params"]
+    epochs = p["t0"] + np.array([-.001, 0., .001])*p["tE"]
+    def model(tol):
+        return lc.LightCurve(lens="triple", ld_c=limb, options=lc.Options(
+            coordinates="vbm", tol=tol, reltol=tol))
+    result = model(1e-4)(epochs, p, with_gradient=True)
+    assert np.all(result.gradient_valid) and np.all(result.support_certified)
+    tangent = result.gradients[:, result.gradient_parameters.index("q2")]
+    scalar = model(1e-9)
+    for fraction in (.125, .0625):
+        h = fraction*p["q2"]
+        plus, minus = (scalar(epochs, dict(p, q2=p["q2"]+sign*h)) for sign in (1, -1))
+        assert np.all(plus.value_converged) and np.all(minus.value_converged)
+        np.testing.assert_allclose(tangent, (plus.magnifications-minus.magnifications)/(2*h),
+                                   rtol=.005, atol=0.)
 
 
 @pytest.mark.parametrize("limb", [0., .5])

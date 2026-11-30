@@ -436,7 +436,7 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
         }
         struct AngularPoint {double flux;std::array<double,8> tangent;Complex unit;};
         const Complex central_unit(std::cos(mid),std::sin(mid));
-        const int maximum=std::max(level,8);packet_cache_detail::DyadicPacketCache<AngularPoint> cache;
+        const int maximum=std::max(level,full?10:8);packet_cache_detail::DyadicPacketCache<AngularPoint> cache;
         double previous=0;bool accepted=false;
         local_precision::Arc<true> precise;
         std::optional<PoleLimbArc> pole_arc;
@@ -531,15 +531,35 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
         const bool short_accept=short_rule && current_level==2;
         const double difference=std::abs(total_flux-previous);
         if(short_accept || (current_level>=3 && (difference<=value_gate*std::abs(total_flux) || current_level==maximum))) {
-            if(angular_error)*angular_error+=short_accept?short_bound*std::abs(total_flux)/(1-short_bound):difference;
-            // Only the accepted rule contributes a tangent. Its nodes already
-            // contain all physical derivatives, including precision repairs.
+            // Use the existing node packets for the tangent quadrature.
             std::array<double,8> total_gradient{};
             for(int k=1;k<m;++k) {
                 const auto& point=cache[packet_cache_detail::slot(current_level,k)];
                 const double weight=full?rule.w[k-1]:rule.norm_w[k-1];
                 for(int j=0;j<8;++j)total_gradient[j]+=weight*point.tangent[j];
             }
+            // Across a full circle the brightness can be almost constant
+            // while a companion produces sharp angular variation in its
+            // mass derivative. Check the embedded tangent before stopping.
+            if(full && current_level>=3) {
+                const auto& coarse_rule=angular_rule_extended(current_level-1);
+                std::array<double,8> coarse{};
+                for(int k=2;k<m;k+=2) {
+                    const auto& packet=cache[packet_cache_detail::slot(current_level,k)];
+                    for(int j=0;j<8;++j)coarse[j]+=coarse_rule.w[k/2-1]*packet.tangent[j];
+                }
+                bool resolved=true;
+                for(int j=0;j<8;++j) {
+                    const double scale=std::max(std::abs(total_flux),std::abs(total_gradient[j]));
+                    if(std::abs(total_gradient[j]-coarse[j])>value_gate*scale)resolved=false;
+                }
+                if(!resolved){
+                    if(current_level==maximum){work.reason="full_circle_tangent_resolution";return false;}
+                    previous=total_flux;
+                    continue;
+                }
+            }
+            if(angular_error)*angular_error+=short_accept?short_bound*std::abs(total_flux)/(1-short_bound):difference;
             out.fh+=total_flux;
             for(int j=0;j<8;++j)out.limb[j]+=total_gradient[j];
             accepted=true;
