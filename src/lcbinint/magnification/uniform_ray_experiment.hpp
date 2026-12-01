@@ -1,0 +1,1194 @@
+#pragma once
+#include "algebraic_boundary/angular_projection_events.hpp"
+#include "algebraic_boundary/angular_projection_filter.hpp"
+#include "algebraic_boundary/exact_angular_projection.hpp"
+#include "angular_linear_limb.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <boost/math/quadrature/gauss_kronrod.hpp>
+#include <boost/math/quadrature/gauss.hpp>
+#include <boost/multiprecision/cpp_bin_float.hpp>
+#include <complex>
+#include <iterator>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <type_traits>
+#include <string>
+#include <utility>
+#include <vector>
+#include <gsl/gsl_poly.h>
+
+namespace lcbinint::ray_experiment {
+using C = std::complex<double>;
+using Motion = std::array<double,5>;
+using Vec = std::array<double,6>; // Flux and derivatives in x, y, rho, q, s.
+constexpr double pi = 3.14159265358979323846;
+inline double dot(C p,C q) {return std::real(std::conj(p)*q);}
+struct Solver {
+    double a,q,rho,m,X,Y;
+    double value_atol=0.,value_rtol=0.;
+    bool measure_scalar_roots=false;
+    int ray_calls=0;
+    double limb_c=0.;
+    Vec limb_node_error{};
+    bool support_complete=false;
+    Vec integration_error{INFINITY,INFINITY,INFINITY,INFINITY,INFINITY,INFINITY};
+    double radial_area_error=0.;
+    Motion tangent_absolute{};
+    // Largest accepted physical residual divided by its radial slope in
+    // roots(). The uncertainty in (hi²-lo²)/2 scales with both radii.
+    static constexpr double root_relative_uncertainty=1e-12;
+    struct Anchor {
+        double angle=0;
+        int count=0;
+        std::array<double,6> radii{},slope{};
+        bool have_slope=false;
+    };
+    // A quadrature panel is traversed in angular order. Keep its midpoint
+    // and a bounded history when descending into a child panel.
+    std::array<Anchor,24> anchors;
+    int anchor_count=0,next_anchor=1;
+    static Anchor cold_anchor(double angle,const std::vector<double>& radii) {
+        Anchor out;out.angle=angle;out.count=int(radii.size());
+        std::copy(radii.begin(),radii.end(),out.radii.begin());
+        return out;
+    }
+    std::map<double,Motion> contact_motion;
+    std::map<double,double> contact_radii;
+    std::array<C,5> center_images{};
+    size_t num_center_images=0;
+    Solver(const Solver&)=delete;
+    Solver& operator=(const Solver&)=delete;
+    gsl_poly_complex_workspace* work = gsl_poly_complex_workspace_alloc(7);
+    gsl_poly_complex_workspace* stationary_work = nullptr;
+    Solver(double separation,double ratio,double radius,double x,double y):
+        a(separation),q(ratio),rho(radius),m(q/(1+q)),X(x+(1-m)*a),Y(y) {}
+    ~Solver() {
+        if (work) gsl_poly_complex_workspace_free(work);
+        if (stationary_work) gsl_poly_complex_workspace_free(stationary_work);
+    }
+    C mapped(double r,C e) const {return r*e-m*e/r-(1-m)*e/(r-a*e)-C(X,Y);}
+    C fr(double r,C e) const {C h=r-a*e;return e+m*e/(r*r)+(1-m)*e/(h*h);}
+    struct RayPoint {
+        C offset, radial, e_over_h, e_over_h2;
+    };
+    RayPoint ray_point(double r,C e) const {
+        const C h=r-a*e;
+        const double d=std::norm(h);
+        C inv_h;
+        if(std::isnormal(d) && std::isfinite(1./d)) {
+            const double reciprocal=1./d;
+            inv_h={h.real()*reciprocal,-h.imag()*reciprocal};
+        } else inv_h=1./h;
+        const C j=e*inv_h,k=j*inv_h;
+        const double inv_r=1./r,n=1-m;
+        return {r*e-(m*inv_r)*e-n*j-C(X,Y),(1+m*inv_r*inv_r)*e+n*k,j,k};
+    }
+    double root_area_uncertainty(double r,const RayPoint& p,double radius_over_slope) const {
+        const double eps=std::numeric_limits<double>::epsilon();
+        const double map_noise=16*eps*(1+r+m/r+std::abs(X)+std::abs(Y)+
+            (1-m)*(std::abs(p.e_over_h.real())+std::abs(p.e_over_h.imag())));
+        const double residual=std::abs(std::norm(p.offset)-rho*rho)+map_noise*(2*rho+map_noise);
+        return 2*radius_over_slope*residual+8*eps*r*(1+r);
+    }
+    double scalar_pair_uncertainty(double lo,double hi,C e) const {
+        if(!measure_scalar_roots)
+            return root_relative_uncertainty*(lo*(1+lo)+hi*(1+hi));
+        const auto uncertainty=[&](double r) {
+            const auto p=ray_point(r,e);
+            return root_area_uncertainty(r,p,r/std::abs(dot(p.offset,p.radial)));
+        };
+        return uncertainty(lo)+uncertainty(hi);
+    }
+    // Descartes on the projective interval r=t/(1-t), 0<t<1.
+    // The Bernstein coefficients of (1-t)^6 P(t/(1-t)) are P_k/C(6,k).
+    // With zero or one sign variations the number is exact. Subdivide
+    // for larger variations; uncertain signs leave the count unresolved.
+    using Brackets=std::vector<std::pair<long double,long double>>;
+    using WideRay=boost::multiprecision::cpp_bin_float_oct;
+    template<class W> using Bernstein = std::array<W,7>;
+    template<class W,size_t N>
+    static int bernstein_count(std::array<W,N> b,std::array<W,N> scale,int depth,int& budget,
+                               Brackets* brackets,long double lo,long double hi) {
+        constexpr int degree=int(N)-1;
+        if(--budget<0)return -1;
+        int changes=0,sign=0;
+        const W guard=2048*(std::is_same_v<W,__float128>?
+            W(0x1p-112L):W(std::numeric_limits<W>::epsilon()));
+        const W floor=std::is_same_v<W,double>?W(0x1p-1022):W(std::numeric_limits<long double>::min());
+        for(int i=0;i<=degree;++i) {
+            if(!((b[i]<0?-b[i]:b[i])>guard*scale[i]+floor))return -1;
+            const int next=b[i]>0?1:-1;
+            changes+=sign && next!=sign;
+            sign=next;
+        }
+        if(changes<=1) {
+            if(changes && brackets)brackets->push_back({lo,hi});
+            return changes;
+        }
+        if(depth>=(std::is_same_v<W,WideRay>?96:48))return -1;
+        std::array<W,N> left,right,left_scale,right_scale;
+        left[0]=b[0];right[degree]=b[degree];left_scale[0]=scale[0];right_scale[degree]=scale[degree];
+        for(int k=1;k<=degree;++k) {
+            for(int j=0;j<=degree-k;++j) {
+                b[j]=(b[j]+b[j+1])*W(.5);
+                scale[j]=(scale[j]+scale[j+1])*W(.5);
+            }
+            left[k]=b[0];right[degree-k]=b[degree-k];
+            left_scale[k]=scale[0];right_scale[degree-k]=scale[degree-k];
+        }
+        const auto mid=.5L*(lo+hi);
+        const int lc=bernstein_count(left,left_scale,depth+1,budget,brackets,lo,mid);
+        if(lc<0)return -1;
+        const int rc=bernstein_count(right,right_scale,depth+1,budget,brackets,mid,hi);
+        return rc<0?-1:lc+rc;
+    }
+    template<class T>
+    int isolate_positive(double theta,Brackets* brackets=nullptr) const {
+        // Absolute-expression majorants cover cancellation when building P.
+        // Positive averaging propagates them through the de Casteljau tree.
+        using W=std::complex<T>;
+        const W e(T(std::cos(theta)),T(std::sin(theta))),z(X,Y);
+        const T s=a,h=rho,M=m;
+        const W ee=e*e;
+        const std::array<W,4> n{{M*s*ee,(s*z-W(1,0))*e,-(s*ee+z),e}};
+        const T zn=T(std::abs(X))+T(std::abs(Y));
+        const std::array<T,4> size{{4*M*s,2*(s*zn+1),4*s+zn,2}};
+        Bernstein<T> b{},scale{};
+        for(int i=0;i<4;++i)for(int j=i;j<4;++j) {
+            const int multiplicity=i==j?1:2;
+            b[i+j]+=multiplicity*(n[i].real()*n[j].real()+n[i].imag()*n[j].imag());
+            scale[i+j]+=multiplicity*size[i]*size[j];
+        }
+        // Use the same rounded direction in numerator and denominator.
+        b[2]-=h*h*s*s*std::norm(e);b[3]+=2*h*h*s*e.real();b[4]-=h*h;
+        scale[2]+=4*h*h*s*s;scale[3]+=2*h*h*s;scale[4]+=h*h;
+        constexpr int choose[]{1,6,15,20,15,6,1};
+        for(int i=0;i<7;++i){b[i]/=choose[i];scale[i]/=choose[i];}
+        int budget=std::is_same_v<T,WideRay>?480:120;
+        if(brackets)brackets->clear();
+        return bernstein_count(b,scale,0,budget,brackets,0,1);
+    }
+    int positive_root_count(double theta) {
+        int count=isolate_positive<double>(theta);
+        if(count<0)count=isolate_positive<long double>(theta);
+        if(count<0)count=isolate_positive<__float128>(theta);
+        // A planetary image near a lens pole can lose even the binary128
+        // sign when its two radial crossings nearly coincide. Repeat only
+        // uncertain Descartes tests with a 237-bit significand.
+        if(count<0)count=isolate_positive<WideRay>(theta);
+        if(count<0 || (count&1))throw std::runtime_error("unresolved half-ray crossing count");
+        return count;
+    }
+    // At a physical fold two positive roots coincide. Deflate that pair and
+    // count the remaining four roots to distinguish, e.g., 4 -> 2 from 2 -> 0.
+    int crossings_at_fold(double theta,double radius) const {
+        using L=long double; using Z=std::complex<L>;
+        const L r=radius,s=a,h=rho,M=m;
+        const Z e=std::polar(1.L,L(theta)),z(X,Y);
+        const std::array<Z,4> n{{M*s*e*e,(s*z-1.L)*e*r,-(s*e*e+z)*r*r,e*r*r*r}};
+        const std::array<Z,3> d{{{},-h*s*e*r,h*r*r}};
+        std::array<L,7> p{},scale{};
+        const auto accumulate=[&](const auto& terms,L sign) {
+            for(size_t i=0;i<terms.size();++i)for(size_t j=i;j<terms.size();++j) {
+                const L mult=i==j?1:2;
+                p[i+j]+=sign*mult*std::real(std::conj(terms[i])*terms[j]);
+                scale[i+j]+=mult*(std::abs(terms[i].real())+std::abs(terms[i].imag()))*
+                                 (std::abs(terms[j].real())+std::abs(terms[j].imag()));
+            }
+        };
+        accumulate(n,1); accumulate(d,-1);
+        // In u=r'/radius the factor is (u-1)^2. Divide from both ends
+        // so that small low-order terms survive cancellation at large u.
+        std::array<L,5> b{{p[0],p[1]+2*p[0],0,p[5]+2*p[6],p[6]}};
+        std::array<L,5> bs{{scale[0],scale[1]+2*scale[0],0,scale[5]+2*scale[6],scale[6]}};
+        b[2]=p[2]+2*b[1]-b[0]; bs[2]=scale[2]+2*bs[1]+bs[0];
+        const L other=scale[4]+2*bs[3]+bs[4];
+        if(other<bs[2]) {b[2]=p[4]+2*b[3]-b[4];bs[2]=other;}
+        constexpr int choose[]{1,4,6,4,1};
+        for(int j=0;j<=4;++j){b[j]/=choose[j];bs[j]/=choose[j];}
+        int budget=70;
+        return bernstein_count(b,bs,0,budget,nullptr,0,1);
+    }
+    std::vector<double> recover_roots(double theta,int expected) const {
+        Brackets intervals;
+        int n=isolate_positive<long double>(theta,&intervals);
+        if(n<0)n=isolate_positive<__float128>(theta,&intervals);
+        if(n<0)n=isolate_positive<WideRay>(theta,&intervals);
+        if(n<0 || (n&1) || (expected>=0 && n!=expected))
+            throw std::runtime_error("unresolved positive ray roots");
+        std::vector<double> result;
+        result.reserve(n);
+        const std::complex<long double> e(std::cos(theta),std::sin(theta)),z(X,Y);
+        const long double mass=m,sep=a,source_radius=rho;
+        // Evaluate the physical sign in factored form. This avoids cancellation
+        // in the expanded sextic when the two boundaries straddle a tiny image.
+        auto inside=[&](long double t) {
+            if(t==0 || t==1)return false;
+            const long double r=t/(1-t);
+            const auto h=r-sep*e;
+            const auto numerator=(e*(r*r-mass)-z*r)*h-(1-mass)*e*r;
+            return std::norm(numerator)<source_radius*source_radius*r*r*std::norm(h);
+        };
+        for(auto interval:intervals) {
+            auto lo=interval.first,hi=interval.second;
+            const bool initial=inside(lo);
+            if(initial==inside(hi))throw std::runtime_error("unbracketed positive ray crossing");
+            for(int j=0;j<100;++j) {
+                const auto mid=.5L*(lo+hi);
+                if(mid==lo || mid==hi)break;
+                if(inside(mid)==initial)lo=mid;else hi=mid;
+            }
+            const auto t=.5L*(lo+hi);
+            const double r=double(t/(1-t));
+            if(!std::isfinite(r) || !(r>0) || (!result.empty() && !(result.back()<r)))
+                throw std::runtime_error("unresolved half-ray interval width");
+            result.push_back(r);
+        }
+        return result;
+    }
+    // For fixed theta, the lens numerator is cubic and its denominator quadratic.
+    // Solve |N|^2 - rho^2 |D|^2 = 0, retaining the positive radii.
+    std::vector<double> roots(double theta,int expected=-1) {
+        const C e=std::polar(1.,theta),Z(X,Y);
+        std::array<C,4>N{{m*a*e*e,Z*a*e-e,-(a*e*e+Z),e}};
+        std::array<C,3>D{{0.,-a*e,1.}};
+        double c[7]{},root[12];
+        for (int k=0;k<4;++k)for (int j=0;j<4;++j)c[j+k]+=dot(N[k],N[j]);
+        for (int k=0;k<3;++k)for (int j=0;j<3;++j)c[j+k]-=rho*rho*dot(D[k],D[j]);
+        if (!work || !std::all_of(c,c+7,[](double v) {return std::isfinite(v);}) || !(c[6]>0))
+            throw std::runtime_error("nonfinite ray polynomial");
+        if (gsl_poly_complex_solve(c,7,work,root)) return recover_roots(theta,expected);
+        std::vector<double> rr;
+        rr.reserve(6);
+        for (int i=0;i<6;++i)if (root[2*i]>0 && std::abs(root[2*i+1])<1e-10) {
+            double r=root[2*i];
+            for (int j=0;j<4;++j) {
+                const auto p=ray_point(r,e);
+                double step=(std::norm(p.offset)-rho*rho)/(2*dot(p.offset,p.radial));
+                if (!std::isfinite(step) || std::abs(step)>1e-4*(1+r)) break;
+                r-=step;if (std::abs(step)<1e-15*(1+r)) break;
+            }
+            if (!(r>0) || !std::isfinite(r)) return recover_roots(theta,expected);
+            rr.push_back(r);
+        }
+        std::sort(rr.begin(),rr.end());
+        if (rr.size()%2 || (expected>=0 && int(rr.size())!=expected))return recover_roots(theta,expected);
+        for(std::size_t j=0;j<rr.size();++j) {
+            const auto p=ray_point(rr[j],e);
+            const double slope=dot(p.offset,p.radial);
+            // Outside intervals alternate with inside intervals. Check the
+            // physical root, not just the small imaginary part of a GSL seed.
+            if(!(slope*(j%2?1.:-1.)>0) || !(std::abs(std::norm(p.offset)-rho*rho)
+                <=1e-12*(1+rr[j])*std::abs(slope)) || (j && rr[j-1]>=rr[j]))
+                return recover_roots(theta,expected);
+        }
+        return rr;
+    }
+    // Rotate one half-ray onto the real axis. The lens and source projections
+    // are constant through every radial Newton step and for every image pair.
+    struct RadialPoint {
+        double gx,gy,slope,ir,vr,vi,radial_real,radial_imag;
+    };
+    struct ScalarRay {
+        double lx,ly,sx,sy,m,n,h2;
+        RadialPoint at(double r) const {
+            const double u=r-lx,inv=1/(u*u+ly*ly),ir=1/r;
+            const double vr=u*inv,vi=ly*inv;
+            const double real=n*(vr*vr-vi*vi),imag=2*n*vr*vi;
+            const double gx=(r-m*ir)-sx-n*vr,gy=-sy-n*vi;
+            const double der=gx*(1+m*ir*ir+real)+gy*imag;
+            return {gx,gy,der,ir,vr,vi,real,imag};
+        }
+        bool polish(double& r,int sign,double* slope=nullptr,RadialPoint* point=nullptr,int step=0) const {
+            for(;step<12 && r>0;++step) {
+                const double old=r;
+                const auto p=at(r);
+                const double der=p.slope, gx=p.gx,gy=p.gy,j2r=p.radial_real,j2i=p.radial_imag;
+                const double dr=(gx*gx+gy*gy-h2)/(2*der);
+                if(!std::isfinite(dr) || std::abs(dr)>.4*r)return false;
+                r-=dr;
+                if(std::abs(dr)<4e-14*(1+r) && sign*der>0) {
+                    if(point)*point=r==old?p:at(r);
+                    if(slope) {
+                        const double tx=sx-lx*j2r+ly*j2i;
+                        const double ty=sy-lx*j2i-ly*j2r;
+                        *slope=(gx*ty-gy*tx)/der;
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+        // The two crossings are independent. Advance both Newton iterations
+        // together until one converges, then finish the other with the
+        // remaining iteration budget.
+        bool polish_pair(double& left,double& right,RadialPoint* points) const {
+            for(int k=0;k<12 && left>0 && right>0;++k) {
+                const auto low=at(left),high=at(right);
+                const double dl=(low.gx*low.gx+low.gy*low.gy-h2)/(2*low.slope);
+                const double dh=(high.gx*high.gx+high.gy*high.gy-h2)/(2*high.slope);
+                if(!(std::abs(dl)<=.4*left && std::abs(dh)<=.4*right))return false;
+                const double l=left-dl,r=right-dh;
+                const bool cl=std::abs(dl)<4e-14*(1+l) && low.slope<0;
+                const bool cr=std::abs(dh)<4e-14*(1+r) && high.slope>0;
+                if(cl)points[0]=l==left ? low:at(l);
+                if(cr)points[1]=r==right ? high:at(r);
+                left=l;right=r;
+                if(cl || cr)
+                    return (cl || polish(left,-1,nullptr,points,k+1)) &&
+                           (cr || polish(right,1,nullptr,points+1,k+1));
+            }
+            return false;
+        }
+    };
+    ScalarRay scalar_ray(C e) const {
+        return {a*e.real(),a*e.imag(),X*e.real()+Y*e.imag(),Y*e.real()-X*e.imag(),m,1-m,rho*rho};
+    }
+    template<bool WithGradient=true>
+    Anchor& intersections(double t,C e,std::array<RadialPoint,6>& points) {
+        ++ray_calls;
+        int near=0;
+        double best=std::abs(anchors[0].angle-t);
+        for(int i=1;i<anchor_count;++i) {
+            const double distance=std::abs(anchors[i].angle-t);
+            if(distance<best){best=distance;near=i;}
+        }
+        const auto scalar=scalar_ray(e);
+        const auto& anchor=anchors[near];
+        if(t==anchor.angle) {
+            if constexpr(WithGradient)
+                for(int i=0;i<anchor.count;++i)points[i]=scalar.at(anchor.radii[i]);
+            return anchors[near];
+        }
+        Anchor result;
+        result.angle=t;result.count=anchor.count;
+        bool ok=true;
+        for (int i=0;i<result.count;++i) {
+                const double old=anchor.radii[i];
+                double r=old;
+                if(anchor.have_slope) {
+                    const double change=(t-anchor.angle)*anchor.slope[i];
+                    if(std::abs(change)<.25*old &&
+                       (!i || old+change>.5*(old+anchor.radii[i-1])) &&
+                       (i+1==result.count || old+change<.5*(old+anchor.radii[i+1])))
+                        r+=change;
+                }
+                result.radii[i]=r;
+        }
+        for(int i=0;i<result.count;i+=2) {
+            auto& lo=result.radii[i];auto& hi=result.radii[i+1];
+            if constexpr(WithGradient)ok=scalar.polish_pair(lo,hi,&points[i]);
+            else ok=scalar.polish(lo,-1,&result.slope[i]) && scalar.polish(hi,1,&result.slope[i+1]);
+            if(!ok || !(lo<hi) || (i && !(result.radii[i-1]<lo))){ok=false;break;}
+        }
+        result.have_slope=!WithGradient;
+        if(!ok) {
+            result=cold_anchor(t,roots(t,anchor.count));
+            if constexpr(WithGradient)
+                for(int i=0;i<result.count;++i)points[i]=scalar.at(result.radii[i]);
+        }
+        const int slot=next_anchor;
+        anchor_count=std::max(anchor_count,slot+1);
+        if(++next_anchor==int(anchors.size()))next_anchor=1;
+        return anchors[slot]=result;
+    }
+    template<bool WithGradient=true>
+    Vec sample(double t,const Motion& motion,double tolerance=1e-6) {
+        const C e=std::polar(1.,t);
+        std::array<RadialPoint,6> points;
+        auto& anchor=intersections<WithGradient>(t,e,points);
+        return sample_at_roots<WithGradient>(e,motion,tolerance,anchor,points.data());
+    }
+    template<bool WithGradient,bool IncludeLimb=true>
+    Vec sample_at_roots(C e,const Motion& motion,double tolerance,Anchor& anchor,
+                        const RadialPoint* points) {
+        Vec v{};
+        radial_area_error=0.;
+        for(int i=0;i<anchor.count;i+=2) {
+            const double lo=anchor.radii[i],hi=anchor.radii[i+1];
+            v[0]+=(hi-lo)*(.5*hi+.5*lo);
+            if constexpr(!WithGradient)radial_area_error+=scalar_pair_uncertainty(lo,hi,e);
+        }
+        if constexpr(WithGradient) {
+          tangent_absolute={};
+          for (int i=0;i<anchor.count;++i) {
+            const double r=anchor.radii[i],sign=(i%2)?1.:-1.;
+            const auto& p=points[i];
+            const double gx=p.gx,gy=p.gy,alpha=-sign*r/p.slope;
+            const double cs=e.real(),sn=e.imag(),ir=p.ir,n=1-m;
+            const double jx=cs*p.vr-sn*p.vi,jy=sn*p.vr+cs*p.vi;
+            const double eps=std::numeric_limits<double>::epsilon();
+            const double noise=16*eps*(1+r+m*ir+std::abs(X)+std::abs(Y)+n*(std::abs(jx)+std::abs(jy)));
+            radial_area_error+=2*std::abs(alpha)*(std::abs(gx*gx+gy*gy-rho*rho)+noise*(2*rho+noise))
+                +8*eps*r*(1+r);
+            const double angular_term=alpha*(gy*((r-m*ir)-r*p.radial_real)+gx*r*p.radial_imag);
+            anchor.slope[i]=angular_term/(sign*r);
+            // Dot products in the ray frame share the inverse lens pole and its
+            // square with the Newton step and avoid rotating each partial.
+            const double dm=1/((1+q)*(1+q));
+            const Motion fixed{{-alpha*(cs*gx-sn*gy),-alpha*(sn*gx+cs*gy),-alpha*rho,
+                alpha*dm*(gx*(a*cs-ir+p.vr)+gy*(-a*sn+p.vi)),
+                -alpha*(gx*(n*cs+cs*p.radial_real-sn*p.radial_imag)
+                       +gy*(-n*sn+sn*p.radial_real+cs*p.radial_imag))}};
+            for (size_t j=0;j<motion.size();++j) {
+                const double change=angular_term*motion[j];
+                v[j+1]+=change;
+                v[j+1]+=fixed[j];
+                tangent_absolute[j]+=std::abs(change)+std::abs(fixed[j]);
+            }
+          }
+          anchor.have_slope=true;
+        }
+        if constexpr(IncludeLimb)if(limb_c!=0.) {
+            const double norm=1.-limb_c/3.;
+            const double u=(1.-limb_c)/norm,w=limb_c/norm;
+            radial_area_error*=std::abs(u)+std::abs(w);
+            for(double& component:v)component*=u;
+            limb_node_error={};
+            for(int i=0;i<anchor.count;i+=2) {
+                linear_limb::RadialPair pair(anchor.radii[i],anchor.radii[i+1],e,a,m,q,rho,X,Y);
+                const auto result=pair.integrate<WithGradient>(motion,.125*tolerance);
+                for(size_t k=0;k<(WithGradient?6:1);++k) {
+                    v[k]+=w*result.integral[k];
+                    limb_node_error[k]+=std::abs(w)*result.error[k];
+                }
+            }
+        }
+        return v;
+    }
+    // Polish the physical fold on the lens map, independent of its seed.
+    template<bool WithGradient=true>
+    bool polish_contact(long double t,long double r,long double lo,long double hi,
+                        int count_change,double& angle,int max_iterations=20) {
+        using L=long double; using Z=std::complex<L>;
+        const auto inner=[](Z v,Z u){return v.real()*u.real()+v.imag()*u.imag();};
+        const L s=a,M=m,N=1-M,h=rho;
+        if(!(r>0) || !std::isfinite(r))return false;
+        for(int iter=0;iter<max_iterations;++iter) {
+            const Z u=std::polar(1.L,t),I(0,1),b=r-s*u;
+            // The map and its two derivatives share the same lens pole.
+            const L norm=std::norm(b);
+            const L inverse=1/norm;
+            const Z inverse_b=std::isnormal(norm) && std::isfinite(inverse) ?
+                Z(b.real()*inverse,-b.imag()*inverse) : 1.L/b;
+            const Z j=u*inverse_b,j2=j*inverse_b,j3=j2*inverse_b;
+            const Z g=u*(r-M/r)-N*j-Z(X,Y);
+            const Z gr=u*(1+M/(r*r))+N*j2;
+            const Z gt=I*(u*(r-M/r)-N*r*j2);
+            const Z grr=-2*M*u/(r*r*r)-2*N*j3;
+            const Z grt=I*(u*(1+M/(r*r))+N*(r+s*u)*j3);
+            const L f=(std::norm(g)-h*h)/2,fr=inner(g,gr),ft=inner(g,gt);
+            const L frr=std::norm(gr)+inner(g,grr),frt=inner(gt,gr)+inner(g,grt);
+            const L det=ft*frr-fr*frt;
+            const L dt=(fr*fr-f*frr)/det,dr=(frt*f-ft*fr)/det;
+            if(!std::isfinite(dt) || !std::isfinite(dr) || std::abs(dr)>.4L*r ||
+               t+dt<lo || t+dt>hi)break;
+            if(std::abs(dt)<=2e-15L && std::abs(dr)<=2e-15L*(1+r)) {
+                // Reject spurious stationary points (especially near a lens pole).
+                const L eps=128*std::numeric_limits<L>::epsilon();
+                const L noise=eps*(1+r+M/r+N*std::abs(j)+std::abs(Z(X,Y)));
+                if(std::abs(std::abs(g)-h)>noise+std::abs(gt)*2e-15L+
+                       std::abs(gr)*2e-15L*(1+r))break;
+                const L slope_noise=noise*std::abs(gr)+eps*std::abs(g)*
+                    (1+M/(r*r)+N*std::abs(j2));
+                if(std::abs(fr)>slope_noise+2e-15L*(std::abs(frt)+(1+r)*std::abs(frr)))break;
+                if(!std::isfinite(ft) || !std::isfinite(frr) || ft==0 || frr==0 ||
+                   (count_change && !(-ft/frr*count_change>0)))break;
+                angle=double(t);
+                if constexpr(WithGradient) {
+                    const L dm=1.L/((1.L+q)*(1.L+q));
+                    Motion motion{{double(g.real()/ft),double(g.imag()/ft),double(h/ft),
+                        double(-inner(g,dm*(s-u/r+j))/ft),
+                        double(-inner(g,-N*(1.L+u*j2))/ft)}};
+                    if(!std::all_of(motion.begin(),motion.end(),[](double v){return std::isfinite(v);}))break;
+                    contact_motion[angle]=motion;
+                }
+                contact_radii[angle]=double(r);
+                return true;
+            }
+            r+=dr;t+=dt;
+        }
+        return false;
+    }
+    template<bool WithGradient=true>
+    bool contact(double lo,double hi,const std::vector<double>& radii,int count_change,double& angle) {
+        for(size_t i=1;i<radii.size();++i)
+            if(polish_contact<WithGradient>(.5*(lo+hi),.5*(radii[i-1]+radii[i]),lo,hi,count_change,angle))return true;
+        return false;
+    }
+    // At an isolated discriminant direction the coalescing radii are a
+    // repeated root of the sextic. Its derivative has a simple root there,
+    // even when a complex sextic solver cannot separate the two images.
+    template<bool WithGradient=true>
+    bool projected_contact(double bearing,double window,int count_change,double& angle) {
+        const C e=std::polar(1.,bearing),z(X,Y);
+        // Project the nearest centre image onto this ray. One radial
+        // least-squares step estimates the stationary radius at the fold.
+        double best=INFINITY,r0=0.;
+        for(size_t i=0;i<num_center_images;++i) {
+            const C v=center_images[i]*std::conj(e);
+            if(v.real()>0 && std::abs(v.imag())<best) {
+                best=std::abs(v.imag());
+                r0=v.real();
+            }
+        }
+        if(r0>0) {
+            const auto p=ray_point(r0,e);
+            const double r=r0-dot(p.offset,p.radial)/std::norm(p.radial);
+            if(r>0 && std::abs(r-r0)<.5*r0 && std::abs(mapped(r,e))<=2*rho &&
+               polish_contact<WithGradient>(bearing,r,static_cast<long double>(bearing)-window,
+                       static_cast<long double>(bearing)+window,count_change,angle,6))return true;
+        }
+        const std::array<C,4> n{{m*a*e*e,(a*z-1.)*e,-(a*e*e+z),e}};
+        double c[7]{},derivative[6]{},zeros[10]{};
+        for(int i=0;i<=3;++i)for(int j=0;j<=3;++j)c[i+j]+=dot(n[i],n[j]);
+        c[2]-=rho*rho*a*a;c[3]+=2*rho*rho*a*e.real();c[4]-=rho*rho;
+        for(int k=1;k<=6;++k)derivative[k-1]=k*c[k];
+        if(!stationary_work)stationary_work=gsl_poly_complex_workspace_alloc(6);
+        if(!stationary_work)return false;
+        const int status=gsl_poly_complex_solve(derivative,6,stationary_work,zeros);
+        if(status)return false;
+        std::array<std::pair<double,int>,5> seeds;
+        for(int k=0;k<5;++k) {
+            const double r=zeros[2*k];
+            const double residual=r>0 ? std::abs(std::abs(mapped(r,e))-rho) : INFINITY;
+            seeds[k]={std::isfinite(residual)?residual:INFINITY,k};
+        }
+        std::sort(seeds.begin(),seeds.end());
+        for(const auto& seed:seeds) {
+            const int k=seed.second;
+            if(polish_contact<WithGradient>(bearing,zeros[2*k],static_cast<long double>(bearing)-window,
+                              static_cast<long double>(bearing)+window,count_change,angle))return true;
+        }
+        return false;
+    }
+
+    template<bool WithGradient=true>
+    std::vector<double> exact_cuts(std::vector<int>* sector_counts=nullptr) {
+        std::vector<double> bearings;
+        auto gaps=projection::exact_angular_witnesses(a,m,X,Y,rho,&bearings);
+        if(!gaps)throw std::runtime_error("unresolved angular discriminant");
+        if(bearings.empty())return {0.,2*pi};
+        // Begin in an open sector so a physical contact at theta=0 is an
+        // ordinary interior cut. The seam may be held fixed in the derivative.
+        const double seam=gaps->front();
+        for(auto& t:bearings)if(t<=seam)t+=2*pi;
+        std::sort(bearings.begin(),bearings.end());
+        std::vector<double> c{seam};
+        int prev=positive_root_count(seam);
+        if(sector_counts)sector_counts->push_back(prev);
+        for(size_t i=0;i<bearings.size();++i) {
+            const auto bearing=bearings[i];
+            const auto next=i+1<bearings.size()?bearings[i+1]:seam+2*pi;
+            const auto left=i?bearings[i-1]:seam;
+            const int cur=positive_root_count(.5*(bearing+next));
+            if(cur!=prev) {
+                double t;
+                const double window=std::min(1e-9,.25*std::min(bearing-left,next-bearing));
+                if(std::abs(cur-prev)!=2 || !projected_contact<WithGradient>(bearing,window,cur-prev,t))
+                    throw std::runtime_error("unresolved isolated physical contact");
+                c.push_back(t);
+                if(sector_counts)sector_counts->push_back(cur);
+            }
+            prev=cur;
+        }
+        c.push_back(seam+2*pi);
+        return c;
+    }
+    // A scan brackets changes in root count; it does not certify coverage.
+    template<bool WithGradient=true>
+    std::vector<double> cuts(int n,std::vector<double> angles={}) {
+        const auto candidates=projection::angular_candidates<long double>(a,m,X,Y,rho);
+        {
+            // The two adjacent cell midpoints straddle each projected event. A
+            // change of positive root count selects the physical ray and brackets
+            // a contact solve; the polynomial candidate is never used as a cut.
+            for (size_t i=0;i<candidates.size();++i) {
+                const double right=i+1<candidates.size()?candidates[i+1]:candidates[0]+2*pi;
+                double midpoint=.5*(candidates[i]+right);
+                if (midpoint>=2*pi)midpoint-=2*pi;
+                angles.push_back(midpoint);
+            }
+        }
+        for (int i=0;i<=n;++i)angles.push_back(2*pi*i/n);
+        std::sort(angles.begin(),angles.end());
+        angles.erase(std::unique(angles.begin(),angles.end()),angles.end());
+        std::vector<double> c{0};
+        auto prev=positive_root_count(0.);
+        for (size_t i=1;i<angles.size();++i) {
+            double hi=angles[i];auto cur=positive_root_count(hi);
+            if (cur!=prev) {
+                if (std::abs(int(cur)-int(prev))!=2)
+                    throw std::runtime_error("multiple contacts in angular bracket");
+                double lo=angles[i-1];
+                bool ok=false;
+                double angle=0;
+                // A projected direction is already close to the stationary
+                // root. Use it only as a seed and require the physical fold
+                // with the observed birth/death sign inside this bracket.
+                for(auto it=std::lower_bound(candidates.begin(),candidates.end(),lo);
+                    it!=candidates.end() && *it<hi;++it) {
+                    const double window=std::min(*it-lo,hi-*it);
+                    if(projected_contact<WithGradient>(*it,window,cur-prev,angle)){ok=true;break;}
+                }
+                for (int j=0;!ok && j<=4;++j) {
+                    if (j==0 || j==4) {
+                        const auto extra=roots(prev>cur?lo:hi,std::max(prev,cur));
+                        ok=contact<WithGradient>(lo,hi,extra,cur-prev,angle);
+                        if (ok) break;
+                        if(j==4 && projected_contact<WithGradient>(.5*(lo+hi),.5*(hi-lo),cur-prev,angle)) {
+                            ok=true;break;
+                        }
+                    }
+                    if(j==4)break;
+                    const double mid=.5*(lo+hi);
+                    if (positive_root_count(mid)==prev)lo=mid;else hi=mid;
+                }
+                // A shrinking count bracket alone supplies no contact motion.
+                // Another angular chart can resolve this fold directly.
+                if(!ok)throw std::runtime_error("unresolved angular fold bracket");
+                if(crossings_at_fold(angle,contact_radii.at(angle))!=std::min(prev,cur))
+                    throw std::runtime_error("inconsistent crossing count at angular contact");
+                c.push_back(angle);
+            }
+            prev=cur;
+        }
+        c.push_back(2*pi);
+        return c;
+    }
+    // Linearize the ray's lens map at an image or fold witness. The
+    // intersections of that line with the source disk seed the two roots.
+    bool projected_pair(C e,double seed,double& lo,double& hi) const {
+        if(!(seed>0.))return false;
+        const auto p=ray_point(seed,e);
+        const double normal=std::norm(p.radial);
+        const double perp=std::imag(std::conj(p.radial)*p.offset);
+        const double width2=rho*rho*normal-perp*perp;
+        if(!(width2>0.))return false;
+        const double center=seed-dot(p.offset,p.radial)/normal;
+        const double width=std::sqrt(width2)/normal;
+        lo=center-width;hi=center+width;
+        return true;
+    }
+    Anchor sector_anchor(double midpoint,int count,double left,double right) {
+        if(!num_center_images)return cold_anchor(midpoint,roots(midpoint,count));
+        const C e=std::polar(1.,midpoint);
+        const auto ray=scalar_ray(e);
+        Anchor found;
+        found.angle=midpoint;
+        const auto try_pair=[&](double r) {
+            double lo,hi;
+            if(!projected_pair(e,r,lo,hi) || !ray.polish(lo,-1) || !ray.polish(hi,1))return;
+            // Distinct intervals need separation beyond the root tolerance.
+            const double guard=4e-13*(1+hi);
+            if(!(hi-lo>guard))return;
+            int i=0;
+            while(i<found.count && found.radii[i+1]+guard<lo)i+=2;
+            if(i<found.count && !(hi+guard<found.radii[i]))return;
+            for(int k=found.count-1;k>=i;--k)found.radii[k+2]=found.radii[k];
+            found.radii[i]=lo;found.radii[i+1]=hi;
+            found.count+=2;
+        };
+        for(size_t k=0;k<num_center_images;++k) {
+            try_pair(dot(center_images[k],e));
+            if(found.count==count)return found;
+        }
+        for(double r:{left,right}) {
+            try_pair(r);
+            if(found.count==count)return found;
+        }
+        return cold_anchor(midpoint,roots(midpoint,count));
+    }
+    // A sector bracketed by empty sectors contains a single radial interval
+    // which closes at both ends. Its width has a square-root factor at each
+    // contact. In theta=lo+length*sin²(x/2) the area integrand vanishes at
+    // both ends and continues evenly across them. Successive Chebyshev
+    // rules of the second kind reuse every previous interior node.
+    template<bool WithLimb=false,bool WithGradient=false>
+    std::optional<double> isolated_area(double lo,double length,double left,double right,
+                                        double midpoint,double tol,double& error,
+                                        const Motion& dleft={},const Motion& dright={},
+                                        Vec* values=nullptr,Vec* errors=nullptr,double roundoff=0.) {
+        constexpr int limit=32;
+        struct Node {double fraction,sine;};
+        static const auto nodes=[] {
+            std::array<Node,limit> rule{};
+            for(int i=1;i<limit;++i) {
+                const double x=pi*i/limit,s=std::sin(.5*x);
+                rule[i]={s*s,std::sin(x)};
+            }
+            return rule;
+        }();
+        const C e=std::polar(1.,midpoint);
+        std::array<RadialPoint,2> endpoints;
+        const auto polish_pair=[&](const ScalarRay& ray,double& r0,double& r1) {
+            if constexpr(WithGradient)
+                return ray.polish_pair(r0,r1,endpoints.data()) && r0<r1;
+            else return ray.polish(r0,-1) && ray.polish(r1,1) && r0<r1;
+        };
+        const auto solve_pair=[&](double angle,const ScalarRay& ray,double& r0,double& r1) {
+            const auto pair=roots(angle,2);
+            r0=pair[0];r1=pair[1];
+            if constexpr(WithGradient)endpoints={ray.at(r0),ray.at(r1)};
+        };
+        const auto central_ray=scalar_ray(e);
+        double lower,upper;
+        if(!projected_pair(e,.5*(left+right),lower,upper) || !polish_pair(central_ray,lower,upper))
+            solve_pair(midpoint,central_ray,lower,upper);
+        anchors[0]=Anchor{};
+        anchors[0].angle=midpoint;anchors[0].count=2;
+        anchors[0].radii[0]=lower;anchors[0].radii[1]=upper;
+        const double bend=.5*(lower+upper-left-right),width=.5*(upper-lower);
+        const double scale=length/(2*rho*rho);
+        ++ray_calls;
+        double sum=width*(upper+lower),previous=scale*.5*sum;
+        linear_limb::IsolatedRule<limit> limb;
+        const double norm=WithLimb ? 1.-limb_c/3. : 1.;
+        const double uniform_weight=WithLimb ? (1.-limb_c)/norm : 1.;
+        const double limb_weight=WithLimb ? limb_c/norm : 0.;
+        const auto radial_moment=[&](int index,double r0,double r1,C direction) {
+            limb.set(index,{r0,r1,direction,a,m,q,rho,X,Y},.125*tol);
+        };
+        if constexpr(WithLimb && !WithGradient) {
+            radial_moment(limit/2,lower,upper,e);
+            previous=scale*.5*(uniform_weight*sum+limb_weight*limb.sum(2)[0]);
+        }
+        // At a moving fold both radii approach the same limiting value.
+        // Differentiating the moving sector preserves its square-root width,
+        // so all five tangents can use the same nested nodes as the area.
+        Motion tangent_sum{},tangent_absolute_sum{},last_tangent{},last_defect{};
+        last_defect.fill(INFINITY);
+        double radius_error=0.;
+        // The square-root brightness and its moving-sector derivatives vanish
+        // quadratically at the two contacts. Store their coefficients on the
+        // same nodes as the linearly vanishing uniform chord.
+        std::array<linear_limb::IsolatedRule<limit>, WithLimb && WithGradient ? 5 : 0> dark_tangents;
+        const auto add_tangent=[&](int index,C direction,double v,double sine,double r0,double r1) {
+            auto& anchor=anchors[0];
+            anchor.radii[0]=r0;anchor.radii[1]=r1;
+            Motion motion{};
+            for(size_t h=0;h<5;++h)motion[h]=dleft[h]*(1.-v)+dright[h]*v;
+            const auto flux=sample_at_roots<true,false>(direction,motion,tol,anchor,endpoints.data());
+            if constexpr(WithLimb) {
+                const linear_limb::RadialPair pair(r0,r1,direction,a,m,q,rho,X,Y);
+                const auto weighted=pair.integrate<true>(motion,.125*tol);
+                limb.moments[index]=weighted.integral[0];
+                limb.errors[index]=weighted.error[0];
+                for(size_t h=0;h<5;++h) {
+                    const double stretch=(dright[h]-dleft[h])/length;
+                    const double transport=weighted.integral[0]*stretch;
+                    const double tangent=weighted.integral[h+1]+transport;
+                    dark_tangents[h].moments[index]=tangent;
+                    dark_tangents[h].errors[index]=weighted.error[h+1]+std::abs(stretch)*weighted.error[0]+
+                        roundoff*(std::abs(weighted.integral[h+1])+std::abs(transport)+std::abs(tangent));
+                }
+            }
+            // Only the uniform brightness is nonzero at an exact crossing.
+            // For its square-root part, include the residual brightness allowed
+            // by the lens-map subtraction and the two polished endpoints.
+            double boundary_weight=std::abs(uniform_weight);
+            if constexpr(WithLimb) {
+                double brightness_error=0.;
+                for(size_t k=0;k<endpoints.size();++k) {
+                    const auto& p=endpoints[k];
+                    const double r=anchor.radii[k];
+                    const double map_error=32*std::numeric_limits<double>::epsilon()*
+                        (1.+r+m*p.ir+std::abs(X)+std::abs(Y)+(1.-m)*(std::abs(p.vr)+std::abs(p.vi)));
+                    const double residual=std::abs(p.gx*p.gx+p.gy*p.gy-rho*rho)
+                        +map_error*(2*rho+map_error);
+                    brightness_error=std::max(brightness_error,residual);
+                }
+                boundary_weight+=std::abs(limb_weight)*std::min(1.,std::sqrt(brightness_error)/rho);
+            }
+            for(size_t h=0;h<5;++h) {
+                const double jacobian=flux[0]*((dright[h]-dleft[h])/length);
+                const double term=flux[h+1]+jacobian;
+                tangent_sum[h]+=sine*term;
+                tangent_absolute_sum[h]+=sine*boundary_weight*(std::abs(term)+tangent_absolute[h]+std::abs(jacobian));
+            }
+            radius_error+=sine*radial_area_error;
+        };
+        if constexpr(WithGradient) {
+            add_tangent(limit/2,e,.5,1.,lower,upper);
+            if constexpr(WithLimb)previous=scale*.5*(uniform_weight*sum+limb_weight*limb.sum(2)[0]);
+            for(size_t h=0;h<5;++h) {
+                last_tangent[h]=scale*.5*uniform_weight*tangent_sum[h];
+                if constexpr(WithLimb)last_tangent[h]+=scale*.5*limb_weight*dark_tangents[h].sum(2)[0];
+            }
+        } else radius_error=scalar_pair_uncertainty(lower,upper,e);
+        const Anchor middle_anchor=anchors[0];
+        double previous_change=INFINITY;
+        for(int n=4;n<=limit;n*=2) {
+            const int stride=limit/n;
+            for(int i=stride;i<limit;i+=2*stride) {
+                const auto [v,sine]=nodes[i];
+                const double angle=lo+length*v;
+                const double center=left+(right-left)*v+bend*sine*sine;
+                double r0=center-width*sine,r1=center+width*sine;
+                const C direction=std::polar(1.,angle);
+                const auto ray=scalar_ray(direction);
+                ++ray_calls;
+                if(!polish_pair(ray,r0,r1))solve_pair(angle,ray,r0,r1);
+                if constexpr(WithLimb && !WithGradient)radial_moment(i,r0,r1,direction);
+                sum+=sine*(r1-r0)*(.5*r1+.5*r0);
+                if constexpr(WithGradient) {
+                    add_tangent(i,direction,v,sine,r0,r1);
+                } else radius_error+=sine*scalar_pair_uncertainty(r0,r1,direction);
+            }
+            double area=scale*sum/n,inner_error=0.;
+            if constexpr(WithLimb) {
+                const auto weighted=limb.sum(n);
+                area=uniform_weight*area+limb_weight*(scale/n)*weighted[0];
+                inner_error=std::abs(limb_weight)*(scale/n)*weighted[1];
+            }
+            const double change=std::abs(area-previous);
+            const double target=tol*(.001+pi/2+std::abs(area));
+            bool tangents_done=true;
+            if constexpr(WithGradient) {
+                for(size_t h=0;h<5;++h) {
+                    double tangent=(scale/n)*uniform_weight*tangent_sum[h];
+                    double weighted_error=0.;
+                    if constexpr(WithLimb) {
+                        const auto weighted=dark_tangents[h].sum(n);
+                        tangent+=(scale/n)*limb_weight*weighted[0];
+                        weighted_error=(scale/n)*std::abs(limb_weight)*weighted[1];
+                    }
+                    const double delta=tangent-last_tangent[h];
+                    const double signed_change=h==2 ? delta-2*(area-previous)/rho : delta;
+                    const double normalized=h==2 ? tangent-2*area/rho : tangent;
+                    const double defect=std::abs(WithLimb?signed_change:delta);
+                    const double budget=tol*(.001+pi/2+std::abs(WithLimb?normalized:tangent));
+                    if(!(defect<=budget && (defect<=.25*last_defect[h] || last_defect[h]<=budget)))
+                        tangents_done=false;
+                    (*values)[h+1]=tangent;
+                    (*errors)[h+1]=4*std::abs(signed_change)+weighted_error+
+                        roundoff*(scale/n)*tangent_absolute_sum[h];
+                    last_tangent[h]=tangent;
+                    last_defect[h]=defect;
+                }
+            }
+            if(tangents_done && n>=8 && change<=target && (change<=.25*previous_change || previous_change<=target)) {
+                error=4*change+inner_error+scale*radius_error/n*
+                    (std::abs(uniform_weight)+std::abs(limb_weight));
+                if constexpr(WithGradient)
+                    (*errors)[3]+=2*(roundoff*std::abs(area)+inner_error+scale*radius_error/n*
+                        (std::abs(uniform_weight)+std::abs(limb_weight)))/rho;
+                return area;
+            }
+            previous_change=change;
+            previous=area;
+        }
+        if constexpr(WithGradient)anchors[0]=middle_anchor;
+        return std::nullopt;
+    }
+    // theta=lo+(hi-lo)sin^2(u/2) regularizes both ends of each angular interval.
+    template<bool WithGradient=true>
+    Vec adapt(const std::vector<double>& c,double tol,const std::vector<int>& proven_counts={}) {
+        using K=boost::math::quadrature::gauss_kronrod<double,15>;
+        using G=boost::math::quadrature::gauss<double,7>;
+        Vec val{};
+        Vec errors{};
+        // Cancellation in the lens map is amplified when its offset is
+        // divided by a small source radius. Charge this even if two rules
+        // agree to machine precision on a regularized panel.
+        const double map_roundoff=64*std::numeric_limits<double>::epsilon()*
+            (1.+(1.+a+std::abs(X)+std::abs(Y))/rho);
+        std::vector<int> observed_counts;
+        const auto& sector_counts=proven_counts.empty()?observed_counts:proven_counts;
+        if(proven_counts.empty()) {
+            observed_counts.reserve(c.size()-1);
+            for(size_t j=1;j<c.size();++j)
+                observed_counts.push_back(positive_root_count(.5*(c[j-1]+c[j])));
+        }
+        if(sector_counts.front()!=sector_counts.back())
+            throw std::runtime_error("inconsistent periodic half-ray count");
+        // The radial image continues across the artificial periodic seam.
+        // Integrate its complete angular support between physical folds.
+        const bool merge_seam=c.size()>2 && sector_counts.front()>0;
+        int first_count = -1, previous_count = -1;
+        for (size_t j=merge_seam?2:1;j<c.size();++j) {
+            anchor_count=1;next_anchor=1;
+            const bool wrapped=merge_seam && j+1==c.size();
+            const double right_contact=wrapped?c[1]:c[j];
+            const double end=wrapped?right_contact+2*pi:right_contact;
+            const double length=end-c[j-1];
+            Motion left{},right{};
+            if constexpr(WithGradient) {
+                left=contact_motion[c[j-1]];
+                right=contact_motion[right_contact];
+            }
+            const double midpoint=.5*(c[j-1]+end);
+            const int count=sector_counts.empty()?positive_root_count(midpoint):sector_counts[j-1];
+            if(wrapped && proven_counts.empty() && positive_root_count(midpoint)!=count)
+                throw std::runtime_error("inconsistent merged half-ray count");
+            if (first_count < 0) first_count = count;
+            if (previous_count >= 0 && std::abs(count-previous_count) != 2)
+                throw std::runtime_error("inconsistent half-ray fold multiplicity");
+            if (j+1 == c.size() && (wrapped?std::abs(count-first_count)!=2:count!=first_count))
+                throw std::runtime_error("inconsistent periodic half-ray count");
+            previous_count = count;
+            // No occupied radial intervals on this component of the
+            // projection. Its area and shape derivatives are zero.
+            if (count==0) continue;
+            if(count==2 && j>1 && (wrapped || j+1<c.size()) &&
+               sector_counts[j-2]==0 && sector_counts[wrapped?1:j]==0) {
+                double error=0.;
+                const auto r0=contact_radii.at(c[j-1]),r1=contact_radii.at(right_contact);
+                Vec tangent_values{},tangent_errors{};
+                const auto integrate_pair=[&](auto has_limb) {
+                    return isolated_area<decltype(has_limb)::value,WithGradient>(
+                        c[j-1],length,r0,r1,midpoint,tol,error,left,right,
+                        &tangent_values,&tangent_errors,map_roundoff);
+                };
+                const auto area=limb_c==0.?integrate_pair(std::false_type{}):integrate_pair(std::true_type{});
+                if(area) {
+                    val[0]+=*area;errors[0]+=error+map_roundoff*std::abs(*area);
+                    if constexpr(WithGradient)for(size_t h=1;h<val.size();++h) {
+                        val[h]+=tangent_values[h];errors[h]+=tangent_errors[h];
+                    }
+                    continue;
+                }
+                // The midpoint pair is already in anchors[0].
+            } else {
+                const double r0=j>1?contact_radii.at(c[j-1]):0.;
+                const double r1=wrapped || j+1<c.size()?contact_radii.at(right_contact):0.;
+                anchors[0]=sector_anchor(midpoint,count,r0,r1);
+            }
+            constexpr int components=WithGradient?6:1;
+            const auto step=[&](auto&& self,double lo,double hi,int depth)->void {
+                const double mid=.5*(lo+hi),half=.5*(hi-lo);
+                std::array<double,components> high{},low{},absolute{},inner_error{};
+                double radius_error=0.;
+                for (int i=-7;i<=7;++i) {
+                    const int k=std::abs(i);
+                    const double x=mid+half*(i<0?-1.:1.)*K::abscissa()[k];
+                    const double u=std::sin(.5*x);
+                    const double w=half*.5*length*std::sin(x)/(pi*rho*rho);
+                    Motion motion{};
+                    if constexpr(WithGradient)
+                        for(size_t axis=0;axis<motion.size();++axis)
+                            motion[axis]=left[axis]*(1-u*u)+right[axis]*u*u;
+                    auto v=sample<WithGradient>(c[j-1]+length*u*u,motion,tol);
+                    if constexpr(WithGradient)
+                        for(size_t axis=0;axis<motion.size();++axis)
+                            v[axis+1]+=v[0]*(right[axis]-left[axis])/length;
+                    const double weight=w*K::weights()[k];
+                    radius_error+=weight*radial_area_error;
+                    if(limb_c!=0.) {
+                        for(int h=0;h<components;++h)
+                            inner_error[h]+=weight*limb_node_error[h];
+                        if constexpr(WithGradient)
+                            for(size_t axis=0;axis<motion.size();++axis)
+                                inner_error[axis+1]+=weight*limb_node_error[0]*
+                                    std::abs((right[axis]-left[axis])/length);
+                    }
+                    for (int h=0;h<components;++h) {
+                        const double term=weight*v[h];
+                        high[h]+=term;
+                        absolute[h]+=std::abs(term);
+                        if (!(k%2))low[h]+=w*G::weights()[k/2]*v[h];
+                    }
+                    if constexpr(WithGradient) {
+                        // The two image boundaries and the two terms in a
+                        // moving-contact derivative can nearly cancel even
+                        // at a single node. Keep their pre-cancellation scale.
+                        const double uniform=limb_c==0.?1.:std::abs((1.-limb_c)/(1.-limb_c/3.));
+                        for(size_t axis=0;axis<motion.size();++axis)
+                            absolute[axis+1]+=weight*(uniform*tangent_absolute[axis]+
+                                std::abs(v[0]*(right[axis]-left[axis])/length));
+                    }
+                }
+                bool split=false;
+                for (int h=0;h<components;++h) {
+                    if (!std::isfinite(high[h]) || !std::isfinite(low[h]))
+                        throw std::runtime_error("nonfinite angular ray quadrature");
+                    const double defect=std::abs(high[h]-low[h]);
+                    const double target=tol*(.001+half+std::abs(high[h]));
+                    // Refining a tangent panel cannot remove cancellation in
+                    // its radial samples. Charge both the defect and the
+                    // measured uncertainty to its global error budget.
+                    const bool noise_limited=h>0 && depth>0 &&
+                        defect<=map_roundoff*absolute[h]+inner_error[h];
+                    if(defect>target && !noise_limited)split=true;
+                }
+                if (split && depth==16) throw std::runtime_error("angular refinement exhausted");
+                if (split) {self(self,lo,mid,depth+1);self(self,mid,hi,depth+1);}
+                else {
+                    for (int h=0;h<components;++h) {
+                        val[h]+=high[h];
+                        double change=high[h]-low[h];
+                        // Flux and its radius derivative use identical
+                        // quadrature nodes. Include normalization in their
+                        // signed defect before taking its absolute value.
+                        if constexpr(WithGradient)
+                            if(h==3)change-=2*(high[0]-low[0])/rho;
+                        errors[h]+=4*std::abs(change)+map_roundoff*absolute[h]+inner_error[h];
+                    }
+                    errors[0]+=radius_error;
+                    if constexpr(WithGradient)
+                        errors[3]+=2*(map_roundoff*absolute[0]+inner_error[0]+radius_error)/rho;
+                }
+            };
+            step(step,0,pi,0);
+        }
+        if constexpr(WithGradient) {
+            val[3]-=2*val[0]/rho;
+        } else std::fill(errors.begin()+1,errors.end(),INFINITY);
+        integration_error=errors;
+        return val;
+    }
+
+    // A jump of two positive roots between neighbouring witnesses consumes
+    // at least one zero of the signed-radius discriminant. Over a full turn
+    // each nonzero double root is positive on only one of the two antipodal
+    // rays. If both rays have a fold, the discriminant zero has multiplicity
+    // at least two. Thus n witnessed jumps saturate a projective upper bound
+    // of n (with multiplicity), including when two folds are nearly antipodal.
+    bool accounts_for_projection(const std::vector<double>& cuts,bool wider,std::vector<int>& counts) {
+        const size_t n=cuts.size()-2;
+        const auto upper=projection::angular_root_upper_bound(a,m,X,Y,rho,wider);
+        if(!upper || *upper!=static_cast<int>(n))return false;
+        if(!n)return true;
+        counts.resize(n+1);
+        // Sample the split seam sector on its first piece; its second piece
+        // has the same count once the complete circular sequence is proved.
+        for(size_t i=0;i<n;++i) {
+            const double mid=.5*(cuts[i]+cuts[i+1]);
+            if(!(cuts[i]<mid && mid<cuts[i+1]))return false;
+            counts[i]=positive_root_count(mid);
+            if(i && std::abs(counts[i]-counts[i-1])!=2)return false;
+        }
+        counts[n]=counts[0];
+        return std::abs(counts[n]-counts[n-1])==2;
+    }
+    std::string rejection="unresolved angular contacts";
+    template<bool WithGradient>
+    std::vector<double> filtered_cuts(bool wider,std::vector<int>& counts) {
+        const auto boxes=projection::angular_root_boxes(a,m,X,Y,rho,wider);
+        if(!boxes)throw std::runtime_error("unresolved angular projection intervals");
+        const auto n=boxes->size();
+        constexpr double seam=-pi/4;
+        std::vector<double> cuts{seam};
+        std::vector<bool> occupied(n,false);
+        double left=seam;
+        int prev=positive_root_count(left);
+        const int initial=prev;
+        counts.push_back(initial);
+        for(size_t i=0;i<2*n;++i) {
+            const auto& box=(*boxes)[i%n];
+            const double rotation=i>=n?pi:0.;
+            const double seed=box.seed+rotation;
+            const double right=i+1==2*n ? seam+2*pi :
+                .5*(box.hi+rotation+(*boxes)[(i+1)%n].lo+((i+1>=n)?pi:0.));
+            // The box contains exactly one simple projective discriminant
+            // root. A witnessed pair of positive crossings on the opposite
+            // ray exhausts that root, so the count on this ray is constant.
+            const int cur=i+1==2*n?initial:occupied[i%n]?prev:positive_root_count(right);
+            if(cur!=prev) {
+                const int change=cur-prev;
+                const double width=std::min(seed-left,right-seed);
+                double angle;
+                if(std::abs(change)!=2 || occupied[i%n] || !(width>0))
+                    throw std::runtime_error("inconsistent isolated projection direction");
+                if(!projected_contact<WithGradient>(seed,width,change,angle)) {
+                    const auto radii=roots(prev>cur?left:right,std::max(cur,prev));
+                    if(!contact<WithGradient>(left,right,radii,change,angle))
+                        throw std::runtime_error("unresolved physical projection contact");
+                }
+                cuts.push_back(angle);
+                counts.push_back(cur);
+                occupied[i%n]=true;
+            }
+            prev=cur;
+            left=right;
+        }
+        if(std::find(occupied.begin(),occupied.end(),false)!=occupied.end())
+            throw std::runtime_error("isolated direction missing its physical fold");
+        cuts.push_back(seam+2*pi);
+        return cuts;
+    }
+    template<bool WithGradient>
+    std::vector<double> continue_cuts(const std::vector<std::pair<double,double>>& previous) {
+        std::vector<double> cuts{0.};
+        for(size_t i=0;i<previous.size();++i) {
+            const auto [angle,radius]=previous[i];
+            const double lo=i==0?0.:.5*(previous[i-1].first+angle);
+            const double hi=i+1==previous.size()?2*pi:.5*(angle+previous[i+1].first);
+            double contact;
+            if(!polish_contact<WithGradient>(angle,radius,lo,hi,0,contact))
+                throw std::runtime_error("unresolved continued angular fold");
+            cuts.push_back(contact);
+        }
+        cuts.push_back(2*pi);
+        return cuts;
+    }
+    template<bool WithGradient=true>
+    std::optional<Vec> try_integrate(std::vector<double> witnesses, double tolerance,
+                                     bool exact_witnesses=false,bool verify_projection=false,
+                                     bool wider=false,
+                                     const std::vector<std::pair<double,double>>* previous=nullptr) {
+        support_complete=false;
+        measure_scalar_roots=false;
+        integration_error.fill(INFINITY);
+        if(!(m>0 && m<1) || !std::isfinite(X) || !std::isfinite(Y)) {
+            rejection="unrepresentable polar lens geometry";
+            return std::nullopt;
+        }
+        try {
+            contact_motion.clear();
+            contact_radii.clear();
+            std::vector<double> events;
+            std::vector<int> counts;
+            if(previous)events=continue_cuts<WithGradient>(*previous);
+            else if(exact_witnesses)events=exact_cuts<WithGradient>(&counts);
+            else if(verify_projection)events=filtered_cuts<WithGradient>(wider,counts);
+            else events=cuts<WithGradient>(16,std::move(witnesses));
+            // Traversing the full circle, every simple pair creation must be
+            // balanced by a pair disappearance. Both need a physical tangent.
+            if (events.size() % 2) return std::nullopt;
+            for (size_t i=1; i+1<events.size(); ++i)
+                if (!contact_radii.count(events[i]) || !(events[i-1]<events[i]))
+                    return std::nullopt;
+            if (!(events[events.size()-2]<events.back())) return std::nullopt;
+            if(previous && !accounts_for_projection(events,wider,counts))
+                throw std::runtime_error("unresolved angular projection coverage");
+            auto integral = adapt<WithGradient>(events,tolerance,counts);
+            const double allowance=std::max(value_atol,value_rtol*std::max(1.,std::abs(integral[0])));
+            if(allowance>0. && std::isfinite(integral[0]) && integration_error[0]>allowance) {
+                // Convert the user's absolute/relative budget to the local
+                // panel scale using the measured flux. Keep all contacts and
+                // sector counts, including for the stricter radial checks.
+                const double tighter=std::min(.2*tolerance,.05*allowance/std::max(1.,std::abs(integral[0])));
+                const auto coarse_error=integration_error;
+                try {
+                    measure_scalar_roots=!WithGradient;
+                    const auto refined=adapt<WithGradient>(events,tighter,counts);
+                    constexpr int components=WithGradient?6:1;
+                    for(int i=0;i<components;++i)
+                        integration_error[i]=std::max(integration_error[i],
+                            std::abs(refined[i]-integral[i])-coarse_error[i]);
+                    if(refined[0]>0. && integration_error[0]<coarse_error[0] &&
+                       std::all_of(refined.begin(),refined.end(),[](double x){return std::isfinite(x);}))
+                        integral=refined;
+                    else integration_error=coarse_error;
+                } catch(const std::runtime_error&) {
+                    integration_error=coarse_error;
+                }
+            }
+            if (integral[0]>0 && std::all_of(integral.begin(), integral.end(),
+                    [](double x){ return std::isfinite(x); })) {
+                support_complete=previous || exact_witnesses || verify_projection;
+                return integral;
+            }
+        } catch (const std::runtime_error& error) {
+            // Keep the reason visible to angle-only callers.
+            rejection=error.what();
+        }
+        integration_error.fill(INFINITY);
+        return std::nullopt;
+    }
+};
+} // namespace lcbinint::ray_experiment

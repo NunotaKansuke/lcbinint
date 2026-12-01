@@ -1,4 +1,6 @@
+#include "algebraic_boundary/uniform_limb_moments.hpp"
 #include "lcbinint/magnification/finite_source_magnifier.hpp"
+#include "uniform_ray_experiment.hpp"
 #include "lcbinint/magnification/algebraic_boundary.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
@@ -13,6 +15,7 @@
 #include "lcbinint/magnification/binary_caustic_tree.hpp"
 
 #include "lcbinint/magnification/point_source_magnifier.hpp"
+#include "lcbinint/magnification/binary_quadrupole.hpp"
 #include "lcbinint/magnification/triple_approximation.hpp"
 #include "lcbinint/magnification/probe_diagnostics.hpp"
 #include "lcbinint/math/polynomial_roots.hpp"
@@ -35,6 +38,7 @@
 #include <queue>
 #include <set>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <type_traits>
@@ -6972,8 +6976,8 @@ bool FiniteSourceMagnifier::binary_point_topology_clearance(
 {
     // Detailed geometry is already available for this model: use its ordinary
     // distance query instead of preparing an additional enclosure.
-    if (caustic_cache_valid_ && caustic_cache_separation_ == separation &&
-        caustic_cache_mass_ratio_ == mass_ratio) return false;
+    if (caustic_cache_valid_ && caustic_geometry_.separation == separation &&
+        caustic_geometry_.mass_ratio == mass_ratio) return false;
     // This replaces only the local topology proxies. The caller still applies
     // the strict (maximum 30x) derivative bound. The continuous enclosure must
     // clear both the normal 10-rho topology release and the hex-distance gate.
@@ -7043,86 +7047,104 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
     double separation_tolerance) const
 {
     const int bins = std::max(settings_.caustic_bins, 32);
-    const bool same_lens = caustic_cache_bins_ == bins &&
-        caustic_cache_mass_ratio_ == mass_ratio &&
-        std::signbit(caustic_cache_separation_) == std::signbit(separation);
-    if (same_lens && caustic_cache_separation_ == separation) {
+    // Selecting the polar origin can alternate the two mass conventions within
+    // a single static curve. Retain both indexes under their exact input keys.
+    auto& alternate = alternate_caustic_geometry_;
+    if (alternate.bins == bins && alternate.separation == separation &&
+        alternate.mass_ratio == mass_ratio) {
+        std::swap(caustic_geometry_, alternate);
+        caustic_cache_valid_ = true;
+        return;
+    }
+    if (caustic_geometry_.bins == bins && caustic_geometry_.separation == separation &&
+        mass_ratio != caustic_geometry_.mass_ratio && mass_ratio > 0 &&
+        (mass_ratio == 1. / caustic_geometry_.mass_ratio || caustic_geometry_.mass_ratio == 1. / mass_ratio)) {
+        std::swap(caustic_geometry_, alternate);
+        caustic_cache_valid_ = false;
+    }
+    const bool same_lens = caustic_geometry_.bins == bins &&
+        caustic_geometry_.mass_ratio == mass_ratio &&
+        std::signbit(caustic_geometry_.separation) == std::signbit(separation);
+    if (same_lens && caustic_geometry_.separation == separation) {
         caustic_cache_valid_ = true;
         return;
     }
     const bool cache_matches = caustic_cache_valid_ && same_lens &&
-        std::abs(caustic_cache_separation_ - separation) <=
+        std::abs(caustic_geometry_.separation - separation) <=
             std::max(separation_tolerance, 0.0);
     if (!cache_matches) {
         // Publish the new key only after the spatial index is complete.
         caustic_cache_valid_ = false;
-        caustic_cache_bins_ = 0;
+        caustic_geometry_.bins = 0;
         const auto critical_curves =
             build_binary_critical_curves(separation, mass_ratio, bins);
-        caustic_cache_branches_ = map_binary_critical_curves_to_caustics(
+        caustic_geometry_.branches = map_binary_critical_curves_to_caustics(
             critical_curves, separation, mass_ratio);
-        caustic_cache_points_.clear();
-        caustic_cache_points_.reserve(static_cast<std::size_t>(bins) * 4);
-        caustic_cache_min_x_ = std::numeric_limits<double>::infinity();
-        caustic_cache_max_x_ = -std::numeric_limits<double>::infinity();
-        caustic_cache_min_y_ = std::numeric_limits<double>::infinity();
-        caustic_cache_max_y_ = -std::numeric_limits<double>::infinity();
-        for (const auto& branch : caustic_cache_branches_) {
+        caustic_geometry_.points.clear();
+        caustic_geometry_.points.reserve(static_cast<std::size_t>(bins) * 4);
+        caustic_geometry_.min_x = std::numeric_limits<double>::infinity();
+        caustic_geometry_.max_x = -std::numeric_limits<double>::infinity();
+        caustic_geometry_.min_y = std::numeric_limits<double>::infinity();
+        caustic_geometry_.max_y = -std::numeric_limits<double>::infinity();
+        for (const auto& branch : caustic_geometry_.branches) {
             for (const auto& point : branch) {
-                caustic_cache_points_.push_back(point);
-                caustic_cache_min_x_ = std::min(caustic_cache_min_x_, point.x);
-                caustic_cache_max_x_ = std::max(caustic_cache_max_x_, point.x);
-                caustic_cache_min_y_ = std::min(caustic_cache_min_y_, point.y);
-                caustic_cache_max_y_ = std::max(caustic_cache_max_y_, point.y);
+                caustic_geometry_.points.push_back(point);
+                caustic_geometry_.min_x = std::min(caustic_geometry_.min_x, point.x);
+                caustic_geometry_.max_x = std::max(caustic_geometry_.max_x, point.x);
+                caustic_geometry_.min_y = std::min(caustic_geometry_.min_y, point.y);
+                caustic_geometry_.max_y = std::max(caustic_geometry_.max_y, point.y);
             }
         }
-        const double width = std::max(caustic_cache_max_x_ - caustic_cache_min_x_, 1.0e-12);
-        const double height = std::max(caustic_cache_max_y_ - caustic_cache_min_y_, 1.0e-12);
-        caustic_cache_grid_step_x_ = width / static_cast<double>(caustic_cache_grid_size_);
-        caustic_cache_grid_step_y_ = height / static_cast<double>(caustic_cache_grid_size_);
+        const double width = std::max(caustic_geometry_.max_x - caustic_geometry_.min_x, 1.0e-12);
+        const double height = std::max(caustic_geometry_.max_y - caustic_geometry_.min_y, 1.0e-12);
+        caustic_geometry_.grid_step_x = width / static_cast<double>(caustic_geometry_.grid_size);
+        caustic_geometry_.grid_step_y = height / static_cast<double>(caustic_geometry_.grid_size);
         // Each segment starts at one sampled point. Index both queries by
         // that point once, in the original branch and sample order.
-        caustic_cache_branch_grid_.resize(
-            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_));
-        caustic_cache_occupied_columns_.resize(caustic_cache_grid_size_);
-        for (int iy = 0; iy < caustic_cache_grid_size_; ++iy) {
-            auto& columns = caustic_cache_occupied_columns_[iy];
-            for (int ix : columns) caustic_cache_branch_grid_[iy * caustic_cache_grid_size_ + ix].clear();
+        caustic_geometry_.branch_grid.resize(
+            static_cast<std::size_t>(caustic_geometry_.grid_size * caustic_geometry_.grid_size));
+        caustic_geometry_.occupied_columns.resize(caustic_geometry_.grid_size);
+        for (int iy = 0; iy < caustic_geometry_.grid_size; ++iy) {
+            auto& columns = caustic_geometry_.occupied_columns[iy];
+            for (int ix : columns) caustic_geometry_.branch_grid[iy * caustic_geometry_.grid_size + ix].clear();
             columns.clear();
         }
-        // max_seg_len is used as a safety margin when bounding the grid search
-        // radius in binary_caustic_distance. The monodromy reconstruction makes
-        // every branch a physical closed curve, including its last-to-first
-        // segment.
-        double max_seg2 = 0.0;
-        for (int b = 0; b < static_cast<int>(caustic_cache_branches_.size()); ++b) {
-            const auto& br = caustic_cache_branches_[static_cast<std::size_t>(b)];
+        caustic_geometry_.blocks.clear();
+        caustic_geometry_.nearest_block = 0;
+        for (int b = 0; b < static_cast<int>(caustic_geometry_.branches.size()); ++b) {
+            const auto& br = caustic_geometry_.branches[static_cast<std::size_t>(b)];
             const int n = static_cast<int>(br.size());
             for (int j = 0; j < n; ++j) {
                 const auto& pt = br[static_cast<std::size_t>(j)];
                 const auto& next_pt = br[static_cast<std::size_t>((j + 1) % n)];
-                const double seg2 = distance_squared(pt, next_pt);
-                if (seg2 > max_seg2) {
-                    max_seg2 = seg2;
+                constexpr int block_size = 16;
+                if (j % block_size == 0) {
+                    caustic_geometry_.blocks.push_back({pt.x, pt.x, pt.y, pt.y,
+                        static_cast<std::size_t>(b), static_cast<std::size_t>(j),
+                        static_cast<std::size_t>(std::min(j + block_size, n))});
                 }
+                auto& box = caustic_geometry_.blocks.back();
+                box.xmin = std::min(box.xmin, next_pt.x);
+                box.xmax = std::max(box.xmax, next_pt.x);
+                box.ymin = std::min(box.ymin, next_pt.y);
+                box.ymax = std::max(box.ymax, next_pt.y);
                 const int ix = std::clamp(
-                    static_cast<int>((pt.x - caustic_cache_min_x_) / caustic_cache_grid_step_x_),
-                    0, caustic_cache_grid_size_ - 1);
+                    static_cast<int>((pt.x - caustic_geometry_.min_x) / caustic_geometry_.grid_step_x),
+                    0, caustic_geometry_.grid_size - 1);
                 const int iy = std::clamp(
-                    static_cast<int>((pt.y - caustic_cache_min_y_) / caustic_cache_grid_step_y_),
-                    0, caustic_cache_grid_size_ - 1);
-                auto& cell = caustic_cache_branch_grid_[iy * caustic_cache_grid_size_ + ix];
-                if (cell.empty()) caustic_cache_occupied_columns_[iy].push_back(ix);
+                    static_cast<int>((pt.y - caustic_geometry_.min_y) / caustic_geometry_.grid_step_y),
+                    0, caustic_geometry_.grid_size - 1);
+                auto& cell = caustic_geometry_.branch_grid[iy * caustic_geometry_.grid_size + ix];
+                if (cell.empty()) caustic_geometry_.occupied_columns[iy].push_back(ix);
                 cell.push_back({b, j});
             }
         }
-        for (auto& columns : caustic_cache_occupied_columns_) std::sort(columns.begin(), columns.end());
-        caustic_cache_max_seg_len_ = std::sqrt(max_seg2);
+        for (auto& columns : caustic_geometry_.occupied_columns) std::sort(columns.begin(), columns.end());
 
         caustic_cache_valid_ = true;
-        caustic_cache_separation_ = separation;
-        caustic_cache_mass_ratio_ = mass_ratio;
-        caustic_cache_bins_ = bins;
+        caustic_geometry_.separation = separation;
+        caustic_geometry_.mass_ratio = mass_ratio;
+        caustic_geometry_.bins = bins;
     }
 }
 
@@ -7132,7 +7154,7 @@ FiniteSourceMagnifier::binary_caustic_branches(
     double mass_ratio) const
 {
     ensure_binary_caustic_cache(separation, mass_ratio);
-    return caustic_cache_branches_;
+    return caustic_geometry_.branches;
 }
 
 std::vector<std::vector<SourcePosition>>
@@ -7194,73 +7216,32 @@ double FiniteSourceMagnifier::binary_caustic_distance(
 {
     ensure_binary_caustic_cache(separation, mass_ratio, separation_tolerance);
 
-    // Obtain nearest caustic POINT distance as an upper bound on segment distance.
-    // The caller often already has this from binary_sampled_caustic_distance;
-    // if so, the hint skips this O(N) scan.
-    double nearest_dist = hint_nearest_point_dist;
-    if (!std::isfinite(nearest_dist)) {
-        double nearest2 = std::numeric_limits<double>::infinity();
-        for (const auto& pt : caustic_cache_points_) {
-            const double dx = source.x - pt.x;
-            const double dy = source.y - pt.y;
-            const double d2 = dx * dx + dy * dy;
-            if (d2 < nearest2) {
-                nearest2 = d2;
+    double distance = hint_nearest_point_dist;
+    if (caustic_geometry_.blocks.empty()) return distance;
+    auto visit = [&](std::size_t i) {
+        const auto& box = caustic_geometry_.blocks[i];
+        // L-infinity distance to the box is a lower bound for every segment.
+        const double lower = std::max({box.xmin - source.x, source.x - box.xmax,
+                                      box.ymin - source.y, source.y - box.ymax});
+        const double margin = 16 * std::numeric_limits<double>::epsilon() *
+            (1. + std::abs(source.x) + std::abs(source.y) + std::abs(lower));
+        if (lower - margin > distance) return;
+        const auto& branch = caustic_geometry_.branches[box.branch];
+        for (std::size_t j = box.begin; j < box.end; ++j) {
+            const auto& next = branch[j + 1 == branch.size() ? 0 : j + 1];
+            const double candidate = point_segment_distance(source, branch[j], next);
+            if (candidate < distance) {
+                distance = candidate;
+                caustic_geometry_.nearest_block = i;
             }
         }
-        nearest_dist = std::sqrt(nearest2);
-    }
-
-    if (caustic_cache_branch_grid_.empty()) {
-        return nearest_dist;
-    }
-
-    // Search the branch grid within nearest_dist + max_seg_len to catch all segments
-    // whose distance to source could be less than nearest_dist.
-    const double reach = nearest_dist + caustic_cache_max_seg_len_;
-    const double seg_radius = reach + 16 * std::numeric_limits<double>::epsilon() *
-        (1 + reach + std::abs(source.x) + std::abs(source.y));
-    const int ix0 = std::clamp(
-        static_cast<int>((source.x - seg_radius - caustic_cache_min_x_) /
-                         caustic_cache_grid_step_x_),
-        0, caustic_cache_grid_size_ - 1);
-    const int ix1 = std::clamp(
-        static_cast<int>((source.x + seg_radius - caustic_cache_min_x_) /
-                         caustic_cache_grid_step_x_),
-        0, caustic_cache_grid_size_ - 1);
-    const int iy0 = std::clamp(
-        static_cast<int>((source.y - seg_radius - caustic_cache_min_y_) /
-                         caustic_cache_grid_step_y_),
-        0, caustic_cache_grid_size_ - 1);
-    const int iy1 = std::clamp(
-        static_cast<int>((source.y + seg_radius - caustic_cache_min_y_) /
-                         caustic_cache_grid_step_y_),
-        0, caustic_cache_grid_size_ - 1);
-
-    double distance = nearest_dist;
-    for (int iy = iy0; iy <= iy1; ++iy) {
-        const auto& columns = caustic_cache_occupied_columns_[iy];
-        for (auto col = std::lower_bound(columns.begin(), columns.end(), ix0);
-             col != columns.end() && *col <= ix1; ++col) {
-            const int ix = *col;
-            for (const auto& ref : caustic_cache_branch_grid_[
-                    static_cast<std::size_t>(iy * caustic_cache_grid_size_ + ix)]) {
-                const auto& branch =
-                    caustic_cache_branches_[static_cast<std::size_t>(ref.branch)];
-                const int n = static_cast<int>(branch.size());
-                if (n < 2) {
-                    continue;
-                }
-                // A segment closer than nearest_dist has its start within
-                // nearest_dist + max_seg_len. Visit it once from that start.
-                const int next = ref.pos + 1 == n ? 0 : ref.pos + 1;
-                distance = std::min(distance,
-                    point_segment_distance(source,
-                        branch[static_cast<std::size_t>(ref.pos)],
-                        branch[static_cast<std::size_t>(next)]));
-            }
-        }
-    }
+    };
+    // Re-evaluate the previous nearest block at the new position. Only an
+    // actual distance for this query can discard another block.
+    const auto seed = caustic_geometry_.nearest_block;
+    visit(seed);
+    for (std::size_t i = 0; i < caustic_geometry_.blocks.size(); ++i)
+        if (i != seed) visit(i);
     return distance;
 }
 
@@ -7345,19 +7326,14 @@ FiniteSourceMagnifier::binary_routing_diagnostics_for_source(
         binary_topology_boundary_margin(separation, mass_ratio);
     const double caustic_reuse_tolerance = std::min(
         0.25 * source_radius, 0.02 * topology_margin);
-    const double sampled_distance = binary_sampled_caustic_distance(
-        separation,
-        mass_ratio,
-        source,
-        bbox_margin,
-        caustic_reuse_tolerance);
-    const bool exact_caustic_geometry = caustic_cache_separation_ == separation;
+    ensure_binary_caustic_cache(separation, mass_ratio, caustic_reuse_tolerance);
+    const bool exact_caustic_geometry = caustic_geometry_.separation == separation;
     if (safety.point_source_safe() &&
         exact_caustic_geometry &&
-        (source.x < caustic_cache_min_x_ - bbox_margin ||
-         source.x > caustic_cache_max_x_ + bbox_margin ||
-         source.y < caustic_cache_min_y_ - bbox_margin ||
-         source.y > caustic_cache_max_y_ + bbox_margin)) {
+        (source.x < caustic_geometry_.min_x - bbox_margin ||
+         source.x > caustic_geometry_.max_x + bbox_margin ||
+         source.y < caustic_geometry_.min_y - bbox_margin ||
+         source.y > caustic_geometry_.max_y + bbox_margin)) {
         out.point_safe = finite_source_error_within_budget(
             settings_, point_source_magnification, out.point_error_estimate);
         return out;
@@ -7367,7 +7343,7 @@ FiniteSourceMagnifier::binary_routing_diagnostics_for_source(
         separation,
         mass_ratio,
         source,
-        sampled_distance,
+        std::numeric_limits<double>::infinity(),
         caustic_reuse_tolerance);
     constexpr double kMeasuredTopologyReleaseDistance = 10.0;
     const bool measured_topology_safe =
@@ -7441,39 +7417,39 @@ double FiniteSourceMagnifier::binary_sampled_caustic_distance(
     double distance2 = std::numeric_limits<double>::infinity();
 
     if (search_radius > 0.0 &&
-        (source.x < caustic_cache_min_x_ - search_radius ||
-            source.x > caustic_cache_max_x_ + search_radius ||
-            source.y < caustic_cache_min_y_ - search_radius ||
-            source.y > caustic_cache_max_y_ + search_radius)) {
+        (source.x < caustic_geometry_.min_x - search_radius ||
+            source.x > caustic_geometry_.max_x + search_radius ||
+            source.y < caustic_geometry_.min_y - search_radius ||
+            source.y > caustic_geometry_.max_y + search_radius)) {
         return std::numeric_limits<double>::infinity();
     }
 
-    if (search_radius > 0.0 && !caustic_cache_branch_grid_.empty()) {
-        const int ix0 = std::clamp(static_cast<int>((source.x - search_radius - caustic_cache_min_x_) /
-                                       caustic_cache_grid_step_x_),
+    if (search_radius > 0.0 && !caustic_geometry_.branch_grid.empty()) {
+        const int ix0 = std::clamp(static_cast<int>((source.x - search_radius - caustic_geometry_.min_x) /
+                                       caustic_geometry_.grid_step_x),
             0,
-            caustic_cache_grid_size_ - 1);
-        const int ix1 = std::clamp(static_cast<int>((source.x + search_radius - caustic_cache_min_x_) /
-                                       caustic_cache_grid_step_x_),
+            caustic_geometry_.grid_size - 1);
+        const int ix1 = std::clamp(static_cast<int>((source.x + search_radius - caustic_geometry_.min_x) /
+                                       caustic_geometry_.grid_step_x),
             0,
-            caustic_cache_grid_size_ - 1);
-        const int iy0 = std::clamp(static_cast<int>((source.y - search_radius - caustic_cache_min_y_) /
-                                       caustic_cache_grid_step_y_),
+            caustic_geometry_.grid_size - 1);
+        const int iy0 = std::clamp(static_cast<int>((source.y - search_radius - caustic_geometry_.min_y) /
+                                       caustic_geometry_.grid_step_y),
             0,
-            caustic_cache_grid_size_ - 1);
-        const int iy1 = std::clamp(static_cast<int>((source.y + search_radius - caustic_cache_min_y_) /
-                                       caustic_cache_grid_step_y_),
+            caustic_geometry_.grid_size - 1);
+        const int iy1 = std::clamp(static_cast<int>((source.y + search_radius - caustic_geometry_.min_y) /
+                                       caustic_geometry_.grid_step_y),
             0,
-            caustic_cache_grid_size_ - 1);
+            caustic_geometry_.grid_size - 1);
         for (int iy = iy0; iy <= iy1; ++iy) {
-            const auto& columns = caustic_cache_occupied_columns_[iy];
+            const auto& columns = caustic_geometry_.occupied_columns[iy];
             for (auto col = std::lower_bound(columns.begin(), columns.end(), ix0);
                  col != columns.end() && *col <= ix1; ++col) {
                 const int ix = *col;
                 const auto& cell =
-                    caustic_cache_branch_grid_[static_cast<std::size_t>(iy * caustic_cache_grid_size_ + ix)];
+                    caustic_geometry_.branch_grid[static_cast<std::size_t>(iy * caustic_geometry_.grid_size + ix)];
                 for (const auto& ref : cell) {
-                    const auto& point = caustic_cache_branches_[ref.branch][ref.pos];
+                    const auto& point = caustic_geometry_.branches[ref.branch][ref.pos];
                     const double dx = source.x - point.x;
                     const double dy = source.y - point.y;
                     const double candidate = dx * dx + dy * dy;
@@ -7487,7 +7463,7 @@ double FiniteSourceMagnifier::binary_sampled_caustic_distance(
             return distance2;
         }
     } else {
-        for (const auto& point : caustic_cache_points_) {
+        for (const auto& point : caustic_geometry_.points) {
             const double dx = source.x - point.x;
             const double dy = source.y - point.y;
             const double candidate = dx * dx + dy * dy;
@@ -7574,6 +7550,8 @@ const char* finite_source_method_name(FiniteSourceMethod method)
         return "point_source";
     case FiniteSourceMethod::hexadecapole:
         return "hexadecapole";
+    case FiniteSourceMethod::quadrupole:
+        return "quadrupole";
     case FiniteSourceMethod::inverse_ray_cartesian:
         return "inverse_ray_cartesian";
     case FiniteSourceMethod::inverse_ray_polar:
@@ -7603,6 +7581,7 @@ void pull_back_orientation_reflection(
     jacobian.jacobian[1] = -jacobian.jacobian[1];
     jacobian.jacobian[3] *= dq;
     jacobian.grad_error *= std::max(1.0, std::abs(dq));
+    if(jacobian.angular_gradient_errors)(*jacobian.angular_gradient_errors)[3]*=std::abs(dq);
 }
 
 bool binary_origin_is_orientable(double mass_ratio)
@@ -7613,6 +7592,24 @@ bool binary_origin_is_orientable(double mass_ratio)
 constexpr double kHeavyOriginThreshold = 0.03;
 constexpr double kHeavyOriginLimbBand = 0.05;
 constexpr int kOriginSpreadPhases = 64;
+
+enum class AngularMode { automatic, angular_only, exact_projection };
+AngularMode angular_mode(BinaryIntegrationChart chart,bool with_gradient=true)
+{
+    if(chart==BinaryIntegrationChart::angular)return AngularMode::angular_only;
+    if(chart==BinaryIntegrationChart::radial)return AngularMode::automatic;
+    const char* name=with_gradient?"LCBININT_TEST_RAY_ONLY":"LCBININT_TEST_RAY_VALUE";
+    const char* setting=std::getenv(name);
+    if (setting && *setting) {
+        const std::string_view mode(setting);
+        if (mode=="exact") return AngularMode::exact_projection;
+        if (mode=="1") return AngularMode::angular_only;
+        if (mode=="0") return AngularMode::automatic;
+        throw std::invalid_argument(std::string(name)+" must be 0, 1, or exact");
+    }
+    return with_gradient && std::getenv("LCBININT_TEST_RAY_TOL") ?
+        AngularMode::angular_only : AngularMode::automatic;
+}
 
 // An algebraic-boundary value whose adaptive integral stopped short of its
 // tolerance (e.g. InnerAccuracyLimited) in the radial origin it ran in.
@@ -7774,7 +7771,10 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian(
         pull_back_orientation_reflection(jacobian, reflected);
         return jacobian;
     };
-    if (!binary_uses_heavy_origin(separation, mass_ratio, source, source_radius))
+    const bool heavy=binary_uses_heavy_origin(separation, mass_ratio, source, source_radius);
+    if (barycentric_frame && angular_mode(settings_.binary_integration_chart)!=AngularMode::automatic)
+        return run(heavy); // The angular solver tries both polar origins itself.
+    if (!heavy)
         return run(false);
     FiniteSourceResult* const caller_value = value_result;
     try {
@@ -7828,7 +7828,10 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
     autodiff::FrozenLensBranch branch;
     branch.separation_sign = separation < 0.0 ? -1.0 : 1.0;
     branch.q_below_one = std::abs(mass_ratio) < 1.0;
-    if (value.decision.method == FiniteSourceMethod::point_source) {
+    if (value.decision.method == FiniteSourceMethod::quadrupole) {
+        jacobian = autodiff::binary_quadrupole_jacobian(separation, mass_ratio, source_radius,
+            settings_.limb_darkening_c, point.binary_safety_images(separation, mass_ratio, source));
+    } else if (value.decision.method == FiniteSourceMethod::point_source) {
         std::vector<SourcePosition> images;
         for (const auto& image : point.binary_images(separation, mass_ratio, source))
             images.push_back(image.position);
@@ -7839,6 +7842,13 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
             params, branch, settings_.limb_darkening_c, settings_.limb_darkening_d,
             true, value.magnification, &image_stencil);
     }
+    // Both smooth stencils are symmetric across the binary axis. Near a
+    // critical image, roundoff in an image pair can spoil the cancellation.
+    if(source.y==0. && jacobian.success &&
+       (value.decision.method==FiniteSourceMethod::quadrupole ||
+        value.decision.method==FiniteSourceMethod::point_source ||
+        value.decision.method==FiniteSourceMethod::hexadecapole))
+        jacobian.jacobian[1]=0.;
     if (!std::isfinite(value.magnification) ||
         !std::all_of(jacobian.jacobian.begin(), jacobian.jacobian.end(),
             [](double component) { return std::isfinite(component); })) {
@@ -7856,6 +7866,262 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
     return jacobian;
 }
 
+FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
+    double separation, double mass_ratio, SourcePosition source, double source_radius,
+    const std::vector<SourcePosition>& center_image_seeds,
+    const AlgebraicBoundarySettings& algebraic_settings,
+    autodiff::AlgebraicBoundaryJacobian* jacobian_out, bool force_exact, bool allow_enclosure) const
+{
+    FiniteSourceResult result;
+    result.decision.method=FiniteSourceMethod::algebraic_boundary;
+    const char* text=settings_.binary_integration_chart==BinaryIntegrationChart::automatic ?
+        std::getenv("LCBININT_TEST_RAY_TOL") : nullptr;
+    if (!(settings_.limb_darkening_c >= 0. && settings_.limb_darkening_c <= 1.))
+        throw std::invalid_argument("linear limb-darkening coefficient must be in [0, 1]");
+    char* end = nullptr;
+    const double requested=algebraic_settings.relative_tolerance>0. ?
+        algebraic_settings.relative_tolerance : algebraic_settings.absolute_tolerance;
+    const double tolerance = text ? std::strtod(text, &end) :
+        std::min(1e-6,0.1*requested);
+    if ((text && (end==text || *end)) || !(tolerance>0) || !std::isfinite(tolerance))
+        throw std::invalid_argument("LCBININT_TEST_RAY_TOL must be a finite positive number");
+    if (!(separation > 0 && mass_ratio > 0 && source_radius > 0) ||
+        !std::isfinite(separation) || !std::isfinite(mass_ratio) ||
+        !std::isfinite(source_radius) || !std::isfinite(source.x) || !std::isfinite(source.y))
+        throw std::invalid_argument("invalid angular lens geometry");
+
+    // Reverse both axes so the ray origin follows the second lens.
+    const double frame_shift = mass_ratio < 1 ? separation : 0.;
+    std::string reason;
+    int evaluations=0;
+    const auto clear_disk=[&]{
+        return detail::angular_binary_caustic_disk_clearance(separation,mass_ratio,source,
+            source_radius,source_radius)>source_radius;
+    };
+    // Every accepted chart must account for all projected folds. The same
+    // predicate is evaluated by the portable and vector implementations.
+    auto& history=angular_fold_history_;
+    const bool nearby=!force_exact && !history.folds.empty() &&
+        history.separation==separation && history.ratio==mass_ratio && history.radius==source_radius &&
+        std::hypot(source.x-history.source.x,source.y-history.source.y)<2*source_radius;
+    enum class Pass { fast, extended, exact };
+    std::array<std::optional<ray_experiment::Solver>,2> charts;
+    const auto integrate = [&](bool reflected,Pass pass,bool reuse=false) -> std::optional<ray_experiment::Vec> {
+        const double ratio = reflected ? 1/mass_ratio : mass_ratio;
+        if (!std::isfinite(ratio)) return std::nullopt;
+        const double sign = reflected ? 1. : -1.;
+        auto& chart=charts[reflected];
+        if(!chart) {
+            chart.emplace(separation,ratio,source_radius,sign*source.x,sign*source.y);
+            chart->limb_c=settings_.limb_darkening_c;
+            chart->value_atol=algebraic_settings.absolute_tolerance;
+            chart->value_rtol=algebraic_settings.relative_tolerance;
+            for (const auto& image : center_image_seeds) {
+                const double x=image.x+frame_shift;
+                if(chart->num_center_images<chart->center_images.size())
+                    chart->center_images[chart->num_center_images++]={reflected?x:separation-x,sign*image.y};
+            }
+        }
+        const int previous_calls=chart->ray_calls;
+        const auto* folds=reuse?&history.folds:nullptr;
+        auto candidate=jacobian_out ?
+            chart->try_integrate({},tolerance,pass==Pass::exact,true,pass==Pass::extended,folds) :
+            chart->try_integrate<false>({},tolerance,pass==Pass::exact,true,pass==Pass::extended,folds);
+        evaluations+=chart->ray_calls-previous_calls;
+        if (!candidate) { reason=chart->rejection; return std::nullopt; }
+        if (reflected && jacobian_out) {
+            // Pull back through a half turn and q' = 1/q.
+            (*candidate)[1] = -(*candidate)[1];
+            (*candidate)[2] = -(*candidate)[2];
+            (*candidate)[4] = -((*candidate)[4]*ratio)*ratio;
+            if (!std::isfinite((*candidate)[4])) return std::nullopt;
+        }
+        return candidate;
+    };
+    std::optional<ray_experiment::Vec> candidate;
+    Pass accepted=Pass::fast;
+    bool reflected=false;
+    bool continued=false;
+    if(nearby) {
+        accepted=history.extended?Pass::extended:Pass::fast;
+        reflected=history.reflected;
+        candidate=integrate(reflected,accepted,true);
+        continued=candidate.has_value();
+    }
+    for(auto pass : {Pass::fast,Pass::extended,Pass::exact}) {
+        if(candidate)break;
+        if(force_exact && pass!=Pass::exact)continue;
+        // In a hierarchical lens the lighter origin keeps the small
+        // mass directly representable for the extended projection.
+        const bool first=nearby?history.reflected:(pass==Pass::extended && mass_ratio>1.);
+        for(bool origin : {first,!first}) {
+            candidate=integrate(origin,pass);
+            if(candidate){reflected=origin;accepted=pass;break;}
+        }
+        if(candidate)break;
+    }
+    double chart_disagreement=0.;
+    if(candidate) {
+        const auto error=charts[reflected]->integration_error[0];
+        const double allowance=std::max(algebraic_settings.absolute_tolerance,
+            algebraic_settings.relative_tolerance*std::max(1.,std::abs((*candidate)[0])));
+        if(error>allowance || (accepted==Pass::exact && !clear_disk())) {
+            // Exact contacts still leave a numerical quadrature. In a narrow
+            // caustic sector the two lens origins see different angular widths.
+            auto other=integrate(!reflected,accepted);
+            if(other) {
+                chart_disagreement=std::abs((*candidate)[0]-(*other)[0]);
+                if(charts[!reflected]->integration_error[0]<error) {
+                    candidate=other;
+                    reflected=!reflected;
+                    continued=false;
+                }
+            }
+        }
+    }
+    if (candidate) {
+        const auto& v = *candidate;
+        if(!force_exact) {
+            history.source=source;
+            history.separation=separation;
+            history.ratio=mass_ratio;
+            history.radius=source_radius;
+            history.reflected=reflected;
+            history.extended=accepted==Pass::extended || accepted==Pass::exact;
+            history.folds.clear();
+            for(const auto& [angle,radius]:charts[reflected]->contact_radii) {
+                const double t=std::fmod(angle,2*ray_experiment::pi);
+                history.folds.emplace_back(t<0?t+2*ray_experiment::pi:t,radius);
+            }
+            std::sort(history.folds.begin(),history.folds.end());
+        }
+        result.magnification = v[0];
+        result.decision.reason="fixed-angle ray quadrature";
+        const auto& solved=*charts[reflected];
+        result.error_estimate=solved.integration_error[0]+chart_disagreement;
+        const double allowance=std::max(algebraic_settings.absolute_tolerance,
+            algebraic_settings.relative_tolerance*std::max(1.,std::abs(v[0])));
+        result.integral_support_certified=solved.support_complete;
+        result.frontier_discovery_completed=solved.support_complete;
+        result.seed_support_proven=solved.support_complete;
+        result.value_converged=solved.support_complete && std::isfinite(result.error_estimate) &&
+            result.error_estimate<=allowance;
+        result.converged=result.value_converged;
+        result.diagnostic_stop="experimental_angular_ray";
+        if(reflected)result.diagnostic_stop+="_reflected";
+        if(!solved.support_complete)result.diagnostic_stop+="; support_unresolved";
+        else if(!result.value_converged)result.diagnostic_stop+="; value_accuracy_limited";
+        if(settings_.limb_darkening_c!=0.)result.diagnostic_stop+="; linear_limb";
+        if(accepted==Pass::exact)result.diagnostic_stop+="; exact_projection";
+        if(accepted==Pass::extended)result.diagnostic_stop+="; extended_projection";
+        if(continued)result.diagnostic_stop+="; continued_folds";
+        result.decision.estimated_evaluations = evaluations;
+        if(jacobian_out) {
+            auto& jac = *jacobian_out;
+            jac.grad_reliable = false;
+            jac.support_certified = result.integral_support_certified;
+            jac.primal_success = result.value_converged;
+            jac.value_error = jac.primal_error = result.error_estimate;
+            std::array<double,5> components{};
+            for(size_t i=1;i<solved.integration_error.size();++i) {
+                double e=solved.integration_error[i];
+                if(reflected && i==4)e=(e*solved.q)*solved.q;
+                components[i-1]=e;
+            }
+            jac.grad_error=*std::max_element(components.begin(),components.end());
+            if(result.converged && clear_disk())jac.angular_gradient_errors=components;
+            jac.jacobian = {-v[1], -v[2], v[3], v[4], v[5]};
+            jac.success = true;
+            jac.unsafe_reason = result.converged ?
+                (jac.angular_gradient_errors ? "angular_gradient_needs_parameter_error_check" :
+                 "angular_caustic_gradient_unverified") : result.diagnostic_stop;
+            jac.magnification = jac.primal_magnification = result.magnification;
+            jac.primal_stop = result.diagnostic_stop;
+        }
+        // The exact polynomial can isolate nearly coincident directions even
+        // when a narrow brightness feature lies between all quadrature nodes.
+        // Cross-check those exceptional fluxes with two neighbouring radii.
+        if(!allow_enclosure || accepted!=Pass::exact || clear_disk())return result;
+        if(force_exact && ray_experiment::projection::angular_root_boxes(
+            solved.a,solved.m,solved.X,solved.Y,solved.rho,false))return result;
+    }
+
+    // At an exact limb tangency the contact need not be a simple double
+    // root. Both the uniform intensity and linear limb intensity at a fixed
+    // image position are nondecreasing with source radius. Therefore the
+    // *unnormalized* flux at R lies between the fluxes at R-h and R+h.
+    if(allow_enclosure && tolerance>16*std::numeric_limits<double>::epsilon()) {
+        const auto at_radius=[&](double radius,autodiff::AlgebraicBoundaryJacobian* jac) {
+            auto value=angular_binary_deep_solve(separation,mass_ratio,source,radius,center_image_seeds,
+                algebraic_settings,jac,force_exact,false);
+            evaluations+=value.decision.estimated_evaluations;
+            return value;
+        };
+        double delta=std::min({1e-5,0.125*requested,0.25*tolerance});
+        for(int attempt=0;attempt<4;++attempt,delta*=0.125) {
+            const double inner=source_radius*(1.-delta),outer=source_radius*(1.+delta);
+            if(!(inner>0. && inner<source_radius && source_radius<outer))break;
+            try {
+                auto in=at_radius(inner,nullptr);
+                auto out=at_radius(outer,nullptr);
+                if(!in.converged || !out.converged)continue;
+                const double k=inner/source_radius,l=outer/source_radius;
+                const double low=(in.magnification-in.error_estimate)*k*k;
+                const double high=(out.magnification+out.error_estimate)*l*l;
+                if(!(0.<low && low<=high) || !std::isfinite(high))continue;
+                const double mu=candidate && result.magnification>=low && result.magnification<=high ?
+                    result.magnification : low+0.5*(high-low);
+                const double error=std::max(high-mu,mu-low)+16*std::numeric_limits<double>::epsilon()*high;
+                const double budget=std::max(algebraic_settings.absolute_tolerance,
+                    algebraic_settings.relative_tolerance*std::max(1.,mu));
+                if(error>budget)continue;
+
+                if(jacobian_out) {
+                    // A derivative at limb contact can jump or diverge. Supply a
+                    // nearby one-sided candidate through the existing invalid-row
+                    // contract and keep the value tied to its own radius enclosure.
+                    auto& jac=*jacobian_out;
+                    if(!candidate)at_radius(inner,&jac);
+                    jac.grad_reliable=false;
+                    jac.angular_gradient_errors.reset();
+                    jac.grad_error=std::numeric_limits<double>::infinity();
+                    jac.primal_success=jac.support_certified=true;
+                    jac.unsafe_reason=candidate ? "angular_caustic_gradient_unverified" :
+                        "inner_radius_gradient_at_unresolved_limb_contact";
+                    jac.magnification=jac.primal_magnification=mu;
+                    jac.value_error=jac.primal_error=error;
+                }
+                result.magnification=mu;
+                result.error_estimate=error;
+                result.decision.reason="fixed-angle concentric flux enclosure";
+                result.decision.estimated_evaluations=evaluations;
+                result.seed_support_proven=result.integral_support_certified=true;
+                result.value_converged=result.converged=true;
+                result.frontier_discovery_completed=false;
+                result.diagnostic_stop="experimental_angular_ray; concentric_flux_enclosure";
+                if(settings_.limb_darkening_c!=0.)result.diagnostic_stop+="; linear_limb";
+                if(force_exact || (candidate && accepted==Pass::exact))result.diagnostic_stop+="; exact_projection";
+                if(jacobian_out)jacobian_out->primal_stop=result.diagnostic_stop;
+                return result;
+            } catch(const std::runtime_error&) {
+                // An endpoint may itself be unresolved. Try a narrower bracket.
+            }
+        }
+    }
+    if(candidate) {
+        result.value_converged=result.converged=false;
+        result.error_estimate=std::numeric_limits<double>::infinity();
+        result.diagnostic_stop+="; radius_enclosure_unresolved";
+        if(jacobian_out) {
+            jacobian_out->primal_success=false;
+            jacobian_out->primal_error=jacobian_out->value_error=result.error_estimate;
+            jacobian_out->primal_stop=result.diagnostic_stop;
+        }
+        return result;
+    }
+    throw std::runtime_error("algebraic_boundary: angular-only integration failed: "+reason);
+}
+
 FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_deep_solve(
     const PointSourceMagnifier& point_magnifier, double separation,
     double mass_ratio, SourcePosition source, double source_radius,
@@ -7869,6 +8135,41 @@ FiniteSourceResult FiniteSourceMagnifier::algebraic_boundary_deep_solve(
     if (settings_.limb_darkening_d != 0.0)
         throw std::invalid_argument(
             "algebraic_boundary supports uniform and linear limb darkening; d must be zero");
+    // Opt-in experiment: keep the radial primal and independently integrate
+    // the source-rim moments. A fixed-order candidate has no error estimate.
+    static const int limb_order=[] {
+        const char* text=std::getenv("LCBININT_TEST_RIM_ORDER");
+        if(!text)return 0;
+        char* end=nullptr;
+        const long order=std::strtol(text,&end,10);
+        return *end=='\0' && order>=8 && order<=4096?static_cast<int>(order):0;
+    }();
+    if(limb_order && jacobian_out && settings_.limb_darkening_c==0 && barycentric_frame &&
+       angular_mode(settings_.binary_integration_chart)==AngularMode::automatic) {
+        PointSourceMagnifier rim_solver;
+        const auto rim=uniform_limb_moments(rim_solver,separation,mass_ratio,source,source_radius,limb_order);
+        if(rim.finite) {
+            auto scalar=algebraic_boundary_deep_solve(point_magnifier,separation,mass_ratio,source,
+                source_radius,center_image_seeds,algebraic_settings,barycentric_frame,nullptr);
+            jacobian_out->jacobian=rim.gradient;
+            jacobian_out->success=true;
+            jacobian_out->grad_reliable=false;
+            jacobian_out->unsafe_reason="experimental_fixed_order_limb_moments";
+            jacobian_out->magnification=jacobian_out->primal_magnification=scalar.magnification;
+            jacobian_out->primal_error=jacobian_out->value_error=scalar.error_estimate;
+            jacobian_out->primal_success=scalar.value_converged;
+            jacobian_out->support_certified=scalar.integral_support_certified;
+            jacobian_out->primal_stop=scalar.diagnostic_stop;
+            scalar.diagnostic_stop+="; tangent_chart=source_rim_moments";
+            return scalar;
+        }
+    }
+    if (barycentric_frame) {
+        const auto mode=angular_mode(settings_.binary_integration_chart,jacobian_out!=nullptr);
+        if(mode!=AngularMode::automatic)
+            return angular_binary_deep_solve(separation,mass_ratio,source,source_radius,center_image_seeds,
+                algebraic_settings,jacobian_out,mode==AngularMode::exact_projection,true);
+    }
     std::optional<algebraic_boundary::CausticAwareBinarySeeds> prepared_seeds;
     const auto seeds_for_frontier = [&]() -> const algebraic_boundary::CausticAwareBinarySeeds& {
         if (!prepared_seeds) prepared_seeds = algebraic_boundary::make_caustic_aware_binary_seeds(
@@ -8915,6 +9216,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_preplanned(
     const std::vector<SourcePosition>* center_image_seeds,
     const PointSourceMagnifier* point_magnifier_hint) const
 {
+    if (method == FiniteSourceMethod::quadrupole)
+        throw std::invalid_argument("quadrupole is a result of the angular finite-source selector");
     PointSourceMagnifier local_point_magnifier;
     const PointSourceMagnifier& point_magnifier = point_magnifier_hint != nullptr
         ? *point_magnifier_hint : local_point_magnifier;
@@ -9057,10 +9360,14 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
     };
     if (!binary_uses_heavy_origin(separation, mass_ratio, source, source_radius))
         return run(false);
+    const auto angular_selected=[&] {
+        return barycentric_frame &&
+            angular_mode(settings_.binary_integration_chart,jacobian_out!=nullptr)!=AngularMode::automatic;
+    };
     try {
         auto result = run(true);
         if (std::isfinite(result.magnification)) {
-            if (!unconverged_algebraic_value(result)) return result;
+            if (!unconverged_algebraic_value(result) || angular_selected()) return result;
             try {
                 auto light = run(false);
                 if (std::isfinite(light.magnification) &&
@@ -9070,7 +9377,9 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
             }
             return result;
         }
+        if(angular_selected())return result;
     } catch (const std::exception&) {
+        if(angular_selected())throw;
     }
     return run(false);
 }
@@ -9109,6 +9418,10 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         algebraic_boundary_atol >= 0.0 ? algebraic_boundary_atol : default_algebraic_boundary_atol;
     const double effective_algebraic_boundary_rtol = std::isfinite(algebraic_boundary_rtol) &&
         algebraic_boundary_rtol >= 0.0 ? algebraic_boundary_rtol : default_algebraic_boundary_rtol;
+    const auto angular_value=[&] {
+        return use_algebraic_boundary && barycentric_frame &&
+            !jacobian_out && angular_mode(settings_.binary_integration_chart,false)!=AngularMode::automatic;
+    };
     if (!multipole_only_probe && jacobian_out == nullptr && result_cache_valid_ && result_cache_separation_ == separation &&
         result_cache_mass_ratio_ == mass_ratio && result_cache_source_x_ == source.x &&
         result_cache_source_y_ == source.y && result_cache_source_radius_ == source_radius &&
@@ -9117,7 +9430,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         (!use_algebraic_boundary ||
          (result_cache_algebraic_boundary_atol_ == effective_algebraic_boundary_atol &&
           result_cache_algebraic_boundary_rtol_ == effective_algebraic_boundary_rtol &&
-          result_cache_barycentric_frame_ == barycentric_frame))) {
+          result_cache_barycentric_frame_ == barycentric_frame)) &&
+        (result_cache_.decision.method!=FiniteSourceMethod::algebraic_boundary || !angular_value())) {
         return result_cache_;
     }
 
@@ -9125,6 +9439,26 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
     bool point_safety_available = false;
     double caustic_distance_out = std::numeric_limits<double>::infinity();
     const auto cache_and_return = [&](FiniteSourceResult result) {
+        if (point_safety_available && result.decision.method == FiniteSourceMethod::point_source &&
+            use_algebraic_boundary && settings_.binary_integration_chart == BinaryIntegrationChart::angular &&
+            point_source_magnification_is_exact && source_radius > 0 && settings_.limb_darkening_d == 0 &&
+            (point_safety.diagnostic.image_count == 3 || point_safety.diagnostic.image_count == 5) &&
+            settings_.limb_darkening_c >= 0 && settings_.limb_darkening_c <= 1) {
+            // The ordinary point-source gate has already bounded the omitted flux.
+            // Propagate the existing estimate to the corrected flux by the
+            // triangle inequality, without relaxing the original tolerance.
+            const double correction = source_radius * source_radius *
+                autodiff::binary_quadrupole_limb_factor(settings_.limb_darkening_c) *
+                point_safety.diagnostic.signed_quadrupole;
+            const double corrected = result.magnification + correction;
+            const double error = result.error_estimate + std::abs(correction);
+            if (std::isfinite(corrected) && corrected > 0 && std::abs(correction) <= result.error_estimate &&
+                finite_source_error_within_budget(settings_, corrected, error)) {
+                result.magnification = corrected;
+                result.error_estimate = error;
+                result.decision.method = FiniteSourceMethod::quadrupole;
+            }
+        }
         if (has_explicit_finite_source_tolerance(settings_) &&
             !finite_source_error_within_budget(
                 settings_, result.magnification, result.error_estimate)) {
@@ -9144,6 +9478,10 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
                 (point_safety.planetary_safe ? 4 : 0);
         }
         result.caustic_distance = caustic_distance_out;
+        // A deep gradient call or an experimental value has its own mesh
+        // and tolerance. Only reuse scalar entries for ordinary scalar calls.
+        if(result.decision.method==FiniteSourceMethod::algebraic_boundary && (jacobian_out || angular_value()))
+            return result;
         result_cache_valid_ = true;
         result_cache_separation_ = separation;
         result_cache_mass_ratio_ = mass_ratio;
@@ -9240,9 +9578,6 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         topology_certified=refined_dist>required;
         if(!topology_certified)refined_dist=0.0;
     } else {
-        // Fast PS exit for sources outside the caustic bounding box by kinji_threshold·ρ.
-        // The caustic cache is built (or validated) inside binary_sampled_caustic_distance,
-        // making the bbox members available immediately after the call.
         const double bbox_margin = settings_.kinji_threshold * source_radius;
         constexpr bool adaptive_ir_requested = false;
         const double adaptive_bbox_margin = adaptive_ir_requested
@@ -9252,16 +9587,14 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             separation, mass_ratio);
         const double caustic_reuse_tolerance = std::min(
             0.25 * source_radius, 0.02 * topology_margin);
-        double sampled_dist = binary_sampled_caustic_distance(
-            separation, mass_ratio, source, adaptive_bbox_margin,
-            caustic_reuse_tolerance);
-        bool reused_caustic_geometry = caustic_cache_separation_ != separation;
+        ensure_binary_caustic_cache(separation, mass_ratio, caustic_reuse_tolerance);
+        bool reused_caustic_geometry = caustic_geometry_.separation != separation;
         if (point_safety.point_source_safe() &&
             !reused_caustic_geometry &&
-            (source.x < caustic_cache_min_x_ - adaptive_bbox_margin ||
-            source.x > caustic_cache_max_x_ + adaptive_bbox_margin ||
-            source.y < caustic_cache_min_y_ - adaptive_bbox_margin ||
-            source.y > caustic_cache_max_y_ + adaptive_bbox_margin)) {
+            (source.x < caustic_geometry_.min_x - adaptive_bbox_margin ||
+            source.x > caustic_geometry_.max_x + adaptive_bbox_margin ||
+            source.y < caustic_geometry_.min_y - adaptive_bbox_margin ||
+            source.y > caustic_geometry_.max_y + adaptive_bbox_margin)) {
             FiniteSourceDecision decision {
                 FiniteSourceMethod::point_source,
                 settings_.caustic_bins * 4,
@@ -9295,9 +9628,9 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         // The sampled distance uses only discrete caustic points and can badly overestimate
         // the true distance (e.g. 7x rho) when the caustic is sparsely sampled; the segment
         // distance queries the actual line segments between consecutive points and returns the
-        // correct distance.  We pass sampled_dist as a hint to skip the O(N) point scan.
+        // correct distance.
         refined_dist = binary_caustic_distance(
-            separation, mass_ratio, source, sampled_dist,
+            separation, mass_ratio, source, std::numeric_limits<double>::infinity(),
             caustic_reuse_tolerance);
         // Approximate anchor geometry is only a far-field routing accelerator.
         // Rebuild at the exact epoch near the caustic and around the measured
@@ -9308,10 +9641,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             const double distance_ratio = refined_dist / source_radius;
             if (distance_ratio < 6.0 ||
                 std::abs(distance_ratio - 20.0) < 2.0) {
-                sampled_dist = binary_sampled_caustic_distance(
-                    separation, mass_ratio, source, adaptive_bbox_margin, 0.0);
                 refined_dist = binary_caustic_distance(
-                    separation, mass_ratio, source, sampled_dist, 0.0);
+                    separation, mass_ratio, source, std::numeric_limits<double>::infinity(), 0.0);
                 reused_caustic_geometry = false;
             }
         }

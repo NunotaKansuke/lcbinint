@@ -268,7 +268,7 @@ std::vector<MagnificationResult> LightCurve::evaluate_preplanned_diagnostic(
     const std::vector<double>& times,
     const lcbi_params& params,
     const std::vector<model::MagnificationExecutionPlan>& plan,
-    std::vector<double>* epoch_seconds) const
+    std::vector<double>* epoch_seconds, BinaryIntegrationChart chart) const
 {
     if (times.size() != plan.size()) {
         throw std::invalid_argument(
@@ -280,8 +280,9 @@ std::vector<MagnificationResult> LightCurve::evaluate_preplanned_diagnostic(
         throw std::runtime_error("invalid argument");
     }
     const auto runtime_opts = runtime_options();
-    model::LensModel lens_model(
-        cpp_params, model::from_c_options(&runtime_opts), site_);
+    auto options = model::from_c_options(&runtime_opts);
+    options.binary_integration_chart = chart;
+    model::LensModel lens_model(cpp_params, options, site_);
     std::vector<MagnificationResult> results;
     results.reserve(times.size());
     if (epoch_seconds != nullptr) {

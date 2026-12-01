@@ -1,7 +1,8 @@
 """Value and convergence diagnostics for the algebraic-boundary backend.
 
-The existing point-source/hexadecapole selector remains shared with the native
-LightCurve router. Deep finite-source rows use caustic-aware seeds and nested-Fejer radial frontiers.
+The native LightCurve router selects point-source and multipole approximations.
+Deep finite-source rows use radial integration by default. Native binary models
+can also integrate over fixed-angle rays.
 """
 
 import math
@@ -10,6 +11,8 @@ import numpy as np
 
 
 def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
+    if curve.options.binary_integration_chart is not None:
+        curve._validate_backend_combination()
     # Match lcbi_default_params rather than requiring optional trajectory keys.
     values = dict(t0=0., u0=0., tE=1., alpha=0., rho=0., q=1., s=1.)
     aliases = {
@@ -81,12 +84,10 @@ def lightcurve_value(
     The point/hex selector is shared with ordinary LightCurve. The native C++
     router owns the caustic and root caches across all epochs in this call.
     """
-    t, values, requested_atol, requested_rtol, scalar = _validated_value_request(
-        curve, times, params, mu_atol, mu_rtol
-    )
     if _info_fields:
         fields = curve._native._compact_algebraic_boundary(
-            t, values, requested_atol, requested_rtol, with_gradient
+            times, params, mu_atol, mu_rtol, with_gradient,
+            curve.options.binary_integration_chart,
         )
         if with_gradient:
             names = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
@@ -94,9 +95,12 @@ def lightcurve_value(
                 names += ("q2", "sep2", "ang")
             fields["gradient_parameters"] = names
         return fields
+    t, values, requested_atol, requested_rtol, scalar = _validated_value_request(
+        curve, times, params, mu_atol, mu_rtol
+    )
     output = curve._native._evaluate_algebraic_boundary(
         t, values, requested_atol, requested_rtol, bool(with_gradient),
-        bool(with_diagnostics),
+        bool(with_diagnostics), curve.options.binary_integration_chart,
     )
     for key in (
         "mu", "point_source_magnification", "error_estimate",
@@ -153,6 +157,6 @@ def lightcurve_magnification(curve, times, params=None, *, mu_atol=None, mu_rtol
         curve, times, params, mu_atol, mu_rtol
     )
     output = curve._native._magnification_algebraic_boundary(
-        t, values, requested_atol, requested_rtol
+        t, values, requested_atol, requested_rtol, curve.options.binary_integration_chart
     )
     return float(output[0]) if scalar else output

@@ -3,11 +3,23 @@
 #include "radial_support_seeds.hpp"
 #include "bounded_radial_roots.hpp"
 #include "radial_support_plan_types.hpp"
+#include "triple/coefficient_ball.hpp"
 
 namespace lcbinint::algebraic_boundary::exact_support_detail {
 
-// Rees classification with the discriminant sign inherited from radial
-// isolation. No angular root coordinates or quartic discriminant are needed.
+// Rees classification for a quartic with a positive discriminant and a
+// nonzero leading coefficient. Sign returns -1, 0, 1 or 2 (undetermined).
+template<class T,class Sign>
+inline int positive_quartic_count(const std::array<T,5>& p,Sign sign) {
+    const auto& [e,d,c,b,a]=p;
+    const auto a2=a*a,b2=b*b;
+    const int ps=sign(T(8)*a*c-T(3)*b2);
+    if(ps==1 || ps==0)return 0;
+    const int ds=sign(T(16)*a2*(T(4)*a*e-c*c-b*d)+b2*(T(16)*a*c-T(3)*b2));
+    if(ds==0 || ds==1)return 0;
+    return ps==-1 && ds==-1?4:-1;
+}
+
 inline int exact_angular_count(std::array<Dyadic,5> p, int discriminant_sign) {
     if(p[4].n == 0) {
         p = {p[4], -p[3], p[2], -p[1], p[0]};
@@ -15,13 +27,31 @@ inline int exact_angular_count(std::array<Dyadic,5> p, int discriminant_sign) {
     }
     if(discriminant_sign < 0) return 2;
     if(discriminant_sign == 0) return -1;
-    const auto a=p[4], b=p[3], c=p[2], d=p[1], e=p[0];
-    const auto a2=a*a, b2=b*b, c2=c*c;
-    const auto P=Dyadic(8)*a*c-Dyadic(3)*b2;
-    if(P.n > 0) return 0;
-    const auto D=Dyadic(64)*a2*a*e-Dyadic(16)*a2*c2+
-        Dyadic(16)*a*b2*c-Dyadic(16)*a2*b*d-Dyadic(3)*b2*b2;
-    return P.n < 0 && D.n < 0 ? 4 : 0;
+    return positive_quartic_count(p,[](const Dyadic& x){return boost::multiprecision::sign(x.n);});
+}
+
+// Each gap inherits the discriminant sign of its exact isolating box.
+// Use interval-enclosed coefficient signs for common positive gaps, keeping
+// exact dyadic classification for uncertain signs and reciprocal charts.
+inline int positive_gap_crossings(double radius,const PrimaryFrame& pf) {
+    using Ball=triple::coefficient_ball_detail::Ball<double>;
+    const auto sign=[](Ball x) {
+        if(std::isfinite(x.value) && std::isfinite(x.error)) {
+            if(x.value>x.error)return 1;
+            if(x.value< -x.error)return -1;
+        }
+        return 2;
+    };
+    const auto bounds=angular_coefficients<Ball>(radius,pf);
+    if(sign(bounds[4])!=2) {
+        const int n=positive_quartic_count(bounds,sign);
+        if(n==4)return n;
+        const int at_zero=sign(bounds[0]);
+        if(n==0 && at_zero!=2)return at_zero==1?-2:0;
+    }
+    const auto p=angular_coefficients(radius,pf);
+    const int n=exact_angular_count(p,1);
+    return n==0 && p[0].n>0?-2:n;
 }
 
 inline RadialSupportPlan radial_plan(const PrimaryFrame& pf) {
@@ -48,10 +78,9 @@ inline RadialSupportPlan radial_plan(const PrimaryFrame& pf) {
         int crossings=2;
         bool occupied=true;
         if(discriminant_sign > 0) {
-            const auto p=angular_coefficients(R,pf);
-            crossings=exact_angular_count(p,discriminant_sign);
-            if(crossings < 0) return false;
-            occupied=crossings > 0 || p[0].n > 0;
+            crossings=positive_gap_crossings(R,pf);
+            if(crossings==-1)return false;
+            occupied=crossings!=0;
         }
         const auto interior=[&](double candidate) {
             const __float128 square=(__float128)candidate*candidate;
@@ -66,7 +95,7 @@ inline RadialSupportPlan radial_plan(const PrimaryFrame& pf) {
         for(double witness:{left_witness,R,right_witness}) {
             if(!out.radii.empty()&&out.radii.back()==witness)continue;
             out.radii.push_back(witness);
-            out.crossings.push_back(occupied && crossings == 0 ? -2 : crossings);
+            out.crossings.push_back(crossings);
         }
         return true;
     };

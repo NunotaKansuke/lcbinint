@@ -1,0 +1,303 @@
+--- a/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp
+@@ -1,5 +1,7 @@
+ #pragma once
+ #include "quadrature_error_policy.hpp"
++#include "discriminant_radial_nodes.hpp"
++#include <boost/math/quadrature/gauss_kronrod.hpp>
+ #if defined(__AVX2__)
+ #include <immintrin.h>
+ #endif
+@@ -17,6 +19,20 @@
+ #include <vector>
+ 
+ namespace lcbinint::algebraic_boundary {
++namespace pole_mesh {
++inline thread_local bool active=false;
++struct Scope {
++    bool previous;
++    explicit Scope(bool run): previous(active) { active=run; }
++    ~Scope(){ active=previous; }
++};
++struct NodeMap {
++    std::vector<std::complex<double>> poles;
++    int n=0;
++    bool kronrod=false;
++    std::vector<double> radius,jac,low_weights;
++};
++}
+ using AdaptiveVector = std::array<double,6>;
+ // A finite marker for a provisional low-order angular result.  It is larger
+ // than any practical ledger budget but remains finite so the sample is not
+@@ -341,6 +357,7 @@
+     double q3=0,q7=0,correction=0,model_error=0,elapsed_ms=0;
+ };
+ struct AdaptivePanel {
++    pole_mesh::NodeMap mesh;
+     FoldRadialMap map;
+     double xl=-1,xr=1;
+     // `cell..cell_end` identifies the source topology-cell span represented
+@@ -892,6 +909,30 @@
+     };
+     auto refine=[&](size_t ip,int level)->AdaptiveStop {
+         auto& p=w.panels[ip];const int m=1<<level,step=256/m;
++        if(!p.mesh.poles.empty() && !p.depth){
++            auto& mesh=p.mesh;
++            if(mesh.kronrod && level>5){
++                p.samples.fill(-1);mesh.kronrod=false;mesh.n=0;
++            }
++            const int nn=std::max(31,m-1);
++            if(nn>mesh.n){
++                std::vector<double> xx(nn),ww(nn,1);
++                for(int k=0;k<nn;++k)xx[k]=fejer_rule(std::max(5,level)).x[k];
++                if(mesh.kronrod){
++                    using K=boost::math::quadrature::gauss_kronrod<double,31>;
++                    using G=boost::math::quadrature::gauss<double,15>;
++                    mesh.low_weights.resize(15);
++                    for(int i=0;i<31;++i){
++                        int idx=15-i;xx[i]=(idx<0?-1:1)*K::abscissa()[std::abs(idx)];
++                        ww[i]=K::weights()[std::abs(idx)]/fejer_rule(5).w[i];
++                        if(i%2)mesh.low_weights[i/2]=G::weights()[std::abs(idx)/2]/ww[i];
++                    }
++                }
++                mesh.radius.resize(nn);mesh.jac.resize(nn);
++                if(!discriminant_radial::nodes(p.map.a,p.map.b,mesh.poles,xx.data(),ww.data(),nn,mesh.radius.data(),mesh.jac.data(),1.))return AdaptiveStop::TopologyUnresolved;
++                mesh.n=nn;
++            }
++        }
+         size_t needed=0;for(int k=1;k<m;++k)needed+=!cfg.reuse_samples||p.samples[k*step]<0;
+         const size_t target=w.samples.size()+needed;
+         const size_t angular_growth=cfg.angular_adaptive
+@@ -1022,6 +1063,10 @@
+ #endif
+             mapped[1]*=0.5*(p.xr-p.xl);
+             if(p.weighted)mapped[1]/=std::sqrt(std::max(0.0,1-x*x));
++            if(!p.mesh.poles.empty() && !p.depth){
++                int index=(slot*(p.mesh.n+1))/256-1;
++                mapped={p.mesh.radius[index],p.mesh.jac[index]};radius_lo=0;
++            }
+             if(cfg.preserve_radial_offset){
+                 const __float128 rr=(__float128)mapped[0]+radius_lo;
+                 if(!(rr>(__float128)p.map.a+p.left_radius_lo+p.left_uncertainty && rr<(__float128)p.map.b+p.right_radius_lo-p.right_uncertainty))return AdaptiveStop::EventLocationLimited;
+@@ -1230,7 +1275,15 @@
+             }
+         }
+         } // node-loop profiling scope
+-        p.level=level;auto start=cost_now();if(nc==1)estimate<1>(p,w,nc,cfg,ip);else estimate(p,w,nc,cfg,ip);stats.estimator_ms+=cost_ms(start);
++        p.level=level;auto start=cost_now();if(nc==1)estimate<1>(p,w,nc,cfg,ip);else estimate(p,w,nc,cfg,ip);if(p.mesh.kronrod && level==5){
++            Sum lo;
++            for(int k=0;k<15;++k)lo.add(p.mesh.low_weights[k]*w.samples[p.samples[(2*k+2)*8]].value[0]);
++            p.radial[0]=2*std::abs(p.q[0]-lo.get());
++            p.error[0]=p.radial[0]+p.inner[0]+p.geometry[0]+p.roundoff[0]+p.event[0];
++            p.value_resolved=std::isfinite(p.error[0]);
++            p.resolved=p.value_resolved;
++        }
++        stats.estimator_ms+=cost_ms(start);
+         if(cfg.same_node_hermite_shadow && ip<w.hermite_panels.size() &&
+            w.hermite_panels[ip].attempted) {
+             const auto& hp=w.hermite_panels[ip];
+@@ -1260,7 +1313,8 @@
+         return out;
+     }
+     for(size_t i=0;i<w.panels.size();++i)if(w.panels[i].active) {
+-        const int target_level=std::max(w.panels[i].level,cfg.initial_level);
++        int target_level=std::max(w.panels[i].level,cfg.initial_level);
++        if(w.panels[i].mesh.kronrod)target_level=std::max(target_level,5);
+         for(int level=std::max(3,w.panels[i].level);level<=target_level;++level) {
+             const auto panel_failure=refine(i,level);
+             if(panel_failure!=AdaptiveStop::Converged) {
+--- a/src/lcbinint/magnification/algebraic_boundary/adaptive_epoch.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/adaptive_epoch.hpp
+@@ -2,6 +2,8 @@
+ #include "lcbinint/magnification/algebraic_boundary/adaptive_radial.hpp"
+ #include "lcbinint/magnification/algebraic_boundary/projective_fold_screen.hpp"
+ #include "atlas_near_fold.hpp"
++#include "tangent/adaptive_epoch.hpp"
++#include "radial_quadrature_poles.hpp"
+ #include <cstdlib>
+ #include <type_traits>
+ #include <optional>
+@@ -959,6 +961,15 @@
+         }
+         out.value[3]-=2.0*out.value[0]/p.rho;
+ 
++    }
++    std::array<double,5> df0{};
++    if(pole_mesh::active)for(int j=0;j<5;++j)df0[j]=jac*kTwoPi*tangent::fused_gradient::active_motion->radius[j];
++    if(pole_mesh::active){
++        const auto& motion=*tangent::fused_gradient::active_motion;
++        for(int j=0;j<5;++j)df0[j]+=motion.jacobian[j]*f0;
++        const auto grad=internal_to_user_jac(df0,p);
++        for(int j=0;j<5;++j)out.value[j+1]=grad[j]/D;
++        out.value[3]-=2*out.value[0]/p.rho;
+     }
+     if(!std::isfinite(out.inner[0]) || !std::isfinite(out.geometry[0]) ||
+        !std::isfinite(out.roundoff[0]) || out.inner[0]<0 || out.geometry[0]<0 || out.roundoff[0]<0)
+@@ -1484,6 +1495,13 @@
+             dtl[j]=-(jac*gl.dP[j])/gl.dphi_dtheta;
+             df0[j]+=R*(dtl[j]-dte[j]);
+ 
++        }
++        if(pole_mesh::active){
++            const tangent::PrimaryFrame frame{pf.a,pf.m0,pf.X,pf.Y,pf.rho};
++            const auto left=tangent::phi_grad(R,te,frame),right=tangent::phi_grad(R,tl,frame);
++            const auto& motion=*tangent::fused_gradient::active_motion;
++            for(int j=0;j<5;++j)
++                df0[j]+=jac*(R*(left.dP[j]/ge.dphi_dtheta-right.dP[j]/gl.dphi_dtheta)+motion.radius[j]*width);
+         }
+         if(u==0)continue;
+         if(use_angular_research) {
+@@ -1812,6 +1830,13 @@
+         for(int j=0;j<5;++j)out.value[j+1]=((1-u)*d0[j]+u*dh[j])/D;
+         out.value[3]-=2*out.value[0]/p.rho;
+     }
++    if(pole_mesh::active){
++        const auto& motion=*tangent::fused_gradient::active_motion;
++        for(int j=0;j<5;++j)df0[j]+=motion.jacobian[j]*f0;
++        const auto grad=internal_to_user_jac(df0,p);
++        for(int j=0;j<5;++j)out.value[j+1]=grad[j]/D;
++        out.value[3]-=2*out.value[0]/p.rho;
++    }
+     return out;
+ }
+ }
+@@ -1940,6 +1965,8 @@
+     const auto integration_plan=
+         adaptive_detail::make_adaptive_integration_plan(
+             active_topology,cells,cfg.initial_level,cfg.fold_maps);
++    std::vector<tangent::fused_gradient::MaterialMap> material_maps;
++    if(pole_mesh::active)material_maps.resize(integration_plan.spans.size());
+     const std::size_t previous_panels=retain_matching_panels?workspace.panels.size():0;
+     std::vector<bool> previously_active(previous_panels);
+     for(std::size_t j=0;j<previous_panels;++j) {
+@@ -1979,6 +2006,15 @@
+             cells[span.first_source_cell-1].kind==ArcKind::kEmpty;
+         const bool empty_right=span.last_source_cell+1==static_cast<int>(cells.size()) ||
+             cells[span.last_source_cell+1].kind==ArcKind::kEmpty;
++        if(pole_mesh::active) {
++            adaptive_detail::EventLocation left{},right{};
++            left.radius=panel.map.a;left.radius_lo=panel.left_radius_lo;
++            right.radius=panel.map.b;right.radius_lo=panel.right_radius_lo;
++            if(physical(c.r_lo))left=uncertainty(c.r_lo);
++            if(physical(c.r_hi))right=uncertainty(c.r_hi);
++            const tangent::PrimaryFrame frame{pf.a,pf.m0,pf.X,pf.Y,pf.rho};
++            material_maps[i]=tangent::fused_gradient::make_material_map(left,right,frame,!physical(c.r_lo),!physical(c.r_hi));
++        }
+         bool weighted_candidate=cfg.weighted_radial_spans==nullptr;
+         if(cfg.weighted_radial_spans)for(const auto& interval:*cfg.weighted_radial_spans)
+             if(interval.first==c.r_lo && interval.second==c.r_hi)weighted_candidate=true;
+@@ -1986,6 +2022,26 @@
+            panel.map.left && panel.map.right && empty_left && empty_right) {
+             panel.split_ld=u!=0 && cfg.split_ld_radial;
+             panel.weighted=true;panel.map.left=panel.map.right=false;
++        }
++        if(pole_mesh::active && !panel.weighted && panel.map.left && panel.map.right &&
++           panel.map.a>0 && panel.map.a*panel.map.a<pf.m0) {
++            // A topology repair splits a physical span. Its off-axis roots
++            // depend on the lens and source, so they remain valid hints
++            // on a child of that same span within this epoch.
++            bool inherited=false;
++            for(size_t j=0;j<previous_panels && !inherited;++j){
++                const auto& prior=workspace.panels[j];
++                if(prior.mesh.poles.empty() || prior.map.a>panel.map.a ||
++                   prior.map.b<panel.map.b)continue;
++                inherited=true;
++                const double width=panel.map.b-panel.map.a;
++                for(const auto& root:prior.mesh.poles)
++                    if(root.real()>panel.map.a && root.real()<panel.map.b && root.imag()<.25*width)
++                        panel.mesh.poles.push_back(root);
++            }
++            if(!inherited && panel.map.b>32*panel.map.a && panel.map.b*panel.map.b>pf.m0)
++                panel.mesh.poles=radial_quadrature_poles(pf,panel.map.a,panel.map.b);
++            panel.mesh.kronrod=!panel.mesh.poles.empty();
+         }
+         bool reused=false;
+         for(std::size_t j=0;j<previous_panels;++j) {
+@@ -2059,6 +2115,13 @@
+             invalid.reject_reason=AdaptiveSampleRejectReason::Nonfinite;
+             return invalid;
+         }
++        tangent::fused_gradient::Motion motion{};
++        if(pole_mesh::active) {
++            if(!material_maps[i].derivatives_complete)motion.radius.fill(std::numeric_limits<double>::quiet_NaN());
++            else motion=material_maps[i].at(R,radius_lo,jac);
++        }
++        tangent::fused_gradient::MotionScope motion_scope(pole_mesh::active?&motion:nullptr);
++        tangent::fused_gradient::RadiusOffsetScope radius_scope(radius_lo);
+         const CellPlan& cell=integration_plan.spans[static_cast<std::size_t>(i)].cell;
+         // The event location was already refined during setup. Use its
+         // stationary coordinate to initialize the first cold pair, retaining
+@@ -2215,6 +2278,21 @@
+                                               !cfg.with_jacobian && u==0.0 && target_level==3,
+                                               hermite_jet);
+     });
++    if(pole_mesh::active){
++        result.grad_mu.fill(0);
++        bool seen=false;
++        for(const auto& panel:workspace.panels)if(panel.active && panel.level>0){
++            const int n=1<<panel.level;
++            const auto& weights=radial_rule(panel.level,panel.weighted).w;
++            for(int k=1;k<n;++k){
++                const int id=panel.samples[k*256/n];
++                if(id<0){result.grad_mu.fill(std::numeric_limits<double>::quiet_NaN());break;}
++                seen=true;
++                for(int j=0;j<5;++j)result.grad_mu[j]+=weights[k-1]*workspace.samples[id].value[j+1];
++            }
++        }
++        if(!seen)result.grad_mu.fill(std::numeric_limits<double>::quiet_NaN());
++    }
+     result.stats.setup_ms=setup_total_ms;
+     result.stats.setup_frame_ms=setup_frame_ms;
+     result.stats.setup_cuts_ms=setup_cuts_ms;
+--- a/src/lcbinint/magnification/algebraic_boundary/discriminant_radial_nodes.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/discriminant_radial_nodes.hpp
+@@ -39,7 +39,7 @@
+ // deformation chooses spatial quadrature points for an already derived
+ // material derivative density; the chart does not differentiate the hints.
+ inline bool nodes(double a,double b,const std::vector<std::complex<double>>& roots,
+-    const double* x,const double* w,int n,double* radius,double* weight) {
++    const double* x,const double* w,int n,double* radius,double* weight,double background=0) {
+     if(!(a>0 && b>a && std::isfinite(b)) || n<=0 || roots.empty())return false;
+     std::vector<std::complex<double>> projected;
+     for(auto z:roots) {
+@@ -48,7 +48,7 @@
+     }
+     const auto& cos=cosines();
+     auto density=[&](double r) {
+-        double sum=0;
++        double sum=background*roots.size()/(b-a);
+         for(auto z:roots) {
+             const double d=r-z.real();sum+=1/std::sqrt(d*d+z.imag()*z.imag());
+         }
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -7956,7 +7956,13 @@
+     const algebraic_boundary::LensParams params{
+         source.x, source.y, source_radius, mass_ratio, separation, true};
+     bool value_converged = false;
+-    if (jacobian_out) {
++    static const bool test_poles=[](){
++        const char* flag=std::getenv("LCBININT_TEST_POLE_MESH");
++        return flag && std::string(flag)=="1";
++    }();
++    const bool experimental=test_poles && jacobian_out && settings_.limb_darkening_c==0;
++    algebraic_boundary::pole_mesh::Scope pole_scope(experimental);
++    if (jacobian_out && !experimental) {
+         const algebraic_boundary::FusedGradientOptions options{
+             algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance};
+         algebraic_boundary::FusedGradientResult integral;
+@@ -8051,6 +8057,14 @@
+                      integral.integral.estimated_abs_error_mu)) {
+                 precise_value_retry=std::move(retry);
+             }
++        }
++        if(experimental) {
++            jacobian_out->jacobian=integral.integral.grad_mu;
++            if(precise_value_retry)jacobian_out->jacobian.fill(std::numeric_limits<double>::quiet_NaN());
++            jacobian_out->success=std::all_of(jacobian_out->jacobian.begin(),jacobian_out->jacobian.end(),
++                [](double g){return std::isfinite(g);});
++            jacobian_out->grad_reliable=false;
++            jacobian_out->unsafe_reason="experimental_pole_mesh";
+         }
+         result.magnification = integral.integral.mu;
+         result.error_estimate = integral.integral.estimated_abs_error_mu;

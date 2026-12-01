@@ -22,6 +22,7 @@
 //   phi_val_dtheta -- {phi, dphi/dtheta}         (Newton endpoint polish)
 
 #include <array>
+#include <type_traits>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -144,28 +145,30 @@ inline bool thin_boundary_geometry(double R,const PrimaryFrame& pf) {
 inline bool precise_boundary_required(double R,const PrimaryFrame& pf) {
  return fused_gradient::precise_tangent_replay&&thin_boundary_geometry(R,pf);
 }
-template<bool WithParameterDerivatives=true>
+template<bool WithParameterDerivatives=true,class Q=__float128>
 inline PhiValDP fused_precise_phi(double R,double theta,const PrimaryFrame&pf,double* angular=nullptr,double* radial_slope=nullptr){
- using Q=__float128;struct Z{Q re,im;};
+ struct Z{Q re,im;};
  auto add=[](Z a,Z b){return Z{a.re+b.re,a.im+b.im};};
  auto sub=[](Z a,Z b){return Z{a.re-b.re,a.im-b.im};};
  auto mul=[](Z a,Z b){return Z{a.re*b.re-a.im*b.im,a.re*b.im+a.im*b.re};};
  auto scale=[](Z a,Q s){return Z{a.re*s,a.im*s};};
- auto inverse=[](Z a){Q n=a.re*a.re+a.im*a.im;return Z{a.re/n,-a.im/n};};
+ auto inverse=[](Z a){Q inv=1/(a.re*a.re+a.im*a.im);return Z{a.re*inv,-a.im*inv};};
  auto dot=[](Z a,Z b){return a.re*b.re+a.im*b.im;};
  const Q r=Q(R)+fused_gradient::radius_offset,m=pf.m0,n=1-m,rho=pf.rho;
  Q sine,cosine;
- sincosq(Q(theta),&sine,&cosine);
+ if constexpr(std::is_same_v<Q,long double>)sincosl(Q(theta),&sine,&cosine);
+ else sincosq(Q(theta),&sine,&cosine);
  const Z z{r*cosine,r*sine},zb{z.re,-z.im};
- const Z i=inverse(zb),j=inverse(sub(zb,{pf.a,0}));
+ const Q inv_r=1/r;
+ const Z i{cosine*inv_r,sine*inv_r},j=inverse(sub(zb,{pf.a,0}));
  const Z g=sub(sub(sub(z,scale(i,m)),scale(j,n)),{pf.X,pf.Y});
- const Q norm=dot(g,g),r2=rho*rho;
- PhiValDP out;out.phi=double((r2-norm)/r2);
+ const Q norm=dot(g,g),r2=rho*rho,inv_r2=1/r2;
+ PhiValDP out;out.phi=double((r2-norm)*inv_r2);
  if(angular) {
   const Z k=add(scale(mul(i,i),m),scale(mul(j,j),n));
   const Z product=mul(zb,k);
   const Z velocity{-z.im+product.im,z.re-product.re};
-  *angular=double(-2*dot(g,velocity)/r2);
+  *angular=double(-2*dot(g,velocity)*inv_r2);
  }
  if constexpr(!WithParameterDerivatives) {
   if(radial_slope) {
@@ -174,11 +177,11 @@ inline PhiValDP fused_precise_phi(double R,double theta,const PrimaryFrame&pf,do
   }
   return out;
  }
- std::array<Q,5> derivatives{{2*g.re/r2,2*g.im/r2,2*norm/(rho*r2),
-          -2*dot(g,sub(j,i))/r2,2*n*dot(g,mul(j,j))/r2}};
+ std::array<Q,5> derivatives{{2*g.re*inv_r2,2*g.im*inv_r2,2*norm*inv_r2/rho,
+          -2*dot(g,sub(j,i))*inv_r2,2*n*dot(g,mul(j,j))*inv_r2}};
  if(fused_gradient::com_tangent_replay&&fused_gradient::precise_tangent_replay) {
   const Z velocity=add({1,0},add(scale(mul(i,i),m),scale(mul(j,j),n)));
-  const Q translation=-2*dot(g,velocity)/r2;
+  const Q translation=-2*dot(g,velocity)*inv_r2;
   derivatives[3]-=Q(pf.a)*translation;derivatives[4]+=n*translation;
  }
  if(radial_slope||fused_gradient::active_motion){

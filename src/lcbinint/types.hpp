@@ -8,6 +8,8 @@ namespace lcbinint {
 
 using Complex = std::complex<double>;
 
+enum class BinaryIntegrationChart { automatic, radial, angular };
+
 enum class EvaluationStatus {
     ok,
     unsupported,

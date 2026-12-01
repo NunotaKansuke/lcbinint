@@ -3,8 +3,9 @@
 #include "lcbinint/magnification/algebraic_boundary/exact_radial_support.hpp"
 #include "lcbinint/magnification/algebraic_boundary/radius_terms.hpp"
 namespace lcbinint::algebraic_boundary::exact_support_detail {
-    inline std::array<Dyadic, 5> angular_coefficients(double radius, const lcbinint::algebraic_boundary::PrimaryFrame& pf) {
-        const Dyadic r(radius), a(pf.a), m(pf.m0), X(pf.X), Y(pf.Y), rho(pf.rho), one(1), two(2);
+    template<class T=Dyadic>
+    inline std::array<T, 5> angular_coefficients(double radius, const lcbinint::algebraic_boundary::PrimaryFrame& pf) {
+        const T r(radius), a(pf.a), m(pf.m0), X(pf.X), Y(pf.Y), rho(pf.rho), one(1), two(2);
         auto r2=r*r, n0r=-X*r2, n0i=-Y*r2, n1r=r*(r2-one+a*X), n1i=r*a*Y, n2r=a*(m-r2);
         auto c0r=n0r+n1r+n2r, c0i=n0i+n1i, c1r=two*n0i, c1i=two*(n2r-n0r), c2r=n1r-n0r-n2r, c2i=n1i-n0i;
         auto k=rho*rho*r2, bm=(r-a)*(r-a), bp=(r+a)*(r+a);

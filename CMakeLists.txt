@@ -107,6 +107,7 @@ endif()
 
 if(LCBININT_BUILD_TESTS)
     add_executable(test_core tests/unit/test_core.cpp)
+    target_include_directories(test_core PRIVATE third_party/skowron_gould)
     target_link_libraries(test_core PRIVATE lcbinint_lightcurve)
     add_test(NAME unit_core COMMAND test_core)
     add_subdirectory(tests/triple_algebraic)

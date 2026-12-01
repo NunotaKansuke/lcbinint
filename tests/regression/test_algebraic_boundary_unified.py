@@ -236,17 +236,20 @@ def test_failed_gaussian_replay_returns_full_integrated_tangent():
                   u0=3.816215217738804e-7, alpha=2.2231984683456436,
                   rho=2.74595032535453e-6, tE=1948.7502783769364,
                   t0=10068.977111052587)
-    epochs = np.array([10068.966367])
+    # The archived epoch now has complete support. The nearby epoch still
+    # exercises the full integrated tangent with uncertified coverage.
+    epochs = np.array([10068.966367, 10068.966467])
     result = model(epochs, params, with_gradient=True, with_diagnostics=True)
-    np.testing.assert_allclose(result.magnifications, [163624.77605788625], rtol=1e-6)
+    np.testing.assert_allclose(result.magnifications[0], 163624.77605788625, rtol=1e-6)
     assert np.isfinite(result.gradients).all()
     assert np.all(np.asarray(result.diagnostics["local_gradients"]) != 0)
-    assert not result.support_certified[0]
-    value, gradient = jax.jit(jax.value_and_grad(lambda rho:
-        model(jnp.asarray(epochs), dict(params, rho=rho)).magnifications.sum()))(
-            jnp.asarray(params["rho"]))
-    np.testing.assert_allclose(value, result.magnifications[0], rtol=1e-3)
-    np.testing.assert_allclose(gradient, result.gradients[0, ORDER.index("rho")], rtol=1e-3)
+    assert not result.support_certified[1]
+    def values(rho):
+        return model(jnp.asarray(epochs), dict(params, rho=rho)).magnifications
+    value, gradient = jax.jit(lambda rho: jax.jvp(
+        values, (rho,), (jnp.ones_like(rho),)))(jnp.asarray(params["rho"]))
+    np.testing.assert_allclose(value, result.magnifications, rtol=1e-3)
+    np.testing.assert_allclose(gradient, result.gradients[:, ORDER.index("rho")], rtol=1e-3)
 
 
 @pytest.mark.parametrize("position", [
@@ -410,6 +413,13 @@ def curve(limb=0., tol=1e-3, coordinates="vbm"):
 def saved_case(number):
     return json.loads((ROOT / "tests/data/algebraic_boundary" /
                        f"case_{number:03}.json").read_text())
+
+
+def planetary_caustic_7069():
+    # The central epoch retains unproven radial coverage in both paths.
+    params = dict(t0=0., u0=.042829641337568836, tE=1., alpha=0.,
+                  rho=.019404109303404075, q=.0003284627037688957, s=1.)
+    return -.027103610119623218, params
 
 
 @pytest.mark.parametrize("limb", [0., .5, .999999])
@@ -591,7 +601,7 @@ def test_jax_and_native_use_same_value_and_derivative_conventions(coordinates, r
 def test_nonfinite_candidates_raise_instead_of_returning_nan(monkeypatch, key):
     from types import SimpleNamespace
     from lcbinint import algebraic_boundary as backend
-    fake = SimpleNamespace(_native=SimpleNamespace(
+    fake = SimpleNamespace(options=lc.Options(), _native=SimpleNamespace(
         _evaluate_algebraic_boundary=lambda *args: {key: np.array([np.nan])}))
     monkeypatch.setattr(backend, "_validated_value_request",
         lambda *args: (np.array([0.]), {}, 1e-3, 1e-3, False))
@@ -671,8 +681,8 @@ def test_default_backend_jit_matches_native_values_and_tangents():
 
 @pytest.mark.parametrize("with_gradient", [False, True])
 def test_converged_value_without_coverage_is_not_a_seed_failure(with_gradient):
-    case = saved_case(117)
-    result = curve(.5)([0.], case["params"], with_gradient=with_gradient)
+    epoch, params = planetary_caustic_7069()
+    result = curve(.5, tol=1e-4)([epoch], params, with_gradient=with_gradient)
     assert result.status_names.tolist() == ["coverage_uncertified"]
     assert result.all_values_converged
     assert not result.all_converged
@@ -732,9 +742,9 @@ def test_support_metadata_survives_jax_pytree_roundtrip():
 @pytest.mark.parametrize("limb", [0., .5])
 @pytest.mark.parametrize("with_gradient", [False, True])
 def test_default_call_preserves_reliability_without_detailed_diagnostics(limb, with_gradient):
-    model = curve(limb)
-    params = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.01, s=1.2)
-    times = np.linspace(-.2, .8, 41)
+    model = curve(limb, tol=1e-4)
+    epoch, params = planetary_caustic_7069()
+    times = np.r_[-.2, epoch + params["rho"] * np.array([-.08, 0., .08]), .8]
     ordinary = model(times, params, with_gradient=with_gradient)
     detailed = model(times, params, with_gradient=with_gradient, with_diagnostics=True)
     assert ordinary.diagnostics is None

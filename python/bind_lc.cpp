@@ -8,6 +8,7 @@
 #include "lcbinint/magnification/finite_source_magnifier.hpp"
 #include "lcbinint/magnification/algebraic_boundary_autodiff.hpp"
 #include "lcbinint/magnification/point_source_magnifier.hpp"
+#include "lcbinint/magnification/binary_quadrupole.hpp"
 #include "lcbinint/obs/coordinates.hpp"
 #include "lcbinint/model/lens_parameters.hpp"
 #include "lcbinint/model/orbital_motion.hpp"
@@ -420,23 +421,55 @@ struct AlgebraicCurveArrays {
     }
 };
 
+using lcbinint::BinaryIntegrationChart;
+
+BinaryIntegrationChart binary_chart_from(
+    const lcbinint::lc::LightCurve& lc, const lcbi_params& params,
+    const std::optional<std::string>& chart)
+{
+    if (!chart) return BinaryIntegrationChart::automatic;
+    if (lc.model().lens != lcbinint::lc::LensKind::binary || params.q2 > 0 ||
+        lc.model().source != lcbinint::lc::SourceKind::single ||
+        lc.model().xallarap != LCBI_XALLARAP_NONE ||
+        !(lc.options().vbm_compatible || lc.options().center_of_mass)) {
+        throw std::invalid_argument(
+            "binary_integration_chart requires a single-source binary lens in COM/VBM coordinates");
+    }
+    if (*chart == "radial") return BinaryIntegrationChart::radial;
+    if (*chart == "angular") return BinaryIntegrationChart::angular;
+    throw std::invalid_argument("binary_integration_chart must be None, 'angular', or 'radial'");
+}
+
+std::vector<std::string> algebraic_backend_names(
+    const std::vector<std::string>& methods, const std::vector<std::string>& stops)
+{
+    auto names=methods;
+    for(size_t i=0;i<methods.size();++i) {
+        if(methods[i]=="algebraic_boundary")
+            names[i]=stops[i].find("angular_ray")!=std::string::npos ?
+                "fixed_angle_ray" : "seeded_radial_frontier_nested_fejer";
+    }
+    return names;
+}
+
 py::dict compute_algebraic_boundary_diagnostic(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
     const lcbi_params& params, double mu_atol, double mu_rtol,
-    bool with_diagnostics = true, AlgebraicCurveArrays* compact = nullptr);
+    bool with_diagnostics = true, AlgebraicCurveArrays* compact = nullptr,
+    BinaryIntegrationChart chart = BinaryIntegrationChart::automatic);
 
 py::array_t<double> compute_algebraic_boundary_magnification(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
-    const lcbi_params& params, double mu_atol, double mu_rtol)
+    const lcbi_params& params, double mu_atol, double mu_rtol, BinaryIntegrationChart chart)
 {
-    return compute_algebraic_boundary_diagnostic(lc, times, params, mu_atol, mu_rtol)
+    return compute_algebraic_boundary_diagnostic(lc, times, params, mu_atol, mu_rtol, true, nullptr, chart)
         ["mu"].cast<py::array_t<double>>();
 }
 
 py::dict compute_algebraic_boundary_diagnostic(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
     const lcbi_params& params, double mu_atol, double mu_rtol,
-    bool with_diagnostics, AlgebraicCurveArrays* compact)
+    bool with_diagnostics, AlgebraicCurveArrays* compact, BinaryIntegrationChart chart)
 {
     const auto tv = times_from_array(times);
     const auto order = orbital_epoch_order(lc, tv);
@@ -447,8 +480,9 @@ py::dict compute_algebraic_boundary_diagnostic(
         const auto cpp_params = lcbinint::model::from_c_params(resolved);
         if (!cpp_params.is_valid()) throw std::runtime_error("invalid argument");
         const auto options = lc.runtime_options();
-        lcbinint::model::LensModel model(
-            cpp_params, lcbinint::model::from_c_options(&options), lc.site());
+        auto model_options = lcbinint::model::from_c_options(&options);
+        model_options.binary_integration_chart = chart;
+        lcbinint::model::LensModel model(cpp_params, model_options, lc.site());
         const auto count = tv.size();
         auto evaluate = [&](auto&& record) {
             py::gil_scoped_release release;
@@ -513,7 +547,7 @@ py::dict compute_algebraic_boundary_diagnostic(
         auto ordered_times = tv;
         if (!order.empty())
             for (std::size_t i = 0; i < order.size(); ++i) ordered_times[i] = tv[order[i]];
-        results = lc.evaluate_preplanned_diagnostic(ordered_times, params, plan, &epoch_seconds);
+        results = lc.evaluate_preplanned_diagnostic(ordered_times, params, plan, &epoch_seconds, chart);
         restore_epoch_order(results, order);
         restore_epoch_order(epoch_seconds, order);
     }
@@ -581,10 +615,7 @@ py::dict compute_algebraic_boundary_diagnostic(
     output["augmented_seed_count"] = vec_to_numpy(std::move(augmented_seed_count));
     output["node_evaluations"] = vec_to_numpy(std::move(node_evaluations));
     output["finite_source_method"] = vec_to_numpy(std::move(methods));
-    std::vector<std::string> backends;
-    for (const auto& name : method_names) backends.push_back(
-        name == "algebraic_boundary" ? "seeded_radial_frontier_nested_fejer" : name);
-    output["integrator_backend"] = py::cast(std::move(backends));
+    output["integrator_backend"] = algebraic_backend_names(method_names,stops);
     output["finite_source_method_name"] = py::cast(std::move(method_names));
     output["stop"] = py::cast(std::move(stops));
     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
@@ -615,7 +646,8 @@ bool same_finite_source_settings(
         lhs.automatic_source_bins == rhs.automatic_source_bins &&
         lhs.max_source_bins == rhs.max_source_bins &&
         lhs.finite_source_tol == rhs.finite_source_tol &&
-        lhs.finite_source_reltol == rhs.finite_source_reltol;
+        lhs.finite_source_reltol == rhs.finite_source_reltol &&
+        lhs.binary_integration_chart == rhs.binary_integration_chart;
 }
 
 lcbinint::magnification::FiniteSourceMagnifier&
@@ -640,7 +672,7 @@ cached_binding_finite_source_magnifier(
 
 py::dict compute_algebraic_boundary_value_gradient(
     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
-    const lcbi_params& params, AlgebraicCurveArrays* compact = nullptr)
+    const lcbi_params& params, AlgebraicCurveArrays* compact, BinaryIntegrationChart chart)
 {
     using Method = lcbinint::magnification::FiniteSourceMethod;
     const auto tv = times_from_array(times);
@@ -648,6 +680,7 @@ py::dict compute_algebraic_boundary_value_gradient(
     const auto resolved_params = lc.apply_coords(params);
     const auto geometry = lc.finite_source_geometry(tv, params);
     auto settings = finite_source_settings_from(params, lc.options());
+    settings.binary_integration_chart = chart;
     if (!geometry.empty()) {
         settings.limb_darkening_c = geometry.front().limb_darkening_c;
         settings.limb_darkening_d = geometry.front().limb_darkening_d;
@@ -734,7 +767,7 @@ py::dict compute_algebraic_boundary_value_gradient(
                     ? "not_integrated" : value.diagnostic_stop);
 
             }
-            const bool valid = (integral_route ? value.value_converged : value.converged) &&
+            bool valid = (integral_route ? value.value_converged : value.converged) &&
                 jacobian.success && jacobian.grad_reliable;
             bool candidate_available = true;
             for (const auto derivative : jacobian.jacobian)
@@ -805,6 +838,26 @@ py::dict compute_algebraic_boundary_value_gradient(
                 gq * (vbm ? -1.0 / (q * q) : 1.0) - gx * offset_q,
                 gs - gx * offset_s,
             };
+            if(jacobian.angular_gradient_errors) {
+                const auto& e=*jacobian.angular_gradient_errors;
+                // Retain the contributions before cancellation as a roundoff
+                // scale when pulling the local estimates into trajectory space.
+                constexpr double eps=16*std::numeric_limits<double>::epsilon();
+                const double ex=e[0]+eps*std::abs(gx),ey=e[1]+eps*std::abs(gy);
+                const auto xy=[&](double dx,double dy){return std::abs(dx)*ex+std::abs(dy)*ey;};
+                const std::array<double,7> error{xy(dx_dt0,dy_dt0),xy(dx_du0,dy_du0),
+                    xy(dx_dtE,dy_dtE),xy(dx_dalpha,dy_dalpha),e[2],
+                    (vbm ? (e[3]+eps*std::abs(gq))/q/q : e[3])+std::abs(offset_q)*ex,
+                    e[4]+eps*std::abs(gs)+std::abs(offset_s)*ex};
+                valid=value.converged && jacobian.success;
+                for(size_t j=0;j<mapped.size();++j) {
+                    const double budget=std::max(absolute_tolerance,
+                        relative_tolerance*std::max(1.,std::abs(mapped[j])));
+                    valid=valid && std::isfinite(error[j]) && error[j]<=budget;
+                }
+                if(!compact)gradient_stops.back()=valid ? "angular_gradient_within_budget" :
+                    "angular_gradient_accuracy_limited";
+            }
             bool mapped_finite = candidate_available;
             for (const auto derivative : mapped)
                 mapped_finite = mapped_finite && std::isfinite(derivative);
@@ -856,10 +909,7 @@ py::dict compute_algebraic_boundary_value_gradient(
     output["augmented_seed_count"] = vec_to_numpy(std::move(augmented_seed_count));
     output["node_evaluations"] = vec_to_numpy(std::move(node_evaluations));
     output["finite_source_method"] = vec_to_numpy(std::move(methods));
-    std::vector<std::string> backends;
-    for (const auto& name : method_names) backends.push_back(
-        name == "algebraic_boundary" ? "seeded_radial_frontier_nested_fejer" : name);
-    output["integrator_backend"] = py::cast(std::move(backends));
+    output["integrator_backend"] = algebraic_backend_names(method_names,stops);
     output["finite_source_method_name"] = py::cast(std::move(method_names));
     output["stop"] = py::cast(std::move(stops));
     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
@@ -911,7 +961,13 @@ py::dict compute_algebraic_boundary_jacobian(
             lcbinint::magnification::autodiff::AlgebraicBoundaryJacobian row;
             const auto method = static_cast<
                 lcbinint::magnification::FiniteSourceMethod>(route_methods[i]);
-            if (method == lcbinint::magnification::FiniteSourceMethod::point_source ||
+            if (method == lcbinint::magnification::FiniteSourceMethod::quadrupole) {
+                const auto& g = geometry[i];
+                lcbinint::magnification::PointSourceMagnifier point;
+                row = lcbinint::magnification::autodiff::binary_quadrupole_jacobian(
+                    g.separation, g.mass_ratio, g.source_radius, settings.limb_darkening_c,
+                    point.binary_safety_images(g.separation, g.mass_ratio, g.source));
+            } else if (method == lcbinint::magnification::FiniteSourceMethod::point_source ||
                 method == lcbinint::magnification::FiniteSourceMethod::hexadecapole) {
                 lcbinint::magnification::autodiff::FrozenLensBranch branch;
                 branch.separation_sign = geometry[i].separation < 0.0 ? -1.0 : 1.0;
@@ -2573,34 +2629,67 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             py::arg("resolutions"))
         .def("_compact_algebraic_boundary",
             [](const LC& lc, const TimesArray& times, py::dict d,
-               double atol, double rtol, bool gradient) {
+               std::optional<double> requested_atol, std::optional<double> requested_rtol,
+               bool gradient, const std::optional<std::string>& chart) {
                 const auto params = params_from_dict(d);
+                const auto selected = binary_chart_from(lc, params, chart);
+                const auto& model = lc.model();
+                using lcbinint::lc::LensKind;
+                if ((model.lens != LensKind::binary && model.lens != LensKind::triple) ||
+                    model.source != lcbinint::lc::SourceKind::single || model.xallarap != LCBI_XALLARAP_NONE)
+                    throw std::invalid_argument("algebraic-boundary light curves require a single-source binary or triple lens without xallarap");
+                for (double v : {params.t0, params.umin, params.tE, params.theta, params.rho, params.q, params.sep})
+                    if (!std::isfinite(v)) throw std::invalid_argument("light-curve parameters must be finite");
+                if (params.tE == 0 || params.rho < 0 || params.q <= 0 || params.sep <= 0)
+                    throw std::invalid_argument("rho must be nonnegative; q and s positive; tE nonzero");
+                if (model.lens == LensKind::triple) {
+                    if (!(params.q2 > 0 && params.sep2 > 0 && std::isfinite(params.q2) &&
+                          std::isfinite(params.sep2) && std::isfinite(params.ang)))
+                        throw std::invalid_argument("triple algebraic requires finite ang and positive q2, sep2");
+                    if (lc.orbital_motion() != LCBI_ORBIT_STATIC || model.parallax)
+                        throw std::invalid_argument("triple algebraic currently requires static geometry without parallax");
+                }
+                if (lc.ld_d() != 0 || (lc.ld_c() == 0 && params.limb_darkening_d != 0))
+                    throw std::invalid_argument("algebraic_boundary supports uniform and linear limb darkening; d must be zero");
+                double atol = lc.options().finite_source_tol, rtol = lc.options().finite_source_reltol;
+                if (atol == 0 && rtol == 0) { atol = 1.e-4; rtol = 1.e-3; }
+                if (!std::isfinite(atol) || !std::isfinite(rtol) || atol < 0 || rtol < 0)
+                    throw std::invalid_argument("mu_atol and mu_rtol must be finite and nonnegative");
+                if ((requested_atol && *requested_atol != atol) || (requested_rtol && *requested_rtol != rtol))
+                    throw std::invalid_argument("algebraic-boundary integration tolerances must match the LightCurve Options");
+                if (times.size() == 0 || !std::all_of(times.data(), times.data() + times.size(),
+                        [](double t) { return std::isfinite(t); }))
+                    throw std::invalid_argument("times must be a nonempty finite sequence");
                 const bool triple = params.q2 > 0;
                 if (gradient && (lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax))
                     throw std::invalid_argument("compact gradient requires static geometry");
                 AlgebraicCurveArrays out(times.size(), gradient ? (triple ? 10 : 7) : 0);
                 if (!gradient)
-                    return compute_algebraic_boundary_diagnostic(lc, times, params, atol, rtol, false, &out);
+                    return compute_algebraic_boundary_diagnostic(lc, times, params, atol, rtol, false, &out, selected);
                 if (triple)
                     return triple_algebraic_gradient(lc, times, params, atol, rtol, &out);
-                return compute_algebraic_boundary_value_gradient(lc, times, params, &out);
-            })
+                return compute_algebraic_boundary_value_gradient(lc, times, params, &out, selected);
+            }, py::arg("times"), py::arg("params"), py::arg("mu_atol"), py::arg("mu_rtol"),
+               py::arg("with_gradient"), py::arg("binary_integration_chart") = py::none())
         .def("_evaluate_algebraic_boundary",
             [&](const LC& lc, const TimesArray& times, py::dict d,
-                double mu_atol, double mu_rtol, bool with_gradient, bool with_diagnostics) {
-                if (with_gradient && params_from_dict(d).q2>0) {
-                    return triple_algebraic_gradient(lc,times,params_from_dict(d),mu_atol,mu_rtol);
+                double mu_atol, double mu_rtol, bool with_gradient, bool with_diagnostics,
+                const std::optional<std::string>& chart) {
+                const auto params = params_from_dict(d);
+                const auto selected = binary_chart_from(lc, params, chart);
+                if (with_gradient && params.q2>0) {
+                    return triple_algebraic_gradient(lc,times,params,mu_atol,mu_rtol);
                 }
                 if (with_gradient) {
                     return compute_algebraic_boundary_value_gradient(
-                        lc, times, params_from_dict(d));
+                        lc, times, params, nullptr, selected);
                 }
                 return compute_algebraic_boundary_diagnostic(
-                    lc, times, params_from_dict(d), mu_atol, mu_rtol, with_diagnostics);
+                    lc, times, params, mu_atol, mu_rtol, with_diagnostics, nullptr, selected);
             },
             py::arg("times"), py::arg("params"), py::arg("mu_atol"),
             py::arg("mu_rtol"), py::arg("with_gradient") = false,
-            py::arg("with_diagnostics") = true)
+            py::arg("with_diagnostics") = true, py::arg("binary_integration_chart") = py::none())
         .def("_algebraic_boundary_jacobian",
             [&](const LC& lc, const TimesArray& times, py::dict d,
                 const std::vector<int>& route_methods,
@@ -2612,11 +2701,12 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             py::arg("route_methods"), py::arg("authoritative_magnifications"))
         .def("_magnification_algebraic_boundary",
             [&](const LC& lc, const TimesArray& times, py::dict d,
-                double mu_atol, double mu_rtol) {
+                double mu_atol, double mu_rtol, const std::optional<std::string>& chart) {
+                const auto params = params_from_dict(d);
                 return compute_algebraic_boundary_magnification(
-                    lc, times, params_from_dict(d), mu_atol, mu_rtol);
+                    lc, times, params, mu_atol, mu_rtol, binary_chart_from(lc, params, chart));
             }, py::arg("times"), py::arg("params"), py::arg("mu_atol"),
-            py::arg("mu_rtol"))
+            py::arg("mu_rtol"), py::arg("binary_integration_chart") = py::none())
         .def("_evaluate_preplanned_xy",
             [&](const LC& lc, const TimesArray& source_x, const TimesArray& source_y,
                 py::dict d, const std::vector<int>& methods,

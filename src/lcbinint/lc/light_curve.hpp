@@ -55,7 +55,8 @@ public:
         const std::vector<double>& times,
         const lcbi_params& params,
         const std::vector<model::MagnificationExecutionPlan>& plan,
-        std::vector<double>* epoch_seconds = nullptr
+        std::vector<double>* epoch_seconds = nullptr,
+        BinaryIntegrationChart chart = BinaryIntegrationChart::automatic
     ) const;
 
     // Diagnostic benchmark path for source coordinates supplied directly in

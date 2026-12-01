@@ -6,11 +6,18 @@
 #include <type_traits>
 #include <optional>
 #include "fused_k.hpp"
+#include "uniform_pair_width.hpp"
 #include "fused_gaussian.hpp"
 #include <cstdio>
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+#include <ctime>
+#endif
 #include "lcbinint/magnification/algebraic_boundary/tangent/quartic_fast_count.hpp"
 
 namespace lcbinint::algebraic_boundary::tangent::adaptive_detail {
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+inline thread_local unsigned long profile_arc_calls=0;
+#endif
 inline bool topology_event_reuse_enabled() {
     static const bool enabled = [] {
         const char* value = std::getenv("BOUNDARY_ADAPTIVE_EVENT_REUSE");
@@ -1030,13 +1037,17 @@ inline ArcSet physical_sturm_arcs(double radius,const PrimaryFrame& frame,int ex
 struct AdaptiveEndpointRecord {
     std::array<PolishResult,2> roots{};
     std::array<PhiValDtheta,2> values{};
+    std::array<PhiGrad,2> gradients{};
 };
 
 inline ArcSet adaptive_arc_intervals(
     double R,const PrimaryFrame& pf,QuarticWarm* qw,RootPairWarm* rpw,
     QuarticCoeffs* out_pc,int expected_crossings,
     const QuarticCoeffs* prepared_pc=nullptr,
-    std::vector<AdaptiveEndpointRecord>* endpoint_cache=nullptr) {
+    std::vector<AdaptiveEndpointRecord>* endpoint_cache=nullptr,bool carry_gradient=false) {
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+    ++profile_arc_calls;
+#endif
     if(endpoint_cache)endpoint_cache->clear();
     std::vector<AdaptiveEndpointRecord> records;
     #ifdef BOUNDARY_DISABLE_COUNT_REUSE
@@ -1060,7 +1071,40 @@ inline ArcSet adaptive_arc_intervals(
                 for(int side=0;side<2;++side) {
                     const double angle=interval[side];
                     PhiValDtheta endpoint{};
-                    const auto polished=polish_endpoint(R,angle,pf,6,&endpoint,0,width);
+                    PolishResult polished{};
+                    auto& grad=record.gradients[side];
+                    // Propose the rounded angle with hardware extended precision.
+                    // Accept only a stationary binary128 Newton update at that angle.
+                    if(carry_gradient) {
+                        double th=angle;
+                        for(int iter=0;iter<6;++iter) {
+                            double slope;
+                            const auto proposal=fused_precise_phi<false,long double>(R,th,pf,&slope);
+                            const double next=th-proposal.phi/slope;
+                            if(!std::isfinite(next) || std::abs(next-angle)>width)break;
+                            if(std::abs(next-th)<=2*std::numeric_limits<double>::epsilon()*
+                                                  std::max(1.,std::abs(th))) {
+                                th=next;
+                                grad=phi_grad(R,th,pf);
+                                const double corrected=th-grad.phi/grad.dphi_dtheta;
+                                if(corrected!=th && std::isfinite(corrected) &&
+                                   std::abs(corrected-angle)<=width) {
+                                    th=corrected;
+                                    grad=phi_grad(R,th,pf);
+                                }
+                                if(std::abs(grad.dphi_dtheta)>=1e-13 &&
+                                   th-grad.phi/grad.dphi_dtheta==th) {
+                                    polished={th,grad.dphi_dtheta,true};
+                                    endpoint={grad.phi,grad.dphi_dtheta};
+                                }
+                                break;
+                            }
+                            th=next;
+                        }
+                    }
+                    if(!polished.reliable)
+                        polished=polish_endpoint(R,angle,pf,6,&endpoint,0,width,false,
+                                                 carry_gradient?&grad:nullptr);
                     const double angular_roundoff=4*std::numeric_limits<double>::epsilon()*
                         std::max(1.,std::fabs(polished.theta));
                     physical_mismatch|=!polished.reliable ||
@@ -1353,12 +1397,28 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
             Wide coefficient_scale=0;
             for(const auto coefficient:coefficients)
                 coefficient_scale=std::max(coefficient_scale,fabsq(coefficient));
-            if(coefficient_scale>0)for(auto& coefficient:coefficients)coefficient/=coefficient_scale;
-            if(coefficients[4]==0)
-                coefficients={coefficients[4],-coefficients[3],coefficients[2],-coefficients[1],coefficients[0]};
-            const auto counted=quartic_sturm_detail::count_chain(coefficients);
-            cert.certified=quartic_sturm_detail::stable(counted,2);
-            cert.root_count=counted.count;
+            // Use the guarded invariant signs of the physical polynomial
+            // first. Its coefficients include the low part of the radius.
+            // Binary64 rounding of normal coefficients adds one relative
+            // rounding per factor, within the invariant classifier's guard.
+            std::array<double,5> narrow{};
+            bool normal=true;
+            for(int k=0;k<5;++k) {
+                narrow[k]=double(coefficients[k]);
+                normal &= coefficients[k]==0 || std::isnormal(narrow[k]);
+            }
+            const int direct=normal?invariant_quartic_count(narrow):-1;
+            if(direct>=0) {
+                cert.certified=true;
+                cert.root_count=direct;
+            } else {
+                if(coefficient_scale>0)for(auto& coefficient:coefficients)coefficient/=coefficient_scale;
+                if(coefficients[4]==0)
+                    coefficients={coefficients[4],-coefficients[3],coefficients[2],-coefficients[1],coefficients[0]};
+                const auto counted=quartic_sturm_detail::count_chain(coefficients);
+                cert.certified=quartic_sturm_detail::stable(counted,2);
+                cert.root_count=counted.count;
+            }
         } else {
 #ifdef BOUNDARY_FRONTIER_COST_PROFILE
             V2ProfileTimer timer(&V2Profile::dynamic_count_ms);
@@ -1420,7 +1480,7 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
     std::vector<AdaptiveEndpointRecord> endpoint_cache;
     auto arcs=physical_topology?physical_sturm_arcs(R,pf,node_crossings):
         adaptive_arc_intervals(R,pf,&out.quartic,&out.roots,&arc_pc,
-                              node_crossings,prepared_pc,&endpoint_cache);
+                              node_crossings,prepared_pc,&endpoint_cache,with_jac);
     if(arcs.kind==ArcKind::kDegenerate)
         return reject(AdaptiveSampleRejectReason::DegenerateChart);
     if(arcs.kind!=node_kind)
@@ -1448,8 +1508,10 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
     }
     std::array<double,5> df0{},dfh{};
     const auto pc=u!=0?arc_pc:QuarticCoeffs{};
-    // Uniform brightness needs only the implicit endpoint derivatives below.
-    QuarticParamJac dpc{};if(with_jac && u!=0) {
+    static const bool test_pair_width=std::getenv("LCBININT_TEST_UNIFORM_PAIR_WIDTH")!=nullptr;
+    const bool uniform_pair=test_pair_width && with_jac && u==0 && !physical_topology &&
+        !fused_gradient::com_tangent_replay && !precise_boundary_required(R,pf);
+    QuarticParamJac dpc{};if(with_jac && (u!=0 || uniform_pair)) {
         dpc=boundary_quartic_dp(R,pf);
         if(const auto* motion=fused_gradient::active_motion) {
             const auto radial=radial_hermite_requested?pc_R:boundary_quartic_dR(R,pf);
@@ -1546,7 +1608,13 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
 #else
             const bool need_gradient=!physical_endpoint_refinement;
 #endif
-            if(need_gradient){ge=phi_grad(R,te,pf);gl=phi_grad(R,tl,pf);}
+            if(need_gradient){
+#if !defined(BOUNDARY_ADAPTIVE_DISABLE_ENDPOINT_CACHE)
+                ge=cached_endpoint->gradients[0];gl=cached_endpoint->gradients[1];
+#else
+                ge=phi_grad(R,te,pf);gl=phi_grad(R,tl,pf);
+#endif
+            }
         }
         else{
 #if !defined(BOUNDARY_ADAPTIVE_DISABLE_ENDPOINT_CACHE)
@@ -1606,6 +1674,15 @@ inline AdaptiveSample mapped_radius(double R,double jac,const LensParams& p,
 #ifdef BOUNDARY_ADAPTIVE_HERMITE_MICROTIMING
             radial_jet_elapsed+=adaptive_detail::ms(radial_jet_start);
 #endif
+        }
+        if(uniform_pair && !physical_endpoint_refinement) {
+            std::array<double,5> mapped_width{};
+            if(fused_gradient::mapped_pair_width_gradient(te,tl,jac,arc_pc,dpc,mapped_width)) {
+                const auto* motion=fused_gradient::active_motion;
+                for(int j=0;j<5;++j)
+                    df0[j]+=R*mapped_width[j]+(motion?jac*motion->radius[j]*width:0);
+                continue;
+            }
         }
         std::array<double,5> dte{},dtl{};
         if(with_jac)for(int j=0;j<5;++j){
@@ -2456,7 +2533,15 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
                                               !cfg.with_jacobian && u==0.0 && target_level==3,
                                               hermite_jet);
     };
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+    const auto start_mesh=std::clock();
+    const auto first_arc=adaptive_detail::profile_arc_calls;
+#endif
     auto result=adaptive_detail::integrate(workspace,radial_cfg,evaluate);
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+    std::fprintf(stderr,"mesh %.3f %zu %lu\n",1000.*(std::clock()-start_mesh)/CLOCKS_PER_SEC,
+        result.stats.node_evaluations,adaptive_detail::profile_arc_calls-first_arc);
+#endif
     bool deferred_children=false;
     for(const auto& panel:workspace.panels)deferred_children|=panel.active && panel.depth>0;
     // Replay on the selected value mesh even when it has no deferred children:
@@ -2471,11 +2556,18 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
     } else if(cfg.tangent_replay && with_jacobian && !workspace.panels.empty()) {
         const fused_gradient::ComTangentScope com_coordinates(fused_gradient::com_tangent_frame(p.a,p.rho));
         AdaptiveResult tangent;
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+        const auto start_replay=std::clock();
+        const auto replay_arc=adaptive_detail::profile_arc_calls;
+#endif
         try {
             tangent=fused_gradient::gaussian_replay(workspace,radial_cfg,evaluate,result.stats.node_evaluations,
                 result.value_converged,save_regular,
                 result.stats.node_evaluations==0?previous_regular:nullptr);
         } catch(const fused_gradient::GaussianReplayFailure& failure) {
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+            std::fprintf(stderr,"replay_failure %zu\n",size_t(failure.node_evaluations));
+#endif
             if(save_regular)save_regular->clear();
             const auto used=result.stats.node_evaluations+failure.node_evaluations;
             AdaptiveConfig retry_cfg=cfg;
@@ -2509,6 +2601,10 @@ inline AdaptiveResult flux_adaptive_integrate(const LensParams& p,double u,
                 ?GradientReason::BudgetExceeded:GradientReason::TopologyUnresolved);
             tangent.stop=failure.reason;
         }
+#ifdef BOUNDARY_TEST_STAGE_PROFILE
+        std::fprintf(stderr,"replay %.3f %zu %lu\n",1000.*(std::clock()-start_replay)/CLOCKS_PER_SEC,
+            tangent.stats.node_evaluations,adaptive_detail::profile_arc_calls-replay_arc);
+#endif
         result.grad_mu=tangent.grad_mu;result.grad_quality=tangent.grad_quality;result.grad_reason=tangent.grad_reason;
         if(!result.value_converged&&tangent.mu>0&&std::isfinite(tangent.mu)) {
             result.mu=tangent.mu;

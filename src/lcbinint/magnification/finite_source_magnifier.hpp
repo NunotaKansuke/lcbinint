@@ -30,6 +30,7 @@ enum class FiniteSourceMethod {
     // inverse-ray solve with the exact image-boundary integral.
     algebraic_boundary = 7, // Keep diagnostic method IDs stable; 6 is retired.
     algebraic_boundary_auto,
+    quadrupole, // Finite-source result from the analytic second radial moment.
 };
 
 // Canonical, engine-neutral finite-source geometry for one source position:
@@ -63,6 +64,7 @@ struct FiniteSourceSettings {
     int max_source_bins = 400;
     double finite_source_tol = 0.0;
     double finite_source_reltol = 0.0;
+    BinaryIntegrationChart binary_integration_chart = BinaryIntegrationChart::automatic;
 };
 
 struct BinaryResolutionSelection {
@@ -214,8 +216,8 @@ public:
     double binary_heavy_origin_spread(double separation, double mass_ratio) const;
 
     bool has_binary_caustic_geometry(double separation, double mass_ratio) const {
-        return caustic_cache_valid_ && caustic_cache_separation_ == separation &&
-            caustic_cache_mass_ratio_ == mass_ratio;
+        return caustic_cache_valid_ && caustic_geometry_.separation == separation &&
+            caustic_geometry_.mass_ratio == mass_ratio;
     }
 
     FiniteSourceResult binary_mag(
@@ -395,6 +397,11 @@ private:
         SourcePosition source,
         double search_radius,
         double separation_tolerance = 0.0) const;
+    FiniteSourceResult angular_binary_deep_solve(
+        double separation, double mass_ratio, SourcePosition source, double source_radius,
+        const std::vector<SourcePosition>& center_image_seeds,
+        const AlgebraicBoundarySettings& algebraic_settings,
+        autodiff::AlgebraicBoundaryJacobian* jacobian_out, bool force_exact, bool allow_enclosure) const;
     FiniteSourceResult algebraic_boundary_deep_solve(
         const PointSourceMagnifier& point_magnifier,
         double separation,
@@ -422,22 +429,31 @@ private:
     mutable bool binary_separation_changes_ = false;
     mutable double binary_last_separation_ = 0.0;
     mutable bool caustic_cache_valid_ = false;
-    mutable double caustic_cache_separation_ = 0.0;
-    mutable double caustic_cache_mass_ratio_ = 0.0;
-    mutable int caustic_cache_bins_ = 0;
-    mutable std::vector<std::vector<SourcePosition>> caustic_cache_branches_;
-    mutable std::vector<SourcePosition> caustic_cache_points_;
-    mutable double caustic_cache_min_x_ = 0.0;
-    mutable double caustic_cache_max_x_ = 0.0;
-    mutable double caustic_cache_min_y_ = 0.0;
-    mutable double caustic_cache_max_y_ = 0.0;
-    mutable double caustic_cache_grid_step_x_ = 1.0;
-    mutable double caustic_cache_grid_step_y_ = 1.0;
-    mutable int caustic_cache_grid_size_ = 128;
-    struct CausticSegRef { int branch; int pos; };
-    mutable std::vector<std::vector<CausticSegRef>> caustic_cache_branch_grid_;
-    mutable std::vector<std::vector<int>> caustic_cache_occupied_columns_;
-    mutable double caustic_cache_max_seg_len_ = 0.0;
+    struct CausticGeometry {
+        double separation = 0.0;
+        double mass_ratio = 0.0;
+        int bins = 0;
+        std::vector<std::vector<SourcePosition>> branches;
+        std::vector<SourcePosition> points;
+        double min_x = 0.0;
+        double max_x = 0.0;
+        double min_y = 0.0;
+        double max_y = 0.0;
+        double grid_step_x = 1.0;
+        double grid_step_y = 1.0;
+        int grid_size = 128;
+        struct CausticSegRef { int branch; int pos; };
+        std::vector<std::vector<CausticSegRef>> branch_grid;
+        std::vector<std::vector<int>> occupied_columns;
+        // Each bounding box encloses a contiguous run of closed-polyline segments.
+        struct CausticSegmentBlock {
+            double xmin, xmax, ymin, ymax;
+            std::size_t branch, begin, end;
+        };
+        std::vector<CausticSegmentBlock> blocks;
+        std::size_t nearest_block = 0;
+    };
+    mutable CausticGeometry caustic_geometry_, alternate_caustic_geometry_;
     mutable bool caustic_enclosure_attempted_ = false;
     mutable double caustic_enclosure_separation_ = 0.0;
     mutable double caustic_enclosure_mass_ratio_ = 0.0;
@@ -460,6 +476,14 @@ private:
     // Each certificate probe continues from the corresponding previous-epoch
     // solve. Every warm root set still passes the ordinary validation/cold retry.
     mutable std::vector<PointSourceMagnifier> binary_probe_magnifiers_;
+    // Starting points for the next uniform angular solve on this light curve.
+    struct AngularFoldHistory {
+        double separation=0., ratio=0., radius=0.;
+        SourcePosition source{};
+        bool reflected=false, extended=false;
+        std::vector<std::pair<double,double>> folds; // (angle, radius), in angular order
+    };
+    mutable AngularFoldHistory angular_fold_history_;
     mutable bool result_cache_valid_ = false;
     mutable double result_cache_separation_ = 0.0;
     mutable double result_cache_mass_ratio_ = 0.0;

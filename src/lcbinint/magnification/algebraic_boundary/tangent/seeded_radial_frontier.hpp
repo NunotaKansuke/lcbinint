@@ -86,7 +86,8 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
     bool midpoint_split=false,
     const ::lcbinint::algebraic_boundary::RadialSupportPlan* support_plan=nullptr,
     bool precise_events=false,
-    const std::vector<geometry_experiment::Pair>* inherited_edge_pairs=nullptr) {
+    const std::vector<geometry_experiment::Pair>* inherited_edge_pairs=nullptr,
+    bool allow_deferred_replay=true) {
     SeededFrontierResult out;
     const auto* radial_bands=support_plan && support_plan->completed?&support_plan->brackets:nullptr;
     const auto start=adaptive_detail::Clock::now();
@@ -539,6 +540,16 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
     // Deliberately no global event repair or legacy restart. Only the existing
     // adaptive nodes are refined, with accepted samples reused by that kernel.
     AdaptiveConfig exploration_cfg=cfg;
+    // In the COM frame value nodes never carry joint tangents. Settle the
+    // physical boundaries before choosing the tangent quadrature coordinates.
+    const bool defer_replay=allow_deferred_replay && u==0 && cfg.with_jacobian &&
+        cfg.fused_value_mesh && cfg.tangent_replay && !cfg.collect_diagnostics &&
+        fused_gradient::com_tangent_frame(p.a,p.rho);
+    if(defer_replay)exploration_cfg.tangent_replay=false;
+    const auto recover_replay=[&]() {
+        return epoch_seeded_radial_frontier(p,u,seeds,cfg,workspace,midpoint_split,
+            support_plan,precise_events,inherited_edge_pairs,false);
+    };
 #ifndef BOUNDARY_FRONTIER_DISABLE_SHARED_NODE_COUNT
     exploration_cfg.reuse_frontier_count_kernel=true;
 #endif
@@ -673,6 +684,10 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
     }
     bool geometry_complete=false;
     auto pairs=geometry_experiment::detect(pf,topo,seeds,&geometry_complete,(1<<cfg.initial_level)-1);
+    if(defer_replay) {
+        exploration_cfg.tangent_replay=true;
+        if(!geometry_complete || !out.integral.value_converged)return recover_replay();
+    }
     pairs.erase(std::remove_if(pairs.begin(),pairs.end(),[&](const auto&pair){
         if(pair.scale>=(pair.band_hi-pair.band_lo)/((1<<cfg.initial_level)-1))return true;
         if(!pair.real||pair.existing)return false;
@@ -688,7 +703,15 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
         if(fused_gradient::com_tangent_frame(p.a,p.rho) && (cfg.fold_maps||pair.existing))return true;
         has_edge_repairs=true;return false;
     }),pairs.end());
-    if(pairs.empty()&&geometry_complete){out.frontier.evaluated_nodes=workspace.samples.size();out.integral.stats.topology_ms=out.frontier.planning_ms;return out;}
+    if(pairs.empty()&&geometry_complete){
+        if(defer_replay) {
+            const auto nodes=out.integral.stats.node_evaluations;
+            try {out.integral=run_integral(true,false);}
+            catch(const fused_gradient::IncompleteTangentCandidate&){return recover_replay();}
+            out.integral.stats.node_evaluations+=nodes;
+        }
+        out.frontier.evaluated_nodes=workspace.samples.size();out.integral.stats.topology_ms=out.frontier.planning_ms;return out;
+    }
     // A complex pair changes only tangent replay coordinates, not physical
     // boundaries. Keep the accepted mesh, values and continuation state.
     // Newly discovered real folds still require the existing topology repair.
@@ -705,6 +728,7 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
             else geometry_ok=false;
         }
     }
+    if(!geometry_ok && defer_replay)return recover_replay();
     if(!geometry_ok){for(int j=0;j<5;++j){out.integral.grad_quality[j]=GradientQuality::Invalid;out.integral.grad_reason[j]=GradientReason::TopologyUnresolved;}return out;}
     std::vector<CellPlan> repaired_cells;
     for(const auto&cell:topo.cells){
@@ -725,7 +749,10 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
     topo.cells=std::move(repaired_cells);
     if(fused_gradient::com_tangent_frame(p.a,p.rho))
         pairs.erase(std::remove_if(pairs.begin(),pairs.end(),[](const auto& pair){return pair.upper_edge;}),pairs.end());
-    geometry_experiment::Scope geometry_scope(pairs);
+    if(defer_replay && (pairs.empty() || !retain_geometry ||
+       out.integral.stats.node_evaluations>=cfg.max_node_evals))return recover_replay();
+    std::optional<geometry_experiment::Scope> geometry_scope;
+    geometry_scope.emplace(pairs);
     if(!pairs.empty() || has_edge_repairs){
         const auto first_nodes=out.integral.stats.node_evaluations;
         AdaptiveConfig extra_cfg=exploration_cfg;
@@ -736,6 +763,7 @@ inline SeededFrontierResult epoch_seeded_radial_frontier(
                     cfg.collect_diagnostics?nullptr:&epoch_event_errors,false,nullptr,
                     unchanged_geometry?&regular_integrals:nullptr);
             } catch(const fused_gradient::IncompleteTangentCandidate& failure) {
+                if(defer_replay){geometry_scope.reset();return recover_replay();}
                 if(!(out.integral.mu>0) || !std::isfinite(out.integral.mu) ||
                    !std::all_of(out.integral.grad_mu.begin(),out.integral.grad_mu.end(),
                        [](double component){return std::isfinite(component);}))throw;

@@ -139,6 +139,13 @@ outside that backend's supported scope keep the standard router. To request
 the standard router explicitly for a supported binary, set
 `finite_source_backend="default"` in `Options`.
 
+For native binary models in VBM or center-of-mass coordinates, set
+`binary_integration_chart="angular"` in `Options` to try fixed-angle
+integration for both values and gradients. It supports uniform and linear
+limb darkening. The standard chart is radial. For caustic contacts inspect
+`value_converged` and `gradient_valid` separately.
+[Angular integration and diagnostics](experiments/binary-boundary-gradient/README.md)
+
 Request values and gradients through the same call. The result always carries
 per-epoch status; gradient columns are named in `gradient_parameters`:
 

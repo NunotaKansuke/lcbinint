@@ -419,7 +419,9 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
                 result.cusp_indicator = std::numeric_limits<double>::infinity();
                 continue;
             }
-            result.quadrupole_indicator += 0.5 * std::abs(real_term) / denominator;
+            const double image_quadrupole = 0.5 * real_term / denominator;
+            result.quadrupole_indicator += std::abs(image_quadrupole);
+            result.signed_quadrupole += image_quadrupole;
             result.cusp_indicator += 1.5 * std::abs(f2_term.im) / denominator;
             continue;
         }
@@ -1428,6 +1430,21 @@ void PointSourceMagnifier::binary_mag0_batch(
         }
         previous_geometry = geometry;
     }
+}
+
+std::vector<BinaryImage> PointSourceMagnifier::binary_safety_images(
+    double separation, double mass_ratio, SourcePosition source) const
+{
+    const auto diagnostic = binary_safety_diagnostic_cached(separation, mass_ratio, source);
+    std::vector<BinaryImage> images;
+    if (!diagnostic.image_count) return images;
+    images.reserve(diagnostic.image_count);
+    for (std::size_t i=0; i<root_cache_roots_.size(); ++i) {
+        if (!root_cache_physical_[i]) continue;
+        const auto k = root_cache_image_derivative_[i];
+        images.push_back({root_cache_roots_[i], 1. - (k.x*k.x + k.y*k.y)});
+    }
+    return images;
 }
 
 std::vector<BinaryImage> PointSourceMagnifier::binary_images(

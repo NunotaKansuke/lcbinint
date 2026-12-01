@@ -15,6 +15,7 @@
 #include "lcbinint/magnification/algebraic_boundary/seeded_radial_frontier_value.hpp"
 #include "lcbinint/magnification/finite_source_magnifier.hpp"
 #include "lcbinint/magnification/point_source_magnifier.hpp"
+#include "lcbinint/magnification/uniform_ray_experiment.hpp"
 #include "lcbinint/magnification/probe_diagnostics.hpp"
 #include "lcbinint/math/polynomial_roots.hpp"
 #include "lcbinint/model/triple_lens_geometry.hpp"
@@ -348,6 +349,45 @@ bool cartesian_run_budget_test()
 
 int main()
 {
+    {
+        // A source centered on the lens map of this point must contain it.
+        // At these radii the two boundaries can look like a complex sextic pair.
+        using namespace lcbinint::ray_experiment;
+        constexpr double s=.8,q=.4,r=1.15,t=.7;
+        const double mass=q/(1+q);
+        const C e=std::polar(1.,t);
+        const C source=r*e-mass*e/r-(1-mass)*e/(r-s*e);
+        Solver rounded_mass(s,1e18,.01,.1,.2);
+        if(rounded_mass.try_integrate({},1e-6))return 243;
+        for(double rho:{1e-9,1e-10,1e-12}) {
+            Solver solver(s,q,rho,source.real()-(1-mass)*s,source.imag());
+            const int count=solver.positive_root_count(t);
+            const auto roots=solver.roots(t,count);
+            if(count!=2 || roots.size()!=2 || !(roots[0]<r && r<roots[1]))return 241;
+            // Infinitesimal source diameter projected along the radial velocity.
+            const double predicted=2*rho/std::abs(solver.fr(r,e));
+            if(std::abs((roots[1]-roots[0])/predicted-1)>5e-4)return 242;
+        }
+    }
+    {
+        namespace tangent=lcbinint::algebraic_boundary::tangent;
+        // Translate the midpoint and open the gap of a known polynomial
+        // pair independently. The m=20 case forces the reciprocal chart.
+        for(double m:{0.25,20.0}) {
+            const double half_gap=.03,v=half_gap*half_gap,jac=.04;
+            const double lo=m-half_gap,hi=m+half_gap,c=m*m-v;
+            tangent::QuarticCoeffs poly{{c,-2*m,1+c,-2*m,1}};
+            tangent::QuarticParamJac dp{};
+            dp.dp[0]={2*m,-2,2*m,-2,0};
+            dp.dp[1]={-1,0,-1,0,0};
+            std::array<double,5> width{};
+            if(!tangent::fused_gradient::mapped_pair_width_gradient(
+                2*std::atan(lo),2*std::atan(hi),jac,poly,dp,width))return 239;
+            const double dm=2*jac*(1/(1+hi*hi)-1/(1+lo*lo));
+            const double dv=jac*(1/(1+hi*hi)+1/(1+lo*lo))/half_gap;
+            if(std::abs(width[0]-dm)>1e-11 || std::abs(width[1]-dv)>1e-10)return 240;
+        }
+    }
     const auto check_complete_candidate=[](auto config, auto workspace, auto sample, auto integrate) {
         using Panel=typename decltype(workspace.panels)::value_type;
         for(int index=0;index<2;++index) {
@@ -949,6 +989,40 @@ int main()
         }
     }
     if (proved_intervals == 0) return 96;
+    // For the angular chart each image disk keeps its own mapped caustic arc.
+    // Check independent phase roots at the corners of moving-separation cells.
+    for(const auto& geometry:std::array<std::array<double,3>,3>{{
+        {.955,.0002,1.72},{1.,5000.,.67},{.25,.124,2.1}}}) {
+        const double s=geometry[0],ratio=geometry[1],theta=geometry[2];
+        constexpr double half=.002,width=1e-6;
+        const double q=std::min(ratio,1./ratio),m1=1./(1.+q),m2=q*m1;
+        std::vector<lcbinint::Complex> centers;
+        std::vector<double> radii;
+        using lcbinint::magnification::detail::cover_binary_caustic_phase;
+        const auto angular=cover_binary_caustic_phase(s,ratio,theta,half,width,&centers,true,true,&radii,true);
+        const auto original=cover_binary_caustic_phase(s,ratio,theta,half,width);
+        if(angular.size()!=8 || original.size()!=8)return 245;
+        bool tightened=false;
+        for(int i=0;i<4;++i)if(angular[i].second<.5*original[i].second)tightened=true;
+        if(!tightened)return 246;
+        for(double delta_s:{-width,0.,width})for(double delta_theta:{-half,0.,half}) {
+            const double a=(ratio<1.?-1.:1.)*(s+delta_s);
+            const auto phase=std::polar(1.,theta+delta_theta);
+            const auto trial=solver.solve({m2*a*a,-2.*m2*a,1.-phase*a*a,2.*phase*a,-phase});
+            if(trial.roots.size()!=4)return 247;
+            for(const auto z:trial.roots) {
+                const auto w=z-m1/(std::conj(z)-a)-m2/std::conj(z)-a*m1;
+                int matches=0;
+                for(int i=0;i<4;++i)if(std::abs(z-centers[i])<=radii[i]) {
+                    const auto& disk=angular[i];
+                    if(std::hypot(w.real()-disk.first.x,w.imag()-disk.first.y)>disk.second)return 248;
+                    ++matches;
+                }
+                if(matches!=1)return 249;
+            }
+        }
+    }
+
     // A one-root disk cover cannot certify a parameter interval spanning a
     // topology transition. Failure leaves the exact-geometry fallback active.
     if (!lcbinint::magnification::detail::build_binary_caustic_enclosure(
@@ -987,12 +1061,38 @@ int main()
         }
     }
 
+    // Switching the binary frame can alternate q and 1/q on the same curve.
+    // Check the nearest segment against all segments, including the closing edge.
+    for (double q : {0.01, 100.0, 0.01, 0.3, 1.0/0.3, 0.3}) {
+        const auto& branches = finite_magnifier.binary_caustic_branches(1.15, q);
+        for (const auto source : std::array<lcbinint::SourcePosition, 4>{{
+            {0.013,-0.021}, {-0.12,0.04}, {2.2,1.3}, branches.front().back()}}) {
+            double closest = std::numeric_limits<double>::infinity();
+            for (const auto& branch : branches) {
+                auto start = branch.back();
+                for (const auto end : branch) {
+                    const std::complex<double> v(end.x-start.x, end.y-start.y);
+                    const std::complex<double> d(source.x-start.x, source.y-start.y);
+                    const double t = std::norm(v) > 0 ?
+                        std::clamp((std::conj(v)*d).real()/std::norm(v), 0., 1.) : 0.;
+                    closest = std::min(closest, std::abs(d-t*v));
+                    start = end;
+                }
+            }
+            const double indexed = finite_magnifier.binary_caustic_distance_for_source(1.15, q, source);
+            if (!(std::abs(indexed-closest) <= 1.e-13*(1.+closest))) return 251;
+        }
+    }
+
     int tree_accepts = 0;
+    int angular_tree_accepts = 0;
     lcbinint::magnification::detail::BinaryCausticTree tree;
+    lcbinint::magnification::detail::BinaryCausticTree angular_tree(true);
     for (double s : {0.3, 0.7, 1.0, 1.2, 2.0, 3.0}) {
         for (double q_input : {1e-4, 0.01, 1.0, 10.0, 1e4}) {
             const double width = 1e-4*std::min(s, 1.0);
             tree.clearance(s, q_input, {3.0, 2.0}, 1e-4, width);
+            angular_tree.clearance(s, q_input, {3.0, 2.0}, 1e-4, width);
             for (double offset : {-2.0, -0.9, 0.0, 0.9, 2.0}) {
                 const double current = s+offset*width;
                 const double q = std::min(q_input, 1.0/q_input);
@@ -1009,14 +1109,17 @@ int main()
                                 w.real()+0.7*radius, w.imag()+0.2*radius};
                             if (tree.clearance(current, q_input, source, radius, width)>radius)
                                 return 100;
+                            if (angular_tree.clearance(current, q_input, source, radius, width)>radius)
+                                return 250;
                         }
                     }
                 }
                 tree_accepts += tree.clearance(current, q_input, {3.0, 2.0}, 1e-4, width)>1e-4;
+                angular_tree_accepts += angular_tree.clearance(current, q_input, {3.0, 2.0}, 1e-4, width)>1e-4;
             }
         }
     }
-    if (tree_accepts == 0) return 101;
+    if (tree_accepts == 0 || angular_tree_accepts == 0) return 101;
     lcbinint::magnification::detail::clear_binary_caustic_tree_cache();
     if (lcbinint::magnification::detail::binary_caustic_disk_clearance(
             1.2, 0.01, {3.0, 2.0}, 0.001, 0.001)<=0.001) return 102;
@@ -1728,6 +1831,30 @@ int main()
             const int j=int(reference[0]);
             if(std::abs(gradient.grad_mu[j]-reference[1])+reference[2]>
                 1e-4+2e-4*std::abs(reference[1]))return 228;
+        }
+    }
+    {
+        // Coincident lenses and an aligned source reduce to a point lens.
+        // Integrating its known magnification in the source plane checks the
+        // image-plane limb term and its radius derivative independently.
+        using namespace lcbinint::ray_experiment;
+        using Rule=boost::math::quadrature::gauss<double,30>;
+        for(double rho : {.003,.4,2.}) {
+            const double upper=.5*(rho+std::hypot(rho,2.));
+            const linear_limb::RadialPair pair(1/upper,upper,{1.,0.},0.,.5,1.,rho,0.,0.);
+            const auto scalar=pair.integrate<false>({},1e-10);
+            const auto tangent=pair.integrate<true>({},1e-10);
+            const auto source_integral=[&](bool differentiate) {
+                return Rule::integrate([&](double t) {
+                    const double r=rho*std::sin(t),z=r*r+4,c=std::cos(t);
+                    const double f=(r*r+2)/std::sqrt(z);
+                    return c*c*(differentiate ? f+(r*r)*(r*r+6)/(z*std::sqrt(z)) : rho*f);
+                },0.,pi/2.);
+            };
+            if(!close_relative(scalar.integral[0],source_integral(false),2e-10) ||
+               !close_relative(tangent.integral[0],source_integral(false),2e-10) ||
+               !close_relative(tangent.integral[3],source_integral(true),2e-10) ||
+               std::abs(tangent.integral[4])>2e-12)return 244;
         }
     }
     return 0;

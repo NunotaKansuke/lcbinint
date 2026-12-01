@@ -35,6 +35,7 @@ struct PointSourceSafetyDiagnostic {
     double cusp_indicator = 0.0;
     double ghost_indicator = 0.0;
     int ghost_count = 0;
+    double signed_quadrupole = 0.0;
 };
 
 struct BinaryImage {
@@ -96,6 +97,8 @@ public:
         double separation,
         double mass_ratio,
         SourcePosition source) const;
+    std::vector<BinaryImage> binary_safety_images(
+        double separation, double mass_ratio, SourcePosition source) const;
     void binary_mag0_batch(
         double separation,
         double mass_ratio,

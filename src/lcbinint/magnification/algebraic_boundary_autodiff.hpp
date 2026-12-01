@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -391,6 +392,9 @@ struct AlgebraicBoundaryJacobian {
     // consumed by this driver. It is already in magnification units.
     double value_error = std::numeric_limits<double>::quiet_NaN();
     std::array<double, 5> jacobian{};  // wrt [source_x, source_y, rho, q, sep]
+    // Populated for a resolved angular value on a caustic-free source disk.
+    // The caller checks these absolute errors after mapping to its parameters.
+    std::optional<std::array<double,5>> angular_gradient_errors;
     // Maximum absolute K/G disagreement of the fully normalized
     // d(magnification)/d(parameter) row. This is directly comparable with the
     // caller's absolute grad_tol, including the rho normalization derivative.

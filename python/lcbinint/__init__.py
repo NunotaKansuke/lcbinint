@@ -1,4 +1,9 @@
 from dataclasses import dataclass, replace
+import sys
+
+import numpy as np
+
+from . import algebraic_boundary
 
 from . import _lcbinint as _native
 from ._lcbinint import *          # noqa: F401, F403
@@ -42,6 +47,12 @@ def _normalize_finite_source_backend(value):
     return value
 
 
+def _normalize_binary_integration_chart(value):
+    if value is not None and (not isinstance(value, str) or value not in ("radial", "angular")):
+        raise ValueError("binary_integration_chart must be None, 'angular', or 'radial'")
+    return value
+
+
 def _default_finite_source_backend(native_curve, *, jax=False):
     """Select the backend supported by the model."""
     model = native_curve.model
@@ -74,16 +85,19 @@ class Options:
     is known: single-source binary and supported native static triple curves
     use algebraic boundary, while models outside that backend's support keep the standard router. Pass
     ``'default'`` explicitly to request the legacy router for either lens.
+    `binary_integration_chart` selects radial or fixed-angle integration for
+    native single-source binary algebraic curves in COM or VBM coordinates.
+    Both values and gradients use this chart at epochs requiring integration.
     """
 
     __slots__ = (
         "_native", "_jax", "_t_lim", "_t_lim_locked",
-        "_finite_source_backend",
+        "_finite_source_backend", "_binary_integration_chart",
     )
 
     def __init__(
         self, *args, jax=False, t_lim=None, finite_source_backend=None,
-        **kwargs,
+        binary_integration_chart=None, **kwargs,
     ):
         self._native = _NativeOptions(*args, **kwargs)
         self._jax = bool(jax)
@@ -92,10 +106,12 @@ class Options:
         self._finite_source_backend = _normalize_finite_source_backend(
             finite_source_backend
         )
+        self.binary_integration_chart = binary_integration_chart
 
     @classmethod
     def _from_native(
-        cls, native, *, jax=False, t_lim=None, finite_source_backend=None
+        cls, native, *, jax=False, t_lim=None, finite_source_backend=None,
+        binary_integration_chart=None,
     ):
         result = cls.__new__(cls)
         object.__setattr__(result, "_native", native)
@@ -107,7 +123,12 @@ class Options:
             "_finite_source_backend",
             _normalize_finite_source_backend(finite_source_backend),
         )
+        result.binary_integration_chart = binary_integration_chart
         return result
+
+    @property
+    def binary_integration_chart(self):
+        return self._binary_integration_chart
 
     @property
     def jax(self):
@@ -139,6 +160,8 @@ class Options:
                 self, "_finite_source_backend",
                 _normalize_finite_source_backend(value),
             )
+        elif name == "binary_integration_chart":
+            object.__setattr__(self, "_binary_integration_chart", _normalize_binary_integration_chart(value))
         elif name in self.__slots__:
             object.__setattr__(self, name, value)
         else:
@@ -158,6 +181,8 @@ class Options:
             rendered = rendered[:-1] + (
                 f" finite_source_backend={self.finite_source_backend!r}>"
             )
+        if self.binary_integration_chart is not None:
+            rendered = rendered[:-1] + f" binary_integration_chart={self.binary_integration_chart!r}>"
         if self.t_lim is not None:
             rendered = rendered[:-1] + f" t_lim={self.t_lim}>"
         return rendered
@@ -471,6 +496,7 @@ class LightCurve:
         jax_argument = kwargs.pop("jax", None)
         jax = bool(jax_argument) if jax_argument is not None else False
         finite_source_backend = None
+        binary_integration_chart = None
         t_lim = None
         positional = list(args)
         if positional and isinstance(positional[0], Options):
@@ -478,6 +504,7 @@ class LightCurve:
             positional[0] = options._native
             t_lim = options.t_lim
             finite_source_backend = options.finite_source_backend
+            binary_integration_chart = options.binary_integration_chart
             if jax_argument is None:
                 jax = options.jax
         elif isinstance(kwargs.get("options"), Options):
@@ -485,6 +512,7 @@ class LightCurve:
             kwargs["options"] = options._native
             t_lim = options.t_lim
             finite_source_backend = options.finite_source_backend
+            binary_integration_chart = options.binary_integration_chart
             if jax_argument is None:
                 jax = options.jax
         if t_lim is not None:
@@ -513,6 +541,7 @@ class LightCurve:
             jax=jax,
             t_lim=t_lim,
             finite_source_backend=finite_source_backend,
+            binary_integration_chart=binary_integration_chart,
         )
         self._validate_backend_combination()
         self._warmup_profile = None
@@ -597,6 +626,7 @@ class LightCurve:
             float(options.adaptive_hex_threshold),
             bool(options.jax),
             options.finite_source_backend,
+            options.binary_integration_chart,
             model.orbital_motion,
             model.xallarap,
             model.source_orbit_coordinates,
@@ -633,6 +663,7 @@ class LightCurve:
         and a generic certification/refinement pass is run if the two
         discretisations do not yet agree.
         """
+        self._validate_backend_combination()
         if self._options.finite_source_backend == "algebraic_boundary":
             raise NotImplementedError(
                 "warmup is not implemented for finite_source_backend='algebraic_boundary'"
@@ -732,6 +763,13 @@ class LightCurve:
         return report
 
     def _validate_backend_combination(self):
+        if self._options.binary_integration_chart is not None:
+            model = self._native.model
+            if (self._options.jax or self._options.finite_source_backend != "algebraic_boundary"
+                    or model.lens != "binary" or model.source != "single" or model.xallarap != "none"
+                    or self._options.coordinates not in ("vbm", "center_of_mass", "vbm_center_of_mass")):
+                raise ValueError("binary_integration_chart requires the native algebraic_boundary backend "
+                                 "with a single-source binary lens in COM/VBM coordinates")
         if self._options.finite_source_backend != "algebraic_boundary":
             return
         model = self._native.model
@@ -748,29 +786,34 @@ class LightCurve:
         self, times, merged, *, with_gradient=False, with_diagnostics=True
     ):
         """Build the common value/status record for every public call mode."""
-        import numpy as np
 
-        self._validate_backend_combination()
-        self._validate_time_limit(times)
+        if self._options.t_lim is not None:
+            self._validate_time_limit(times)
 
         # A tracer cannot exist before JAX has been imported. Native calls
         # must not pay JAX import/initialization costs just to test their inputs.
-        import sys
         jax_module = sys.modules.get("jax")
 
-        def contains_tracer(value):
-            if jax_module is None:
-                return False
-            if isinstance(value, jax_module.core.Tracer):
+        def contains_tracer(value, tracer_type):
+            if isinstance(value, tracer_type):
                 return True
             if isinstance(value, dict):
-                return any(contains_tracer(item) for item in value.values())
-            if isinstance(value, (tuple, list)):
-                return any(contains_tracer(item) for item in value)
-            return False
+                value = value.values()
+            elif not isinstance(value, (tuple, list)):
+                return False
+            return any(contains_tracer(item, tracer_type) for item in value)
 
-        traced = contains_tracer(times) or contains_tracer(merged)
+        traced = False
+        if jax_module is not None:
+            tracer_type = jax_module.core.Tracer
+            traced = contains_tracer(times, tracer_type) or any(
+                contains_tracer(v, tracer_type) for v in merged.values()
+                if not isinstance(v, (float, int))
+            )
         if traced:
+            self._validate_backend_combination()
+            if self._options.binary_integration_chart is not None:
+                raise ValueError("binary_integration_chart requires native evaluation with concrete inputs")
             if (self._options.finite_source_backend == "algebraic_boundary"
                     and self._native.model.lens == "triple"):
                 raise ValueError(
@@ -875,6 +918,14 @@ class LightCurve:
         elif time_array.ndim != 1:
             raise ValueError("times must be a scalar or one-dimensional array")
 
+        compact = (
+            not with_diagnostics and self._options.finite_source_backend == "algebraic_boundary"
+            and not (self._options.jax and self._options.binary_integration_chart is not None)
+            and (not with_gradient or (self._native.orbital_motion == "static" and not self.parallax))
+        )
+        if not compact:
+            self._validate_backend_combination()
+
         if (
             self._options.jax
             and self._options.finite_source_backend != "algebraic_boundary"
@@ -956,12 +1007,7 @@ class LightCurve:
             )
 
         if self._options.finite_source_backend == "algebraic_boundary":
-            from .algebraic_boundary import lightcurve_value
-
-            compact = not with_diagnostics and (not with_gradient or (
-                self._native.orbital_motion == "static" and not self.parallax
-            ))
-            raw = lightcurve_value(
+            raw = algebraic_boundary.lightcurve_value(
                 self, time_array, merged, with_gradient=with_gradient,
                 with_diagnostics=with_diagnostics, _info_fields=compact,
             )
@@ -1492,10 +1538,7 @@ class LightCurve:
         additional supplied parameters; inspect gradient_parameters.
         LD-coefficient derivatives are not certified.
         """
-        merged = self._merge_params(params, **kwargs)
-        dynamic_algebraic = (
-            self._native.orbital_motion != "static" or self._native.model.parallax
-        )
+        merged = params if isinstance(params, dict) and not kwargs else self._merge_params(params, **kwargs)
         native_algebraic_gradient = (
             with_gradient
             and self._options.finite_source_backend == "algebraic_boundary"
@@ -1517,7 +1560,7 @@ class LightCurve:
                 return None
             return result.diagnostics
 
-        if (native_algebraic_gradient and dynamic_algebraic
+        if (native_algebraic_gradient and (self._native.orbital_motion != "static" or self.parallax)
                 and isinstance(result.diagnostics, dict)
                 and "local_gradients" in result.diagnostics):
             names, gradients, valid = self._map_algebraic_trajectory_gradients(
@@ -1592,6 +1635,7 @@ class LightCurve:
         the same row-major result shape and composes the public differentiable
         callable for each statically supplied parameter mapping.
         """
+        self._validate_backend_combination()
         if self._options.finite_source_backend == "algebraic_boundary":
             raise NotImplementedError(
                 "magnification_batch is not implemented for finite_source_backend='algebraic_boundary'"
@@ -1623,6 +1667,7 @@ class LightCurve:
         blend_flux=None,
     ):
         """Evaluate the selected backend's fused/batched likelihood path."""
+        self._validate_backend_combination()
         if self._options.finite_source_backend == "algebraic_boundary":
             raise NotImplementedError(
                 "batched likelihood is not implemented for finite_source_backend='algebraic_boundary'"
@@ -1793,6 +1838,8 @@ def binary_ray_shooting(
     if options is None:
         options = Options()
     if isinstance(options, Options):
+        if options.binary_integration_chart is not None:
+            raise ValueError("binary_integration_chart is only supported by LightCurve")
         if options.finite_source_backend not in (None, "default"):
             raise NotImplementedError(
                 "finite_source_backend is only supported by LightCurve"

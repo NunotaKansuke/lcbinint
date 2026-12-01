@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <stdexcept>
 
 namespace lcbinint::algebraic_boundary {
@@ -61,7 +62,13 @@ FusedGradientResult epoch_fused_gradient(const LensParams& p,double u,
     for(const auto& z:image_seeds)seeds.push_back({z[0],z[1]});
     kernel::AdaptiveConfig cfg;
     cfg.tol.mu_atol=options.mu_atol;cfg.tol.mu_rtol=options.mu_rtol;
-    cfg.with_jacobian=true;cfg.fused_value_mesh=true;
+    cfg.with_jacobian=true;
+    // The fused-value mesh is the certified default. This opt-in probe lets
+    // the same adaptive nodes carry flux and tangents in one pass, so its
+    // cost and failure modes can be measured before changing the default.
+    const bool direct_fused=std::getenv("LCBININT_TEST_DIRECT_FUSED")!=nullptr;
+    cfg.fused_value_mesh=!direct_fused;
+    cfg.tangent_replay=!direct_fused;
     cfg.gradient_policy=kernel::GradientPolicy::ValueFirst;
 
     kernel::AdaptiveWorkspace workspace;
@@ -84,6 +91,31 @@ FusedGradientResult epoch_fused_gradient(const LensParams& p,double u,
     };
     auto result=kernel::epoch_seeded_radial_frontier(params,u,seeds,cfg,workspace,false,
         support_plan,!retry_edge_pairs.empty(),&retry_edge_pairs);
+    // A completed support plan can finish the tangent replay. Only the
+    // frontier can certify global coverage of the returned integral.
+    const bool first_pass_complete=result.frontier.discovery_completed &&
+        (result.frontier.coverage_certified || (support_plan && support_plan->completed)) &&
+        result.integral.value_converged &&
+        std::all_of(result.integral.grad_quality.begin(),result.integral.grad_quality.end(),
+            [](kernel::GradientQuality quality) {
+                return quality!=kernel::GradientQuality::Invalid &&
+                    quality!=kernel::GradientQuality::NotRequested;
+            }) &&
+        std::all_of(result.integral.grad_mu.begin(),result.integral.grad_mu.end(),
+            [](double component) { return std::isfinite(component); });
+    if(first_pass_complete) {
+        FusedGradientResult out;
+        out.mu=result.integral.mu;
+        out.grad_mu=result.integral.grad_mu;
+        out.value_error_estimate=result.integral.estimated_abs_error_mu;
+        out.value_converged=true;
+        out.support_certified=result.frontier.coverage_certified;
+        out.frontier_discovery_completed=true;
+        out.node_evaluations=result.integral.stats.node_evaluations;
+        out.stop=kernel::adaptive_stop_name(result.integral.stop);
+        out.gradient_valid.fill(!direct_fused);
+        return out;
+    }
     bool precise_retry_incomplete=false;
     const bool unresolved_primary_geometry=!result.frontier.discovery_completed || result.edge_pair_replay_failed ||
         std::any_of(result.integral.grad_quality.begin(),result.integral.grad_quality.end(),
@@ -171,7 +203,7 @@ FusedGradientResult epoch_fused_gradient(const LensParams& p,double u,
         out.node_evaluations=total_nodes;
         for(const auto& pair:retry_edge_pairs)out.radial_edge_pairs.push_back({pair.left,pair.right});
         for(int j=0;j<5;++j)out.gradient_valid[j]=
-            result.frontier.discovery_completed &&
+            result.frontier.discovery_completed && !direct_fused &&
             !uncertified_candidate_used &&
             result.integral.grad_quality[j]!=kernel::GradientQuality::Invalid &&
             result.integral.grad_quality[j]!=kernel::GradientQuality::NotRequested &&

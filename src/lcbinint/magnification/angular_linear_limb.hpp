@@ -1,0 +1,305 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <boost/math/quadrature/gauss_kronrod.hpp>
+#include <boost/math/quadrature/gauss.hpp>
+#include <cmath>
+#include <complex>
+#include <limits>
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
+#include <immintrin.h>
+#endif
+#include <type_traits>
+#include <stdexcept>
+
+namespace lcbinint::ray_experiment::linear_limb {
+
+using Complex = std::complex<double>;
+using Moments = std::array<double,6>;
+using Motion = std::array<double,5>;
+
+struct PairResult { Moments integral{},error{}; };
+
+// Precompute everything shared by the radial samples of one occupied interval.
+// In ray coordinates the source offset is g(r)=r-m/r-(1-m)/(r-a*e)-Z/e.
+template<class Real> class RadialPairArithmetic {
+    using Z=std::complex<Real>;
+    Real lo_,hi_,width_,m_,n_,rho_,dm_,a_;
+    Z e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_;
+    double X_,Y_,q_;
+    static Z reciprocal(Z v) {
+        const Real d=std::norm(v);
+        if(std::isnormal(d))return Z(v.real()/d,-v.imag()/d);
+        return Real(1)/v;
+    }
+
+    // The divided differences of the lens map factor the two known
+    // limb crossings, rho^2-|g(r)|^2 = (r-lo)(hi-r) * surface.
+    // T can be one scalar or a pack of independent radial samples.
+    template<class T>
+    [[gnu::always_inline]] inline void surface(const T& ir,const T& vr,const T& vi,T& weight) const {
+        const T lr=(1+m_*ir/lo_)+(lo_pole_.real()*vr-lo_pole_.imag()*vi);
+        const T li=lo_pole_.real()*vi+lo_pole_.imag()*vr;
+        const T hr=(1+m_*ir/hi_)+(hi_pole_.real()*vr-hi_pole_.imag()*vi);
+        const T hi=hi_pole_.real()*vi+hi_pole_.imag()*vr;
+        const T lhr=-m_*ir/(lo_*hi_)-(both_poles_.real()*vr-both_poles_.imag()*vi);
+        const T lhi=-(both_poles_.real()*vi+both_poles_.imag()*vr);
+        weight=(lr*hr+li*hi)+(end_offsets_.real()*lhr+end_offsets_.imag()*lhi);
+    }
+
+    template<bool Gradient,class T>
+    [[gnu::always_inline]] inline void moments(const T& r,const T& ir,const T& vr,const T& vi,
+                        const T& sine2,const T& root,const Motion& motion,
+                        T (&out)[Gradient?6:1]) const {
+        const T normalized=r/rho_;
+        out[0]=normalized*width_*width_*sine2*root;
+        if constexpr(Gradient) {
+            // The sqrt-limb term vanishes at both moving boundaries.
+            // dr in the cosine coordinate cancels its derivative singularity.
+            const T shifted=r-m_*ir,gx=(shifted-n_*vr)-z_.real(),gy=-n_*vi-z_.imag();
+            const T iv2r=vr*vr-vi*vi,iv2i=vr*vi+vi*vr;
+            const T scale=normalized/root;
+            const T dtheta=-(gx*(n_*r*iv2i)+gy*(shifted-n_*r*iv2r));
+            const Real cs=e_.real(),sn=e_.imag();
+            out[1]=scale*((cs*gx-sn*gy)+dtheta*motion[0]);
+            out[2]=scale*((sn*gx+cs*gy)+dtheta*motion[1]);
+            out[3]=scale*((gx*gx+gy*gy)/rho_+dtheta*motion[2]);
+            out[4]=scale*(-dm_*(gx*((a_*cs-ir)+vr)+gy*(-a_*sn+vi))+dtheta*motion[3]);
+            out[5]=scale*(n_*(gx*(cs+(cs*iv2r-sn*iv2i))+gy*(-sn+(sn*iv2r+cs*iv2i)))+
+                          dtheta*motion[4]);
+        }
+    }
+
+    template<bool Gradient>
+    Moments at(double cosine,double sine2,const Motion& motion) const {
+        const Real r=lo_+width_*(Real(1)+Real(cosine)),ir=1/r;
+        const Z iv=reciprocal(r-pole_);
+        Real weight;
+        surface(ir,iv.real(),iv.imag(),weight);
+        if(!(weight>0.) || !std::isfinite(weight))
+            throw std::runtime_error("unresolved weighted radial interval");
+        Real values[Gradient?6:1];
+        moments<Gradient>(r,ir,iv.real(),iv.imag(),Real(sine2),std::sqrt(weight),motion,values);
+        Moments result{};
+        std::copy(std::begin(values),std::end(values),result.begin());
+        return result;
+    }
+
+    using Lanes=std::array<double,8>;
+    struct Nodes { Lanes cosine,sine2; };
+    template<bool Gradient> using Samples=std::array<Lanes,Gradient?6:1>;
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
+    // Match the scalar reciprocal for every normal pole distance. For
+    // exceptional distances use the scaled std::complex division in at().
+    template<bool Gradient>
+    __attribute__((target("avx512f"),optimize("fp-contract=off")))
+    bool packed_samples(const Nodes& nodes,const Motion& motion,Samples<Gradient>& out) const {
+        using V=__m512d;
+        const V cosine=_mm512_loadu_pd(nodes.cosine.data()),sine2=_mm512_loadu_pd(nodes.sine2.data());
+        const V r=lo_+width_*(1.+cosine),ir=1./r,u=r-pole_.real();
+        const V d=u*u+pole_.imag()*pole_.imag();
+        if(_mm512_cmp_pd_mask(d,_mm512_set1_pd(std::numeric_limits<double>::min()),_CMP_GE_OQ)!=255 ||
+           _mm512_cmp_pd_mask(d,_mm512_set1_pd(std::numeric_limits<double>::max()),_CMP_LE_OQ)!=255)return false;
+        const V vr=u/d,vi=pole_.imag()/d;
+        V surf;
+        surface(ir,vr,vi,surf);
+        if(_mm512_cmp_pd_mask(surf,_mm512_setzero_pd(),_CMP_GT_OQ)!=255 ||
+           _mm512_cmp_pd_mask(surf,_mm512_set1_pd(std::numeric_limits<double>::max()),_CMP_LE_OQ)!=255)return false;
+        V values[Gradient?6:1];
+        moments<Gradient>(r,ir,vr,vi,sine2,_mm512_sqrt_pd(surf),motion,values);
+        for(int k=0;k<(Gradient?6:1);++k)_mm512_storeu_pd(out[k].data(),values[k]);
+        return true;
+    }
+#endif
+    template<bool Gradient>
+    void samples(const Nodes& nodes,const Motion& motion,Samples<Gradient>& out) const {
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
+        if constexpr(std::is_same_v<Real,double>) {
+            if(__builtin_cpu_supports("avx512f") && packed_samples<Gradient>(nodes,motion,out))return;
+        }
+#endif
+        for(int i=0;i<8;++i) {
+            const auto f=at<Gradient>(nodes.cosine[i],nodes.sine2[i],motion);
+            for(int k=0;k<(Gradient?6:1);++k)out[k][i]=f[k];
+        }
+    }
+
+public:
+    RadialPairArithmetic(double lo,double hi,Complex e,double a,double m,double q,double rho,
+               double X,double Y):
+        lo_(lo),hi_(hi),width_((Real(hi)-lo_)*Real(.5)),m_(m),n_(1-m_),rho_(rho),dm_(Real(1)/((1+Real(q))*(1+Real(q)))),
+        a_(a),e_(e),pole_(a_*e_),z_(Z(X,Y)*std::conj(e_)),X_(X),Y_(Y),q_(q) {
+        const Z inv_lo=reciprocal(lo_-pole_),inv_hi=reciprocal(hi_-pole_);
+        end_offsets_=(lo_-m_/lo_)+(hi_-m_/hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_;
+        lo_pole_=n_*inv_lo;
+        hi_pole_=n_*inv_hi;
+        both_poles_=lo_pole_*inv_hi;
+    }
+
+    template<bool Gradient>
+    PairResult integrate(const Motion& motion,double tol) const {
+        if constexpr(Gradient && std::is_same_v<Real,double> &&
+                     std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
+            const auto extended=[&] {
+                const RadialPairArithmetic<long double> precise(lo_,hi_,e_,a_,m_,q_,rho_,X_,Y_);
+                return precise.template integrate_rule<Gradient>(motion,tol);
+            };
+            // Forming the small lens-source offset in a narrow image loses
+            // absolute precision before division by rho. With a tighter
+            // inner tolerance even adjacent radial samples can become noisy.
+            const double roundoff=128*std::numeric_limits<double>::epsilon()*
+                (1.+hi_+m_/lo_+std::abs(X_)+std::abs(Y_));
+            if(tol*rho_<=roundoff)return extended();
+            try {
+                return integrate_rule<Gradient>(motion,tol);
+            } catch(const std::runtime_error&) {
+                return extended();
+            }
+        } else return integrate_rule<Gradient>(motion,tol);
+    }
+
+    template<bool Gradient>
+    PairResult integrate_rule(const Motion& motion,double tol) const {
+        constexpr int axes=Gradient?6:1;
+        constexpr double pi=3.14159265358979323846;
+        // The first pack includes the upper endpoint and every interior
+        // sample for the order-eight rule. Subsequent packs only add nodes.
+        static const auto nodes=[] {
+            std::array<Nodes,4> table{};
+            for(int b=0;b<4;++b)for(int j=0;j<8;++j) {
+                const int n=b==0?8:b==1?16:32;
+                const int i=b==0?j:(b==3?17:1)+2*j;
+                const double t=pi*i/n,sine=std::sin(t);
+                table[b].cosine[j]=std::cos(t);
+                table[b].sine2[j]=sine*sine;
+            }
+            return table;
+        }();
+        PairResult result;
+        Moments sum{},previous{};
+        const auto left=at<Gradient>(-1.,0.,motion);
+        for(int b=0;b<4;++b) {
+            Samples<Gradient> out;
+            samples<Gradient>(nodes[b],motion,out);
+            const int n=b==0?8:b==1?16:32;
+            bool done=true;
+            for(int k=0;k<axes;++k) {
+                const auto& f=out[k];
+                if(b==0) {
+                    sum[k]=.5*(left[k]+f[0])+f[4]+(f[2]+f[6]);
+                    previous[k]=sum[k]*(pi/4);
+                    sum[k]+=(f[1]+f[3])+(f[5]+f[7]);
+                } else {
+                    sum[k]+=((f[0]+f[1])+(f[2]+f[3]))+((f[4]+f[5])+(f[6]+f[7]));
+                }
+                if(b==2)continue;
+                const double h=sum[k]*(pi/n);
+                result.integral[k]=h;
+                result.error[k]=2.*std::abs(h-previous[k])+32*std::numeric_limits<double>::epsilon()*std::abs(h);
+                if(!(result.error[k]<=tol*(std::abs(h)+rho_*rho_*.01)))done=false;
+                previous[k]=h;
+            }
+            if(b!=2 && done)return result;
+        }
+        // A nearby interior fold can concentrate the angular derivative in a
+        // short part of this radial interval. Refine only those radial panels.
+        constexpr int max_depth=24;
+        using K=boost::math::quadrature::gauss_kronrod<double,15>;
+        using G=boost::math::quadrature::gauss<double,7>;
+        struct Shift { Lanes cosine,sine; };
+        static const auto shifts=[] {
+            std::array<Shift,max_depth+1> table{};
+            for(int d=0;d<=max_depth;++d)for(int j=0;j<8;++j) {
+                const double delta=std::ldexp(pi,-1-d)*K::abscissa()[j];
+                table[d].cosine[j]=std::cos(delta);
+                table[d].sine[j]=std::sin(delta);
+            }
+            return table;
+        }();
+        const auto coarse=result.integral;
+        result={};
+        const auto refine=[&](auto&& self,double begin,double end,int depth)->void {
+            const double mid=.5*(begin+end),half=.5*(end-begin);
+            const double cm=std::cos(mid),sm=std::sin(mid);
+            Nodes plus,minus;
+            for(int j=0;j<8;++j) {
+                // sin/cos(mid + delta) and sin/cos(mid - delta). The
+                // displacements are shared by every panel at this depth.
+                const double c=shifts[depth].cosine[j],s=shifts[depth].sine[j];
+                plus.cosine[j]=std::clamp(cm*c-sm*s,-1.,1.);
+                minus.cosine[j]=std::clamp(cm*c+sm*s,-1.,1.);
+                const double sp=sm*c+cm*s,sn=sm*c-cm*s;
+                plus.sine2[j]=sp*sp;
+                minus.sine2[j]=sn*sn;
+            }
+            Samples<Gradient> upper,lower;
+            samples<Gradient>(plus,motion,upper);
+            samples<Gradient>(minus,motion,lower);
+            Moments high{},low{},abs_sum{},error{};
+            for(int axis=0;axis<axes;++axis) {
+                for(int j=0;j<8;++j) {
+                    const double pair=j==0?upper[axis][0]:upper[axis][j]+lower[axis][j];
+                    const double magnitude=j==0?std::abs(upper[axis][0]):std::abs(upper[axis][j])+std::abs(lower[axis][j]);
+                    high[axis]+=K::weights()[j]*pair;
+                    abs_sum[axis]+=K::weights()[j]*magnitude;
+                    if(j%2==0)low[axis]+=G::weights()[j/2]*pair;
+                }
+            }
+            bool split=false;
+            for(int k=0;k<axes;++k) {
+                high[k]*=half;
+                error[k]=2*std::abs(high[k]-half*low[k])+
+                    32*std::numeric_limits<double>::epsilon()*half*abs_sum[k];
+                const double scale=(end-begin)/pi*(std::abs(coarse[k])+rho_*rho_*.01)+std::abs(high[k]);
+                if(!(error[k]<=tol*scale))split=true;
+            }
+            if(split) {
+                if(depth==max_depth)throw std::runtime_error("weighted radial quadrature exhausted");
+                self(self,begin,mid,depth+1);self(self,mid,end,depth+1);
+            } else for(int k=0;k<axes;++k) {
+                result.integral[k]+=high[k];
+                result.error[k]+=error[k];
+            }
+        };
+        refine(refine,0.,pi,0);
+        return result;
+    }
+};
+using RadialPair=RadialPairArithmetic<double>;
+
+// For an isolated image both the radial width and peak sqrt-limb brightness
+// vanish like sin(t) at the angular endpoints. Interpolate after dividing by
+// sin^2(t), then integrate the Chebyshev polynomials U_k against 1-x^2.
+// This uses the same nested nodes as the uniform-area rule.
+template<int Limit>
+struct IsolatedRule {
+    std::array<double,Limit> moments{},errors{};
+
+    void set(int i,const RadialPair& pair,double tolerance) {
+        const auto v=pair.integrate<false>({},tolerance);
+        moments[i]=v.integral[0];
+        errors[i]=v.error[0];
+    }
+    std::array<double,2> sum(int n) const {
+        constexpr double pi=3.14159265358979323846;
+        static const auto weights=[] {
+            std::array<std::array<double,Limit>,Limit+1> table{};
+            for(int order=2;order<=Limit;order*=2)for(int j=1;j<order;++j) {
+                const double t=pi*j/order;
+                double w=0.;
+                for(int k=1;k<order;k+=2)
+                    w+=4.*std::sin(k*t)/(k*(4-k*k));
+                table[order][j]=2*w/(pi*std::sin(t));
+            }
+            return table;
+        }();
+        std::array<double,2> result{};
+        for(int j=1;j<n;++j) {
+            const auto i=j*(Limit/n);
+            result[0]+=weights[n][j]*moments[i];
+            result[1]+=std::abs(weights[n][j])*errors[i];
+        }
+        return result;
+    }
+};
+} // namespace lcbinint::ray_experiment::linear_limb

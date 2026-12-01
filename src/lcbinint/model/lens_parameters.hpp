@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lcbinint/lcbinint.h"
+#include "lcbinint/types.hpp"
 
 namespace lcbinint::model {
 
@@ -71,6 +72,7 @@ struct ComputationOptions {
     int max_source_bins = 400;
     double finite_source_tol = 0.0;
     double finite_source_reltol = 0.0;
+    BinaryIntegrationChart binary_integration_chart = BinaryIntegrationChart::automatic;
 };
 
 LensParameters from_c_params(const lcbi_params &params);

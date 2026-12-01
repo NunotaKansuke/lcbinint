@@ -103,6 +103,46 @@ inline std::vector<Complex> binary_phase_roots(double separation,double q,double
     return roots;
 }
 
+// For a proved image disk, preserve the direction of the phase perturbation
+// through the lens map. Write k(z)=m1/(z-a)^2+m2/z^2. The tangential
+// part of exp(i*(t+h))-exp(i*t) is i*phase*sin(h); its normal remainder
+// has magnitude 1-cos(h) <= |exp(ih)-1|^2/2. Use the linearized image
+// displacement from that tangent, then bound the full nonlinear remainder.
+// This matters for the nearly circular critical curve of a dominant lens:
+// the lens map nearly annihilates motion along the circle.
+inline double binary_phase_tangent_radius(Complex z,double a,double m1,double m2,
+    Complex phase,double delta,double da,double r,double d1,double d2,double disk_radius)
+{
+    constexpr double pad=512*std::numeric_limits<double>::epsilon();
+    const double d1sq=std::norm(z-a),d2sq=std::norm(z);
+    if(!(std::isnormal(d1sq) && std::isnormal(d2sq)))return disk_radius;
+    const Complex inv1=std::conj(z-a)/d1sq,inv2=std::conj(z)/d2sq;
+    const Complex k1=m1*inv1*inv1,k2=m2*inv2*inv2,k=k1+k2;
+    const Complex derivative=-2.*(k1*inv1+k2*inv2);
+    const double derivative_sq=std::norm(derivative);
+    if(!std::isnormal(derivative_sq))return disk_radius;
+
+    const double l1=m1/d1sq,l2=m2/d2sq;
+    const double derivative_error=pad*(1.+2*l1/d1+2*l2/d2);
+    const double slope=std::sqrt(derivative_sq)-derivative_error;
+    if(!(slope>0.))return disk_radius;
+    const double residual=binary_caustic_norm(k-phase)+pad*(1.+l1+l2);
+    const double near1=d1-r,near2=d2-r;
+    // For a pole at distance d, the remainder in 1/(z+h)^2 after
+    // the linear term is bounded by (r/d)^2*(3-2*r/d)/(d-r)^2.
+    const double pole_tail=l1*(r/near1)*(r/near1)*(3.-2*r/d1)
+                          +l2*(r/near2)*(r/near2)*(3.-2*r/d2);
+    const double sep_error=2*(m1/(near1-da))*(da/(near1-da))/(near1-da);
+    const double image_error=(residual+.5*delta*delta+pole_tail+sep_error+derivative_error*r)/slope;
+    const Complex velocity=Complex(0.,1.)*phase*std::conj(derivative)/derivative_sq;
+    const double tangent=binary_caustic_norm(velocity+std::conj(k*velocity));
+    const double map_tail=l1*(r/near1)*r+l2*(r/near2)*r;
+    const double map_shift=(m1/near1)*(da/(near1-da))+m1*da;
+    const double radius=(tangent+pad*(1.+l1+l2)/slope)*delta+
+        (1.+binary_caustic_norm(k)+pad*(1.+l1+l2))*image_error+map_tail+map_shift;
+    return std::isfinite(radius)?std::min(disk_radius,radius*(1.+pad)):disk_radius;
+}
+
 // Enclose *all* critical phases, not just sampled caustic vertices. At a phase
 // centre, Q(z)=-phase*product(z-root_j). On |z-root_i|=r, Rouche gives one root
 // throughout the phase interval if
@@ -118,7 +158,7 @@ inline std::vector<CausticEnclosureDisk> cover_binary_caustic_phase(
     double separation, double mass_ratio, double phase_center, double phase_half_width,
     double separation_half_width, std::vector<Complex>* root_centers = nullptr,
     bool reuse_centers = true, bool polish_centers = true,
-    std::vector<double>* image_radii = nullptr)
+    std::vector<double>* image_radii = nullptr, bool phase_tangent = false)
 {
 
     if (!std::isfinite(phase_center) || !(phase_half_width >= 0.0 &&
@@ -162,10 +202,10 @@ inline std::vector<CausticEnclosureDisk> cover_binary_caustic_phase(
                 z=next;
             }
             return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
-                phase_half_width,separation_half_width,root_centers,true,false,image_radii);
+                phase_half_width,separation_half_width,root_centers,true,false,image_radii,phase_tangent);
         }
         return cover_binary_caustic_phase(separation,mass_ratio,phase_center,
-            phase_half_width,separation_half_width,root_centers,false,false,image_radii);
+            phase_half_width,separation_half_width,root_centers,false,false,image_radii,phase_tangent);
     };
     const auto& roots=root_centers!=nullptr?*root_centers:local_roots;
     if (roots.size()!=4) return {};
@@ -249,9 +289,11 @@ inline std::vector<CausticEnclosureDisk> cover_binary_caustic_phase(
         if (!proved) { enclosed = false; break; }
         certified_radii[i]=radius;
         const auto mapped = root - m1/(std::conj(root)-a) - m2/std::conj(root) - a*m1;
-        const double map_radius = radius +
+        double map_radius = radius +
             m1*(radius+da)/(d1*(d1-radius-da)) +
             m2*radius/(d2*(d2-radius)) + m1*da;
+        if(phase_tangent)
+            map_radius=binary_phase_tangent_radius(root,a,m1,m2,phase,delta,da,radius,d1,d2,map_radius);
         const double roundoff = padding*(1.0+d2+binary_caustic_norm(mapped)+
             m1/(d1-radius-da) + m2/(d2-radius) + m1*da);
         if (!std::isfinite(map_radius) || !std::isfinite(roundoff)) return {};

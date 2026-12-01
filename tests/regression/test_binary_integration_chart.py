@@ -1,0 +1,158 @@
+"""Native binary chart selection, convergence, and physical caustic contacts."""
+import numpy as np
+import pytest
+
+import lcbinint as lc
+from lcbinint.algebraic_boundary import lightcurve_magnification, lightcurve_value
+
+
+PARAMS = dict(s=.8128172312067551, q=.002452972911891556, rho=.5183622785278365,
+              u0=-.15986627100973821, t0=0., tE=1., alpha=0.)
+TIMES = [-.009284599891722117]
+
+
+def options(chart, **kwargs):
+    return lc.Options(**dict({"coordinates": "vbm", "finite_source_tol": 1e-4,
+                              "finite_source_reltol": 1e-4}, **kwargs),
+                      binary_integration_chart=chart)
+
+
+@pytest.mark.parametrize("ld", [0., .5])
+def test_curve_chart_retains_requested_solver(ld, monkeypatch):
+    angular = lc.LightCurve(lens="binary", options=options("angular"), ld_c=ld)
+    radial = lc.LightCurve(lens="binary", options=options("radial"), ld_c=ld)
+    records = {}
+    for chart, model in (("radial", radial), ("angular", angular), ("radial", radial)):
+        # Oppose any process-wide legacy selector. Each explicit curve owns its route.
+        for var in ("LCBININT_TEST_RAY_ONLY", "LCBININT_TEST_RAY_VALUE"):
+            monkeypatch.setenv(var, "1" if chart == "radial" else "0")
+        for grad in (False, True):
+            detail = model(TIMES, PARAMS, with_gradient=grad, with_diagnostics=True)
+            compact = model(TIMES, PARAMS, with_gradient=grad)
+            assert (detail.diagnostics["integrator_backend"] == ["fixed_angle_ray"]) == (chart == "angular")
+            np.testing.assert_allclose(compact.magnifications, detail.magnifications, rtol=2e-12)
+            if grad:
+                np.testing.assert_allclose(compact.gradients, detail.gradients, rtol=1e-8, atol=1e-9)
+            records[chart, grad] = compact.magnifications
+        np.testing.assert_allclose(lightcurve_magnification(model, TIMES, PARAMS),
+                                   records[chart, False], rtol=2e-12)
+        np.testing.assert_allclose(lightcurve_value(model, TIMES, PARAMS)["mu"],
+                                   records[chart, False], rtol=2e-12)
+
+    angular.options.binary_integration_chart = "radial"
+    np.testing.assert_allclose(angular(TIMES, PARAMS).magnifications, records["radial", False], rtol=2e-12)
+    angular.options.binary_integration_chart = None
+    assert angular.options.binary_integration_chart is None
+
+
+@pytest.mark.parametrize("lens,kwargs", [
+    ("triple", {}), ("binary", {"jax": True}), ("binary", {"coordinates": "original"}),
+    ("binary", {"finite_source_backend": "default"}),
+])
+def test_reject_incompatible_chart(lens, kwargs):
+    with pytest.raises(ValueError, match="binary_integration_chart"):
+        lc.LightCurve(lens=lens, options=options("angular", **kwargs))
+
+
+def test_chart_mutation_and_tracers():
+    with pytest.raises(ValueError, match="binary_integration_chart"):
+        options("unknown")
+    model = lc.LightCurve(lens="binary", options=options("angular"))
+    model.options.finite_source_backend = "default"
+    with pytest.raises(ValueError, match="binary_integration_chart"):
+        model(TIMES, PARAMS)
+    model.options.finite_source_backend = "algebraic_boundary"
+    jax = pytest.importorskip("jax")
+    with pytest.raises(ValueError, match="binary_integration_chart"):
+        jax.make_jaxpr(lambda t: model(t, PARAMS).magnifications)(np.array(TIMES))
+
+
+@pytest.mark.parametrize("gradient", [False, True])
+def test_compact_chart_validates_times_aliases_and_changed_tolerance(gradient):
+    model = lc.LightCurve(lens="binary", options=options("angular"))
+    params = {"t_E": 2., "sep": 1.2, "q": .05, "umin": .4, "rho1": .001}
+    model.options.finite_source_reltol = 1.e-5
+    compact = model([0., .1], params, with_gradient=gradient)
+    detailed = model([0., .1], params, with_gradient=gradient, with_diagnostics=True)
+    np.testing.assert_allclose(compact.magnifications, detailed.magnifications)
+    np.testing.assert_array_equal(compact.status, detailed.status)
+    if gradient:
+        np.testing.assert_allclose(compact.gradients, detailed.gradients)
+    for times, invalid in (([], params), ([np.nan], params), ([0.], dict(params, t_E=0.)),
+                           ([0.], dict(params, sep=np.inf)), ([0.], dict(params, rho1=-.01))):
+        with pytest.raises(ValueError):
+            model(times, invalid, with_gradient=gradient)
+
+
+def caustic_fold(s, q, phase, index):
+    """Return the source-plane fold position and its unit normal."""
+    masses = np.array([1 / (1 + q), q / (1 + q)])
+    lenses = np.array([-s * masses[1], s * masses[0]])
+    a, b = (np.poly1d([1., -x]) for x in lenses)
+    e = np.exp(1j * phase)
+    # On the critical curve, sum(m/(z-lens)^2) = exp(i*phase).
+    quartic = (a*b)**2 * complex(e) - b*b * float(masses[0]) - a*a * float(masses[1])
+    z = sorted(np.roots(quartic), key=lambda p: (p.real, p.imag))[index]
+    offset = z - lenses
+    source = z - np.sum(masses / offset.conjugate())
+    dz = 1j * e / (-2 * np.sum(masses / offset**3))
+    tangent = dz + np.conj(e * dz)
+    assert abs(tangent) > 1e-10
+    return source, 1j * tangent / abs(tangent)
+
+
+@pytest.mark.parametrize("ld", [0., .5, 1.])
+def test_small_disk_quadrupole_carries_radius_and_lens_derivatives(ld):
+    params = dict(s=1.1413567545568002, q=.047859635560571635, rho=.001842147692943382,
+                  u0=.04829252397880042, tE=1., t0=0., alpha=0.)
+    time = [.43179235927206266]
+    model = lc.LightCurve(lens="binary", options=options("angular"), ld_c=ld)
+    ref = lc.LightCurve(lens="binary", options=options("radial", finite_source_tol=1e-9,
+                                                        finite_source_reltol=1e-9), ld_c=ld)
+    candidate = model(time, params, with_gradient=True, with_diagnostics=True)
+    strict = ref(time, params, with_gradient=True)
+    assert candidate.finite_source_method_name == ["quadrupole"]
+    assert candidate.gradient_valid[0] and strict.gradient_valid[0]
+    np.testing.assert_allclose(model(time, params).magnifications, candidate.magnifications, rtol=1e-13)
+    np.testing.assert_allclose(candidate.magnifications, strict.magnifications, rtol=1e-7)
+    np.testing.assert_allclose(candidate.gradients, strict.gradients, rtol=1e-5, atol=1e-6)
+    h = params["rho"] * .005
+    upper, lower = [model(time, dict(params, rho=params["rho"]+step)).magnifications for step in (h,-h)]
+    derivative = candidate.gradients[:, candidate.gradient_parameters.index("rho")]
+    np.testing.assert_allclose(derivative, (upper-lower)/(2*h), rtol=1e-5)
+    point = model(time, dict(params, rho=0.), with_gradient=True, with_diagnostics=True)
+    assert point.finite_source_method_name == ["point_source"]
+    assert point.gradients[0, point.gradient_parameters.index("rho")] == 0.
+
+
+@pytest.mark.parametrize("s,q,phase,index,rho", [
+    (1., 1., .6, 0, .003), (.75, .08, 1.3, 1, .001),
+    (1.15, .001, .9, 2, 1e-4), (.8, 8., 1.6, 2, .002),
+    (.63, 1e-4, 2.1, 2, 5e-5), (1.3, 1., .9, 1, .008),
+])
+def test_source_limb_grazes_physical_fold(s, q, phase, index, rho):
+    fold, normal = caustic_fold(s, q, phase, index)
+    angular = options("angular", coordinates="center_of_mass")
+    radial = options("radial", coordinates="center_of_mass",
+                     finite_source_tol=1e-8, finite_source_reltol=1e-8)
+    for ld in (0., .5, 1.):
+        reference = lc.LightCurve(lens="binary", ld_c=ld, options=radial)
+        curve = lc.LightCurve(lens="binary", ld_c=ld, options=angular)
+        for side in (-1, 1):
+            for delta in (-.02, -1e-4, -1e-7, 0., 1e-7, 1e-4, .02):
+                center = fold + side * rho * (1 + delta) * normal
+                epoch = [center.real]
+                params = dict(s=s, q=q, rho=rho, u0=center.imag, alpha=0., t0=0., tE=1.)
+                ref = reference(epoch, params, with_diagnostics=True)
+                for gradient in (False, True):
+                    result = curve(epoch, params, with_diagnostics=True, with_gradient=gradient)
+                    assert result.value_converged[0] and result.support_certified[0]
+                    mu = result.magnifications[0]
+                    error = result.diagnostics["error_estimate"][0]
+                    assert error <= 1e-4 * max(1., abs(mu))
+                    if ref.value_converged[0]:
+                        assert abs(mu - ref.magnifications[0]) <= error + ref.diagnostics["error_estimate"][0]
+                    if gradient:
+                        assert np.all(np.isfinite(result.gradients))
+                        if delta == 0.:
+                            assert not result.gradient_valid[0]
