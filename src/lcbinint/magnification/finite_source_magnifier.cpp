@@ -1934,6 +1934,8 @@ double image_radius(double source_radius, double determinant)
 struct HexResult {
     double magnification;
     double relative_error; // |a4 correction| / |magnification|, used for VBM-style mode switch
+    double fourth_order_scale = 0.;
+    double quadratic_correction = 0.;
 };
 
 HexResult hexadecapole_binary(
@@ -1993,7 +1995,66 @@ HexResult hexadecapole_binary(
     const double hex_corr = a4rho4 / 3.0 * (1.0 - 11.0 * gamma / 35.0 - 7.0 * lambda / 39.0);
     const double magnification = a0 + quad_corr + hex_corr;
     const double rel_err = std::abs(hex_corr) / std::max(std::abs(magnification), 1.0e-10);
-    return {magnification, rel_err};
+    // Retain the directional fourth-order signal when the ring averages cancel.
+    const double fourth_order_scale = std::max(std::abs(hex_corr),
+        std::abs(a1_plus - 4.0 * a2_plus) / 3.0);
+    return {magnification, rel_err, fourth_order_scale, quad_corr};
+}
+
+// Compare the five native partials against a positive disk rule whose nodes
+// are independent of the hex stencil. Two Gaussian radii in u=(r/rho)^2
+// integrate its first four moments exactly, including linear limb darkening.
+bool check_hex_gradient(const PointSourceMagnifier& point, double separation, double q,
+    SourcePosition source, double rho, double c, double mu,
+    const std::array<std::vector<BinaryImage>,13>& stencil, double atol, double rtol,
+    autodiff::AlgebraicBoundaryJacobian& accepted)
+{
+    const double norm = 1.0 - c/3.0;
+    const double m1 = ((1.0-c)/2.0 + c*4.0/15.0)/norm;
+    const double m2 = ((1.0-c)/3.0 + c*16.0/105.0)/norm;
+    const double m3 = ((1.0-c)/4.0 + c*32.0/315.0)/norm;
+    const double sum = (m3-m1*m2)/(m2-m1*m1);
+    const double gap = std::sqrt(sum*sum-4.0*(sum*m1-m2));
+    const double u[2] = {0.5*(sum-gap), 0.5*(sum+gap)};
+    const double outer_weight = (m1-u[0])/gap;
+    autodiff::FrozenLensBranch branch;
+    branch.separation_sign = separation < 0.0 ? -1.0 : 1.0;
+    branch.q_below_one = std::abs(q) < 1.0;
+    const std::array<double,5> params{source.x,source.y,rho,std::abs(q),std::abs(separation)};
+    auto hex = autodiff::algebraic_boundary_multipole_jacobian(params,branch,c,0.,
+        true,mu,&stencil);
+    if (!hex.success) return false;
+    std::array<double,5> integral{};
+    constexpr int angles = 12;
+    for (int ring=0; ring<2; ++ring) {
+        const double radius=std::sqrt(u[ring]);
+        const double weight=(ring==1 ? outer_weight : 1.0-outer_weight)/angles;
+        std::array<SourcePosition,angles> offsets, samples;
+        for (int i=0; i<angles; ++i) {
+            const double angle=(2*i+1)*kPi/angles;
+            offsets[i]={radius*std::cos(angle),radius*std::sin(angle)};
+            samples[i]={source.x+rho*offsets[i].x,source.y+rho*offsets[i].y};
+        }
+        std::array<double,angles> values;
+        std::array<std::vector<BinaryImage>,angles> images;
+        point.binary_mag0_batch(separation,q,samples.data(),values.data(),angles,images.data(),&source);
+        for (int i=0; i<angles; ++i) {
+            if (images[i].size()!=stencil[0].size()) return false;
+            auto local=params;
+            local[0]=samples[i].x;
+            local[1]=samples[i].y;
+            auto g = autodiff::point_jacobian_from_images(local, branch, images[i], values[i]);
+            if (!g.success) return false;
+            g.jacobian[2]=offsets[i].x*g.jacobian[0]+offsets[i].y*g.jacobian[1];
+            for (std::size_t k=0; k<integral.size(); ++k) integral[k]+=weight*g.jacobian[k];
+        }
+    }
+    for (std::size_t k=0; k<integral.size(); ++k) {
+        const double budget=std::max(atol,rtol*std::max(1.0,std::abs(integral[k])));
+        if (!(std::abs(integral[k]-hex.jacobian[k]) <= 0.5*budget)) return false;
+    }
+    accepted = std::move(hex);
+    return true;
 }
 
 HexResult hexadecapole_triple(
@@ -7839,7 +7900,7 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
             images.push_back(image.position);
         jacobian = autodiff::algebraic_boundary_point_jacobian(
             params, branch, images, value.magnification);
-    } else if (value.decision.method == FiniteSourceMethod::hexadecapole) {
+    } else if (value.decision.method == FiniteSourceMethod::hexadecapole && !jacobian.success) {
         jacobian = autodiff::algebraic_boundary_multipole_jacobian(
             params, branch, settings_.limb_darkening_c, settings_.limb_darkening_d,
             true, value.magnification, &image_stencil);
@@ -9761,10 +9822,40 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             const double hex_safety = caustic_distance_safety();
             hex_threshold = std::min(hex_threshold, requested_relative / hex_safety);
         }
-        if (hex.relative_error <= hex_threshold) {
+        bool gradient_budget_met = true;
+        if (hex.relative_error <= hex_threshold && jacobian_out &&
+            settings_.binary_integration_chart == BinaryIntegrationChart::angular) {
+            // The first omitted term scales as rho^6. Differentiation with
+            // respect to rho multiplies it by 6/rho. Use the distance to the
+            // caustic as the expansion scale and the leading rho derivative
+            // to set the relative budget. This is a routing estimate.
+            const double ratio = source_radius / refined_dist;
+            // The two-radius stencil cancels its fourth-order contamination
+            // when estimating the quadratic term. Its disagreement with the
+            // local analytic coefficient probes order six independently of
+            // the caustic-distance estimate.
+            const double analytic_quad = source_radius * source_radius *
+                autodiff::binary_quadrupole_limb_factor(settings_.limb_darkening_c) *
+                point_safety.diagnostic.signed_quadrupole;
+            const double next_derivative = 6.0 * std::max(
+                hex.fourth_order_scale * ratio * ratio,
+                std::abs(hex.quadratic_correction - analytic_quad));
+            const double budget = std::max(effective_algebraic_boundary_atol * source_radius,
+                effective_algebraic_boundary_rtol * std::max(source_radius,
+                    2.0 * std::abs(hex.quadratic_correction)));
+            gradient_budget_met = next_derivative <= budget;
+            if (!gradient_budget_met && image_stencil &&
+                settings_.limb_darkening_d == 0.) {
+                gradient_budget_met = check_hex_gradient(point_magnifier, separation, mass_ratio,
+                    source, source_radius, settings_.limb_darkening_c, hex.magnification,
+                    *image_stencil, effective_algebraic_boundary_atol, effective_algebraic_boundary_rtol,
+                    *jacobian_out);
+            }
+        }
+        if (hex.relative_error <= hex_threshold && gradient_budget_met) {
             FiniteSourceDecision decision {
                 FiniteSourceMethod::hexadecapole,
-                kHexadecapoleEvaluations,
+                kHexadecapoleEvaluations + (jacobian_out && jacobian_out->success ? 24 : 0),
                 "hexadecapole self-consistency check passed",
             };
             return cache_and_return({

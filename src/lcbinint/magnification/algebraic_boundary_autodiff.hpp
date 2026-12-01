@@ -429,4 +429,10 @@ AlgebraicBoundaryJacobian algebraic_boundary_point_jacobian(
     const std::vector<SourcePosition>& frozen_images,
     double authoritative_magnification);
 
+AlgebraicBoundaryJacobian point_jacobian_from_images(
+    const std::array<double, 5>& params,
+    const FrozenLensBranch& branch,
+    const std::vector<BinaryImage>& images,
+    double authoritative_magnification);
+
 }  // namespace lcbinint::magnification::autodiff

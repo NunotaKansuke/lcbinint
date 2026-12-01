@@ -145,6 +145,40 @@ def test_small_disk_quadrupole_carries_radius_and_lens_derivatives(ld):
     assert point.gradients[0, point.gradient_parameters.index("rho")] == 0.
 
 
+@pytest.mark.parametrize("ld", [0., .53])
+def test_hex_flux_convergence_can_require_a_finer_gradient(ld):
+    params = dict(t0=6836.420977470508, tE=150.30825112342575, u0=.17655707567737708,
+                  s=.9423136828619395, q=.0006162296801569043, rho=.001420900649369163,
+                  alpha=np.deg2rad(-78.71366289290629))
+    times = [6844.83191, 6844.86411, 6845.465]
+    curve = lc.LightCurve(lens="binary", ld_c=ld, options=options("angular"))
+    reference = lc.LightCurve(lens="binary", ld_c=ld, options=options(
+        "radial", finite_source_tol=1e-9, finite_source_reltol=1e-9))
+    scalar = curve(times, params, with_diagnostics=True)
+    grad = curve(times, params, with_gradient=True)
+    strict = reference(times, params, with_gradient=True)
+    assert scalar.finite_source_method_name == ["hexadecapole"] * len(times)
+    assert np.all(grad.gradient_valid) and np.all(strict.gradient_valid)
+    np.testing.assert_allclose(grad.magnifications, scalar.magnifications, rtol=1e-4)
+    assert np.max(np.abs(grad.gradients - strict.gradients) /
+                  np.maximum(1., np.abs(strict.gradients))) < 1e-4
+
+
+def test_gradient_check_keeps_accurate_small_disk_hex():
+    times = [-.012517378773663247, -.012515227799392828, -.01251307682512241]
+    params = dict(s=3.1510731588524283, q=.004535631073712478, rho=2.688717838023867e-5,
+                  u0=.0006077892525807354, tE=1., t0=0., alpha=0.)
+    model = lc.LightCurve(lens="binary", options=options("angular"))
+    reference = lc.LightCurve(lens="binary", options=options(
+        "radial", finite_source_tol=1e-8, finite_source_reltol=1e-8))
+    result = model(times, params, with_gradient=True, with_diagnostics=True)
+    strict = reference(times, params, with_gradient=True)
+    assert result.finite_source_method_name == ["hexadecapole"] * len(times)
+    assert np.all(result.gradient_valid) and np.all(strict.gradient_valid)
+    assert np.max(np.abs(result.gradients - strict.gradients) /
+                  np.maximum(1., np.abs(strict.gradients))) < 1e-4
+
+
 @pytest.mark.parametrize("s,q,phase,index,rho", [
     (1., 1., .6, 0, .003), (.75, .08, 1.3, 1, .001),
     (1.15, .001, .9, 2, 1e-4), (.8, 8., 1.6, 2, .002),

@@ -198,13 +198,27 @@ AlgebraicBoundaryJacobian algebraic_boundary_point_jacobian(
     const std::vector<SourcePosition>& frozen_images,
     double authoritative_magnification)
 {
+    std::vector<BinaryImage> images;
+    images.reserve(frozen_images.size());
+    for (const auto& position : frozen_images) {
+        images.push_back({position, 0.0});
+    }
+    return point_jacobian_from_images(params, branch, images, authoritative_magnification);
+}
+
+AlgebraicBoundaryJacobian point_jacobian_from_images(
+    const std::array<double, 5>& params,
+    const FrozenLensBranch& branch,
+    const std::vector<BinaryImage>& images,
+    double authoritative_magnification)
+{
     AlgebraicBoundaryJacobian out;
     out.magnification = authoritative_magnification;
     out.primal_magnification = authoritative_magnification;
     out.primal_success = std::isfinite(authoritative_magnification) &&
         authoritative_magnification > 0.0;
-    if (!out.primal_success || frozen_images.empty()) {
-        out.unsafe_reason = frozen_images.empty()
+    if (!out.primal_success || images.empty()) {
+        out.unsafe_reason = images.empty()
             ? "point-source image set is empty"
             : "point-source magnification is not finite and positive";
         return out;
@@ -213,11 +227,6 @@ AlgebraicBoundaryJacobian algebraic_boundary_point_jacobian(
     std::array<Jet, 5> pj;
     for (std::size_t i = 0; i < 5; ++i)
         pj[i] = Jet::variable(params[i], i);
-    std::vector<BinaryImage> images;
-    images.reserve(frozen_images.size());
-    for (const auto& position : frozen_images) {
-        images.push_back({position, 0.0});
-    }
     const auto geom_j = make_geometry<Jet>(pj, branch);
     const Jet mag_j = binary_point_mag_jet(geom_j, images);
     if (!std::isfinite(mag_j.value) || mag_j.value <= 0.0) {
