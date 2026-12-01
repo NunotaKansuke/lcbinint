@@ -9658,8 +9658,58 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
 
     double refined_dist=0.0;
     bool topology_certified=false;
-    if(use_algebraic_boundary && binary_separation_changes_ &&
-       !has_binary_caustic_geometry(separation,mass_ratio)) {
+    // A single sampled caustic vertex inside the hex exclusion radius is
+    // sufficient to select the deep solver. A miss cannot establish clearance.
+    bool near_vertex = false;
+    if (use_algebraic_boundary && barycentric_frame &&
+        settings_.binary_integration_chart == BinaryIntegrationChart::angular &&
+        !(caustic_geometry_.bins > 0 && caustic_geometry_.separation == separation &&
+          caustic_geometry_.mass_ratio == mass_ratio)) {
+        const int bins = std::max(settings_.caustic_bins, 32);
+        const double radius = std::min(settings_.kinji_threshold, settings_.hex_threshold) * source_radius;
+        struct Vertices {
+            double separation = 0., q = 0.;
+            int bins = 0, phases = 0;
+            std::vector<SourcePosition> points;
+        };
+        thread_local Vertices cache;
+        if (cache.separation != separation || cache.q != mass_ratio || cache.bins != bins) {
+            cache.separation = separation;
+            cache.q = mass_ratio;
+            cache.bins = bins;
+            cache.phases = 0;
+            cache.points.clear();
+        }
+        std::size_t next = 0;
+        while (radius > 0.) {
+            for (; next < cache.points.size(); ++next) {
+                const auto& p = cache.points[next];
+                // The other half of the critical curve is its conjugate.
+                const double distance = std::hypot(source.x-p.x, std::abs(source.y)-std::abs(p.y));
+                if (distance < radius) {
+                    // A vertex bounds distance from above. Leave the reported
+                    // clearance at zero; only a lower bound can certify a gap.
+                    near_vertex = true;
+                    break;
+                }
+            }
+            if (near_vertex || cache.phases >= std::min(129, bins/2+1)) break;
+            // Visit the real-axis phases first, then bisect the half circle.
+            // Every witness is a vertex of the configured full-resolution grid.
+            const int k = cache.phases++;
+            int index = k == 0 ? 0 : bins/2;
+            if (k >= 2) {
+                int level = 1;
+                while (2*level <= k-1) level *= 2;
+                index = static_cast<int>((2LL*(k-1-level)+1)*bins/(4*level));
+            }
+            const auto points = caustic_points_at_phase(point_magnifier, separation, mass_ratio,
+                2.0*kPi*index/bins);
+            cache.points.insert(cache.points.end(), points.begin(), points.end());
+        }
+    }
+    if (!near_vertex && use_algebraic_boundary && binary_separation_changes_ &&
+        !has_binary_caustic_geometry(separation,mass_ratio)) {
         // Prove only the clearance needed to enter the hexadecapole branch.
         // A smaller lower bound makes its distance-based error test stricter.
         const double required=std::max(3.0,settings_.hex_threshold)*source_radius;
@@ -9667,7 +9717,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             separation,mass_ratio,source,required,source_radius);
         topology_certified=refined_dist>required;
         if(!topology_certified)refined_dist=0.0;
-    } else {
+    } else if (!near_vertex) {
         const double bbox_margin = settings_.kinji_threshold * source_radius;
         constexpr bool adaptive_ir_requested = false;
         const double adaptive_bbox_margin = adaptive_ir_requested

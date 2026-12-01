@@ -116,8 +116,11 @@ also covers a small interval of separations. Its polynomial reconstruction
 error allows root centres from the previous separation to be reused; roots are
 recomputed when those centres make the enclosure too loose. A failed proof
 uses the boundary integral, with the full caustic geometry retained for seed
-completion when a source disk can intersect a caustic. Constant separation and
-already available exact geometry retain the cached-geometry selector.
+completion when a source disk can intersect a caustic. Before building a full
+caustic index, the native angular binary route can select integration when a
+sampled caustic vertex lies inside both the multipole exclusion radius and
+the bounding-box margin. It reuses sampled vertices for the same lens and
+grid resolution. A miss leaves the usual selection checks in place.
 
 The algebraic route's `caustic_distance` diagnostic may be a conservative lower
 bound. Zero means no positive clearance was established by the shortcut; it

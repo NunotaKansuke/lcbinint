@@ -292,3 +292,23 @@ def test_parallax_keeps_unverified_caustic_contact_invalid():
     a = curve([6842. + center.real], params, with_gradient=True, with_diagnostics=True)
     assert a.value_converged[0]
     assert not a.gradient_valid[0]
+
+
+def test_angular_caustic_vertex_cache_tracks_lens_changes():
+    curve = lc.LightCurve(options=options("angular", finite_source_tol=1e-12))
+    epoch = [.016830008751774556]
+    params = dict(s=3.869196405593219, q=.004582089408815455, rho=3.1430126951461966e-5,
+                  t0=0., tE=1., u0=1.7129651189458623e-5, alpha=0.)
+    near = curve(epoch, params, with_diagnostics=True)
+    assert near.finite_source_method_name == ["algebraic_boundary"]
+    assert near.caustic_distances[0] == 0.  # A vertex alone gives only an upper bound.
+    assert near.value_converged[0]
+    assert near.magnifications[0] == pytest.approx(12910.364228324577, rel=1e-4)
+    for key in ("s", "q"):
+        changed = dict(params)
+        changed[key] *= 1.4
+        far = curve(epoch, changed, with_diagnostics=True)
+        assert not far.integrator_used[0]
+        again = curve(epoch, params, with_diagnostics=True)
+        assert again.integrator_used[0]
+        np.testing.assert_allclose(again.magnifications, near.magnifications, rtol=1e-10)
