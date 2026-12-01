@@ -142,6 +142,16 @@ the observation interval. Both annual and spacecraft tables use cubic Hermite
 interpolation; the Earth table supplies node velocities, while spacecraft node
 velocities are estimated from neighboring Cartesian positions.
 
+The bundled Earth table contains barycentric geometric state vectors.
+VBMicrolensing's default annual-parallax trajectory uses its geocentric Sun
+table and a different interpolation. Matching sky coordinates and `t_ref`
+can therefore give slightly different source positions. To compare binary
+magnifications or their parameter derivatives at fixed geometry with
+`coordinates="vbm"`, evaluate `curve.source_trajectory(times, params)` and
+pass `(-x, -y)` from that trajectory to VBMicrolensing's `BinaryMag2`.
+For finite differences, recompute the trajectory at each perturbed parameter
+value.
+
 With JAX, only those Earth and spacecraft ephemeris rows become compiler
 constants. Native space sites likewise retain only the required spacecraft
 rows. Evaluations on the closed interval are numerically unchanged. Concrete

@@ -221,3 +221,64 @@ def test_source_limb_grazes_physical_fold(s, q, phase, index, rho):
                             dt0 = -np.dot([1., -8., 8., -1.], stencil.magnifications) / (12*h)
                             k = list(result.gradient_parameters).index("t0")
                             np.testing.assert_allclose(result.gradients[0, k], dt0, rtol=1e-4, atol=1e-4)
+
+
+@pytest.mark.parametrize("ld", [0., .53])
+def test_annual_parallax_u0_gradient_on_shared_trajectory(ld):
+    vbm = pytest.importorskip("VBMicrolensing").VBMicrolensing()
+    vbm.Tol = vbm.RelTol = 1e-8
+    vbm.a1 = ld
+    curve = lc.LightCurve(parallax=True, sky=lc.obs.SkyCoord("18:02:29.21", "-28:23:46.5"),
+                          t_ref=6842., ld_c=ld, options=options("angular"))
+    params = dict(t0=6836.46101, tE=np.exp(5.04286623), u0=.170071017,
+                  s=np.exp(-.0550348896), q=np.exp(-7.39280743), alpha=-1.37423167,
+                  rho=np.exp(-10.0392104), piEN=.00338621184, piEE=.158991248)
+    times = np.array([6800., 6836.4, 6844.83191, 6845.465, 6900.])
+
+    def reference(u0):
+        # BinaryMag2 accepts the opposite lens-plane axes. Using the public
+        # trajectory holds the ephemeris fixed while comparing the solvers.
+        path = curve.source_trajectory(times, dict(params, u0=u0))
+        return np.array([vbm.BinaryMag2(params["s"], params["q"], -x, -y, params["rho"])
+                         for x, y in zip(path.x, path.y)])
+
+    result = curve(times, params, with_gradient=True)
+    assert np.all(result.gradient_valid)
+    np.testing.assert_allclose(result.magnifications, reference(params["u0"]), rtol=1e-7)
+    h = 1e-6
+    derivative = (reference(params["u0"] + h) - reference(params["u0"] - h)) / (2*h)
+    np.testing.assert_allclose(result.gradients[:, result.gradient_parameters.index("u0")],
+                               derivative, rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.parametrize("ld", [0., .53])
+def test_parallax_checks_angular_gradient_in_fitted_coordinates(ld):
+    kwargs = dict(parallax=True, sky=lc.obs.SkyCoord("18:02:29.21", "-28:23:46.5"),
+                  t_ref=6842., ld_c=ld)
+    params = dict(t0=6836.363533166257, tE=np.exp(4.966530435520655), u0=.18680748711931955,
+                  q=np.exp(-7.37137255248708), s=np.exp(-.06517385353217062), alpha=-1.3739118012861915,
+                  rho=np.exp(-6.467005801289825), piEN=-.010910418040818107, piEE=.1360534031076819)
+    times = [6838.52907, 6800., 6838.51426]
+    curve = lc.LightCurve(options=options("angular"), **kwargs)
+    strict = lc.LightCurve(options=options("radial", finite_source_tol=1e-9,
+                                          finite_source_reltol=1e-9), **kwargs)
+    a = curve(times, params, with_gradient=True, with_diagnostics=True)
+    assert "angular_gradient_within_budget" in a.gradient_stop
+    assert np.all(a.gradient_valid)
+    np.testing.assert_array_equal(a.gradient_valid, a.diagnostics["gradient_valid"])
+    np.testing.assert_array_equal(curve(times, params, with_gradient=True).gradient_valid, a.gradient_valid)
+    np.testing.assert_allclose(a.gradients, strict(times, params, with_gradient=True).gradients,
+                               rtol=1e-5, atol=1e-5)
+
+
+def test_parallax_keeps_unverified_caustic_contact_invalid():
+    rho = .003
+    fold, normal = caustic_fold(1., 1., .6, 0)
+    center = fold + rho * normal
+    curve = lc.LightCurve(parallax=True, sky=lc.obs.SkyCoord(270., -30.), t_ref=6842.,
+                          options=options("angular", coordinates="center_of_mass"))
+    params = dict(t0=6842., tE=1., u0=center.imag, alpha=0., s=1., q=1., rho=rho,
+                  piEN=0., piEE=0.)
+    a = curve([6842. + center.real], params, with_gradient=True, with_diagnostics=True)
+    assert a.value_converged[0]
+    assert not a.gradient_valid[0]

@@ -1222,6 +1222,21 @@ class LightCurve:
             )
         valid = np.asarray(diagnostics["gradient_valid"], dtype=bool).reshape(-1)
         valid = valid & np.all(np.isfinite(gradients), axis=1) & (not unsupported)
+        budget = diagnostics.get("angular_gradient_budget")
+        if budget is not None and not unsupported:
+            rows = budget["rows"]
+            # Propagate absolute errors before summation so cancellation in a
+            # fitted derivative cannot hide quadrature error or roundoff.
+            local_error = budget["errors"] + 16 * np.finfo(float).eps * np.abs(local[rows])
+            error = np.einsum("ni,nip->np", local_error, np.abs(transform[rows]))
+            limit = np.maximum(budget["atol"], budget["rtol"] * np.maximum(1., np.abs(mapped[rows])))
+            passed = np.all(np.isfinite(mapped[rows]) & np.isfinite(error) & (error <= limit), axis=1)
+            valid[rows] = passed
+            for row, ok in zip(rows, passed):
+                diagnostics["gradient_stop"][row] = (
+                    "angular_gradient_within_budget" if ok else "angular_gradient_accuracy_limited"
+                )
+        diagnostics["gradient_valid"] = valid
         return names, gradients, valid
 
     def _evaluate_algebraic_boundary_gradients(

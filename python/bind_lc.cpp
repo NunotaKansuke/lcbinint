@@ -719,6 +719,8 @@ py::dict compute_algebraic_boundary_value_gradient(
     std::vector<int> methods, gradient_valid, safety_flags;
     std::vector<double> caustic_distances;
     std::vector<double> gradients, local_gradients, epoch_seconds, source_x, source_y;
+    std::vector<std::size_t> angular_error_rows;
+    std::vector<double> angular_errors;
     const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax;
     std::vector<std::string> method_names, stops, gradient_stops;
     const auto count = geometry.size();
@@ -815,6 +817,11 @@ py::dict compute_algebraic_boundary_value_gradient(
                     ? "usable_uncertified" : jacobian.unsafe_reason);
             }
             if (dynamic) {
+                if (value.converged && jacobian.success && jacobian.angular_gradient_errors) {
+                    angular_error_rows.push_back(i);  // original input epoch
+                    const auto& errors = *jacobian.angular_gradient_errors;
+                    angular_errors.insert(angular_errors.end(), errors.begin(), errors.end());
+                }
                 gradient_valid.push_back(valid && candidate_available ? 1 : 0);
                 if (!candidate_available)
                     throw std::runtime_error("algebraic_boundary: no finite local derivative candidate");
@@ -935,6 +942,14 @@ py::dict compute_algebraic_boundary_value_gradient(
     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
     if (!dynamic) output["gradients"] = matrix_to_numpy(
         std::move(gradients), static_cast<py::ssize_t>(count), 7);
+    if (!angular_error_rows.empty()) {
+        py::dict budget;
+        budget["errors"] = matrix_to_numpy(std::move(angular_errors), angular_error_rows.size(), 5);
+        budget["rows"] = vec_to_numpy(std::move(angular_error_rows));
+        budget["atol"] = absolute_tolerance;
+        budget["rtol"] = relative_tolerance;
+        output["angular_gradient_budget"] = std::move(budget);
+    }
     output["local_gradients"] = matrix_to_numpy(
         std::move(local_gradients), static_cast<py::ssize_t>(count), 5);
     output["gradient_valid"] = vec_to_numpy(std::move(gradient_valid));
