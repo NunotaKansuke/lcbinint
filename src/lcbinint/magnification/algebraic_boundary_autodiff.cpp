@@ -4,79 +4,40 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <limits>
 #include <vector>
 namespace lcbinint::magnification::autodiff {
 namespace {
 using Jet = ForwardJet<5>;
 
-// Binary point-source magnification carried through a ForwardJet<5> pass.
-// The physical image set is frozen from the primal double roots; each root's
-// parameter derivative comes from one implicit-function step on the lens
-// equation, then 1/|det A| is re-accumulated in Jet arithmetic.  Frame matches
-// map_lens_jet / BinaryLensMapper (lenses at {a, 0}, the -a*m1 source shift
-// folded into the map, source compared raw) -- the same frame binary_images()
-// returns positions in.
-Jet binary_point_mag_jet(
-    const BinaryGeometry<Jet>& g, const std::vector<BinaryImage>& frozen_images)
+// Contract d(1/|J|) with the inverse lens Jacobian once per image.
+// For a source displacement b, dz = (b-k*conj(b))/J. This same
+// contraction gives the implicit part of the q and separation partials.
+Jet binary_point_gradient(const BinaryGeometry<double>& lens, double dm_dq,
+    double da_ds, const std::vector<BinaryImage>& images)
 {
-    Jet total(0.0);
-    for (const auto& image : frozen_images) {
-        const double x0 = image.position.x;
-        const double y0 = image.position.y;
-
-        // Residual r(z0; p) = map_lens(z0; p) - source(p) with z0 held fixed.
-        Jet mx;
-        Jet my;
-        map_lens_jet(g, Jet(x0), Jet(y0), &mx, &my);
-        const Jet rx = mx - g.src_x;
-        const Jet ry = my - g.src_y;
-
-        // Frozen 2x2 Jacobian of the lens map wrt (x, y) at z0 (holomorphic:
-        // fyy = 2 - fxx, fxy = fyx).
-        const double a = g.a.value;
-        const double m1 = g.m1.value;
-        const double m2 = g.m2.value;
-        const double dxa = x0 - a;
-        const double d1 = dxa * dxa + y0 * y0;
-        const double d2 = x0 * x0 + y0 * y0;
-        const double inv_d1sq = 1.0 / (d1 * d1);
-        const double inv_d2sq = 1.0 / (d2 * d2);
-        const double fxx = 1.0
-            - m1 * (y0 * y0 - dxa * dxa) * inv_d1sq
-            - m2 * (y0 * y0 - x0 * x0) * inv_d2sq;
-        const double fxy =
-            2.0 * y0 * (m1 * dxa * inv_d1sq + m2 * x0 * inv_d2sq);
-        const double fyy = 2.0 - fxx;
-        const double detJ = fxx * fyy - fxy * fxy;
-        if (!(std::fabs(detJ) > 1.0e-14)) {
-            continue;
-        }
-        const double inv_detJ = 1.0 / detJ;
-
-        // Solve J . dz/dp = -dr/dp for every parameter lane.
-        Jet zx(x0);
-        Jet zy(y0);
-        for (std::size_t p = 0; p < 5; ++p) {
-            const double bx = -rx.derivative[p];
-            const double by = -ry.derivative[p];
-            zx.derivative[p] = (fyy * bx - fxy * by) * inv_detJ;
-            zy.derivative[p] = (-fxy * bx + fxx * by) * inv_detJ;
-        }
-
-        // Re-accumulate 1/|det A| with z(p) and g(p) both live.
-        const Jet za = zx - g.a;
-        const Jet D1 = za * za + zy * zy;
-        const Jet D2 = zx * zx + zy * zy;
-        const Jet Fxx = 1.0
-            - g.m1 * (zy * zy - za * za) / (D1 * D1)
-            - g.m2 * (zy * zy - zx * zx) / (D2 * D2);
-        const Jet Fxy =
-            2.0 * zy * (g.m1 * za / (D1 * D1) + g.m2 * zx / (D2 * D2));
-        const Jet Fyy = 2.0 - Fxx;
-        const Jet det = Fxx * Fyy - Fxy * Fxy;
-        const double sign = det.value < 0.0 ? -1.0 : 1.0;
-        total = total + sign / det;
+    using C = std::complex<double>;
+    Jet total(0.);
+    for (const auto& image : images) {
+        const double x = image.position.x, y = image.position.y;
+        const double xa = x - lens.a;
+        const C u = C(xa, -y) / (xa*xa + y*y);
+        const C v = C(x, -y) / (x*x + y*y);
+        const C u2 = u*u, v2 = v*v;
+        const C ku = lens.m1*u2, kv = lens.m2*v2;
+        const C k = std::conj(ku+kv);
+        const double J = 1. - std::norm(k);
+        if (!(std::abs(J) > 1.e-14)) continue;
+        const double mu = 1. / std::abs(J);
+        const C w = (2.*mu/J)*k;
+        const C root = -2.*w*(ku*u + kv*v);
+        const C source = (root - std::conj(root*k))/J;
+        total.value += mu;
+        total.derivative[0] += source.real();
+        total.derivative[1] -= source.imag();
+        total.derivative[3] += dm_dq*(source*(lens.a + std::conj(u-v)) + w*(u2-v2)).real();
+        total.derivative[4] += da_ds*(lens.m1*source*(1. + std::conj(u2)) + 2.*w*ku*u).real();
     }
     return total;
 }
@@ -102,25 +63,22 @@ AlgebraicBoundaryJacobian algebraic_boundary_multipole_jacobian(
     // ABI. The caller reports this as an explicit unavailable diagnostic.
     out.value_error = std::numeric_limits<double>::quiet_NaN();
 
-    std::array<Jet, 5> pj;
-    for (std::size_t i = 0; i < 5; ++i) pj[i] = Jet::variable(params[i], i);
-
+    const auto lens = make_geometry<double>(params, branch);
+    const double sign = branch.q_below_one ? -1. : 1.;
+    const double inv = 1. / (1. + params[3]);
+    const double dm_dq = sign*inv*inv;
+    const double da_ds = sign*branch.separation_sign;
     const PointSourceMagnifier point_magnifier;
-    const auto geom_j = make_geometry<Jet>(pj, branch);
-    // binary_images() takes abs(separation) / abs(mass_ratio) internally, so
-    // the frozen |params| reproduce the same lens frame as the caller's raw
-    // (s, q); the same frame binary_point_mag_jet / map_lens_jet assume.
     const double abs_sep = params[4];
     const double abs_q = params[3];
     const SourcePosition source_d{params[0], params[1]};
 
     const auto mag_at = [&](double ux, double uy) -> Jet {
-        std::array<Jet, 5> ps = pj;
-        ps[0] = pj[0] + ux * pj[2];
-        ps[1] = pj[1] + uy * pj[2];
-        const auto g = make_geometry<Jet>(ps, branch);
-        const SourcePosition s{
-            params[0] + ux * params[2], params[1] + uy * params[2]};
+        const auto gradient_at = [&](const std::vector<BinaryImage>& images) {
+            Jet g = binary_point_gradient(lens, dm_dq, da_ds, images);
+            g.derivative[2] = ux*g.derivative[0] + uy*g.derivative[1];
+            return g;
+        };
         if (image_stencil) {
             std::size_t index = 0;
             if (ux != 0.0 || uy != 0.0) {
@@ -130,10 +88,11 @@ AlgebraicBoundaryJacobian algebraic_boundary_multipole_jacobian(
                 const int ring = diagonal ? 2 : (std::abs(ux) == 0.5 || std::abs(uy) == 0.5) ? 1 : 0;
                 index = 1 + 3 * quadrant + ring;
             }
-            return binary_point_mag_jet(g, (*image_stencil)[index]);
+            return gradient_at((*image_stencil)[index]);
         }
+        const SourcePosition s{params[0]+ux*params[2], params[1]+uy*params[2]};
         const auto images = point_magnifier.binary_images(abs_sep, abs_q, s);
-        return binary_point_mag_jet(g, images);
+        return gradient_at(images);
     };
 
     if (!use_hexadecapole) {
@@ -144,7 +103,7 @@ AlgebraicBoundaryJacobian algebraic_boundary_multipole_jacobian(
         // availability sentinels; the caller adds its own primal solve work.
         out.diagnostics.root_solve_count = 1;
         out.diagnostics.lens_evaluation_count = static_cast<int>(images.size());
-        const Jet mag_j = binary_point_mag_jet(geom_j, images);
+        const Jet mag_j = binary_point_gradient(lens, dm_dq, da_ds, images);
         // Report the reconstruction's own value so it is exactly the function
         // whose derivative this row carries (see the deep driver above).
         if (std::isfinite(mag_j.value) && mag_j.value > 0.0) {
@@ -224,11 +183,10 @@ AlgebraicBoundaryJacobian point_jacobian_from_images(
         return out;
     }
 
-    std::array<Jet, 5> pj;
-    for (std::size_t i = 0; i < 5; ++i)
-        pj[i] = Jet::variable(params[i], i);
-    const auto geom_j = make_geometry<Jet>(pj, branch);
-    const Jet mag_j = binary_point_mag_jet(geom_j, images);
+    const auto lens = make_geometry<double>(params, branch);
+    const double sign = branch.q_below_one ? -1. : 1.;
+    const double inv = 1. / (1. + params[3]);
+    const Jet mag_j = binary_point_gradient(lens, sign*inv*inv, sign*branch.separation_sign, images);
     if (!std::isfinite(mag_j.value) || mag_j.value <= 0.0) {
         out.unsafe_reason = "point-source ForwardJet reconstruction is invalid";
         return out;

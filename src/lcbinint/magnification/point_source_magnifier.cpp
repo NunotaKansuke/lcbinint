@@ -363,7 +363,7 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
     const std::array<::complex, 5>& roots,
     std::array<bool, 5>* physical_cache,
     std::array<SourcePosition, 5>* derivative_cache,
-    const std::array<bool, 5>* physical_hint = nullptr)
+    const std::array<bool, 5>* physical_hint, BinaryQuadrupoleImages* quadrupole)
 {
     const auto selection = physical_hint != nullptr
         ? PhysicalRootSelection{*physical_hint} : select_physical_roots(geometry, roots);
@@ -422,6 +422,11 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
             const double image_quadrupole = 0.5 * real_term / denominator;
             result.quadrupole_indicator += std::abs(image_quadrupole);
             result.signed_quadrupole += image_quadrupole;
+            if (quadrupole) {
+                quadrupole->images[quadrupole->count++] = {
+                    {inv_a.re, inv_a.im}, {inv_z.re, inv_z.im}, {f1c.re, f1c.im},
+                    {f2.re, f2.im}, {f3.re, f3.im}, jacobian, real_term};
+            }
             result.cusp_indicator += 1.5 * std::abs(f2_term.im) / denominator;
             continue;
         }
@@ -1272,8 +1277,9 @@ PointSourceDerivativeResult PointSourceMagnifier::binary_mag0_with_derivatives_c
 PointSourceSafetyDiagnostic PointSourceMagnifier::binary_safety_diagnostic_cached(
     double separation,
     double mass_ratio,
-    SourcePosition source) const
+    SourcePosition source, BinaryQuadrupoleImages* quadrupole) const
 {
+    if (quadrupole) quadrupole->count = 0;
     if (separation == 0.0 || mass_ratio <= 0.0) {
         return {};
     }
@@ -1288,7 +1294,7 @@ PointSourceSafetyDiagnostic PointSourceMagnifier::binary_safety_diagnostic_cache
         // count. Do not traverse/classify the same roots first for a scalar
         // result that this caller would immediately discard.
         (void)binary_mag0_impl(separation, mass_ratio, source, true, false);
-    } else if (root_cache_safety_valid_) {
+    } else if (root_cache_safety_valid_ && !quadrupole) {
         return root_cache_safety_;
     }
 
@@ -1300,7 +1306,7 @@ PointSourceSafetyDiagnostic PointSourceMagnifier::binary_safety_diagnostic_cache
     }
     root_cache_safety_ = safety_diagnostic_from_roots(
         geometry, roots, &root_cache_physical_, &root_cache_image_derivative_,
-        root_cache_selection_valid_ ? &root_cache_physical_ : nullptr);
+        root_cache_selection_valid_ ? &root_cache_physical_ : nullptr, quadrupole);
     root_cache_selection_valid_ = true;
     root_cache_safety_valid_ = true;
     return root_cache_safety_;

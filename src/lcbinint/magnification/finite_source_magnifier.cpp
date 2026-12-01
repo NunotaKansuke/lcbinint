@@ -7874,10 +7874,12 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
     FiniteSourceResult* value_result, double* point_source_magnification,
     bool barycentric_frame, const PointSourceMagnifier* point_hint) const
 {
-    PointSourceMagnifier local_point;
-    const auto& point = point_hint ? *point_hint : local_point;
-    const double point_mu = point.binary_safety_diagnostic_cached(
-        separation, mass_ratio, source).magnification;
+    std::optional<PointSourceMagnifier> local_point;
+    if (!point_hint) local_point.emplace();
+    const auto& point = point_hint ? *point_hint : *local_point;
+    BinaryQuadrupoleImages center;
+    const double point_mu = point.binary_safety_diagnostic_cached(separation, mass_ratio, source,
+        settings_.binary_integration_chart == BinaryIntegrationChart::angular ? &center : nullptr).magnification;
     if (point_source_magnification) *point_source_magnification = point_mu;
     autodiff::AlgebraicBoundaryJacobian jacobian;
     std::array<std::vector<BinaryImage>, 13> image_stencil;
@@ -7893,7 +7895,7 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
     branch.q_below_one = std::abs(mass_ratio) < 1.0;
     if (value.decision.method == FiniteSourceMethod::quadrupole) {
         jacobian = autodiff::binary_quadrupole_jacobian(separation, mass_ratio, source_radius,
-            settings_.limb_darkening_c, point.binary_safety_images(separation, mass_ratio, source));
+            settings_.limb_darkening_c, center);
     } else if (value.decision.method == FiniteSourceMethod::point_source) {
         std::vector<SourcePosition> images;
         for (const auto& image : point.binary_images(separation, mass_ratio, source))
@@ -9568,7 +9570,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         result.caustic_distance = caustic_distance_out;
         // A deep gradient call or an experimental value has its own mesh
         // and tolerance. Only reuse scalar entries for ordinary scalar calls.
-        if(result.decision.method==FiniteSourceMethod::algebraic_boundary && (jacobian_out || angular_value()))
+        if (jacobian_out || (result.decision.method==FiniteSourceMethod::algebraic_boundary && angular_value()))
             return result;
         result_cache_valid_ = true;
         result_cache_separation_ = separation;

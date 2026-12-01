@@ -43,6 +43,17 @@ struct BinaryImage {
     double jacobian_determinant = 0.0;
 };
 
+// Local lens derivatives already evaluated by the centre-image safety test.
+struct BinaryQuadrupoleImage {
+    Complex u, v, k, f2, f3;
+    double determinant, numerator;
+};
+
+struct BinaryQuadrupoleImages {
+    std::array<BinaryQuadrupoleImage,5> images;
+    int count = 0;
+};
+
 struct BinaryImageCandidate {
     SourcePosition position;
     double jacobian_determinant = 0.0;
@@ -96,7 +107,7 @@ public:
     PointSourceSafetyDiagnostic binary_safety_diagnostic_cached(
         double separation,
         double mass_ratio,
-        SourcePosition source) const;
+        SourcePosition source, BinaryQuadrupoleImages* quadrupole = nullptr) const;
     std::vector<BinaryImage> binary_safety_images(
         double separation, double mass_ratio, SourcePosition source) const;
     void binary_mag0_batch(

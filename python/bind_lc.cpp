@@ -733,6 +733,24 @@ py::dict compute_algebraic_boundary_value_gradient(
         method_names.reserve(count); stops.reserve(count);
 
     }
+    const bool vbm = lc.options().vbm_compatible != 0;
+    const bool center_of_mass = lc.options().center_of_mass != 0;
+    const double t0 = resolved_params.t0;
+    const double u0 = resolved_params.umin;
+    const double tE = resolved_params.tE;
+    const double alpha = resolved_params.theta;
+    const double q = resolved_params.q;
+    const double separation = resolved_params.sep;
+    const double cosine = std::cos(alpha);
+    const double sine = std::sin(alpha);
+    double offset_q = 0.0;
+    double offset_s = 0.0;
+    if (!vbm && !center_of_mass && separation > 1.0) {
+        offset_q = (separation - 1.0 / separation) /
+            ((1.0 + q) * (1.0 + q));
+        offset_s = q / (1.0 + q) *
+            (1.0 + 1.0 / (separation * separation));
+    }
     auto& magnifier = cached_binding_finite_source_magnifier(settings);
     magnifier.clear_binary_epoch_caches();
     lcbinint::magnification::PointSourceMagnifier point;
@@ -804,17 +822,7 @@ py::dict compute_algebraic_boundary_value_gradient(
                     std::chrono::steady_clock::now() - started).count());
                 continue;
             }
-            const bool vbm = lc.options().vbm_compatible != 0;
-            const bool center_of_mass = lc.options().center_of_mass != 0;
-            const double t0 = resolved_params.t0;
-            const double u0 = resolved_params.umin;
-            const double tE = resolved_params.tE;
-            const double alpha = resolved_params.theta;
-            const double q = resolved_params.q;
-            const double separation = resolved_params.sep;
             const double tau = (tv[i] - t0) / tE;
-            const double cosine = std::cos(alpha);
-            const double sine = std::sin(alpha);
             double dx_dt0, dy_dt0, dx_du0, dy_du0;
             double dx_dtE, dy_dtE, dx_dalpha, dy_dalpha;
             if (vbm) {
@@ -835,14 +843,6 @@ py::dict compute_algebraic_boundary_value_gradient(
                 dy_dtE = tau * sine / tE;
                 dx_dalpha = -tau * sine + u0 * cosine;
                 dy_dalpha = -u0 * sine - tau * cosine;
-            }
-            double offset_q = 0.0;
-            double offset_s = 0.0;
-            if (!vbm && !center_of_mass && separation > 1.0) {
-                offset_q = (separation - 1.0 / separation) /
-                    ((1.0 + q) * (1.0 + q));
-                offset_s = q / (1.0 + q) *
-                    (1.0 + 1.0 / (separation * separation));
             }
             const double gx = candidate_available ? jacobian.jacobian[0] : 0.0;
             const double gy = candidate_available ? jacobian.jacobian[1] : 0.0;
@@ -984,9 +984,11 @@ py::dict compute_algebraic_boundary_jacobian(
             if (method == lcbinint::magnification::FiniteSourceMethod::quadrupole) {
                 const auto& g = geometry[i];
                 lcbinint::magnification::PointSourceMagnifier point;
+                lcbinint::magnification::BinaryQuadrupoleImages center;
+                point.binary_safety_diagnostic_cached(g.separation, g.mass_ratio, g.source, &center);
                 row = lcbinint::magnification::autodiff::binary_quadrupole_jacobian(
                     g.separation, g.mass_ratio, g.source_radius, settings.limb_darkening_c,
-                    point.binary_safety_images(g.separation, g.mass_ratio, g.source));
+                    center);
             } else if (method == lcbinint::magnification::FiniteSourceMethod::point_source ||
                 method == lcbinint::magnification::FiniteSourceMethod::hexadecapole) {
                 lcbinint::magnification::autodiff::FrozenLensBranch branch;

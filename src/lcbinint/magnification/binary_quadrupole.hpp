@@ -24,7 +24,7 @@ inline double binary_quadrupole_limb_factor(double c)
 // separation partial is with respect to |separation|.
 inline AlgebraicBoundaryJacobian binary_quadrupole_jacobian(
     double separation, double mass_ratio, double rho, double c,
-    const std::vector<BinaryImage>& images)
+    const BinaryQuadrupoleImages& images)
 {
     using C = std::complex<double>;
     AlgebraicBoundaryJacobian out;
@@ -39,19 +39,18 @@ inline AlgebraicBoundaryJacobian binary_quadrupole_jacobian(
     const double rho_weight = rho*factor;
     const double disk_weight = rho*rho_weight;
     double point = 0., curvature = 0.;
-    for (const auto& image : images) {
-        const C z(image.position.x,image.position.y);
-        const C u = 1./(z-a), v = 1./z;
+    for (int i=0; i<images.count; ++i) {
+        const auto& image = images.images[i];
+        const C u = image.u, v = image.v;
         const C u2 = u*u, v2 = v*v, u3 = u2*u, v3 = v2*v;
         const C u4 = u2*u2, v4 = v2*v2, u5 = u4*u, v5 = v4*v;
-        const C f1 = mass*u2+other*v2, f2 = -2.*(mass*u3+other*v3);
-        const C f3 = 6.*(mass*u4+other*v4), f4 = -24.*(mass*u5+other*v5);
-        const C k = std::conj(f1), k2 = k*k, k3 = k2*k;
-        const double J = 1.-std::norm(f1);
+        const C f2 = image.f2, f3 = image.f3, f4 = -24.*(mass*u5+other*v5);
+        const C k = image.k, k2 = k*k, k3 = k2*k;
+        const double J = image.determinant;
         const double mu = 1./std::abs(J);
         const double h = 6.-6.*J+J*J;
         const double f2_sq = std::norm(f2), f3_real = (f3*k2).real();
-        const double numerator = f2_sq*h-6.*(f2*f2*k3).real()-2.*J*f3_real;
+        const double numerator = image.numerator;
         const double J2 = J*J;
         const double denominator = std::abs(J*J2*J2);
         const double coefficient = .5*numerator/denominator;
@@ -83,12 +82,12 @@ inline AlgebraicBoundaryJacobian binary_quadrupole_jacobian(
     out.jacobian[2] = 2.*rho_weight*curvature;
     out.magnification = point+disk_weight*curvature;
     out.primal_magnification = out.magnification;
-    out.primal_success = !images.empty() && std::isfinite(out.magnification) &&
+    out.primal_success = images.count > 0 && std::isfinite(out.magnification) &&
         out.magnification > 0.;
     out.success = out.primal_success && std::all_of(out.jacobian.begin(),out.jacobian.end(),
         [](double x) {return std::isfinite(x);});
     out.grad_reliable = out.success;
-    out.diagnostics.lens_evaluation_count = static_cast<int>(images.size());
+    out.diagnostics.lens_evaluation_count = images.count;
     if (!out.success) {
         out.unsafe_reason = "nonfinite binary quadrupole or unresolved image set";
         out.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
