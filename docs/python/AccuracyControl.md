@@ -200,7 +200,7 @@ useful for reproducibility experiments and is also one-shot.
 | `hex_tol` | Fourth-order self-consistency threshold. | Leave at the default unless validating method selection. |
 | `point_source_threshold` | Geometric point-source safety margin. | Advanced validation only. |
 | `finite_source_backend` | Select the model-appropriate default or explicitly request the standard router (`"default"`). | Algebraic boundary for supported binary curves. |
-| `binary_integration_chart` | Choose `"angular"` or `"radial"` for both flux and gradients on a native, single-source algebraic binary curve with COM or VBM coordinates. Uniform and linear limb-darkened profiles share the selection. | `None` uses the solver default. |
+| `binary_integration_chart` | Choose `"angular"` or `"radial"` for both flux and gradients on a native, single-source algebraic binary curve with COM or VBM coordinates. Uniform and linear limb-darkened profiles share the selection. | `None` selects fixed-angle integration for supported native binaries. |
 
 ## Inspect the selected method
 

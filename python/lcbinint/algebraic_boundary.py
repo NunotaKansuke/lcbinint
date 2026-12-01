@@ -1,8 +1,8 @@
 """Value and convergence diagnostics for the algebraic-boundary backend.
 
 The native LightCurve router selects point-source and multipole approximations.
-Deep finite-source rows use radial integration by default. Native binary models
-can also integrate over fixed-angle rays.
+Native single-source binaries in COM or VBM coordinates default to fixed-angle
+integration for deep finite-source rows. An explicit radial chart remains available.
 """
 
 import math

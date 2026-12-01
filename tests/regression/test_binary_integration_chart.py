@@ -41,6 +41,16 @@ def test_curve_chart_retains_requested_solver(ld, monkeypatch):
         np.testing.assert_allclose(lightcurve_value(model, TIMES, PARAMS)["mu"],
                                    records[chart, False], rtol=2e-12)
 
+    default = lc.LightCurve(lens="binary", options=options(None), ld_c=ld)
+    for gradient in (False, True):
+        result = default(TIMES, PARAMS, with_gradient=gradient, with_diagnostics=True)
+        assert result.integrator_backend == ["fixed_angle_ray"]
+        np.testing.assert_array_equal(result.magnifications, records["angular", gradient])
+        compact = default(TIMES, PARAMS, with_gradient=gradient)
+        np.testing.assert_array_equal(compact.magnifications, result.magnifications)
+        if gradient:
+            np.testing.assert_array_equal(compact.gradients, result.gradients)
+
     angular.options.binary_integration_chart = "radial"
     np.testing.assert_allclose(angular(TIMES, PARAMS).magnifications, records["radial", False], rtol=2e-12)
     angular.options.binary_integration_chart = None

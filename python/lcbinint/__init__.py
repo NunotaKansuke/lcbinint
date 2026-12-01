@@ -87,7 +87,7 @@ class Options:
     ``'default'`` explicitly to request the legacy router for either lens.
     `binary_integration_chart` selects radial or fixed-angle integration for
     native single-source binary algebraic curves in COM or VBM coordinates.
-    Both values and gradients use this chart at epochs requiring integration.
+    Both values and gradients default to fixed-angle integration for these curves.
     """
 
     __slots__ = (

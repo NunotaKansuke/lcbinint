@@ -444,16 +444,17 @@ BinaryIntegrationChart binary_chart_from(
     const lcbinint::lc::LightCurve& lc, const lcbi_params& params,
     const std::optional<std::string>& chart)
 {
-    if (!chart) return BinaryIntegrationChart::automatic;
     if (lc.model().lens != lcbinint::lc::LensKind::binary || params.q2 > 0 ||
         lc.model().source != lcbinint::lc::SourceKind::single ||
         lc.model().xallarap != LCBI_XALLARAP_NONE ||
         !(lc.options().vbm_compatible || lc.options().center_of_mass)) {
+        if (!chart) return BinaryIntegrationChart::automatic;
         throw std::invalid_argument(
             "binary_integration_chart requires a single-source binary lens in COM/VBM coordinates");
     }
+    if (!chart || *chart == "angular") return BinaryIntegrationChart::angular;
     if (*chart == "radial") return BinaryIntegrationChart::radial;
-    if (*chart == "angular") return BinaryIntegrationChart::angular;
+
     throw std::invalid_argument("binary_integration_chart must be None, 'angular', or 'radial'");
 }
 

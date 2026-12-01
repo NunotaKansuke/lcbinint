@@ -35,6 +35,9 @@ def test_orbital_values_and_fused_derivatives_match_jax(orbit, coordinates, limb
     p = parameters(orbit)
     times = np.array([-1., -.3, .15, .4, 1.2])
     assert model.options.finite_source_backend == "algebraic_boundary"
+    # Match the radial chart used by the JAX FFI for this parity check.
+    if coordinates != "lcbinint":
+        model.options.binary_integration_chart = "radial"
     ordinary = model(times, p)
     fused = model(times, p, with_gradient=True, with_diagnostics=True)
     assert fused.gradient_parameters == CORE + tuple(k for k in p if k not in CORE)
@@ -58,6 +61,7 @@ def test_orbital_values_and_fused_derivatives_match_jax(orbit, coordinates, limb
                                    rtol=2e-3, atol=2e-5)
     # Changing the supplied parameter values must not freeze the cached transform.
     changed = dict(p, g1=p["g1"]*1.2)
+    model.options.binary_integration_chart = None
     second = model(times, changed, with_gradient=True)
     other = curve(orbit, coordinates, limb)(times, changed, with_gradient=True)
     np.testing.assert_allclose(second.gradients, other.gradients, rtol=1e-12, atol=1e-12)

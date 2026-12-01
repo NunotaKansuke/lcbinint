@@ -230,7 +230,7 @@ def test_failed_gaussian_replay_returns_full_integrated_tangent():
     model = lc.LightCurve(lens="binary", options=lc.Options(
         param_type="vbm", source_bins=80, max_source_bins=400,
         finite_source_tol=1e-4, finite_source_reltol=1e-3,
-        finite_source_backend="algebraic_boundary"),
+        finite_source_backend="algebraic_boundary", binary_integration_chart="radial"),
         limb_darkening=lc.LimbDarkening.linear(.6584))
     params = dict(s=.5871802887641477, q=3.0467643042352905e-5,
                   u0=3.816215217738804e-7, alpha=2.2231984683456436,
@@ -244,6 +244,7 @@ def test_failed_gaussian_replay_returns_full_integrated_tangent():
     assert np.isfinite(result.gradients).all()
     assert np.all(np.asarray(result.diagnostics["local_gradients"]) != 0)
     assert not result.support_certified[1]
+    model.options.binary_integration_chart = None
     def values(rho):
         return model(jnp.asarray(epochs), dict(params, rho=rho)).magnifications
     value, gradient = jax.jit(lambda rho: jax.jvp(
@@ -263,7 +264,8 @@ def test_failed_gaussian_replay_returns_full_integrated_tangent():
     (10068.936543, .6101, 28784.5),
     (10068.927908, .6101, 27264.9),
 ])
-def test_failed_panel_does_not_discard_remaining_integral(position, epoch, limb, expected):
+@pytest.mark.parametrize("chart", ["radial", None])
+def test_failed_panel_does_not_discard_remaining_integral(position, epoch, limb, expected, chart):
     timescale = np.exp(position[5])
     params = dict(s=np.exp(position[0]), q=position[1]/timescale,
                   u0=position[2]/timescale, alpha=position[3],
@@ -271,14 +273,15 @@ def test_failed_panel_does_not_discard_remaining_integral(position, epoch, limb,
     model = lc.LightCurve(lens="binary", options=lc.Options(
         param_type="vbm", source_bins=80, max_source_bins=400,
         finite_source_tol=1e-4, finite_source_reltol=1e-3,
-        finite_source_backend="algebraic_boundary"),
+        finite_source_backend="algebraic_boundary", binary_integration_chart=chart),
         limb_darkening=lc.LimbDarkening.linear(limb))
     value = model([epoch], params, with_diagnostics=True)
     tangent = model([epoch], params, with_gradient=True, with_diagnostics=True)
     np.testing.assert_allclose(value.magnifications, [expected], rtol=1e-3)
     np.testing.assert_allclose(value.magnifications, tangent.magnifications, rtol=1e-3)
     assert np.isfinite(tangent.gradients).all()
-    assert not value.support_certified[0]
+    if chart == "radial":
+        assert not value.support_certified[0]
 
 
 def test_unresolved_outer_edge_returns_computed_gradient_candidate():
@@ -289,7 +292,7 @@ def test_unresolved_outer_edge_returns_computed_gradient_candidate():
     model = lc.LightCurve(lens="binary", options=lc.Options(
         param_type="vbm", source_bins=80, max_source_bins=400,
         finite_source_tol=1e-4, finite_source_reltol=1e-3,
-        finite_source_backend="algebraic_boundary"),
+        finite_source_backend="algebraic_boundary", binary_integration_chart="radial"),
         limb_darkening=lc.LimbDarkening.linear(0.6584))
     params = dict(s=0.5860467981775465, q=2.9795910469372738e-5,
                   u0=4.2345762431841034e-7, alpha=2.22602246134627,
@@ -303,6 +306,7 @@ def test_unresolved_outer_edge_returns_computed_gradient_candidate():
     assert "unresolved_outer_edge_pair" in result.diagnostics["stop"][0]
     local = result.diagnostics["local_gradients"][0]
     np.testing.assert_allclose(local[2], result.gradients[0, ORDER.index("rho")], rtol=1e-12)
+    model.options.binary_integration_chart = None
     vector = jnp.asarray([params[name] for name in ORDER])
     value, gradient = jax.jit(jax.value_and_grad(lambda values:
         model(jnp.asarray(epochs), dict(zip(ORDER, values))).magnifications.sum()))(vector)
@@ -403,9 +407,9 @@ def test_physical_fold_roots_rescue_retains_com_tangent(geometry, steps):
     np.testing.assert_allclose(float(gradient[2]), estimates, rtol=2e-3)
 
 
-def curve(limb=0., tol=1e-3, coordinates="vbm"):
+def curve(limb=0., tol=1e-3, coordinates="vbm", chart=None):
     return lc.LightCurve(lens="binary", options=lc.Options(
-        param_type=coordinates, nbin="auto", finite_source_tol=tol,
+        param_type=coordinates, nbin="auto", binary_integration_chart=chart, finite_source_tol=tol,
         finite_source_reltol=tol, finite_source_backend="algebraic_boundary"),
         limb_darkening=lc.LimbDarkening.linear(limb))
 
@@ -424,7 +428,7 @@ def planetary_caustic_7069():
 
 @pytest.mark.parametrize("limb", [0., .5, .999999])
 def test_same_selector_and_value_budget_with_or_without_tangents(limb):
-    model = curve(limb)
+    model = curve(limb, chart="radial")
     params = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.01, s=1.2)
     times = np.linspace(-.2, .8, 41)
     value = model(times, params, with_diagnostics=True)
@@ -502,11 +506,15 @@ def test_point_value_matches_independent_vbm_lightcurve():
     vb.Tol = vb.RelTol = 1e-3
     p = dict(t0=0., u0=.3, tE=1., alpha=0., rho=.003, q=.01, s=1.2)
     times = np.linspace(-1, 1, 41)
-    result = curve()(times, p)
+    result = curve(chart="radial")(times, p)
     vp = [np.log(p["s"]), np.log(p["q"]), p["u0"], p["alpha"],
           np.log(p["rho"]), np.log(p["tE"]), p["t0"]]
     reference = np.asarray(vb.BinaryLightCurve(vp, times.tolist())[0])
     np.testing.assert_allclose(result.magnifications, reference, rtol=2e-12, atol=2e-12)
+    # The fixed-angle router may retain a small finite-source correction.
+    vb.Tol = vb.RelTol = 1e-9
+    finite_reference = vb.BinaryLightCurve(vp, times.tolist())[0]
+    np.testing.assert_allclose(curve()(times, p).magnifications, finite_reference, rtol=1e-6)
 
 
 def test_uniform_panel_replay_matches_independent_contour_derivatives():
@@ -589,7 +597,8 @@ def test_jax_and_native_use_same_value_and_derivative_conventions(coordinates, r
     p = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=rho, q=.01, s=1.2)
     times = jnp.array([-.05, 0., .1])
     model = curve(.5, coordinates=coordinates)
-    native = model(np.asarray(times), p, with_gradient=True)
+    native_model = curve(.5, coordinates=coordinates, chart=None if coordinates == "lcbinint" else "radial")
+    native = native_model(np.asarray(times), p, with_gradient=True)
     def evaluate(x):
         return model(times, dict(p, u0=x)).magnifications
     values, gradients = jax.jvp(evaluate, (jnp.asarray(p["u0"]),), (jnp.asarray(1.),))
@@ -635,7 +644,7 @@ def test_ordinary_api_selects_the_algebraic_boundary_controller(with_gradient):
     )
     np.testing.assert_array_equal(actual.magnifications, expected.magnifications)
     assert (
-        "seeded_radial_frontier_nested_fejer"
+        "fixed_angle_ray"
         in actual.diagnostics["integrator_backend"]
     )
     if with_gradient:
@@ -682,7 +691,7 @@ def test_default_backend_jit_matches_native_values_and_tangents():
 @pytest.mark.parametrize("with_gradient", [False, True])
 def test_converged_value_without_coverage_is_not_a_seed_failure(with_gradient):
     epoch, params = planetary_caustic_7069()
-    result = curve(.5, tol=1e-4)([epoch], params, with_gradient=with_gradient)
+    result = curve(.5, tol=1e-4, chart="radial")([epoch], params, with_gradient=with_gradient)
     assert result.status_names.tolist() == ["coverage_uncertified"]
     assert result.all_values_converged
     assert not result.all_converged
@@ -697,7 +706,7 @@ def test_value_failure_takes_priority_over_uncertified_coverage():
     # this case stopped InnerAccuracyLimited already at tol=1e-7; it now
     # converges there, and 1e-11 is a genuine inner-accuracy limit.
     params = dict(s=.6, q=1e-4, rho=.05, t0=0., tE=10., u0=-1e-5, alpha=.5)
-    result = curve(.5, tol=1e-11)([0.], params, with_gradient=True,
+    result = curve(.5, tol=1e-11, chart="radial")([0.], params, with_gradient=True,
                                 with_diagnostics=True)
     assert result.status_names.tolist() == ["unconverged"]
     assert not result.all_values_converged
@@ -742,7 +751,7 @@ def test_support_metadata_survives_jax_pytree_roundtrip():
 @pytest.mark.parametrize("limb", [0., .5])
 @pytest.mark.parametrize("with_gradient", [False, True])
 def test_default_call_preserves_reliability_without_detailed_diagnostics(limb, with_gradient):
-    model = curve(limb, tol=1e-4)
+    model = curve(limb, tol=1e-4, chart="radial")
     epoch, params = planetary_caustic_7069()
     times = np.r_[-.2, epoch + params["rho"] * np.array([-.08, 0., .08]), .8]
     ordinary = model(times, params, with_gradient=with_gradient)
@@ -937,12 +946,12 @@ def test_wide_radial_panel_mass_ratio_gradient(limb, q_factor):
                   q=.002452972911891556*q_factor, rho=.5183622785278365,
                   u0=-.15986627100973821)
     times = np.array([-.050753582173949034, -.009284599891722117, .0321843823905048])
-    model = curve(limb, 1e-4)
+    model = curve(limb, 1e-4, chart="radial")
     result = model(times, params, with_gradient=True)
     np.testing.assert_allclose(result.magnifications, model(times, params).magnifications,
                                rtol=1e-12)
     dq = result.gradients[:, result.gradient_parameters.index("q")]
-    scalar = curve(limb, 1e-8)
+    scalar = curve(limb, 1e-8, chart="radial")
     for step in [params["q"]*1e-4, params["q"]*5e-5]:
         plus = scalar(times, dict(params, q=params["q"]+step)).magnifications
         minus = scalar(times, dict(params, q=params["q"]-step)).magnifications
