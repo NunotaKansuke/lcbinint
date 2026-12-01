@@ -500,7 +500,10 @@ MagnificationResult LensModel::magnification_impl(
 
         double point_source_magnification = 0.0;
         int center_image_count = 0;
-        if ((plan == nullptr || use_algebraic_boundary) && options_.mode > 0) {
+        const bool angular = use_algebraic_boundary && options_.mode > 0 &&
+            options_.binary_integration_chart == BinaryIntegrationChart::angular &&
+            (options_.vbm_compatible || options_.center_of_mass);
+        if (!angular && (plan == nullptr || use_algebraic_boundary) && options_.mode > 0) {
             // Routing needs the local safety indicators as well as the
             // scalar magnification. Compute both from one validated root set;
             // binary_mag reuses this exact diagnostic. Image/seed vectors are
@@ -509,7 +512,7 @@ MagnificationResult LensModel::magnification_impl(
                 orbit.separation, effective_q, source_for_magnification);
             point_source_magnification = center.magnification;
             center_image_count = center.image_count;
-        } else {
+        } else if (!angular) {
             const auto point = point_magnifier_.binary_mag0_cached(
                 orbit.separation, effective_q, source_for_magnification);
             point_source_magnification = point.magnification;
@@ -548,7 +551,12 @@ MagnificationResult LensModel::magnification_impl(
             return result;
         }
 
-        const auto finite_result = (plan == nullptr || use_algebraic_boundary)
+        const auto finite_result = angular
+            ? finite_magnifier_->angular_binary_value(orbit.separation, effective_q,
+                source_for_magnification, std::abs(params_.rho), point_magnifier_,
+                plan->algebraic_boundary_atol, plan->algebraic_boundary_rtol,
+                point_source_magnification, center_image_count)
+            : (plan == nullptr || use_algebraic_boundary)
             ? finite_magnifier_->binary_mag(
                 orbit.separation,
                 effective_q,
@@ -574,6 +582,8 @@ MagnificationResult LensModel::magnification_impl(
                 plan->resolution,
                 &center_image_seeds,
                 &point_magnifier_);
+        result.point_source_magnification = point_source_magnification;
+        result.image_count = center_image_count;
         result.magnification = finite_result.magnification;
         result.finite_source_magnification = finite_result.magnification;
         result.finite_source_error_estimate = finite_result.error_estimate;

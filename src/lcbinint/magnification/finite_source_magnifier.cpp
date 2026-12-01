@@ -1970,7 +1970,7 @@ HexResult hexadecapole_binary(
         (*image_stencil)[0] = point_magnifier.binary_images(separation, mass_ratio, source);
     point_magnifier.binary_mag0_batch(
         separation, mass_ratio, sample_sources.data(), sample_magnifications.data(),
-        sample_sources.size(), image_stencil ? image_stencil->data() + 1 : nullptr);
+        sample_sources.size(), image_stencil ? image_stencil->data() + 1 : nullptr, &source);
 
     double a1_plus = 0.0;
     double a2_plus = 0.0;
@@ -7220,12 +7220,14 @@ double FiniteSourceMagnifier::binary_caustic_distance(
     if (caustic_geometry_.blocks.empty()) return distance;
     auto visit = [&](std::size_t i) {
         const auto& box = caustic_geometry_.blocks[i];
-        // L-infinity distance to the box is a lower bound for every segment.
-        const double lower = std::max({box.xmin - source.x, source.x - box.xmax,
-                                      box.ymin - source.y, source.y - box.ymax});
+        // The Euclidean box distance stays tight for diagonally separated
+        // sources. Squared comparison avoids a square root for every block.
+        const double dx = std::max({box.xmin - source.x, source.x - box.xmax, 0.0});
+        const double dy = std::max({box.ymin - source.y, source.y - box.ymax, 0.0});
         const double margin = 16 * std::numeric_limits<double>::epsilon() *
-            (1. + std::abs(source.x) + std::abs(source.y) + std::abs(lower));
-        if (lower - margin > distance) return;
+            (1. + std::abs(source.x) + std::abs(source.y) + dx + dy);
+        const double limit = distance + margin;
+        if (dx * dx + dy * dy > limit * limit) return;
         const auto& branch = caustic_geometry_.branches[box.branch];
         for (std::size_t j = box.begin; j < box.end; ++j) {
             const auto& next = branch[j + 1 == branch.size() ? 0 : j + 1];
@@ -8029,7 +8031,13 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
                 components[i-1]=e;
             }
             jac.grad_error=*std::max_element(components.begin(),components.end());
-            if(result.converged && clear_disk())jac.angular_gradient_errors=components;
+            if(result.converged) {
+                const double contact_margin=1.e-3*source_radius;
+                if(clear_disk() || (accepted!=Pass::exact &&
+                    detail::angular_binary_caustic_trees().exact.clearance(
+                        separation,mass_ratio,source,contact_margin,0.,source_radius)>contact_margin))
+                    jac.angular_gradient_errors=components;
+            }
             jac.jacobian = {-v[1], -v[2], v[3], v[4], v[5]};
             jac.success = true;
             jac.unsafe_reason = result.converged ?
@@ -9314,6 +9322,25 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_preplanned(
         center_image_seeds,
         true,
         &point_magnifier);
+}
+
+FiniteSourceResult FiniteSourceMagnifier::angular_binary_value(
+    double separation, double mass_ratio, SourcePosition source, double radius,
+    const PointSourceMagnifier& point, double atol, double rtol,
+    double& point_mu, int& center_image_count) const
+{
+    // Resolve the polar origin before the first image solve so the selector
+    // and the integral can reuse the same validated center roots.
+    if (binary_origin_is_orientable(mass_ratio) &&
+        (mass_ratio < 1.) != binary_uses_heavy_origin(separation, mass_ratio, source, radius)) {
+        mass_ratio = 1. / mass_ratio;
+        source = {-source.x, -source.y};
+    }
+    const auto center = point.binary_safety_diagnostic_cached(separation, mass_ratio, source);
+    point_mu = center.magnification;
+    center_image_count = center.image_count;
+    return binary_mag_in_frame(separation, mass_ratio, source, radius, point_mu, nullptr,
+        true, &point, true, atol, rtol, true, false, nullptr, nullptr);
 }
 
 FiniteSourceResult FiniteSourceMagnifier::binary_mag(

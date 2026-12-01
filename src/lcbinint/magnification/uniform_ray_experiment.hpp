@@ -334,12 +334,12 @@ struct Solver {
                 const double l=left-dl,r=right-dh;
                 const bool cl=std::abs(dl)<4e-14*(1+l) && low.slope<0;
                 const bool cr=std::abs(dh)<4e-14*(1+r) && high.slope>0;
-                if(cl)points[0]=l==left ? low:at(l);
-                if(cr)points[1]=r==right ? high:at(r);
+                if(cl && points)points[0]=l==left ? low:at(l);
+                if(cr && points)points[1]=r==right ? high:at(r);
                 left=l;right=r;
                 if(cl || cr)
                     return (cl || polish(left,-1,nullptr,points,k+1)) &&
-                           (cr || polish(right,1,nullptr,points+1,k+1));
+                           (cr || polish(right,1,nullptr,points ? points+1 : nullptr,k+1));
             }
             return false;
         }
@@ -380,8 +380,17 @@ struct Solver {
         }
         for(int i=0;i<result.count;i+=2) {
             auto& lo=result.radii[i];auto& hi=result.radii[i+1];
-            if constexpr(WithGradient)ok=scalar.polish_pair(lo,hi,&points[i]);
-            else ok=scalar.polish(lo,-1,&result.slope[i]) && scalar.polish(hi,1,&result.slope[i+1]);
+            const auto refine = [&]() {
+                if constexpr(WithGradient) return scalar.polish_pair(lo,hi,&points[i]);
+                else return scalar.polish(lo,-1,&result.slope[i]) &&
+                            scalar.polish(hi,1,&result.slope[i+1]);
+            };
+            ok=refine();
+            // Near a fold the roots move together and their individual slope
+            // predictors can overshoot. Project the last interval's center
+            // onto this ray and retry both physical endpoints.
+            if(!ok && projected_pair(e,.5*(anchor.radii[i]+anchor.radii[i+1]),lo,hi))
+                ok=refine();
             if(!ok || !(lo<hi) || (i && !(result.radii[i-1]<lo))){ok=false;break;}
         }
         result.have_slope=!WithGradient;
@@ -725,9 +734,7 @@ struct Solver {
         const C e=std::polar(1.,midpoint);
         std::array<RadialPoint,2> endpoints;
         const auto polish_pair=[&](const ScalarRay& ray,double& r0,double& r1) {
-            if constexpr(WithGradient)
-                return ray.polish_pair(r0,r1,endpoints.data()) && r0<r1;
-            else return ray.polish(r0,-1) && ray.polish(r1,1) && r0<r1;
+            return ray.polish_pair(r0,r1,WithGradient ? endpoints.data() : nullptr) && r0<r1;
         };
         const auto solve_pair=[&](double angle,const ScalarRay& ray,double& r0,double& r1) {
             const auto pair=roots(angle,2);
@@ -831,7 +838,9 @@ struct Solver {
                 const C direction=std::polar(1.,angle);
                 const auto ray=scalar_ray(direction);
                 ++ray_calls;
-                if(!polish_pair(ray,r0,r1))solve_pair(angle,ray,r0,r1);
+                if(!polish_pair(ray,r0,r1) &&
+                   !(projected_pair(direction,center,r0,r1) && polish_pair(ray,r0,r1)))
+                    solve_pair(angle,ray,r0,r1);
                 if constexpr(WithLimb && !WithGradient)radial_moment(i,r0,r1,direction);
                 sum+=sine*(r1-r0)*(.5*r1+.5*r0);
                 if constexpr(WithGradient) {

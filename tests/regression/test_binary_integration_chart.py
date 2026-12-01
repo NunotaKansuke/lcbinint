@@ -1,4 +1,6 @@
 """Native binary chart selection, convergence, and physical caustic contacts."""
+from dataclasses import fields, replace
+
 import numpy as np
 import pytest
 
@@ -65,23 +67,41 @@ def test_chart_mutation_and_tracers():
     jax = pytest.importorskip("jax")
     with pytest.raises(ValueError, match="binary_integration_chart"):
         jax.make_jaxpr(lambda t: model(t, PARAMS).magnifications)(np.array(TIMES))
+    with pytest.raises(ValueError, match="binary_integration_chart"):
+        jax.make_jaxpr(lambda q: model(np.asarray(TIMES), dict(PARAMS, q=q)).magnifications)(0.1)
 
 
 @pytest.mark.parametrize("gradient", [False, True])
-def test_compact_chart_validates_times_aliases_and_changed_tolerance(gradient):
+@pytest.mark.parametrize("times", [[0., .1], np.array([0., .1])])
+def test_compact_chart_validates_times_aliases_and_changed_tolerance(gradient, times):
     model = lc.LightCurve(lens="binary", options=options("angular"))
     params = {"t_E": 2., "sep": 1.2, "q": .05, "umin": .4, "rho1": .001}
     model.options.finite_source_reltol = 1.e-5
-    compact = model([0., .1], params, with_gradient=gradient)
+    compact = model(times, params, with_gradient=gradient)
     detailed = model([0., .1], params, with_gradient=gradient, with_diagnostics=True)
     np.testing.assert_allclose(compact.magnifications, detailed.magnifications)
     np.testing.assert_array_equal(compact.status, detailed.status)
+    assert vars(compact).keys() == {field.name for field in fields(lc.LightCurveInfo)}
+    assert compact.diagnostics is None
+    assert replace(compact, diagnostics={"test": True}).diagnostics == {"test": True}
+    if not gradient:
+        assert compact.gradients is None and compact.gradient_parameters == ()
     if gradient:
         np.testing.assert_allclose(compact.gradients, detailed.gradients)
     for times, invalid in (([], params), ([np.nan], params), ([0.], dict(params, t_E=0.)),
                            ([0.], dict(params, sep=np.inf)), ([0.], dict(params, rho1=-.01))):
         with pytest.raises(ValueError):
             model(times, invalid, with_gradient=gradient)
+
+
+def test_compact_parameter_names_preserve_bytes_aliases_and_embedded_nul():
+    model = lc.LightCurve(lens="binary", options=options("angular"))
+    times = np.asarray(TIMES)
+    params = {key.encode(): value for key, value in PARAMS.items()}
+    np.testing.assert_array_equal(model(times, params).magnifications,
+                                  model(times, PARAMS).magnifications)
+    with pytest.raises(KeyError):
+        model(times, dict(PARAMS, **{"q\0extra": 1.}))
 
 
 def caustic_fold(s, q, phase, index):
@@ -156,3 +176,14 @@ def test_source_limb_grazes_physical_fold(s, q, phase, index, rho):
                         assert np.all(np.isfinite(result.gradients))
                         if delta == 0.:
                             assert not result.gradient_valid[0]
+                        if s == 1. and delta == -.02:
+                            # The limb crosses this equal-mass fold transversely.
+                            assert result.gradient_valid[0]
+                            h = rho * 1e-4
+                            offset = np.array([-2., -1., 1., 2.]) * h
+                            stencil = curve(center.real + offset, params)
+                            assert np.all(stencil.value_converged)
+                            # At tE=1 a shift in t0 reverses the epoch shift.
+                            dt0 = -np.dot([1., -8., 8., -1.], stencil.magnifications) / (12*h)
+                            k = list(result.gradient_parameters).index("t0")
+                            np.testing.assert_allclose(result.gradients[0, k], dt0, rtol=1e-4, atol=1e-4)

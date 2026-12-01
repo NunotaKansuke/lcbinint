@@ -77,7 +77,7 @@ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
 
 def lightcurve_value(
     curve, times, params=None, *, mu_atol=None, mu_rtol=None, with_gradient=False,
-    with_diagnostics=True, _info_fields=False,
+    with_diagnostics=True, _info_fields=False, _concrete_only=False,
 ):
     """Routed algebraic-boundary values with error and method diagnostics.
 
@@ -85,11 +85,11 @@ def lightcurve_value(
     router owns the caustic and root caches across all epochs in this call.
     """
     if _info_fields:
-        fields = curve._native._compact_algebraic_boundary(
+        fields = curve._compact_algebraic(
             times, params, mu_atol, mu_rtol, with_gradient,
-            curve.options.binary_integration_chart,
+            curve.options.binary_integration_chart, _concrete_only,
         )
-        if with_gradient:
+        if fields is not None and with_gradient:
             names = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
             if fields["gradients"].shape[1] == 10:
                 names += ("q2", "sep2", "ang")

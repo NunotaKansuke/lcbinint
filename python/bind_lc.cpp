@@ -1,3 +1,4 @@
+#include <string_view>
 #include "bind_lc.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
@@ -176,14 +177,26 @@ std::string inverse_ray_grid_from_mode(int mode)
 lcbi_params params_from_dict(const py::dict& d)
 {
     auto p = lcbi_default_params();
-	    for (auto& item : d) {
-	        const std::string key = item.first.cast<std::string>();
-	        if (key == "orbital_motion_mode") {
-	            p.orbital_motion_mode = item.second.cast<lcbi_orbital_motion_mode>();
-	            continue;
-	        }
-	        // Most params are double; handle int-typed ones below if needed
-	        const double val = item.second.cast<double>();
+    for (auto item : d) {
+        // Borrow UTF-8 storage from ordinary Python keys. Keep pybind's
+        // string conversion for the bytes keys accepted by older callers.
+        std::string converted;
+        std::string_view key;
+        if (PyUnicode_Check(item.first.ptr())) {
+            Py_ssize_t size;
+            const char* data = PyUnicode_AsUTF8AndSize(item.first.ptr(), &size);
+            if (!data) throw py::error_already_set();
+            key = {data, static_cast<std::size_t>(size)};
+        } else {
+            converted = item.first.cast<std::string>();
+            key = converted;
+        }
+        if (key == "orbital_motion_mode") {
+            p.orbital_motion_mode = item.second.cast<lcbi_orbital_motion_mode>();
+            continue;
+        }
+        const double val = PyFloat_CheckExact(item.second.ptr())
+            ? PyFloat_AS_DOUBLE(item.second.ptr()) : item.second.cast<double>();
         if      (key == "t0"   || key == "t_0")  p.t0    = val;
         else if (key == "tE"   || key == "t_E")  p.tE    = val;
         else if (key == "u0"   || key == "umin")  p.umin  = val;
@@ -228,7 +241,7 @@ lcbi_params params_from_dict(const py::dict& d)
         else if (key == "t0_2" || key == "u0_2" || key == "rho2" ||
                  key == "flux_ratio" || key == "source_mass_ratio") { /* skip */ }
         else {
-            throw py::key_error("lcbinint: unknown parameter '" + key + "'");
+            throw py::key_error("lcbinint: unknown parameter '" + std::string(key) + "'");
         }
     }
     return p;
@@ -268,15 +281,13 @@ using TimesArray = py::array_t<double, py::array::c_style | py::array::forcecast
 
 std::vector<double> times_from_array(const TimesArray& times)
 {
-    const auto buffer = times.request();
-    if (buffer.ndim == 0) {
-        return {*static_cast<const double*>(buffer.ptr)};
+    if (times.ndim() == 0) {
+        return {*times.data()};
     }
-    if (buffer.ndim != 1) {
+    if (times.ndim() != 1) {
         throw std::invalid_argument("times must be one-dimensional");
     }
-    const auto* pointer = static_cast<const double*>(buffer.ptr);
-    return {pointer, pointer + buffer.size};
+    return {times.data(), times.data() + times.size()};
 }
 
 py::array_t<double> compute(
@@ -344,22 +355,19 @@ void restore_epoch_order(std::vector<T>& values,
     values = std::move(restored);
 }
 
-std::vector<lcbinint::model::MagnificationExecutionPlan> algebraic_boundary_execution_plan(
-    std::size_t count, double mu_atol, double mu_rtol)
+lcbinint::model::MagnificationExecutionPlan algebraic_boundary_execution_plan(
+    double mu_atol, double mu_rtol)
 {
     if (!(std::isfinite(mu_atol) && mu_atol >= 0.0 &&
           std::isfinite(mu_rtol) && mu_rtol >= 0.0)) {
         throw std::invalid_argument(
             "algebraic-boundary tolerances must be finite and nonnegative");
     }
-    std::vector<lcbinint::model::MagnificationExecutionPlan> plan(count);
-    for (auto& entry : plan) {
-        entry.method = lcbinint::magnification::FiniteSourceMethod::algebraic_boundary_auto;
-        entry.algebraic_boundary_atol = mu_atol;
-        entry.algebraic_boundary_rtol = mu_rtol;
-    }
-    if (!plan.empty()) plan.front().clear_binary_epoch_caches_before = true;
-    return plan;
+    lcbinint::model::MagnificationExecutionPlan entry{};
+    entry.method = lcbinint::magnification::FiniteSourceMethod::algebraic_boundary_auto;
+    entry.algebraic_boundary_atol = mu_atol;
+    entry.algebraic_boundary_rtol = mu_rtol;
+    return entry;
 }
 
 // Owned NumPy arrays for the ordinary LightCurveInfo result. Fill in caller
@@ -368,15 +376,19 @@ struct AlgebraicCurveArrays {
     py::array_t<double> mu;
     py::array_t<int8_t> status;
     py::array_t<bool> value_ok, support, seeds, discovery, integrated;
-    py::array_t<double> gradients;
-    py::array_t<bool> valid;
+    std::optional<py::array_t<double>> gradients;
+    std::optional<py::array_t<bool>> valid;
     const int columns;
+    const py::tuple& keys;
 
-    AlgebraicCurveArrays(py::ssize_t rows, int ncols)
+    AlgebraicCurveArrays(py::ssize_t rows, int ncols, const py::tuple& result_keys)
         : mu(rows), status(rows), value_ok(rows), support(rows), seeds(rows),
-          discovery(rows), integrated(rows),
-          gradients({rows, static_cast<py::ssize_t>(ncols)}),
-          valid(ncols ? rows : 0), columns(ncols) {}
+          discovery(rows), integrated(rows), columns(ncols), keys(result_keys) {
+        if (columns) {
+            gradients.emplace(std::array<py::ssize_t,2>{rows, ncols});
+            valid.emplace(rows);
+        }
+    }
 
     void value(std::size_t i, double estimate, bool value_converged,
                bool fully_converged, bool certified, bool proven,
@@ -400,22 +412,27 @@ struct AlgebraicCurveArrays {
         for (double d : row)
             if (!std::isfinite(d))
                 throw std::runtime_error("algebraic_boundary: no finite gradients candidate");
-        std::copy(row.begin(), row.end(), gradients.mutable_data() + i * N);
-        valid.mutable_data()[i] = reliable;
+        std::copy(row.begin(), row.end(), gradients->mutable_data() + i * N);
+        valid->mutable_data()[i] = reliable;
     }
 
     py::dict result() const {
         py::dict out;
-        out["magnifications"] = mu;
-        out["status"] = status;
-        out["value_converged"] = value_ok;
-        out["support_certified"] = support;
-        out["seed_support_proven"] = seeds;
-        out["frontier_discovery_completed"] = discovery;
-        out["support_required"] = integrated;
+        std::size_t index = 0;
+        auto put = [&](py::handle value) {
+            if (PyDict_SetItem(out.ptr(), PyTuple_GET_ITEM(keys.ptr(), index++), value.ptr()) < 0)
+                throw py::error_already_set();
+        };
+        put(mu);
+        put(status);
+        put(value_ok);
+        put(support);
+        put(seeds);
+        put(discovery);
+        put(integrated);
         if (columns) {
-            out["gradients"] = gradients;
-            out["gradient_valid"] = valid;
+            put(*gradients);
+            put(*valid);
         }
         return out;
     }
@@ -473,7 +490,7 @@ py::dict compute_algebraic_boundary_diagnostic(
 {
     const auto tv = times_from_array(times);
     const auto order = orbital_epoch_order(lc, tv);
-    const auto plan = algebraic_boundary_execution_plan(tv.size(), mu_atol, mu_rtol);
+    auto entry = algebraic_boundary_execution_plan(mu_atol, mu_rtol);
     using Method = lcbinint::magnification::FiniteSourceMethod;
     if (!with_diagnostics) {
         const auto resolved = lc.apply_coords(params);
@@ -488,7 +505,8 @@ py::dict compute_algebraic_boundary_diagnostic(
             py::gil_scoped_release release;
             for (std::size_t position = 0; position < count; ++position) {
                 const auto i = order.empty() ? position : order[position];
-                const auto result = model.magnification(tv[i], plan[position]);
+                entry.clear_binary_epoch_caches_before = position == 0;
+                const auto result = model.magnification(tv[i], entry);
                 const bool integral = result.finite_source_method ==
                     static_cast<int>(Method::algebraic_boundary);
                 const bool converged = result.status == lcbinint::EvaluationStatus::ok &&
@@ -547,6 +565,8 @@ py::dict compute_algebraic_boundary_diagnostic(
         auto ordered_times = tv;
         if (!order.empty())
             for (std::size_t i = 0; i < order.size(); ++i) ordered_times[i] = tv[order[i]];
+        std::vector<lcbinint::model::MagnificationExecutionPlan> plan(tv.size(), entry);
+        if (!plan.empty()) plan.front().clear_binary_epoch_caches_before = true;
         results = lc.evaluate_preplanned_diagnostic(ordered_times, params, plan, &epoch_seconds, chart);
         restore_epoch_order(results, order);
         restore_epoch_order(epoch_seconds, order);
@@ -2628,9 +2648,21 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             py::arg("times"), py::arg("params"), py::arg("methods"),
             py::arg("resolutions"))
         .def("_compact_algebraic_boundary",
-            [](const LC& lc, const TimesArray& times, py::dict d,
+            [keys = py::make_tuple("magnifications", "status", "value_converged",
+                 "support_certified", "seed_support_proven", "frontier_discovery_completed",
+                 "support_required", "gradients", "gradient_valid")](const LC& lc, const TimesArray& times, py::dict d,
                std::optional<double> requested_atol, std::optional<double> requested_rtol,
-               bool gradient, const std::optional<std::string>& chart) {
+               bool gradient, const std::optional<std::string>& chart, bool concrete_only) -> py::object {
+                // A traced or structured argument needs Python dispatch before
+                // any coercion. Plain numeric calls can go straight to the solver.
+                if (concrete_only) {
+                    if (gradient && (lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax))
+                        return py::none();
+                    for (auto item : d) {
+                        auto value = item.second.ptr();
+                        if (!PyFloat_Check(value) && !PyLong_Check(value)) return py::none();
+                    }
+                }
                 const auto params = params_from_dict(d);
                 const auto selected = binary_chart_from(lc, params, chart);
                 const auto& model = lc.model();
@@ -2663,14 +2695,15 @@ LightCurves with a ground Site apply the terrestrial correction.)")
                 const bool triple = params.q2 > 0;
                 if (gradient && (lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax))
                     throw std::invalid_argument("compact gradient requires static geometry");
-                AlgebraicCurveArrays out(times.size(), gradient ? (triple ? 10 : 7) : 0);
+                AlgebraicCurveArrays out(times.size(), gradient ? (triple ? 10 : 7) : 0, keys);
                 if (!gradient)
                     return compute_algebraic_boundary_diagnostic(lc, times, params, atol, rtol, false, &out, selected);
                 if (triple)
                     return triple_algebraic_gradient(lc, times, params, atol, rtol, &out);
                 return compute_algebraic_boundary_value_gradient(lc, times, params, &out, selected);
             }, py::arg("times"), py::arg("params"), py::arg("mu_atol"), py::arg("mu_rtol"),
-               py::arg("with_gradient"), py::arg("binary_integration_chart") = py::none())
+               py::arg("with_gradient"), py::arg("binary_integration_chart") = py::none(),
+               py::arg("concrete_only") = false)
         .def("_evaluate_algebraic_boundary",
             [&](const LC& lc, const TimesArray& times, py::dict d,
                 double mu_atol, double mu_rtol, bool with_gradient, bool with_diagnostics,

@@ -254,6 +254,19 @@ class LightCurveInfo:
 
     __array_priority__ = 1000
 
+    @classmethod
+    def _from_native_fields(cls, times, fields):
+        # The compact binding returns a new dictionary with checked arrays on
+        # each call. Transfer it directly into the frozen dataclass instance.
+        fields["times"] = times
+        fields["diagnostics"] = None
+        fields.setdefault("gradients", None)
+        fields.setdefault("gradient_valid", None)
+        fields.setdefault("gradient_parameters", ())
+        result = object.__new__(cls)
+        object.__setattr__(result, "__dict__", fields)
+        return result
+
     @property
     def statuses(self):
         """Human-readable per-epoch status names."""
@@ -533,6 +546,7 @@ class LightCurve:
                 else:
                     kwargs["site"] = limited_site
         self._native = _NativeLightCurve(*positional, **kwargs)
+        self._compact_algebraic = self._native._compact_algebraic_boundary
         if finite_source_backend is None:
             finite_source_backend = _default_finite_source_backend(self._native, jax=jax)
         self.limb_darkening = LimbDarkening(self._native.ld_c, self._native.ld_d)
@@ -1012,7 +1026,7 @@ class LightCurve:
                 with_diagnostics=with_diagnostics, _info_fields=compact,
             )
             if "magnifications" in raw:
-                return LightCurveInfo(times=time_array, **raw)
+                return LightCurveInfo._from_native_fields(time_array, raw)
             values = np.asarray(raw["mu"], dtype=float).reshape(-1)
             converged = np.asarray(raw["fully_converged"], dtype=bool).reshape(-1)
             # lightcurve_value has already checked every magnification.
@@ -1539,6 +1553,16 @@ class LightCurve:
         LD-coefficient derivatives are not certified.
         """
         merged = params if isinstance(params, dict) and not kwargs else self._merge_params(params, **kwargs)
+        options = self._options
+        if (not with_diagnostics and options.finite_source_backend == "algebraic_boundary"
+                and not options.jax and options.t_lim is None
+                and type(times) is np.ndarray and times.ndim == 1 and times.dtype == np.float64):
+            fields = algebraic_boundary.lightcurve_value(
+                self, times, merged, with_gradient=with_gradient, with_diagnostics=False,
+                _info_fields=True, _concrete_only=True)
+            if fields is not None and "magnifications" in fields:
+                return LightCurveInfo._from_native_fields(times, fields)
+
         native_algebraic_gradient = (
             with_gradient
             and self._options.finite_source_backend == "algebraic_boundary"

@@ -1388,6 +1388,18 @@ void PointSourceMagnifier::binary_mag0_batch(
     std::size_t count,
     std::vector<BinaryImage>* images) const
 {
+    binary_mag0_batch(separation, mass_ratio, sources, magnifications, count, images, nullptr);
+}
+
+void PointSourceMagnifier::binary_mag0_batch(
+    double separation,
+    double mass_ratio,
+    const SourcePosition* sources,
+    double* magnifications,
+    std::size_t count,
+    std::vector<BinaryImage>* images,
+    const SourcePosition* center_seed) const
+{
     if (sources == nullptr || magnifications == nullptr) {
         return;
     }
@@ -1401,32 +1413,48 @@ void PointSourceMagnifier::binary_mag0_batch(
     const FastBinaryConstants constants = make_fast_vbm_constants(separation, mass_ratio);
     std::array<::complex, 6> coefficients;
     std::array<::complex, 5> roots;
-    bool warm = false;
+    bool warm = center_seed && root_cache_valid_ && root_cache_selection_valid_ &&
+        separation == root_cache_separation_ && mass_ratio == root_cache_mass_ratio_ &&
+        center_seed->x == root_cache_source_.x && center_seed->y == root_cache_source_.y;
     FastBinaryGeometry previous_geometry;
+    PhysicalRootSelection selected;
+    if (warm) {
+        previous_geometry = make_fast_vbm_geometry(constants, *center_seed);
+        selected.physical = root_cache_physical_;
+        for (std::size_t i = 0; i < roots.size(); ++i)
+            roots[i] = {root_cache_roots_[i].x, root_cache_roots_[i].y};
+    }
     for (std::size_t i = 0; i < count; ++i) {
         const FastBinaryGeometry geometry = make_fast_vbm_geometry(constants, sources[i]);
         binary_polynomial_coefficients(geometry, coefficients);
+        bool usable = false;
         if (warm && binary_root_step_is_local(previous_geometry, geometry)) {
-            apply_binary_image_predictor(previous_geometry, geometry, roots);
-            if (!polish_binary_root_set(coefficients, roots) ||
-                !polynomial_roots_are_usable(coefficients, roots) ||
-                max_physical_residual_squared(geometry, roots) > 1.0e-18) {
-                cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
+            apply_binary_image_predictor(previous_geometry, geometry, roots, &selected.physical);
+            if (polish_binary_root_set(coefficients, roots) &&
+                polynomial_roots_are_usable(coefficients, roots)) {
+                selected = select_physical_roots(geometry, roots);
+                usable = selected.max_residual_squared <= 1.0e-18;
             }
-        } else {
-            cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
-            warm = true;
         }
+        if (!usable) {
+            cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
+            selected = select_physical_roots(geometry, roots);
+        }
+        warm = true;
         if (images) {
-            const auto selected = select_physical_roots(geometry, roots);
-            magnifications[i] = point_source_result_from_roots(geometry, roots, &selected).magnification;
             auto& physical = images[i];
-            physical.clear(); physical.reserve(5);
-            for (std::size_t j = 0; j < roots.size(); ++j) if (selected.physical[j])
-                physical.push_back({{roots[j].re, roots[j].im},
-                    jacobian_determinant(geometry, roots[j])});
+            physical.clear();
+            physical.reserve(5);
+            double mu = 0.;
+            for (std::size_t j = 0; j < roots.size(); ++j) {
+                if (!selected.physical[j]) continue;
+                const double det = jacobian_determinant(geometry, roots[j]);
+                physical.push_back({{roots[j].re, roots[j].im}, det});
+                mu += 1. / std::abs(det);
+            }
+            magnifications[i] = mu;
         } else {
-            magnifications[i] = point_source_result_from_roots(geometry, roots).magnification;
+            magnifications[i] = point_source_result_from_roots(geometry, roots, &selected).magnification;
         }
         previous_geometry = geometry;
     }

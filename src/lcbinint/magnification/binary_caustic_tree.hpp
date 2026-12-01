@@ -24,8 +24,10 @@ class BinaryCausticTree {
     bool phase_tangent_=false;
     SourcePosition witness_source_{};
     double witness_clearance_=0.0;
+    SourcePosition limb_witness_source_{};
+    double limb_witness_radius_=0., limb_witness_clearance_=0.;
 
-    double visit(int index,SourcePosition source,double required,int& budget) {
+    double visit(int index,SourcePosition source,double required,int& budget,double limb_radius) {
         if(nodes_[index].generation!=generation_) {
             if(budget--<=0)return 0.0;
             const auto center=nodes_[index].center,half=nodes_[index].half_width;
@@ -34,7 +36,7 @@ class BinaryCausticTree {
             nodes_[index].generation=generation_;
             nodes_[index].lower=0.;
         }
-        if(nodes_[index].lower>required) {
+        if(limb_radius==0. && nodes_[index].lower>required) {
             const auto& n=nodes_[index];
             const double moved=std::abs(source.x-n.witness.x)+std::abs(source.y-n.witness.y);
             const double margin=512.*std::numeric_limits<double>::epsilon()*
@@ -48,16 +50,31 @@ class BinaryCausticTree {
             // for both the distance bound and the blocking-anchor test.
             const double y=std::abs(source.y);
             double clearance=std::numeric_limits<double>::infinity();
+            // At critical phase phi, dw = dz + conj(exp(i*phi)*dz)
+            // lies along exp(-i*phi/2). The preimage of the source limb
+            // can be singular only when its centre is w +/- rho times the
+            // perpendicular unit vector. Cover both offset curves and their
+            // conjugates, allowing for rotation over the entire phase interval.
+            const double angle=.5*nodes_[index].center;
+            const double offset_x=limb_radius==0. ? 0. : limb_radius*std::sin(angle);
+            const double offset_y=limb_radius==0. ? 0. : limb_radius*std::cos(angle);
+            const double rotation_error=.5*limb_radius*nodes_[index].half_width;
             for(std::size_t i=0;i<nodes_[index].disks.size()/2;++i) {
                 const auto& disk=nodes_[index].disks[i];
-                const double distance=binary_caustic_norm(
-                    {source.x-disk.first.x,y-std::abs(disk.first.y)});
+                double distance;
+                if(limb_radius==0.) {
+                    distance=binary_caustic_norm({source.x-disk.first.x,y-std::abs(disk.first.y)});
+                } else {
+                    const double dx=source.x-disk.first.x;
+                    distance=std::min(std::hypot(dx-offset_x,y-std::abs(disk.first.y+offset_y)),
+                                      std::hypot(dx+offset_x,y-std::abs(disk.first.y-offset_y)));
+                }
                 if(distance<required)return 0.0;
                 const double norm_error=4*std::numeric_limits<double>::epsilon()*distance;
-                clearance=std::min(clearance,(distance-disk.second)-norm_error);
+                clearance=std::min(clearance,(distance-disk.second)-norm_error-rotation_error);
             }
             const double pad=256*std::numeric_limits<double>::epsilon()*
-                (1.+std::abs(source.x)+y+std::abs(clearance));
+                (1.+std::abs(source.x)+y+limb_radius+std::abs(clearance));
             const double lower=clearance-pad;
             if(std::isfinite(lower) && lower>required)return lower;
         }
@@ -73,10 +90,10 @@ class BinaryCausticTree {
             nodes_[index].left=left;nodes_[index].right=left+1;
         }
         const int left=nodes_[index].left,right=nodes_[index].right;
-        const double first=visit(left,source,required,budget);
+        const double first=visit(left,source,required,budget,limb_radius);
         if(!(first>required))return 0.0;
-        const double lower=std::min(first,visit(right,source,required,budget));
-        if(lower>required) {
+        const double lower=std::min(first,visit(right,source,required,budget,limb_radius));
+        if(limb_radius==0. && lower>required) {
             nodes_[index].witness=source;
             nodes_[index].lower=lower;
         }
@@ -107,12 +124,16 @@ public:
         return false;
     }
 
-    void clear() {nodes_.clear();witness_clearance_=0.0;}
+    void clear() {
+        nodes_.clear();
+        witness_clearance_=limb_witness_clearance_=0.;
+        last_blocked_phase_=0;
+    }
 
     double clearance(double separation,double q,SourcePosition source,
-                     double required,double width) {
-        if(!(separation>0.0 && q>0.0 && required>=0.0 && width>=0.0 && width<separation) ||
-           !std::isfinite(separation+q+required+width+source.x+source.y))return 0.0;
+                     double required,double width,double limb_radius=0.) {
+        if(!(separation>0.0 && q>0.0 && required>=0.0 && width>=0.0 && width<separation && limb_radius>=0.) ||
+           !std::isfinite(separation+q+required+width+source.x+source.y+limb_radius))return 0.0;
         constexpr double padding=512.0*std::numeric_limits<double>::epsilon();
         const double drift=std::abs(separation-separation_)+
             padding*(1.0+separation+separation_);
@@ -122,28 +143,41 @@ public:
                 constexpr double pi=3.14159265358979323846;
                 for(int k=0;k<16;++k)nodes_.push_back({2.0*pi*(k+0.5)/32.0,pi/32.0,0});
             }
-            separation_=separation;q_=q;width_=width;witness_clearance_=0.0;
+            separation_=separation;q_=q;width_=width;witness_clearance_=limb_witness_clearance_=0.0;
             if(++generation_==0) {
                 generation_=1;
                 for(auto& node:nodes_)node.generation=0;
             }
         }
-        const double moved=std::hypot(source.x-witness_source_.x,source.y-witness_source_.y);
-        const double available=witness_clearance_-moved-
-            padding*(1.0+witness_clearance_+moved+std::abs(source.x)+std::abs(source.y));
+        // The two offset curves move by at most |delta rho|. Reuse a
+        // proven separation only after subtracting both centre and radius drift.
+        const bool limb=limb_radius>0.;
+        const auto witness=limb ? limb_witness_source_ : witness_source_;
+        const double previous=limb ? limb_witness_clearance_ : witness_clearance_;
+        const double moved=std::hypot(source.x-witness.x,source.y-witness.y)+
+            (limb ? std::abs(limb_radius-limb_witness_radius_) : 0.);
+        const double available=previous-moved-
+            padding*(1.+previous+moved+std::abs(source.x)+std::abs(source.y)+limb_radius);
         if(available>required)return available;
-        int budget=128;
+        int budget=limb ? 256 : 128;
         // Revisit the previously blocking phase first on nearby epochs.
         // Its enclosure and the query disk are checked afresh on every call.
         const int first=last_blocked_phase_;
-        double lower=visit(first,source,required,budget);
+        double lower=visit(first,source,required,budget,limb_radius);
         if(!(lower>required))return 0.0;
         for(int k=0;k<16;++k) {
             if(k==first)continue;
-            lower=std::min(lower,visit(k,source,required,budget));
+            lower=std::min(lower,visit(k,source,required,budget,limb_radius));
             if(!(lower>required)){last_blocked_phase_=k;return 0.0;}
         }
-        witness_source_=source;witness_clearance_=lower;
+        if(limb) {
+            limb_witness_source_=source;
+            limb_witness_radius_=limb_radius;
+            limb_witness_clearance_=lower;
+        } else {
+            witness_source_=source;
+            witness_clearance_=lower;
+        }
         return lower;
     }
 };

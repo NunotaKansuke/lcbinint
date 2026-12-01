@@ -106,6 +106,14 @@ public:
         double* magnifications,
         std::size_t count,
         std::vector<BinaryImage>* images = nullptr) const;
+    void binary_mag0_batch(
+        double separation,
+        double mass_ratio,
+        const SourcePosition* sources,
+        double* magnifications,
+        std::size_t count,
+        std::vector<BinaryImage>* images,
+        const SourcePosition* center_seed) const;
     std::vector<BinaryImage> binary_images(double separation, double mass_ratio, SourcePosition source) const;
     std::vector<BinaryImageCandidate> binary_image_candidates(
         double separation,

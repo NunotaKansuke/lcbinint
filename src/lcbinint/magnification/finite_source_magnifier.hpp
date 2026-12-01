@@ -220,6 +220,11 @@ public:
             caustic_geometry_.mass_ratio == mass_ratio;
     }
 
+    FiniteSourceResult angular_binary_value(
+        double separation, double mass_ratio, SourcePosition source, double radius,
+        const PointSourceMagnifier& point, double atol, double rtol,
+        double& point_mu, int& center_image_count) const;
+
     FiniteSourceResult binary_mag(
         double separation,
         double mass_ratio,
