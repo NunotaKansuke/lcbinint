@@ -313,12 +313,32 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate_value
             panels.push_back(std::move(panel));
         }
     }
-    double event_error=out.support.bounded_component_error;
-    for(auto event:out.support.events) {
-        double bound=std::acos(-1.)*(event.radius_hi-event.radius_lo)*(event.radius_hi+event.radius_lo)/denominator;
-        if(bound>options.relative_tolerance*.01)bound*=annular_support_fraction(event.radius_lo,event.radius_hi,p);
-        event_error+=bound;
-    }
+    bool coarse_event_bound=false;
+    const auto event_uncertainty=[&](bool try_coarse) {
+        double uncertainty=out.support.bounded_component_error;
+        const double target=options.relative_tolerance*.01;
+        for(const auto* domain:domains)for(const auto& event:domain->events) {
+            double bound=std::acos(-1.)*(event.radius_hi-event.radius_lo)*(event.radius_hi+event.radius_lo)/denominator;
+            if(bound>target) {
+                double fraction=1.;
+                if(try_coarse && domain->included_image) {
+                    // All flux in this domain lies in the certified image disk.
+                    // At R >= lo > 2r its apparent half-angle is at most
+                    // asin(r/(lo-r)), giving a full-turn fraction <= r/lo.
+                    const double r=domain->included_image->radius,lo=event.radius_lo;
+                    if(lo>2*r)fraction=std::nextafter(r/lo,INFINITY);
+                }
+                if(try_coarse && fraction>target/bound)
+                    fraction=std::min(fraction,coarse_annular_fraction(event.radius_lo,event.radius_hi,p,target/bound));
+                if(try_coarse)coarse_event_bound=true;
+                else fraction=annular_support_fraction(event.radius_lo,event.radius_hi,p);
+                bound*=fraction;
+            }
+            uncertainty+=bound;
+        }
+        return uncertainty;
+    };
+    double event_error=event_uncertainty(!trace && loose_value);
     for(int iteration=0;iteration<=options.maximum_refinements;++iteration) {
         RadiusIntegral<Gradient> sum{};
 
@@ -343,6 +363,13 @@ template<bool Gradient=false> inline IntegrationResult<Gradient> integrate_value
         out.normalized.f0+=out.support.bounded_component_value;
         out.magnification=out.normalized.f0;
         out.error_estimate=out.normalized.angular_error+out.normalized.endpoint_error+event_error;
+        // A coarse bound can certify convergence on its own. Before adding
+        // quadrature nodes, recover the tighter bound on this same mesh.
+        if(coarse_event_bound && out.error_estimate>options.absolute_tolerance+options.relative_tolerance*std::abs(out.magnification)) {
+            event_error=event_uncertainty(false);
+            coarse_event_bound=false;
+            out.error_estimate=out.normalized.angular_error+out.normalized.endpoint_error+event_error;
+        }
         out.converged=std::isfinite(out.magnification) && out.magnification>0 &&
             out.error_estimate<=options.absolute_tolerance+options.relative_tolerance*std::abs(out.magnification);
         if constexpr(Gradient)out.gradient_valid=out.converged && std::all_of(out.normalized.df0.begin(),out.normalized.df0.end(),[](double g){return std::isfinite(g);});

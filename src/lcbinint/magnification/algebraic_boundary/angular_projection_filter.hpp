@@ -103,6 +103,7 @@ inline ExtendedBall extended_quotient(ExtendedBall a,ExtendedBall b) {
     return {candidate,double((r/lower+radius_floor)*(1+32*radius_epsilon))};
 }
 
+template<class B> inline B scale_power(B x,double factor){return B(factor)*x;}
 #include "angular_projection_schur.inc"
 
 template<class B> struct Filter {
@@ -254,21 +255,42 @@ static int upper_bound(const Controls& b,int depth,int& budget) {
 // A single sign variation with opposite endpoint signs isolates one simple
 // real root. Its numerical seed is used only for the physical contact solve.
 template<class Real>
-static double bisect_seed(const std::array<Real,17>& c) {
-    double lo=0.,hi=1.;
-    for(int k=0;k<36;++k) {
+static double bracketed_seed(const std::array<Real,17>& c) {
+    Real middle=0;
+    for(auto v:c)middle+=v;
+    if(middle==0)return .5;
+    const bool reverse=(middle>0)==(c[0]>0);
+    const auto convert=[&](double t){return reverse?1./(1+t):t/(1+t);};
+    // Use the half-chart containing the zero. Its power coordinate t is
+    // in [0,1], so every Horner step uses the same coefficient order.
+    double lo=0,hi=1;
+    const Real first=c[reverse?16:0];
+    const auto value=[&](double t) {
+        const Real z=t,zz=z*z;
+        Real even=c[reverse?0:16],odd=c[reverse?1:15];
+        for(int i=2;i<=14;i+=2){
+            even=even*zz+c[reverse?i:16-i];
+            odd=odd*zz+c[reverse?i+1:15-i];
+        }
+        return (even*z+odd)*z+c[reverse?16:0];
+    };
+    Real left=first,right=middle;
+    for(int k=0;k<8;++k) {
         const double mid=.5*(lo+hi);
-        const bool reverse=mid>.5;
-        const Real t=reverse?(1-mid)/mid:mid/(1-mid);
-        Real f=c[reverse?0:16];
-        for(int i=1;i<=16;++i)f=f*t+c[reverse?i:16-i];
-        if((f>0)==(c[0]>0))lo=mid;else hi=mid;
+        const Real f=value(mid);
+        if((f>0)==(first>0)){lo=mid;left=f;}else{hi=mid;right=f;}
     }
-    return .5*(lo+hi);
+    for(int k=0;k<6;++k) {
+        if(right==left)break;
+        const double x=lo+(hi-lo)*double(left/(left-right));
+        if(!(x>lo && x<hi))break;
+        const Real f=value(x);
+        if((f>0)==(first>0)){lo=x;left=f;}else{hi=x;right=f;}
+    }
+    return convert((left<0?-left:left)<(right<0?-right:right)?lo:hi);
 }
 static double seed(const Controls& b) {
-    // Bisection only places the initial guess inside an already certified
-    // box. Normal binary64 coefficients suffice for its 36 binary steps.
+    // This estimate only seeds the physical solve inside a certified box.
     std::array<double,17> c;
     int choose=1;
     for(int i=0;i<=16;++i) {
@@ -290,12 +312,12 @@ static double seed(const Controls& b) {
                 extended[j]=(static_cast<long double>(b[j].value)/scale)*binomial;
                 if(j<16)binomial=binomial*(16-j)/(j+1);
             }
-            return bisect_seed(extended);
+            return bracketed_seed(extended);
         }
         c[i]=v*choose;
         if(i<16)choose=choose*(16-i)/(i+1);
     }
-    return bisect_seed(c);
+    return bracketed_seed(c);
 }
 static bool isolate(const Controls& b,double lo,double hi,double offset,
                     int depth,int& budget,std::vector<AngularRootBox>& roots) {

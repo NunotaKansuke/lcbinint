@@ -810,11 +810,21 @@ inline AngularTopology angular_topology(double R,const Geometry& p,
             quad_coefficients=options.fast_roots && cache?cache->at_quad(R):boundary_as<I<__float128>>(R,p).coefficients;
         std::vector<std::pair<double,double>> contracted_roots;int contracted_work=0;
         if(options.fast_roots && monotone_roots(chart(*quad_coefficients,reciprocal_chart),6,lo,hi,
-                options.endpoint_tolerance*.5,contracted_roots,contracted_work,
+                std::max(options.endpoint_tolerance*.5,1e-7),contracted_roots,contracted_work,
                 options.maximum_boxes-out.double_boxes-out.quad_boxes,options.uniform_shortcuts)) {
             out.quad_boxes+=contracted_work;
-            for(auto root:contracted_roots)accept(root.first,root.second,reciprocal_chart);
-            return;
+            bool complete=true;
+            for(auto& root:contracted_roots) {
+                if(!contract_physical(R,p,reciprocal_chart,root.first,root.second,options.endpoint_tolerance) &&
+                   !contract_root(chart(*quad_coefficients,reciprocal_chart),root.first,root.second,options.endpoint_tolerance)) {
+                    complete=false;
+                    break;
+                }
+            }
+            if(complete) {
+                for(auto root:contracted_roots)accept(root.first,root.second,reciprocal_chart);
+                return;
+            }
         }
         struct Box {double lo,hi;Polynomial<__float128> b;};
         std::vector<Box> pending{{lo,hi,restrict(chart(*quad_coefficients,reciprocal_chart),lo,hi)}};
@@ -851,9 +861,30 @@ inline AngularTopology angular_topology(double R,const Geometry& p,
         }
     };
     for(bool reciprocal_chart:{false,true}) {
+        double lower=-1.,upper=1.;
+        if(options.inclusion) {
+            // A root on this half-circle satisfies t = y / (R+x) in
+            // chart coordinates, where x >= 0. Enclose t for the entire
+            // certified component before constructing a root polynomial.
+            const auto& disk=*options.inclusion;
+            const double sign=reciprocal_chart?-1.:1.;
+            const I<double> radius(-disk.radius,disk.radius);
+            const auto x=I<double>(sign*disk.center.real())+radius;
+            const auto y=I<double>(sign*disk.center.imag())+radius;
+            if(x.valid() && x.hi<0)continue;
+            const auto den=I<double>(R)+I<double>(std::max(0.,x.lo),x.hi);
+            if(den.valid() && den.lo>0) {
+                const auto t=y*physical_detail::reciprocal_value(den);
+                if(t.valid()){
+                    lower=std::max(lower,t.lo);upper=std::min(upper,t.hi);
+                    if(lower>upper)continue;
+                    if(lower==upper){lower=-1.;upper=1.;}
+                }
+            }
+        }
         const auto power=chart(coefficients,reciprocal_chart);
         std::vector<std::pair<double,double>> fast_roots;int fast_work=0;
-        if(options.fast_roots && monotone_roots(power,6,-1.,1.,std::max(options.endpoint_tolerance*.5,1e-7),fast_roots,fast_work,options.maximum_boxes,options.uniform_shortcuts)) {
+        if(options.fast_roots && monotone_roots(power,6,lower,upper,std::max(options.endpoint_tolerance*.5,1e-7),fast_roots,fast_work,options.maximum_boxes,options.uniform_shortcuts)) {
             out.double_boxes+=fast_work;
             for(auto root:fast_roots) {
                 double lo=root.first,hi=root.second;
@@ -864,7 +895,7 @@ inline AngularTopology angular_topology(double R,const Geometry& p,
             continue;
         }
         struct Box {double lo,hi;Polynomial<double> b;};
-        std::vector<Box> pending{{-1,1,restrict(chart(coefficients,reciprocal_chart),-1,1)}};
+        std::vector<Box> pending{{lower,upper,restrict(power,lower,upper)}};
         while(!pending.empty() && !failed) {
             auto box=pending.back();pending.pop_back();++out.double_boxes;
             if(out.double_boxes+out.quad_boxes>options.maximum_boxes) {

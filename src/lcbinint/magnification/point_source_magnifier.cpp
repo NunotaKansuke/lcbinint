@@ -1883,8 +1883,17 @@ std::vector<TripleImageCandidate> PointSourceMagnifier::triple_image_candidates(
             same_triple_basis_geometry(triple_warm_geometry_, geometry);
         diagnostics.root_used_warm_start = warm ? 1 : 0;
         run_solve(warm);
+        // The fixed-size validator checks all residuals and reconstructs every
+        // coefficient using the already packed SG coefficients. Retain the
+        // scaled complex division path for extreme leading coefficients.
+        for (int k = 0; k < kTripleDegree; ++k) {
+            sg_roots[k] = {roots[k].real(), roots[k].imag()};
+        }
+        const double leading_norm = std::norm(coefficients.back());
         const bool polynomial_roots_valid =
-            polynomial_roots_are_usable(coefficients, roots);
+            leading_norm >= 1.e-240 && leading_norm <= 1.e240
+                ? polynomial_roots_are_usable(sg_coefficients, sg_roots)
+                : polynomial_roots_are_usable(coefficients, roots);
         if (warm && (continuation_failed || !polynomial_roots_valid)) {
             if (continuation_failed) {
                 diagnostics.root_used_cold_retry = 1;
@@ -2259,6 +2268,16 @@ SourcePosition PointSourceMagnifier::triple_lens_equation(
     SourcePosition image) const
 {
     return model::triple_lens_equation(geometry, image);
+}
+
+bool triple_ray_seeds(const model::TripleLensGeometry& g,SourcePosition y, std::array<Complex,10>& roots){
+    auto poly=triple_polynomial_coefficients(g,y);
+    if(poly.size()!=11 || std::abs(poly.back())==0)return false;
+    std::array<::complex,11> coeff;std::array<::complex,10> sg;
+    for(int i=0;i<=10;i++)coeff[i]={poly[i].real(),poly[i].imag()};
+    cmplx_roots_gen(sg.data(),coeff.data(),10,true,false);
+    for(int i=0;i<10;i++)roots[i]={sg[i].re,sg[i].im};
+    return true;
 }
 
 } // namespace lcbinint::magnification

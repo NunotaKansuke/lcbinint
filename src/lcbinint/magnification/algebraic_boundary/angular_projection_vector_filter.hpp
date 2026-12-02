@@ -52,6 +52,10 @@ inline B divide(B a,B b){
     const auto valid=_mm512_cmp_pd_mask(lower,set(0),_CMP_GT_OQ);
     return {h,l,_mm512_mask_blend_pd(valid,set(INFINITY),err)};
 }
+// Scaling both limbs by 2, 4, or 8 is exact for finite normal results.
+inline B scale_power(B x,double factor) {
+    return {x.hi*set(factor),x.lo*set(factor),x.err*set(factor)+set(radius_floor)};
+}
 #include "angular_projection_schur.inc"
 
 inline B sample(V u,V v,B a,B m,B X,B Y,B rho) {
@@ -80,8 +84,9 @@ inline B sample(V u,V v,B a,B m,B X,B Y,B rho) {
             for(int j=i+1;j<5;++j)swap_mask(sw,b[k][j],b[i][j]);
         }
         det=det*b[k][k];
+        const B reciprocal=k<3?divide(B(1),b[k][k]):B();
         for(int i=k+1;i<5;++i){
-            const B f=divide(b[k][i],b[k][k]);
+            const B f=k<3?b[k][i]*reciprocal:divide(b[k][i],b[k][k]);
             for(int j=i;j<5;++j)b[i][j]=b[i][j]-f*b[k][j];
         }
     }
@@ -149,6 +154,52 @@ inline bool isolate_box(const Coeff& b,double lo,double hi,double off,int depth,
     return isolate_box(left,lo,mid,off,depth+1,budget,out)&&isolate_box(right,mid,hi,off,depth+1,budget,out);
 }
 
+// Convex subdivision cannot amplify absolute control-point error.
+// Carry one radius for the 17 Bernstein coefficients; an ambiguous sign
+// asks the existing double-double isolator to resolve the whole chart.
+struct RoundedControls { alignas(64) double h[24]{}; };
+inline bool isolate_rounded(RoundedControls w,double error,double lo,double hi,double off,
+                            int depth,std::vector<AngularRootBox>& out) {
+    unsigned pos=0,neg=0;
+    for(int i=0;i<17;i+=8) {
+        const auto h=_mm512_load_pd(w.h+i);
+        pos|=unsigned(_mm512_cmp_pd_mask(h,set(error),_CMP_GT_OQ))<<i;
+        neg|=unsigned(_mm512_cmp_pd_mask(h,set(-error),_CMP_LT_OQ))<<i;
+    }
+    if(((pos|neg)&0x1ffff)!=0x1ffff)return false;
+    const int changes=__builtin_popcount((pos^(pos>>1))&0xffff);
+    if(!changes)return true;
+    if(depth>=26 && changes>1)return false;
+    const auto magnitude=_mm512_max_pd(mag(_mm512_load_pd(w.h)),mag(_mm512_load_pd(w.h+8)));
+    const double scale=std::max(std::abs(w.h[16]),_mm512_reduce_max_pd(magnitude));
+    if(!(scale<0x1p1000))return false;
+    if(changes==1) {
+        // The scale cancels in the root. Normalization is only necessary
+        // outside the exponent range of the binary64 Horner evaluation.
+        if(scale<0x1p-850 || scale>0x1p850)return false;
+        static constexpr double choose[]{1,16,120,560,1820,4368,8008,11440,12870,
+                                         11440,8008,4368,1820,560,120,16,1};
+        std::array<double,17> coefficients;
+        for(int i=0;i<=16;++i)coefficients[i]=w.h[i]*choose[i];
+        const double seed=Filter<Narrow>::bracketed_seed(coefficients);
+        out.push_back({off+std::atan(lo),off+std::atan(lo+(hi-lo)*seed),off+std::atan(hi)});
+        return true;
+    }
+    RoundedControls left,right;
+    left.h[0]=w.h[0];right.h[16]=w.h[16];
+    for(int k=1;k<=16;++k) {
+        for(int j=0;j<=16-k;j+=8) {
+            const auto a=_mm512_loadu_pd(w.h+j),b=_mm512_loadu_pd(w.h+j+1);
+            _mm512_storeu_pd(w.h+j,(a+b)*set(.5));
+        }
+        left.h[k]=w.h[0];right.h[16-k]=w.h[16-k];
+    }
+    const double child_error=std::nextafter(error+32*std::numeric_limits<double>::epsilon()*scale+
+        32*std::numeric_limits<double>::min(),INFINITY);
+    const double mid=.5*(lo+hi);
+    return isolate_rounded(left,child_error,lo,mid,off,depth+1,out) &&
+           isolate_rounded(right,child_error,mid,hi,off,depth+1,out);
+}
 // Transpose the interpolation matrix so eight Bernstein controls share a vector.
 inline B lane_weights(int chart,int tile,int k) {
     const auto& w=Filter<Wide>::weights()[chart];
@@ -192,17 +243,43 @@ inline std::optional<int> count(double a,double m,double X,double Y,double rho,s
     for(int chart=0;chart<2;++chart){
         Coeff control;
         for(int g=0;g<3;++g) {
-            B sum{};
-            for(int k=0;k<=16;++k){
-                const auto v=samples[k];
-                sum=sum+ww[chart][g][k]*B(set(v.hi),set(v.lo),set(v.err));
+            // Accumulate the exact residuals of the high product and high sum.
+            // Normalize the accumulated low terms after the full dot product.
+            V high=set(0),low=set(0),tail_size=set(0),radius=set(0);
+            for(int k=0;k<=16;++k) {
+                const auto sample=samples[k];
+                const auto weight=ww[chart][g][k];
+                const V sh=set(sample.hi),sl=set(sample.lo),sr=set(sample.err);
+                const V product=weight.hi*sh;
+                const V residual=_mm512_fmsub_pd(weight.hi,sh,product);
+                V next,carry;twosum(high,product,next,carry);high=next;
+                const V cross1=weight.hi*sl,cross2=weight.lo*sh;
+                low+=((residual+carry)+cross1)+cross2;
+                tail_size+=mag(residual)+mag(carry)+mag(cross1)+mag(cross2);
+                radius+=(mag(weight.hi)+mag(weight.lo))*sr+
+                    (mag(sh)+mag(sl)+sr)*weight.err+mag(weight.lo*sl);
             }
-            control.put(8*g,sum);
+            V h,l;twosum(high,low,h,l);
+            // At most 17 low accumulations and three additions per term.
+            // The final inflation also covers the positive radius sums.
+            const V err=(radius+tail_size*set(64*radius_epsilon)+set(radius_floor))*set(1+128*radius_epsilon);
+            control.put(8*g,{h,l,err});
         }
         for(int i=0;i<=16;++i)if(!control.bounded(i))return std::nullopt;
         if(!control.known(0)||!control.known(16))return std::nullopt;
         if(roots) {
-            if(!isolate_box(control,-1,1,chart?2*std::atan(1.):0,0,budget,*roots))return std::nullopt;
+            RoundedControls centers;
+            double radius=0.;
+            for(int i=0;i<=16;++i) {
+                centers.h[i]=control.h[i];
+                radius=std::max(radius,std::abs(control.l[i])+control.r[i]);
+            }
+            const auto begin=roots->size();
+            const double offset=chart?2*std::atan(1.):0;
+            if(!isolate_rounded(centers,std::nextafter(radius,INFINITY),-1,1,offset,0,*roots)) {
+                roots->resize(begin);
+                if(!isolate_box(control,-1,1,offset,0,budget,*roots))return std::nullopt;
+            }
         } else total+=count_box(control,0,budget);
     }
     return std::min(16,total);

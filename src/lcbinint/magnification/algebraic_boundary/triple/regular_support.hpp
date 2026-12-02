@@ -6,6 +6,8 @@
 #include "lcbinint/magnification/algebraic_boundary/triple/geometry.hpp"
 #include "lcbinint/math/polynomial_roots.hpp"
 #include "interval.hpp"
+#include "angular/critical.hpp"
+#include "angular/escape.hpp"
 #include <vector>
 #include <optional>
 #include <algorithm>
@@ -682,11 +684,32 @@ private:
                 }
             }
         }
-        const int expected=tree_->count({p.X,p.Y},p.rho);
-        if(expected<0) {
+        // A caustic-free disk connected to infinity has exactly four images.
+        // This alternative count avoids the projected complement search for
+        // small disks whose critical-curve parameterization is ill-conditioned.
+        bool exterior=false;
+        const auto remaining_contact=[&] {
             auto contact=contact_plan(p,relative_tolerance,event_budget,try_global_first && out.boxes==0);
             contact.boxes+=out.boxes;
             return contact;
+        };
+        bool attempted_contact=false;
+        if(p.rho<.01 && !tree_->encloses_critical_point({p.X,p.Y},p.rho)) {
+            angular_disk_detail::CriticalGrid<1> disk{p};
+            if(!disk.scan<true>())exterior=angular_disk_detail::EscapeTest{p,{p.X,p.Y},{1,0}}.run();
+            else {
+                auto contact=remaining_contact();
+                if(contact.completed)return contact;
+                attempted_contact=true;
+                event_budget-=std::clamp(contact.boxes-out.boxes,0,event_budget);
+                out=std::move(contact);
+                if(event_budget==0)return out;
+            }
+        }
+        const int expected=exterior?4:tree_->count({p.X,p.Y},p.rho);
+        if(expected<0) {
+            if(attempted_contact)return out;
+            return remaining_contact();
         }
         std::vector<Complex> proposals;
         // Root positions are reusable proposals, not flux/support results.
@@ -711,6 +734,7 @@ private:
             for(int j=0;j<3;++j)geometry.lens_positions[j]={lenses[j].real(),lenses[j].imag()};
             ++native_solves_;
             const auto images=point_.triple_images(geometry,{p.X,p.Y});
+            if(exterior && images.size()!=4)return remaining_contact();
             if(images.size()!=std::size_t(expected)){out.reason="regular_image_count";return out;}
             for(auto image:images)proposals.push_back({image.position.x,image.position.y});
         }
@@ -720,6 +744,11 @@ private:
         // Do not discard a nearly finished regular frontier at 256 boxes and
         // repeat the whole proof in the global planner. Continue it in place.
         auto result=regular_support_detail::event_plan(p,proposals,std::min(1024,event_budget),relative_tolerance/8,allow_omission,nullptr,origin);
+        if(exterior && !result.completed && result.boxes<event_budget) {
+            out.boxes+=result.boxes;
+            event_budget-=result.boxes;
+            return remaining_contact();
+        }
         result.boxes+=out.boxes;
         if(result.completed && !result.events.empty()) {
             const auto e=result.events.back();

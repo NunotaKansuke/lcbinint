@@ -66,6 +66,8 @@ endif()
 # Leaf layer: finite/point-source magnification kernels + root solvers.
 # No dependency on model/, lc/, or obs/ (see .note/session-2026-07-18-final-review.md, A5).
 add_library(lcbinint_magnification
+    src/lcbinint/magnification/algebraic_boundary/triple/polar_contact.cpp
+    src/lcbinint/magnification/algebraic_boundary/triple/angular_uniform.cpp
     src/lcbinint/magnification/algebraic_boundary_autodiff.cpp
     src/lcbinint/magnification/component_certificate.cpp
     src/lcbinint/magnification/finite_source_magnifier.cpp

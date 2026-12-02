@@ -382,8 +382,16 @@ struct Solver {
             auto& lo=result.radii[i];auto& hi=result.radii[i+1];
             const auto refine = [&]() {
                 if constexpr(WithGradient) return scalar.polish_pair(lo,hi,&points[i]);
-                else return scalar.polish(lo,-1,&result.slope[i]) &&
-                            scalar.polish(hi,1,&result.slope[i+1]);
+                else {
+                    if(!scalar.polish_pair(lo,hi,&points[i]))return false;
+                    for(int j=i;j<i+2;++j) {
+                        const auto& p=points[j];
+                        const double tx=scalar.sx-scalar.lx*p.radial_real+scalar.ly*p.radial_imag;
+                        const double ty=scalar.sy-scalar.lx*p.radial_imag-scalar.ly*p.radial_real;
+                        result.slope[j]=(p.gx*ty-p.gy*tx)/p.slope;
+                    }
+                    return true;
+                }
             };
             ok=refine();
             // Near a fold the roots move together and their individual slope
@@ -556,6 +564,26 @@ struct Solver {
         for(int i=0;i<=3;++i)for(int j=0;j<=3;++j)c[i+j]+=dot(n[i],n[j]);
         c[2]-=rho*rho*a*a;c[3]+=2*rho*rho*a*e.real();c[4]-=rho*rho;
         for(int k=1;k<=6;++k)derivative[k-1]=k*c[k];
+        // At a simple fold P and P' share one radius. The linear
+        // Euclidean remainder gives a proposal without solving the quintic.
+        // Only the physical fold polish accepts it, as for quintic seeds.
+        std::array<double,7> dividend,divisor{};
+        std::copy_n(c,7,dividend.begin());
+        std::copy_n(derivative,6,divisor.begin());
+        for(int degree=5;degree>=2;--degree) {
+            if(!std::isfinite(divisor[degree]) || divisor[degree]==0)break;
+            for(int k=degree+1;k>=degree;--k) {
+                const double factor=dividend[k]/divisor[degree];
+                for(int j=0;j<degree;++j)dividend[k-degree+j]-=factor*divisor[j];
+            }
+            dividend.swap(divisor);
+            if(degree==2 && divisor[1]!=0) {
+                const double seed=-divisor[0]/divisor[1];
+                if(seed>0 && std::abs(mapped(seed,e))<=2*rho &&
+                   polish_contact<WithGradient>(bearing,seed,static_cast<long double>(bearing)-window,
+                       static_cast<long double>(bearing)+window,count_change,angle,6))return true;
+            }
+        }
         if(!stationary_work)stationary_work=gsl_poly_complex_workspace_alloc(6);
         if(!stationary_work)return false;
         const int status=gsl_poly_complex_solve(derivative,6,stationary_work,zeros);
@@ -683,7 +711,7 @@ struct Solver {
         return true;
     }
     Anchor sector_anchor(double midpoint,int count,double left,double right) {
-        if(!num_center_images)return cold_anchor(midpoint,roots(midpoint,count));
+
         const C e=std::polar(1.,midpoint);
         const auto ray=scalar_ray(e);
         Anchor found;
@@ -707,6 +735,13 @@ struct Solver {
         }
         for(double r:{left,right}) {
             try_pair(r);
+            if(found.count==count)return found;
+        }
+        // A sector can contain intervals attached to folds farther away
+        // than its two immediate neighbours. Reuse those known radii too.
+        for(const auto& fold:contact_radii) {
+            if(fold.second==left || fold.second==right)continue;
+            try_pair(fold.second);
             if(found.count==count)return found;
         }
         return cold_anchor(midpoint,roots(midpoint,count));
@@ -898,6 +933,17 @@ struct Solver {
     Vec adapt(const std::vector<double>& c,double tol,const std::vector<int>& proven_counts={}) {
         using K=boost::math::quadrature::gauss_kronrod<double,15>;
         using G=boost::math::quadrature::gauss<double,7>;
+        // Every unsplit sector uses the same regularized quadrature nodes.
+        const auto mapped_node=[](double x) {
+            const double u=std::sin(.5*x);
+            return std::array<double,2>{u*u,std::sin(x)};
+        };
+        static const auto full_nodes=[&] {
+            std::array<std::array<double,2>,15> nodes{};
+            for(int i=-7;i<=7;++i)
+                nodes[i+7]=mapped_node(.5*pi+.5*pi*(i<0?-1.:1.)*K::abscissa()[std::abs(i)]);
+            return nodes;
+        }();
         Vec val{};
         Vec errors{};
         // Cancellation in the lens map is amplified when its offset is
@@ -974,13 +1020,13 @@ struct Solver {
                 for (int i=-7;i<=7;++i) {
                     const int k=std::abs(i);
                     const double x=mid+half*(i<0?-1.:1.)*K::abscissa()[k];
-                    const double u=std::sin(.5*x);
-                    const double w=half*.5*length*std::sin(x)/(pi*rho*rho);
+                    const auto node=depth==0?full_nodes[i+7]:mapped_node(x);
+                    const double w=half*.5*length*node[1]/(pi*rho*rho);
                     Motion motion{};
                     if constexpr(WithGradient)
                         for(size_t axis=0;axis<motion.size();++axis)
-                            motion[axis]=left[axis]*(1-u*u)+right[axis]*u*u;
-                    auto v=sample<WithGradient>(c[j-1]+length*u*u,motion,tol);
+                            motion[axis]=left[axis]*(1-node[0])+right[axis]*node[0];
+                    auto v=sample<WithGradient>(c[j-1]+length*node[0],motion,tol);
                     if constexpr(WithGradient)
                         for(size_t axis=0;axis<motion.size();++axis)
                             v[axis+1]+=v[0]*(right[axis]-left[axis])/length;

@@ -3,6 +3,7 @@
 #include "uniform_ray_experiment.hpp"
 #include "lcbinint/magnification/algebraic_boundary.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/integrator.hpp"
+#include "lcbinint/magnification/algebraic_boundary/triple/angular_uniform.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/regular_support.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/frame.hpp"
 #include "lcbinint/magnification/algebraic_boundary/triple/exterior_caustic_bound.hpp"
@@ -8537,7 +8538,7 @@ template<bool Gradient> auto triple_algebraic_epoch(
     // reuse every enclosure if this source later needs a full support proof.
     std::array<kernel::Complex,3> lenses;
     for(int j=0;j<3;++j)lenses[j]={geometry.lens_positions[j].x,geometry.lens_positions[j].y};
-    const auto canonical=kernel::primary_frame(lenses,{source.x,source.y},rho,geometry.masses[1],geometry.masses[2]);
+    const auto canonical=kernel::primary_frame<Gradient>(lenses,{source.x,source.y},rho,geometry.masses[1],geometry.masses[2]);
     auto& prepared=triple_support_preparation();
     const double point_distance=std::max(20.,finite.kinji_threshold)*rho;
     const auto safety=point.triple_safety_diagnostic(geometry,source);
@@ -8597,6 +8598,54 @@ template<bool Gradient> auto triple_algebraic_epoch(
             return out;
         }
     }
+    {
+        // A full-disk range scales linearly in rho. Try this inexpensive
+        // enclosure for small disks before building the radial support plan.
+        if(finite.limb_darkening_c>0 && rho<=accuracy.absolute_tolerance+accuracy.relative_tolerance){
+            std::array<double,8> tangent;
+            if(auto result=kernel::bounded_limb_disk_value(canonical.geometry,finite.limb_darkening_c,
+                    accuracy.absolute_tolerance,accuracy.relative_tolerance,Gradient?&tangent:nullptr)){
+                accept(result->magnification,result->estimated_error,FiniteSourceMethod::algebraic_boundary,
+                       result->evaluations,"triple_bounded_limb_disk");
+                out.value.seed_support_proven=out.value.integral_support_certified=true;
+                out.value.frontier_discovery_completed=true;
+                if constexpr(Gradient) {
+                    out.gradient=canonical.pullback(tangent);
+                    out.gradient_valid=std::all_of(out.gradient.begin(),out.gradient.end(),
+                        [](double v){return std::isfinite(v);});
+                }
+                return out;
+            }
+        }
+    }
+    {
+        if(finite.limb_darkening_c==0){
+            std::array<double,8> tangent;
+            auto result=kernel::angular_uniform_value(canonical.geometry,
+                accuracy.absolute_tolerance,accuracy.relative_tolerance,Gradient?&tangent:nullptr);
+            const char* reason="triple_uniform_angular";
+            // Fixed-resolution runs retain their existing quadrature semantics.
+            if(!result && finite.source_bins<finite.max_source_bins &&
+               std::max(accuracy.absolute_tolerance,accuracy.relative_tolerance)>=1e-3) {
+                result=kernel::polar_contact_value(canonical.geometry,
+                    accuracy.absolute_tolerance,accuracy.relative_tolerance,Gradient?&tangent:nullptr);
+                reason="triple_uniform_polar_contact";
+            }
+            if(result){
+                accept(result->magnification,result->estimated_error,FiniteSourceMethod::algebraic_boundary,
+                       result->evaluations,reason);
+                if constexpr(Gradient){
+                    out.gradient=canonical.pullback(tangent);
+                    out.gradient_valid=std::all_of(out.gradient.begin(),out.gradient.end(),
+                        [](double v){return std::isfinite(v);});
+                }
+                out.value.refinement_level=result->refinements;
+                out.value.seed_support_proven=out.value.integral_support_certified=true;
+                out.value.frontier_discovery_completed=true;
+                return out;
+            }
+        }
+    }
     const auto try_pole_partition=[&]() {
         kernel::IntegrationOptions partition_options;
         partition_options.absolute_tolerance=accuracy.absolute_tolerance;
@@ -8621,10 +8670,7 @@ template<bool Gradient> auto triple_algebraic_epoch(
         if(distance>16*(1+std::sqrt(geometry.masses[primary])+rho+
             std::abs(kernel::Complex(source.x,source.y)-lenses[primary])) && try_pole_partition())return out;
     }
-    const auto frame=[&](){
-        if constexpr(Gradient)return kernel::primary_frame<true>(lenses,{source.x,source.y},rho,geometry.masses[1],geometry.masses[2]);
-        else return canonical;
-    }();
+    const auto& frame=canonical;
     kernel::IntegrationOptions options;options.absolute_tolerance=accuracy.absolute_tolerance;
     options.relative_tolerance=accuracy.relative_tolerance;
     kernel::RadialEventPlan plan;
@@ -8671,7 +8717,7 @@ template<bool Gradient> auto triple_algebraic_epoch(
                     {lenses[primary],lenses[0],lenses[order[2]]},{source.x,source.y},rho,
                     geometry.masses[0],geometry.masses[order[2]]);
                 auto local_plan=triple_reframed_support_preparation(primary-1).plan(local.geometry,
-                    accuracy.relative_tolerance,8192,!Gradient,!Gradient || finite.limb_darkening_c==0);
+                    accuracy.relative_tolerance,8192,!Gradient,true);
                 if(local_plan.completed) {
                     const auto trial=kernel::integrate<Gradient>(local.geometry,finite.limb_darkening_c,options,&local_plan);
                     if(complete(trial)) {
@@ -8683,10 +8729,9 @@ template<bool Gradient> auto triple_algebraic_epoch(
             }
         }
     }
-    // Limb-darkened tangents retain the regular-image partition for quadrature.
+    // Both modes can use a complete global cover. Tangents still require every image.
     if(accuracy.relative_tolerance>=1e-4)
-        plan=triple_support_preparation().plan(frame.geometry,accuracy.relative_tolerance,options.event_box_budget,!Gradient,
-            !Gradient || finite.limb_darkening_c==0);
+        plan=triple_support_preparation().plan(frame.geometry,accuracy.relative_tolerance,options.event_box_budget,!Gradient,true);
     else plan=triple_strict_support(frame.geometry,options.event_box_budget);
     // A regular proposal can refuse and fall back to the full planner. Tight
     // exact-epoch plans are already full attempts, including explicit failure.

@@ -1,6 +1,30 @@
 #pragma once
 #include "angular_topology.hpp"
 namespace lcbinint::algebraic_boundary::triple {
+// Exclude empty angular cells for every radius in [lo, hi]. An unresolved
+// cell contributes its entire width, including when it contains a pole.
+inline double coarse_annular_fraction(double lo,double hi,const Geometry& p,double target) {
+    if (!(lo>0 && hi>lo && target>=0x1p-38 && target<1)) return 1;
+    using Cell=interval_detail::Interval<double>;
+    physical_detail::Ray<Cell> ray(Cell(lo,hi),p);
+    int remaining=96;
+    const auto width=[&](auto&& self,double a,double b,bool reciprocal)->double {
+        if (remaining==0) return b-a;
+        --remaining;
+        const auto value=ray.value(Cell(a,b),reciprocal);
+        if (value && value->valid() && value->hi<0) return 0;
+        if (b-a<=target/4) return b-a;
+        const double mid=(a+b)*.5;
+        const double left=self(self,a,mid,reciprocal);
+        return left+self(self,mid,b,reciprocal);
+    };
+    // Both half-angle charts have |dtheta/dt| <= 2. Dyadic widths down
+    // to 2^-40 sum exactly; dividing by 3 < pi rounds conservatively.
+    const double first=width(width,-1,1,false);
+    const double span=first+width(width,-1,1,true);
+    return std::min(1.,std::nextafter(span/3.,INFINITY));
+}
+
 // Bound angular image coverage over an entire radial band. The radial lens
 // map is Lipschitz away from poles: |df/dR| <= 1+sum(m/distance^2).
 // Thus every original image angle is inside the inflated source at mid-R.

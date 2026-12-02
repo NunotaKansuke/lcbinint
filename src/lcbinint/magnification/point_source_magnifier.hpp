@@ -4,10 +4,15 @@
 #include "lcbinint/model/triple_lens_geometry.hpp"
 
 #include <array>
+#include <complex>
 #include <cstddef>
 #include <vector>
 
 namespace lcbinint::magnification {
+
+// All degree-ten candidates, including nonphysical roots, for branch enclosures.
+bool triple_ray_seeds(const model::TripleLensGeometry&, SourcePosition,
+                      std::array<std::complex<double>,10>&);
 
 struct PointSourceResult {
     double magnification = 0.0;
