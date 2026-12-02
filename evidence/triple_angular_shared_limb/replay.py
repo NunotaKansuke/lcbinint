@@ -13,7 +13,7 @@ kernel.argtypes = [pointer, ctypes.c_double, ctypes.c_int, ctypes.c_int, pointer
 kernel.restype = ctypes.c_int
 checked = 0
 worst = 0.0
-for filename in ("paired40.jsonl", "holdout.jsonl"):
+for filename in ("paired40.jsonl", "holdout.jsonl", "refinement/fresh.jsonl"):
     for line in (directory / "results" / filename).read_text().splitlines():
         record = json.loads(line)
         if not record.get("support", True):

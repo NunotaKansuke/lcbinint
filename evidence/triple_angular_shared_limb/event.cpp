@@ -303,7 +303,17 @@ static std::vector<Complex> limb_witnesses(const Geometry& g,unsigned blocked,st
 
     for(int k=0;k<n;){
         auto uncertain=[&](int i){return (blocked&(1u<<(i/8))) && (fine&(uint64_t(1)<<(i/2)));};
-        if(uncertain(k)){counts[k]=at(k).size();++k;continue;}
+        if(uncertain(k)){
+            int count=-1;
+            if(atlas && have_previous){
+                Complex y=Complex(g.X,g.Y)+std::polar(g.rho*.999999,(k+.219)*2*M_PI/n);
+                count=previous.cover(y,0);
+                if(count<4){
+                    have_previous=previous.reset(g,y) && (count=previous.cover(y,0))>=4;
+                }
+            }
+            counts[k]=count>=4?count:at(k).size();++k;continue;
+        }
         int end=k+1;
         while(end<n && !uncertain(end))++end;
         int count=count_at(fine==~uint64_t(0)?k:(k+end-1)/2);

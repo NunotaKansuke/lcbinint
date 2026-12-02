@@ -11,7 +11,7 @@ template<int groups> struct CriticalGrid {
 
     Mask blocked=0;
     std::array<Complex,groups> mid{};
-    double arc_radius;
+    double arc_radius, arc_slack;
     void mark(Complex z,double half,int depth,Mask mask){
         mask&=~blocked;if(!mask)return;
         if(++visits>budget){blocked|=mask;return;}
@@ -71,12 +71,15 @@ template<int groups> struct CriticalGrid {
                 auto axis=std::conj(std::sqrt(shear/mod));
                 auto projection=std::imag(f*axis);
                 if(std::abs(projection)>g.rho+R*std::abs(1-mod)+remainder+noise)return;
-                double small=R*std::abs(1-mod)+remainder+noise+arc_radius;
+                double small=R*std::abs(1-mod)+remainder+noise+arc_slack;
                 double big=R*(1+mod)+remainder+noise+arc_radius;
                 for(Mask bits=mask;bits;bits&=bits-1){
                     int i=__builtin_ctzll(bits);
                     Complex delta=f-mid[i];
-                    if(std::abs(std::imag(delta*axis))>small || std::norm(delta)>big*big)
+                    // Project the limb tangent too. At grazing contact the normal
+                    // width is quadratic in the angular half width.
+                    double projected_arc=(M_PI/groups)*std::abs(std::real(mid[i]*axis));
+                    if(std::abs(std::imag(delta*axis))>small+projected_arc || std::norm(delta)>big*big)
                         mask&=~(Mask(1)<<i);
                 }
                 if(!mask)return;
@@ -90,6 +93,7 @@ template<int groups> struct CriticalGrid {
         if(!std::all_of(mass.begin(),mass.end(),[](double m){return m>0 && std::isfinite(m);}))return full;
         double r=g.rho*.999999;
         arc_radius=r*(M_PI/groups)+std::abs(g.rho-r)+1e-13*(1+std::hypot(g.X,g.Y)+r);
+        arc_slack=.5*r*(M_PI/groups)*(M_PI/groups)+std::abs(g.rho-r)+1e-13*(1+std::hypot(g.X,g.Y)+r);
         for(int j=0;j<groups;j++)mid[j]=std::polar(r,((j+.5)*128/groups-.5+.219)*2*M_PI/128);
         // One bounding square covers the union of the three unit disks.
         double xmin=lens[0].real(),xmax=xmin,ymin=lens[0].imag(),ymax=ymin;

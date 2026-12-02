@@ -83,13 +83,14 @@ static int star_area(const Geometry& g,int n,double* out){
         const double jac=std::abs(std::imag(std::conj(branch.u)*branch.v));if(!(jac>0))return 0;
         for(int j=0;j<length;j++){
             const auto& node=branch.nodes[j];
-            Complex f=node.z-source,shear{};double ds=0,condition=1+std::abs(node.z)+std::abs(source);
+            Complex f=node.z-source,shear{};double ds=0,remainder=0,condition=1+std::abs(node.z)+std::abs(source);
             for(int k=0;k<3;k++){
                 Complex delta=node.z-lenses[k];double d=std::abs(delta),h=d-node.radius;
                 if(!(h>0))return 0;
                 auto inv=inverse_conjugate(delta),term=mass[k]*inv;
                 f-=term;shear+=term*inv;condition+=std::abs(term);
                 ds+=mass[k]/(d*d)*(node.radius/h)*(2+node.radius/h);
+                remainder+=mass[k]*(node.radius/h)*(node.radius/h)/d;
             }
             auto offset=node.z-branch.origin;
             auto mapped=offset+shear*std::conj(offset);
@@ -97,7 +98,18 @@ static int star_area(const Geometry& g,int n,double* out){
             double delta_f=g.rho*M_PI/n+std::abs(f-g.rho*phase(j%n))+2e-13*condition;
             double B=node.radius;
             double err=delta_f*std::abs(mapped)+g.rho*((1+std::abs(shear))*B+ds*(std::abs(offset)+B));
-            if(!(std::abs(H)>1.001*err))return 0;
+            // For a displacement v in the inverse-image ball, the lens
+            // map F satisfies J(z+v)v = F(z+v)-F(z) + O(v^2).
+            // The pole-wise remainder is bounded by m |v|^2/(d h^2).
+            // On the limb 2 F(z+v).(F(z+v)-f) is exactly
+            // rho^2-|f|^2+|F(z+v)-f|^2. This removes the large
+            // isotropic Jacobian norm of an elongated image.
+            const double noise=2e-13*condition;
+            double mapped_error=delta_f*std::abs(mapped)
+                +.5*(std::abs(g.rho*g.rho-std::norm(f))+delta_f*delta_f)
+                +g.rho*(remainder+ds*std::abs(offset))
+                +noise*(std::abs(mapped)+g.rho+noise);
+            if(!(std::abs(H)>1.001*std::min(err,mapped_error)))return 0;
             int sign=H>0?1:-1;if(branch.sign && sign!=branch.sign)return 0;
             branch.sign=sign;
         }
