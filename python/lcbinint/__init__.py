@@ -1193,6 +1193,27 @@ class LightCurve:
         )
         epochs = np.atleast_1d(np.asarray(times, dtype=np.float64))
 
+        orbit = self._native.orbital_motion
+        orbital = core + ("g1", "g2", "g3")
+        defaults = (0., 0., 0.)
+        if orbit == "kepler":
+            orbital += ("lom_szs", "lom_ar")
+            defaults += (0., 1.)
+        if (not unsupported and not self._native.model.parallax and orbit in ("circular", "kepler")
+                and "angular_gradient_budget" not in diagnostics and all(k in orbital for k in names)):
+            packed = initial if names == orbital else np.asarray(
+                (*initial[:len(core)], *(parameters.get(k, default)
+                  for k, default in zip(orbital[len(core):], defaults))), dtype=np.float64)
+            mapped = self._native._orbital_gradient_rows(
+                epochs, packed, np.asarray(diagnostics["local_gradients"]).reshape(-1, 5))
+            if mapped is not None:
+                if names != orbital:
+                    mapped = mapped[:, [orbital.index(k) for k in names]]
+                valid = np.asarray(diagnostics["gradient_valid"], dtype=bool).reshape(-1)
+                valid = valid & np.all(np.isfinite(mapped), axis=1)
+                diagnostics["gradient_valid"] = valid
+                return names, mapped, valid
+
         def geometry(vector, epochs):
             p = dict(parameters, **dict(zip(active, vector)))
             x, y, separation = _lens_frame_geometry(self._native, epochs, p, self._options)

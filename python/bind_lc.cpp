@@ -279,6 +279,119 @@ py::array_t<double> matrix_to_numpy(
 // Core dispatch: build times vector, release GIL, compute, return numpy array.
 using TimesArray = py::array_t<double, py::array::c_style | py::array::forcecast>;
 
+using OrbitJet = lcbinint::magnification::autodiff::ForwardJet<12>;
+
+// Solve the relative Kepler equation in eccentric-anomaly increment D.
+// b = e cos(E0), c = e sin(E0). Implicit differentiation costs one
+// division per parameter regardless of the number of Newton iterations.
+bool kepler_projection(const OrbitJet& dt, const OrbitJet& motion, const OrbitJet& ar,
+                       const OrbitJet& b, const OrbitJet& c, const OrbitJet& g1,
+                       const OrbitJet& g2, OrbitJet& x, OrbitJet& y)
+{
+    const OrbitJet mean = motion * dt;
+    double anomaly = mean.value;
+    for (int iteration = 0; iteration < 16; ++iteration) {
+        const double sn = std::sin(anomaly), cs = std::cos(anomaly);
+        const double half = std::sin(.5 * anomaly), one_minus_cos = 2.*half*half;
+        const double slope = 1. - b.value*cs + c.value*sn;
+        const double step = ((anomaly - mean.value) - b.value*sn + c.value*one_minus_cos)/slope;
+        if (std::abs(step) <= 4.e-15 * std::max(1., std::abs(anomaly))) {
+            OrbitJet delta(anomaly);
+            for (size_t j = 0; j < delta.derivative.size(); ++j)
+                delta.derivative[j] = (mean.derivative[j] + sn*b.derivative[j]
+                                      - one_minus_cos*c.derivative[j])/slope;
+            const OrbitJet half_sine = scalar_sin(.5 * delta);
+            const OrbitJet versine = 2.*half_sine*half_sine;
+            // Lagrange f,g coefficients propagate the reference position
+            // and velocity directly, including through a full revolution.
+            const OrbitJet f = 1. - ar*versine;
+            const OrbitJet g = ((1.-b)*scalar_sin(delta) + c*versine)/motion;
+            x = f + g*g1;
+            y = g*g2;
+            return true;
+        }
+        anomaly -= step;
+    }
+    return false;
+}
+
+py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
+                                 const TimesArray& epochs, const TimesArray& input,
+                                 const TimesArray& local)
+{
+    using Jet = OrbitJet;
+    const bool kepler = curve.orbital_motion() == LCBI_ORBIT_KEPLER;
+    const int columns = kepler ? 12 : 10;
+    if (input.ndim() != 1 || input.size() != columns || epochs.ndim() != 1 ||
+        local.ndim() != 2 || local.shape(0) != epochs.size() || local.shape(1) != 5)
+        throw std::invalid_argument("unexpected orbital trajectory gradient shape");
+    std::array<Jet, 12> p{};
+    for (int j = 0; j < columns; ++j)
+        p[j] = Jet::variable(input.data()[j], j);
+    const auto& [t0, impact, timescale, angle, radius, q, sep, g1, g2, g3, sz, axis] = p;
+    const Jet transverse = g1*g1 + g3*g3;
+    const bool inclined = transverse.value > 1.e-16;
+    Jet frequency, b, c;
+    const Jet ar = axis + 1.e-8; // same reference-state convention as orbital_motion.cpp
+    if (kepler) {
+        const Jet r2 = 1. + sz*sz;
+        frequency = scalar_sqrt((transverse + g2*g2) / ((2.*ar-1.)*r2))/ar;
+        b = 1. - 1./ar;
+        c = (g1 + sz*g3)/(frequency*ar*ar*r2);
+        // The element-based primal becomes ill-conditioned at apsis or e=1.
+        if (!(std::abs(c.value) > 1.e-7 && std::hypot(b.value,c.value) < .95))
+            return py::none();
+    } else {
+        // The clamped inclination convention uses a different initial velocity.
+        if (inclined && g3.value <= 1.e-8) return py::none();
+        frequency = inclined ? g3 * scalar_sqrt(1. + g2*g2/transverse) : g2;
+    }
+    const auto reference = curve.t_ref().value_or(0.);
+    const Jet epoch0 = reference == 0. ? t0 : Jet(reference);
+    const bool vbm = curve.options().vbm_compatible;
+    const bool wide_offset = !vbm && !curve.options().center_of_mass;
+    const Jet mass_ratio = vbm ? 1./q : q;
+    const Jet ca = scalar_cos(angle), sa = scalar_sin(angle);
+    py::array_t<double> result(std::array<py::ssize_t,2>{epochs.size(), columns});
+    for (py::ssize_t i = 0; i < epochs.size(); ++i) {
+        const Jet dt = epochs.data()[i] - epoch0;
+        Jet x, y;
+        if (kepler) {
+            if (!kepler_projection(dt, frequency, ar, b, c, g1, g2, x, y))
+                return py::none();
+        } else {
+            // R'' = -frequency^2 R. Initial normalized sky-plane velocity
+            // is (g1,g2) on the inclined branch and (0,g2) face-on.
+            const Jet phase = frequency * dt;
+            x = scalar_cos(phase);
+            y = scalar_sin(phase);
+            if (inclined) {
+                const Jet displacement = y / frequency;
+                x = x + g1 * displacement;
+                y = g2 * displacement;
+            }
+        }
+        const Jet norm = kepler || inclined ? scalar_sqrt(x*x + y*y) : Jet(1.);
+        if (!(norm.value > 1.e-8)) return py::none();
+        const Jet cosine = (ca*x - sa*y)/norm;
+        const Jet sine = (sa*x + ca*y)/norm;
+        const Jet tau = (epochs.data()[i] - t0)/timescale;
+        const Jet separation = sep * norm;
+        Jet sx = tau*cosine + (vbm ? -impact : impact)*sine;
+        const Jet sy = impact*cosine + (vbm ? tau : -tau)*sine;
+        // At the origin switch use the same one-sided branch as the element model.
+        if (wide_offset && std::abs(separation.value - 1.) < 8.*std::numeric_limits<double>::epsilon())
+            return py::none();
+        if (wide_offset && separation.value > 1.)
+            sx = sx - q/(1.+q)*(separation - 1./separation);
+        const double* g = local.data(i,0);
+        for (int j = 0; j < columns; ++j)
+            result.mutable_data(i,0)[j] = g[0]*sx.derivative[j] + g[1]*sy.derivative[j]
+                + g[2]*radius.derivative[j] + g[3]*mass_ratio.derivative[j] + g[4]*separation.derivative[j];
+    }
+    return result;
+}
+
 std::vector<double> times_from_array(const TimesArray& times)
 {
     if (times.ndim() == 0) {
@@ -2683,6 +2796,7 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             },
             py::arg("times"), py::arg("params"), py::arg("methods"),
             py::arg("resolutions"))
+        .def("_orbital_gradient_rows", &orbital_gradient_rows)
         .def("_compact_algebraic_boundary",
             [keys = py::make_tuple("magnifications", "status", "value_converged",
                  "support_certified", "seed_support_proven", "frontier_discovery_completed",

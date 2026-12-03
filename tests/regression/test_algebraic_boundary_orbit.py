@@ -207,3 +207,29 @@ def test_zero_reference_matches_native_t0_sentinel(orbit):
     fd=(model(times, dict(p,t0=p["t0"]+step)).magnifications-
         model(times, dict(p,t0=p["t0"]-step)).magnifications)/(2*step)
     np.testing.assert_allclose(native.gradients[:,0],fd,rtol=2e-3,atol=2e-5)
+
+
+@pytest.mark.parametrize("orbit", ["circular", "kepler"])
+def test_projected_orbit_gradient_after_full_revolutions(orbit):
+    model = curve(orbit, coordinates="lcbinint")
+    p = parameters(orbit)
+    # Exercise arbitrary extra-column order and both signs of the elapsed time.
+    last = p.pop("g1")
+    p["g1"] = last
+    times = np.array([900., -930., .1, 900.])
+    local = np.random.default_rng(102).normal(size=(len(times), 5))
+    def weighted_geometry(params):
+        geo = model.finite_source_geometry(times, params)
+        return (local[:, 0]*geo.source_x + local[:, 1]*geo.source_y
+                + local[:, 2]*params["rho"] + local[:, 3]*geo.mass_ratio
+                + local[:, 4]*geo.separation)
+    names, gradients, valid = model._map_algebraic_trajectory_gradients(
+        times, p, dict(local_gradients=local, gradient_valid=np.ones(len(times), dtype=bool)))
+    assert valid.all()
+    assert names == CORE + tuple(k for k in p if k not in CORE)
+    for j, name in enumerate(names):
+        step = 2e-8 * max(1., abs(p[name]))
+        plus = weighted_geometry({**p, name: p[name] + step})
+        minus = weighted_geometry({**p, name: p[name] - step})
+        np.testing.assert_allclose(gradients[:, j], (plus-minus)/(2*step),
+                                   atol=3e-5, rtol=2e-6, err_msg=name)
