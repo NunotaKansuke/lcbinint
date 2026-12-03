@@ -33,7 +33,15 @@ integral fails, a certified multipole packet can also recover the epoch before
 retrying the integral in other frames.
 
 For the remaining epochs, binary and triple finite-source evaluations test whether the point-source
-solution is safe. Away from caustics, the next approximation is the
+solution is safe. On the native binary angular path, an accepted local solution
+can include the signed quadrupole correction. For a circular orbit with varying
+projected separation, or a Kepler orbit, a rejected local solution goes directly
+to angular integration. This applies to uniform and linear limb darkening, with
+or without gradients. Static lenses and face-on circular rotation retain the
+caustic-distance and multipole selector because the lens geometry can be shared
+across epochs.
+
+When the multipole selector is active, away from caustics it tries the
 hexadecapole expansion. It evaluates the source centre plus 12 samples on the
 source disk: four axial samples at radius `rho`, four at `rho/2`, and four
 diagonal samples at `rho`.

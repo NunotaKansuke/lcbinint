@@ -109,6 +109,7 @@ magnification::FiniteSourceSettings finite_source_settings(
     settings.max_source_bins = options.max_source_bins;
     settings.finite_source_tol = options.finite_source_tol;
     settings.finite_source_reltol = options.finite_source_reltol;
+    settings.varying_projected_separation = projected_separation_varies(params);
     settings.binary_integration_chart = options.binary_integration_chart;
     return settings;
 }
@@ -164,6 +165,7 @@ bool same_finite_source_settings(
         lhs.max_source_bins == rhs.max_source_bins &&
         lhs.finite_source_tol == rhs.finite_source_tol &&
         lhs.finite_source_reltol == rhs.finite_source_reltol &&
+        lhs.varying_projected_separation == rhs.varying_projected_separation &&
         lhs.binary_integration_chart == rhs.binary_integration_chart;
 }
 

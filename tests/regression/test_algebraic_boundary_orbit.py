@@ -209,6 +209,29 @@ def test_zero_reference_matches_native_t0_sentinel(orbit):
     np.testing.assert_allclose(native.gradients[:,0],fd,rtol=2e-3,atol=2e-5)
 
 
+@pytest.mark.parametrize("orbit", ["static", "face_on", "circular", "kepler"])
+def test_binary_angular_route_depends_on_projected_orbit(orbit):
+    model = curve("circular" if orbit == "face_on" else orbit, limb=.5, tol=1e-3)
+    p = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.001, s=1.)
+    if orbit != "static":
+        p.update(g1=.2, g2=.03, g3=.04)
+    if orbit == "face_on":
+        p.update(g1=0., g3=0.)
+    if orbit == "kepler":
+        p.update(lom_szs=.7, lom_ar=1.3)
+    times = np.linspace(-.35, .65, 101)
+    if orbit == "face_on":
+        np.testing.assert_array_equal(model.finite_source_geometry(times, p).separation,
+                                      np.full(times.shape, p["s"]))
+    for gradient in (False, True):
+        result = model(times, p, with_gradient=gradient, with_diagnostics=True)
+        methods = set(result.diagnostics["finite_source_method_name"])
+        assert "quadrupole" in methods
+        assert "algebraic_boundary" in methods
+        assert ("hexadecapole" in methods) == (orbit in ("static", "face_on"))
+        assert np.all(result.value_converged)
+
+
 @pytest.mark.parametrize("orbit", ["circular", "kepler"])
 def test_projected_orbit_gradient_after_full_revolutions(orbit):
     model = curve(orbit, coordinates="lcbinint")

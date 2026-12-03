@@ -38,6 +38,8 @@ bool kepler_orbit_is_valid(
     double szs,
     double ar);
 
+bool projected_separation_varies(const LensParameters& params);
+
 OrbitalState orbital_state(const LensParameters& params, double time);
 SourcePosition rotate_source_to_orbital_frame(SourcePosition source, double angle_delta);
 

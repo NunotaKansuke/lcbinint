@@ -61,6 +61,7 @@ struct FiniteSourceSettings {
     double limb_darkening_c = 0.0;
     double limb_darkening_d = 0.0;
     bool automatic_source_bins = true;
+    bool varying_projected_separation = false;
     int max_source_bins = 400;
     double finite_source_tol = 0.0;
     double finite_source_reltol = 0.0;

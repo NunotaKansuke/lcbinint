@@ -179,7 +179,8 @@ OrbitalState circular_orbital_motion_3d(
     const double den = std::sqrt(c_phi * c_phi + c_inc * c_inc * s_phi * s_phi);
 
     OrbitalState state;
-    state.separation = s_true * den;
+    // Preserve the exact caustic-cache key for a face-on rotation.
+    state.separation = w13 > kBranchEps ? s_true * den : separation;
     const double sin_angle = (c_phi * s_om + c_inc * s_phi * c_om) / den;
     const double cos_angle = (c_phi * c_om - c_inc * s_phi * s_om) / den;
     state.angle = std::atan2(sin_angle, cos_angle);
@@ -260,6 +261,13 @@ OrbitalState kepler_orbital_motion_3d(
     state.angle = angle + std::atan2(x1, x0);
     state.line_of_sight_separation = x2;
     return state;
+}
+
+bool projected_separation_varies(const LensParameters& params)
+{
+    if (params.orbital_motion_mode == LCBI_ORBIT_CIRCULAR)
+        return std::hypot(params.g1, params.g3) > kBranchEps;
+    return params.orbital_motion_mode == LCBI_ORBIT_KEPLER;
 }
 
 OrbitalState orbital_state(const LensParameters& params, double time)

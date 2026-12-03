@@ -782,6 +782,7 @@ bool same_finite_source_settings(
         lhs.max_source_bins == rhs.max_source_bins &&
         lhs.finite_source_tol == rhs.finite_source_tol &&
         lhs.finite_source_reltol == rhs.finite_source_reltol &&
+        lhs.varying_projected_separation == rhs.varying_projected_separation &&
         lhs.binary_integration_chart == rhs.binary_integration_chart;
 }
 
@@ -815,6 +816,8 @@ py::dict compute_algebraic_boundary_value_gradient(
     const auto resolved_params = lc.apply_coords(params);
     const auto geometry = lc.finite_source_geometry(tv, params);
     auto settings = finite_source_settings_from(params, lc.options());
+    settings.varying_projected_separation = lcbinint::model::projected_separation_varies(
+        lcbinint::model::from_c_params(resolved_params));
     settings.binary_integration_chart = chart;
     if (!geometry.empty()) {
         settings.limb_darkening_c = geometry.front().limb_darkening_c;

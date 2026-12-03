@@ -9739,6 +9739,33 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         }
     }
 
+    // Reuse the centre roots only when the chosen route needs image seeds.
+    std::vector<SourcePosition> deferred_center_images;
+    const auto prepare_center_images = [&] {
+        if (center_image_seeds == nullptr) {
+            const auto images = point_magnifier.binary_images(separation, mass_ratio, source);
+            deferred_center_images.reserve(images.size());
+            for (const auto& image : images) deferred_center_images.push_back(image.position);
+            center_image_seeds = &deferred_center_images;
+        }
+    };
+    const auto integrate_boundary = [&] {
+        prepare_center_images();
+        AlgebraicBoundarySettings algebraic_settings;
+        algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
+        algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
+        auto result = algebraic_boundary_deep_solve(
+            point_magnifier, separation, mass_ratio, source, source_radius,
+            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
+        return cache_and_return(std::move(result));
+    };
+    // A changing projected separation prevents amortizing the distance and
+    // hexadecapole selector over the curve. Keep the local point/quad gate.
+    if (settings_.varying_projected_separation && use_algebraic_boundary &&
+        barycentric_frame && !multipole_only_probe &&
+        settings_.binary_integration_chart == BinaryIntegrationChart::angular)
+        return integrate_boundary();
+
     double refined_dist=0.0;
     bool topology_certified=false;
     // A single sampled caustic vertex inside the hex exclusion radius is
@@ -10018,26 +10045,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         return route;
     }
 
-    // Smooth routes never consume image seeds. Materialize the centre image
-    // positions only now, reusing the root set retained by the centre safety
-    // evaluation (the batched hexadecapole probes do not overwrite it).
-    std::vector<SourcePosition> deferred_center_images;
-    if (center_image_seeds == nullptr) {
-        const auto images = point_magnifier.binary_images(separation, mass_ratio, source);
-        deferred_center_images.reserve(images.size());
-        for (const auto& image : images) deferred_center_images.push_back(image.position);
-        center_image_seeds = &deferred_center_images;
-    }
-
-    if (use_algebraic_boundary) {
-        AlgebraicBoundarySettings algebraic_settings;
-        algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
-        algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
-        auto result = algebraic_boundary_deep_solve(
-            point_magnifier, separation, mass_ratio, source, source_radius,
-            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
-        return cache_and_return(std::move(result));
-    }
+    if (use_algebraic_boundary) return integrate_boundary();
+    prepare_center_images();
 
     // Only the legacy inverse-ray path consumes the empirical automatic-nbin
     // calibration. The algebraic-boundary route above uses its requested
