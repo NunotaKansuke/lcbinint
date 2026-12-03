@@ -20,6 +20,12 @@ bound holds for the disk average. The shortcut requires the bound to fit
 within `max(atol, rtol)`. Diagnostics report `far_field_unit_bound` and
 the excess bound in `error_estimate`. Joint value and gradient evaluations
 retain the small physical magnification and its derivatives in the wings.
+For sufficiently small disks in the bounded region, the solver finds the
+major image relative to the source and each minor image relative to its lens.
+It checks the residual and parity of each root and accumulates the quadrupole
+magnification and its analytic derivatives from those same images.
+The reported bound controls the magnification. Gradient accuracy is tested
+separately.
 
 The default triple multipole selector first checks clearance in the canonical
 frame. An inconclusive check enters the finite-source path. If the canonical

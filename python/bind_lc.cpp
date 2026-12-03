@@ -824,9 +824,16 @@ py::dict compute_algebraic_boundary_value_gradient(
                     const auto& errors = *jacobian.angular_gradient_errors;
                     angular_errors.insert(angular_errors.end(), errors.begin(), errors.end());
                 }
-                gradient_valid.push_back(valid && candidate_available ? 1 : 0);
                 if (!candidate_available)
                     throw std::runtime_error("algebraic_boundary: no finite local derivative candidate");
+                if (compact) {
+                    compact->value(i, value.magnification, integral_route ? value.value_converged : value.converged,
+                        value.converged, value.integral_support_certified, value.seed_support_proven,
+                        value.frontier_discovery_completed, integral_route);
+                    compact->gradient(i, jacobian.jacobian, valid && candidate_available);
+                    continue;
+                }
+                gradient_valid.push_back(valid ? 1 : 0);
                 epoch_seconds.push_back(std::chrono::duration<double>(
                     std::chrono::steady_clock::now() - started).count());
                 continue;
@@ -908,7 +915,24 @@ py::dict compute_algebraic_boundary_value_gradient(
         }
     }
 
-    if (compact) return compact->result();
+    const auto add_angular_budget = [&](py::dict& output) {
+        if (!angular_error_rows.empty()) {
+            py::dict budget;
+            budget["errors"] = matrix_to_numpy(std::move(angular_errors), angular_error_rows.size(), 5);
+            budget["rows"] = vec_to_numpy(std::move(angular_error_rows));
+            budget["atol"] = absolute_tolerance;
+            budget["rtol"] = relative_tolerance;
+            output["angular_gradient_budget"] = std::move(budget);
+        }
+    };
+    if (compact) {
+        auto output = compact->result();
+        if (dynamic) {
+            output["local_gradients"] = output.attr("pop")("gradients");
+            add_angular_budget(output);
+        }
+        return output;
+    }
     for (auto* values : {&magnifications, &point_source_magnifications, &errors,
                         &epoch_seconds, &source_x, &source_y, &caustic_distances})
         restore_epoch_order(*values, order);
@@ -944,14 +968,7 @@ py::dict compute_algebraic_boundary_value_gradient(
     output["seconds"] = vec_to_numpy(std::move(epoch_seconds));
     if (!dynamic) output["gradients"] = matrix_to_numpy(
         std::move(gradients), static_cast<py::ssize_t>(count), 7);
-    if (!angular_error_rows.empty()) {
-        py::dict budget;
-        budget["errors"] = matrix_to_numpy(std::move(angular_errors), angular_error_rows.size(), 5);
-        budget["rows"] = vec_to_numpy(std::move(angular_error_rows));
-        budget["atol"] = absolute_tolerance;
-        budget["rtol"] = relative_tolerance;
-        output["angular_gradient_budget"] = std::move(budget);
-    }
+    add_angular_budget(output);
     output["local_gradients"] = matrix_to_numpy(
         std::move(local_gradients), static_cast<py::ssize_t>(count), 5);
     output["gradient_valid"] = vec_to_numpy(std::move(gradient_valid));
@@ -2675,8 +2692,6 @@ LightCurves with a ground Site apply the terrestrial correction.)")
                 // A traced or structured argument needs Python dispatch before
                 // any coercion. Plain numeric calls can go straight to the solver.
                 if (concrete_only) {
-                    if (gradient && (lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax))
-                        return py::none();
                     for (auto item : d) {
                         auto value = item.second.ptr();
                         if (!PyFloat_Check(value) && !PyLong_Check(value)) return py::none();
@@ -2712,9 +2727,11 @@ LightCurves with a ground Site apply the terrestrial correction.)")
                         [](double t) { return std::isfinite(t); }))
                     throw std::invalid_argument("times must be a nonempty finite sequence");
                 const bool triple = params.q2 > 0;
-                if (gradient && (lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax))
-                    throw std::invalid_argument("compact gradient requires static geometry");
-                AlgebraicCurveArrays out(times.size(), gradient ? (triple ? 10 : 7) : 0, keys);
+                const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || model.parallax;
+                if (gradient && triple && dynamic)
+                    throw std::invalid_argument("triple algebraic currently requires static geometry without parallax");
+                const int columns = triple ? 10 : dynamic ? 5 : 7;
+                AlgebraicCurveArrays out(times.size(), gradient ? columns : 0, keys);
                 if (!gradient)
                     return compute_algebraic_boundary_diagnostic(lc, times, params, atol, rtol, false, &out, selected);
                 if (triple)

@@ -1232,10 +1232,11 @@ class LightCurve:
             limit = np.maximum(budget["atol"], budget["rtol"] * np.maximum(1., np.abs(mapped[rows])))
             passed = np.all(np.isfinite(mapped[rows]) & np.isfinite(error) & (error <= limit), axis=1)
             valid[rows] = passed
-            for row, ok in zip(rows, passed):
-                diagnostics["gradient_stop"][row] = (
-                    "angular_gradient_within_budget" if ok else "angular_gradient_accuracy_limited"
-                )
+            if "gradient_stop" in diagnostics:
+                for row, ok in zip(rows, passed):
+                    diagnostics["gradient_stop"][row] = (
+                        "angular_gradient_within_budget" if ok else "angular_gradient_accuracy_limited"
+                    )
         diagnostics["gradient_valid"] = valid
         return names, gradients, valid
 

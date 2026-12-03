@@ -1,3 +1,4 @@
+#include "lcbinint/magnification/far_field_bound.hpp"
 #include "lcbinint/model/lens_model.hpp"
 
 #include "lcbinint/magnification/finite_source_magnifier.hpp"
@@ -110,45 +111,6 @@ magnification::FiniteSourceSettings finite_source_settings(
     settings.finite_source_reltol = options.finite_source_reltol;
     settings.binary_integration_chart = options.binary_integration_chart;
     return settings;
-}
-
-// Lower bounds from projections onto the axes and diagonal unit vectors.
-double projected_distance(SourcePosition p)
-{
-    const double x = std::abs(p.x), y = std::abs(p.y);
-    return std::max({x, y, 0.7071*x + 0.7071*y});
-}
-
-// D is a lower bound on the source-to-pole distances throughout the disk.
-// M bounds the normalized total mass. An image at least one unit from every
-// pole lies within M of the source. Here the lens map in fixed-point form is
-// a contraction on that ball, with shear <= M/(D-M)^2: one major image.
-// Any other image lies within r=M/(D-1) of its nearest pole j. All other
-// poles are at least h=delta-r away. The lens equation gives m_j/r_j >=
-// L=D-r-M/h, so its shear is >= (L^2-M^2/h^2)/m_j = B/m_j when L>0.
-// If B>M there is at most one image per such pole: subtract two putative
-// lens equations; the same-pole term dominates their separation plus the
-// other deflections. Sum the minor flux bounds using sum(m_j^2) <= M^2.
-// Averaging the resulting pointwise bound preserves it for nonnegative LD.
-double far_field_excess_bound(double distance, double separation, double radius)
-{
-    constexpr double mass = 1.01;
-    // Round the input lower bounds inwards and leave slack in the final
-    // estimate. Clip before taking powers; an overflowed distance is not
-    // needed to certify even the most distant supported source.
-    const double d = std::min(distance, 1e50) * 0.999 - radius;
-    if (!(d > 4)) return INFINITY;
-    const double r = mass / (d - 1);
-    const double h = separation * 0.999 - r;
-    if (!(h > r)) return INFINITY;
-    const double deflection = mass / h;
-    const double l = d - r - deflection;
-    if (!(l > deflection + 1)) return INFINITY;
-    const double b = (l - deflection) * (l + deflection);
-    if (!(b > 1.1 * mass)) return INFINITY;
-    const double shear = mass / ((d - mass) * (d - mass));
-    const double minor = mass / b;
-    return 1.001 * (shear*shear/(1-shear*shear) + minor*minor/(1-minor*minor));
 }
 
 bool allow_far_field(const LensParameters& p, const ComputationOptions& options,
@@ -491,7 +453,7 @@ MagnificationResult LensModel::magnification_impl(
                     break;
                 }
                 mass += geometry.masses[j];
-                distance = std::min(distance, projected_distance({source.x-pole.x, source.y-pole.y}));
+                distance = std::min(distance, magnification::projected_distance({source.x-pole.x, source.y-pole.y}));
                 if (distance < 4) break;
                 for (std::size_t k = 0; k < j; ++k) {
                     const auto other = geometry.lens_positions[k];
@@ -499,7 +461,7 @@ MagnificationResult LensModel::magnification_impl(
                 }
             }
             if (std::isfinite(source.x) && std::isfinite(source.y) && mass < 1.01 &&
-                accept_far_field(result, far_field_excess_bound(distance, separation, params_.rho), *plan))
+                accept_far_field(result, magnification::far_field_excess_bound(distance, separation, params_.rho), *plan))
                 return result;
         }
         const auto point = point_magnifier_.triple_mag0(geometry, source);
@@ -567,8 +529,8 @@ MagnificationResult LensModel::magnification_impl(
             std::isfinite(source_for_magnification.x) && std::isfinite(source_for_magnification.y)) {
             // Both barycentric lens coordinates lie within one separation of
             // the origin, including when the projected orbit changes.
-            const double distance = projected_distance(source_for_magnification) - orbit.separation;
-            if (accept_far_field(result, far_field_excess_bound(distance, orbit.separation, params_.rho), *plan))
+            const double distance = magnification::projected_distance(source_for_magnification) - orbit.separation;
+            if (accept_far_field(result, magnification::far_field_excess_bound(distance, orbit.separation, params_.rho), *plan))
                 return result;
         }
         if (supports_binary_point_source(params_, options_)) {

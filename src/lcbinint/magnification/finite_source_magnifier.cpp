@@ -1,3 +1,4 @@
+#include "far_field_gradient.hpp"
 #include "algebraic_boundary/uniform_limb_moments.hpp"
 #include "lcbinint/magnification/finite_source_magnifier.hpp"
 #include "uniform_ray_experiment.hpp"
@@ -7819,6 +7820,33 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian(
     FiniteSourceResult* value_result, double* point_source_magnification,
     bool barycentric_frame, const PointSourceMagnifier* point_hint) const
 {
+    if(settings_.finite_mode>0 && settings_.limb_darkening_d==0 &&
+       source_radius>0 && std::max(std::abs(source.x),std::abs(source.y))>4 &&
+       mass_ratio>0 && separation>0) {
+        const double m0=1./(1.+mass_ratio),m1=mass_ratio*m0;
+        const std::array<Complex,2> lenses{-separation*m1,separation*m0};
+        far_field::Packet<2> packet;
+        if(far_field::evaluate(lenses,std::array<double,2>{m0,m1},{source.x,source.y},
+            source_radius,settings_.limb_darkening_c,std::max(algebraic_settings.absolute_tolerance,
+            algebraic_settings.relative_tolerance),packet)) {
+            autodiff::AlgebraicBoundaryJacobian jac;
+            const double lx=packet.lens_gradient[0].real(),rx=packet.lens_gradient[1].real();
+            jac.jacobian={packet.source_gradient.real(),packet.source_gradient.imag(),packet.radius_gradient,
+                m0*m0*(packet.mass_gradient[1]-packet.mass_gradient[0]-separation*(lx+rx)),m0*rx-m1*lx};
+            jac.magnification=jac.primal_magnification=packet.value;
+            jac.value_error=jac.primal_error=packet.bound;
+            jac.primal_success=jac.success=jac.grad_reliable=true;
+            if(point_source_magnification)*point_source_magnification=packet.point;
+            if(value_result){
+                *value_result={};value_result->magnification=packet.value;value_result->error_estimate=packet.bound;
+                value_result->value_converged=value_result->converged=true;
+                value_result->center_image_count=3;
+                value_result->decision={FiniteSourceMethod::quadrupole,3,"binary far-field quadrupole"};
+                value_result->diagnostic_stop="far_field_quadrupole";
+            }
+            return jac;
+        }
+    }
     if (!binary_origin_is_orientable(mass_ratio))
         return algebraic_boundary_binary_jacobian_in_frame(separation, mass_ratio,
             source, source_radius, algebraic_settings, value_result,
@@ -8508,6 +8536,26 @@ template<bool Gradient> auto triple_algebraic_epoch(
     for(double m:geometry.masses)if(!(m>0)||!std::isfinite(m))throw std::invalid_argument("triple requires positive masses");
     if(std::abs(geometry.masses[0]+geometry.masses[1]+geometry.masses[2]-1)>1e-12)
         throw std::invalid_argument("triple masses must sum to one");
+    if constexpr(Gradient) if(rho>0 && finite.finite_mode>0 && finite.adaptive_hex_threshold>0 &&
+        std::max(std::abs(source.x),std::abs(source.y))>4) {
+        std::array<Complex,3> poles;
+        for(int j=0;j<3;++j)poles[j]={geometry.lens_positions[j].x,geometry.lens_positions[j].y};
+        far_field::Packet<3> packet;
+        if(far_field::evaluate(poles,geometry.masses,{source.x,source.y},rho,finite.limb_darkening_c,
+                std::max(accuracy.absolute_tolerance,accuracy.relative_tolerance),packet)) {
+            out.point_magnification=packet.point;out.value.magnification=packet.value;
+            out.value.error_estimate=packet.bound;
+            out.value.value_converged=out.value.converged=out.gradient_valid=true;
+            out.value.decision={FiniteSourceMethod::quadrupole,4,"triple far-field quadrupole"};
+            out.value.center_image_count=4;out.value.diagnostic_stop="far_field_quadrupole";
+            out.gradient={packet.source_gradient.real(),packet.source_gradient.imag(),packet.radius_gradient,
+                packet.mass_gradient[1]-packet.mass_gradient[0],packet.mass_gradient[2]-packet.mass_gradient[0],
+                packet.lens_gradient[0].real(),packet.lens_gradient[0].imag(),
+                packet.lens_gradient[1].real(),packet.lens_gradient[1].imag(),
+                packet.lens_gradient[2].real(),packet.lens_gradient[2].imag()};
+            return out;
+        }
+    }
     out.point_magnification=std::isfinite(known_point)?known_point:point.triple_mag0(geometry,source).magnification;
     const auto budget=[&](double mu){return accuracy.absolute_tolerance+accuracy.relative_tolerance*std::abs(mu);};
     const auto accept=[&](double mu,double error,FiniteSourceMethod method,int count,const char* reason) {

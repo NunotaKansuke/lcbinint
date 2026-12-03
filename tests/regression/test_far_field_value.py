@@ -7,7 +7,7 @@ import lcbinint as lc
 @pytest.mark.parametrize("kind", ["binary", "circular", "triple"])
 @pytest.mark.parametrize("limb", [0., .5])
 def test_far_field_respects_tolerance_and_preserves_tangents(kind, limb):
-    p = dict(s=1.2, q=.2, t0=0., tE=2., rho=.01, u0=.15, alpha=.4)
+    p = dict(s=1.2, q=.2, t0=0., tE=2., rho=.003, u0=.15, alpha=.4)
     settings = dict(lens="binary", ld_c=limb)
     if kind == "triple":
         settings["lens"] = "triple"
@@ -35,3 +35,19 @@ def test_far_field_respects_tolerance_and_preserves_tangents(kind, limb):
     joint = loose(times, p, with_gradient=True)
     assert np.all(joint.magnifications[idx] > 1.)
     assert np.all(np.abs(joint.gradients[idx, joint.gradient_parameters.index("t0")]) > 0.)
+
+    # Differentiate the tighter scalar model, which resolves the wing excess.
+    # This checks the public parameter pullback, including orbital motion.
+    wing_times = times[idx]
+    detailed = loose.info(wing_times, p, with_gradient=True)
+    assert list(detailed.diagnostics["stop"]) == ["far_field_quadrupole"] * 2
+    np.testing.assert_allclose(joint.gradients[idx], detailed.gradients, rtol=1e-10, atol=1e-14)
+    reference = model(1e-9)
+    for column, name in enumerate(joint.gradient_parameters):
+        if name not in p:
+            continue
+        h = 2e-4 * max(1., abs(p[name]))
+        plus = reference(wing_times, {**p, name: p[name] + h}).magnifications
+        minus = reference(wing_times, {**p, name: p[name] - h}).magnifications
+        np.testing.assert_allclose(joint.gradients[idx, column], (plus - minus) / (2 * h),
+                                   rtol=2e-3, atol=5e-10, err_msg=name)

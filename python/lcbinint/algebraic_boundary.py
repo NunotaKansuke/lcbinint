@@ -89,7 +89,12 @@ def lightcurve_value(
             times, params, mu_atol, mu_rtol, with_gradient,
             curve.options.binary_integration_chart, _concrete_only,
         )
-        if fields is not None and with_gradient:
+        if fields is not None and "local_gradients" in fields:
+            names, gradients, valid = curve._map_algebraic_trajectory_gradients(times, params, fields)
+            fields.pop("local_gradients")
+            fields.pop("angular_gradient_budget", None)
+            fields.update(gradient_parameters=names, gradients=gradients, gradient_valid=valid)
+        elif fields is not None and with_gradient:
             names = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
             if fields["gradients"].shape[1] == 10:
                 names += ("q2", "sep2", "ang")
