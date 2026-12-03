@@ -492,6 +492,7 @@ py::dict compute_algebraic_boundary_diagnostic(
     const auto tv = times_from_array(times);
     const auto order = orbital_epoch_order(lc, tv);
     auto entry = algebraic_boundary_execution_plan(mu_atol, mu_rtol);
+    entry.allow_far_field_value = true;
     using Method = lcbinint::magnification::FiniteSourceMethod;
     if (!with_diagnostics) {
         const auto resolved = lc.apply_coords(params);

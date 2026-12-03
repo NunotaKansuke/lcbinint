@@ -12,7 +12,21 @@ and calibration data.
 
 ## Finite-source fast paths
 
-Binary and triple finite-source evaluations first test whether the point-source
+The native algebraic value path can return unit magnification before solving
+for images. It bounds the excess of the major image and the summed flux of
+the minor images over the entire source disk using the instantaneous lens
+separations. For a uniform or nonnegative linear brightness profile, the same
+bound holds for the disk average. The shortcut requires the bound to fit
+within `max(atol, rtol)`. Diagnostics report `far_field_unit_bound` and
+the excess bound in `error_estimate`. Joint value and gradient evaluations
+retain the small physical magnification and its derivatives in the wings.
+
+The default triple multipole selector first checks clearance in the canonical
+frame. An inconclusive check enters the finite-source path. If the canonical
+integral fails, a certified multipole packet can also recover the epoch before
+retrying the integral in other frames.
+
+For the remaining epochs, binary and triple finite-source evaluations test whether the point-source
 solution is safe. Away from caustics, the next approximation is the
 hexadecapole expansion. It evaluates the source centre plus 12 samples on the
 source disk: four axial samples at radius `rho`, four at `rho/2`, and four

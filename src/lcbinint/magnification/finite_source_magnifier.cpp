@@ -8541,63 +8541,47 @@ template<bool Gradient> auto triple_algebraic_epoch(
     const auto canonical=kernel::primary_frame<Gradient>(lenses,{source.x,source.y},rho,geometry.masses[1],geometry.masses[2]);
     auto& prepared=triple_support_preparation();
     const double point_distance=std::max(20.,finite.kinji_threshold)*rho;
-    const auto safety=point.triple_safety_diagnostic(geometry,source);
-    out.value.center_image_count=safety.image_count;
-    const double error=6*safety.quadrupole_indicator*rho*rho;
-    if(std::isfinite(error)&&error<=budget(out.point_magnification)) {
-        const auto clear=triple_continue_caustic_clearance(geometry,source,rho,canonical.geometry,point_distance,prepared);
-        if(clear.first>point_distance&&clear.second>=4) {
-            const auto p=triple_approximation::point<Gradient>(point,geometry,source,clear.second);
-            const auto complete_safety=point.triple_safety_diagnostic(geometry,source);
-            const double complete_error=6*complete_safety.quadrupole_indicator*rho*rho;
-            if(p.valid && std::isfinite(complete_error) && complete_error<=budget(p.mu)) {
-                out.point_magnification=p.mu;
-                // A positive-radius finite-source query must retain the
-                // radius dependence in both its value and its tangent.
-                // The point curvature screen certifies value accuracy only;
-                // differentiating that approximation would erase dmu/drho.
-                // Use the same joint hex packet in both public API modes.
-                if(finite.adaptive_hex_threshold>0) {
-                    const auto hex=triple_approximation::hex<Gradient>(point,geometry,source,rho,
-                        limb_darkening_gamma(finite),clear.second);
-                    if(hex.valid && hex.error<=budget(hex.mu)) {
-                        accept(hex.mu,hex.error,FiniteSourceMethod::hexadecapole,13,
-                            "triple finite-source hexadecapole and certified point clearance");
-                        out.value.caustic_distance=clear.first;out.value.center_image_count=clear.second;
-                        if constexpr(Gradient){out.gradient=hex.gradient;out.gradient_valid=hex.gradient_valid;}
-                        return out;
-                    }
-                } else {
-                accept(p.mu,complete_error,FiniteSourceMethod::point_source,1,"triple point-source curvature and certified caustic clearance");
-                out.value.caustic_distance=clear.first;out.value.center_image_count=p.images;
-                if constexpr(Gradient){out.gradient=p.gradient;out.gradient_valid=p.gradient_valid;}
-                return out;
+    if(finite.adaptive_hex_threshold<=0) {
+        const auto safety=point.triple_safety_diagnostic(geometry,source);
+        out.value.center_image_count=safety.image_count;
+        const double error=6*safety.quadrupole_indicator*rho*rho;
+        if(std::isfinite(error) && error<=budget(out.point_magnification)) {
+            const auto clear=triple_continue_caustic_clearance(geometry,source,rho,canonical.geometry,point_distance,prepared);
+            if(clear.first>point_distance && clear.second>=4) {
+                const auto p=triple_approximation::point<Gradient>(point,geometry,source,clear.second);
+                const auto complete=point.triple_safety_diagnostic(geometry,source);
+                const double estimate=6*complete.quadrupole_indicator*rho*rho;
+                if(p.valid && std::isfinite(estimate) && estimate<=budget(p.mu)) {
+                    out.point_magnification=p.mu;
+                    accept(p.mu,estimate,FiniteSourceMethod::point_source,1,"triple point-source curvature and certified caustic clearance");
+                    out.value.caustic_distance=clear.first;out.value.center_image_count=p.images;
+                    if constexpr(Gradient){out.gradient=p.gradient;out.gradient_valid=p.gradient_valid;}
+                    return out;
                 }
             }
         }
+    } else {
+        out.value.center_image_count=point.triple_mag0(geometry,source).image_count;
     }
+    // Reframing an inconclusive clearance query can cost more than the
+    // integral. Reserve extended proofs for recovery after an integral refusal.
     const double hex_distance=std::max(5.,finite.hex_threshold)*rho;
-    auto clear=triple_caustic_clearance(geometry,source,canonical.geometry,hex_distance,prepared);
-    if(clear.first<=hex_distance && finite.adaptive_hex_threshold>0 &&
-       !prepared.encloses_critical_point(canonical.geometry,hex_distance)) {
-        clear=triple_alternate_caustic_clearance(geometry,source,rho,hex_distance);
-        // Curvature is only a cost screen here: spend more geometric proof
-        // work before an integral when a finite-source approximation may be
-        // useful. The final joint packet still meets the original tolerance.
-        // Do not let an unproved odd/duplicate seed count suppress this proof.
-        if(clear.first<=hex_distance && std::isfinite(error) && error<=100*budget(out.point_magnification))
-            clear=triple_continue_caustic_clearance(geometry,source,rho,canonical.geometry,hex_distance,prepared);
-    }
+    const auto clear=triple_caustic_clearance(geometry,source,canonical.geometry,hex_distance,prepared);
+    const auto accept_hex = [&](const std::pair<double,int>& clearance) {
+        if (!(clearance.first>hex_distance && finite.adaptive_hex_threshold>0)) return false;
+        const auto hex=triple_approximation::hex<Gradient>(point,geometry,source,rho,
+            limb_darkening_gamma(finite),clearance.second);
+        if (!(hex.valid && hex.error<=budget(hex.mu))) return false;
+        if constexpr(Gradient) if(!hex.gradient_valid) return false;
+        out.value=FiniteSourceResult{};
+        accept(hex.mu,hex.error,FiniteSourceMethod::hexadecapole,13,"triple hexadecapole and certified caustic clearance");
+        out.value.caustic_distance=clearance.first;
+        out.value.center_image_count=clearance.second;
+        if constexpr(Gradient){out.gradient=hex.gradient;out.gradient_valid=hex.gradient_valid;}
+        return true;
+    };
     out.value.caustic_distance=clear.first;
-    if(clear.first>hex_distance&&finite.adaptive_hex_threshold>0) {
-        const auto hex=triple_approximation::hex<Gradient>(point,geometry,source,rho,limb_darkening_gamma(finite),clear.second);
-        if(hex.valid&&hex.error<=budget(hex.mu)) {
-            accept(hex.mu,hex.error,FiniteSourceMethod::hexadecapole,13,"triple hexadecapole and certified caustic clearance");
-            out.value.center_image_count=clear.second;
-            if constexpr(Gradient){out.gradient=hex.gradient;out.gradient_valid=hex.gradient_valid;}
-            return out;
-        }
-    }
+    if(accept_hex(clear)) return out;
     {
         // A full-disk range scales linearly in rho. Try this inexpensive
         // enclosure for small disks before building the radial support plan.
@@ -8742,6 +8726,12 @@ template<bool Gradient> auto triple_algebraic_epoch(
     bool accepted=value.converged&&value.support_complete;
     if constexpr(Gradient)accepted=accepted&&value.gradient_valid;
     if(!accepted) {
+        // Once the canonical integral refuses, prefer a certified smooth
+        // packet over differencing nearly cancelling areas in another frame.
+        if(finite.adaptive_hex_threshold>0 && clear.first<=hex_distance &&
+           !prepared.encloses_critical_point(frame.geometry,hex_distance) &&
+           accept_hex(triple_continue_caustic_clearance(geometry,source,rho,
+               frame.geometry,hex_distance,prepared))) return out;
         // Polar conditioning depends on the origin. Retry only a refused
         // epoch in the other physical frames, with fresh support proofs and
         // exactly the same requested flux tolerances. This is the same image

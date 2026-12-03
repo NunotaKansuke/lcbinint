@@ -6,6 +6,7 @@
 #include "lcbinint/model/trajectory.hpp"
 #include "lcbinint/model/triple_lens_geometry.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <vector>
@@ -109,6 +110,66 @@ magnification::FiniteSourceSettings finite_source_settings(
     settings.finite_source_reltol = options.finite_source_reltol;
     settings.binary_integration_chart = options.binary_integration_chart;
     return settings;
+}
+
+// Lower bounds from projections onto the axes and diagonal unit vectors.
+double projected_distance(SourcePosition p)
+{
+    const double x = std::abs(p.x), y = std::abs(p.y);
+    return std::max({x, y, 0.7071*x + 0.7071*y});
+}
+
+// D is a lower bound on the source-to-pole distances throughout the disk.
+// M bounds the normalized total mass. An image at least one unit from every
+// pole lies within M of the source. Here the lens map in fixed-point form is
+// a contraction on that ball, with shear <= M/(D-M)^2: one major image.
+// Any other image lies within r=M/(D-1) of its nearest pole j. All other
+// poles are at least h=delta-r away. The lens equation gives m_j/r_j >=
+// L=D-r-M/h, so its shear is >= (L^2-M^2/h^2)/m_j = B/m_j when L>0.
+// If B>M there is at most one image per such pole: subtract two putative
+// lens equations; the same-pole term dominates their separation plus the
+// other deflections. Sum the minor flux bounds using sum(m_j^2) <= M^2.
+// Averaging the resulting pointwise bound preserves it for nonnegative LD.
+double far_field_excess_bound(double distance, double separation, double radius)
+{
+    constexpr double mass = 1.01;
+    // Round the input lower bounds inwards and leave slack in the final
+    // estimate. Clip before taking powers; an overflowed distance is not
+    // needed to certify even the most distant supported source.
+    const double d = std::min(distance, 1e50) * 0.999 - radius;
+    if (!(d > 4)) return INFINITY;
+    const double r = mass / (d - 1);
+    const double h = separation * 0.999 - r;
+    if (!(h > r)) return INFINITY;
+    const double deflection = mass / h;
+    const double l = d - r - deflection;
+    if (!(l > deflection + 1)) return INFINITY;
+    const double b = (l - deflection) * (l + deflection);
+    if (!(b > 1.1 * mass)) return INFINITY;
+    const double shear = mass / ((d - mass) * (d - mass));
+    const double minor = mass / b;
+    return 1.001 * (shear*shear/(1-shear*shear) + minor*minor/(1-minor*minor));
+}
+
+bool allow_far_field(const LensParameters& p, const ComputationOptions& options,
+                     const MagnificationExecutionPlan& plan)
+{
+    return plan.allow_far_field_value && options.mode > 0 && p.rho > 0 &&
+        p.limb_darkening_c >= 0 && p.limb_darkening_c <= 1 && p.limb_darkening_d == 0;
+}
+
+bool accept_far_field(MagnificationResult& result, double bound,
+                      const MagnificationExecutionPlan& plan)
+{
+    if (!std::isfinite(bound) ||
+        !(bound <= std::max(plan.algebraic_boundary_atol, plan.algebraic_boundary_rtol))) return false;
+    result.magnification = result.point_source_magnification = result.finite_source_magnification = 1.;
+    result.finite_source_error_estimate = bound;
+    result.finite_source_value_converged = true;
+    result.finite_source_method = static_cast<int>(magnification::FiniteSourceMethod::point_source);
+    result.finite_source_stop = "far_field_unit_bound";
+    result.status = EvaluationStatus::ok;
+    return true;
 }
 
 bool requires_finite_source_convergence(const ComputationOptions& options)
@@ -421,6 +482,26 @@ MagnificationResult LensModel::magnification_impl(
                 params_.sep, params_.q, params_.sep2, params_.ang, params_.q2)
             : make_triple_lens_geometry(
                 params_.sep, params_.q, params_.q2, params_.sep2, params_.ang);
+        if (use_algebraic_boundary && allow_far_field(params_, options_, *plan)) {
+            double distance = INFINITY, separation = INFINITY, mass = 0;
+            for (std::size_t j = 0; j < geometry.masses.size(); ++j) {
+                const auto pole = geometry.lens_positions[j];
+                if (!(geometry.masses[j] > 0 && std::isfinite(pole.x) && std::isfinite(pole.y))) {
+                    distance = 0;
+                    break;
+                }
+                mass += geometry.masses[j];
+                distance = std::min(distance, projected_distance({source.x-pole.x, source.y-pole.y}));
+                if (distance < 4) break;
+                for (std::size_t k = 0; k < j; ++k) {
+                    const auto other = geometry.lens_positions[k];
+                    separation = std::min(separation, std::max(std::abs(pole.x-other.x), std::abs(pole.y-other.y)));
+                }
+            }
+            if (std::isfinite(source.x) && std::isfinite(source.y) && mass < 1.01 &&
+                accept_far_field(result, far_field_excess_bound(distance, separation, params_.rho), *plan))
+                return result;
+        }
         const auto point = point_magnifier_.triple_mag0(geometry, source);
         result.point_source_magnification = point.magnification;
         result.image_count = point.image_count;
@@ -481,6 +562,15 @@ MagnificationResult LensModel::magnification_impl(
         result.separation = orbit.separation;
         result.mass_ratio = effective_q;
 
+        if (use_algebraic_boundary && allow_far_field(params_, options_, *plan) &&
+            orbit.separation > 0 && std::isfinite(effective_q) && effective_q > 0 &&
+            std::isfinite(source_for_magnification.x) && std::isfinite(source_for_magnification.y)) {
+            // Both barycentric lens coordinates lie within one separation of
+            // the origin, including when the projected orbit changes.
+            const double distance = projected_distance(source_for_magnification) - orbit.separation;
+            if (accept_far_field(result, far_field_excess_bound(distance, orbit.separation, params_.rho), *plan))
+                return result;
+        }
         if (supports_binary_point_source(params_, options_)) {
             const auto point =
                 point_magnifier_.binary_mag0_cached(

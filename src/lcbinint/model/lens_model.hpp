@@ -23,6 +23,7 @@ struct MagnificationExecutionPlan {
     // Clear shared binary caustic/seed/result caches once at the start of a
     // diagnostic light curve, so repeated benchmark calls measure cold input.
     bool clear_binary_epoch_caches_before = false;
+    bool allow_far_field_value = false;
 
 
 };
