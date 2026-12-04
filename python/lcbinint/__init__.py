@@ -1193,6 +1193,9 @@ class LightCurve:
         )
         epochs = np.atleast_1d(np.asarray(times, dtype=np.float64))
 
+        local = np.asarray(diagnostics["local_gradients"]).reshape(-1, 5)
+        budget = diagnostics.get("angular_gradient_budget")
+        mapped = error = None
         orbit = self._native.orbital_motion
         orbital = core + ("g1", "g2", "g3")
         defaults = (0., 0., 0.)
@@ -1200,39 +1203,41 @@ class LightCurve:
             orbital += ("lom_szs", "lom_ar")
             defaults += (0., 1.)
         if (not unsupported and not self._native.model.parallax and orbit in ("circular", "kepler")
-                and "angular_gradient_budget" not in diagnostics and all(k in orbital for k in names)):
+                and all(k in orbital for k in names)):
             packed = initial if names == orbital else np.asarray(
                 (*initial[:len(core)], *(parameters.get(k, default)
                   for k, default in zip(orbital[len(core):], defaults))), dtype=np.float64)
-            mapped = self._native._orbital_gradient_rows(
-                epochs, packed, np.asarray(diagnostics["local_gradients"]).reshape(-1, 5))
-            if mapped is not None:
+            native = self._native._orbital_gradient_rows(epochs, packed, local, budget)
+            if native is not None:
+                if budget is None:
+                    mapped = native
+                else:
+                    mapped, error = native
                 if names != orbital:
-                    mapped = mapped[:, [orbital.index(k) for k in names]]
-                valid = np.asarray(diagnostics["gradient_valid"], dtype=bool).reshape(-1)
-                valid = valid & np.all(np.isfinite(mapped), axis=1)
-                diagnostics["gradient_valid"] = valid
-                return names, mapped, valid
+                    cols = [orbital.index(k) for k in names]
+                    mapped = mapped[:, cols]
+                    if error is not None:
+                        error = error[:, cols]
 
-        def geometry(vector, epochs):
-            p = dict(parameters, **dict(zip(active, vector)))
-            x, y, separation = _lens_frame_geometry(self._native, epochs, p, self._options)
-            q = _value(p, "q")
-            if self._options.param_type in ("vbm", "vbm_center_of_mass"):
-                q = 1.0 / q
-            x, y, rho, q, separation = jnp.broadcast_arrays(
-                x, y, jnp.abs(_value(p, "rho")), q, separation
-            )
-            return jnp.stack((x, y, rho, q, separation), axis=-1)
+        if mapped is None:
+            def geometry(vector, epochs):
+                p = dict(parameters, **dict(zip(active, vector)))
+                x, y, separation = _lens_frame_geometry(self._native, epochs, p, self._options)
+                q = _value(p, "q")
+                if self._options.param_type in ("vbm", "vbm_center_of_mass"):
+                    q = 1.0 / q
+                x, y, rho, q, separation = jnp.broadcast_arrays(
+                    x, y, jnp.abs(_value(p, "rho")), q, separation
+                )
+                return jnp.stack((x, y, rho, q, separation), axis=-1)
 
-        cache_key = active
-        cached = getattr(self, "_algebraic_trajectory_jacobian", None)
-        if cached is None or cached[0] != cache_key:
-            cached = (cache_key, jax.jit(jax.jacfwd(geometry, argnums=0)))
-            self._algebraic_trajectory_jacobian = cached
-        transform = np.asarray(cached[1](initial, epochs))
-        local = np.asarray(diagnostics["local_gradients"])
-        mapped = np.einsum("ni,nip->np", local, transform)
+            cache_key = active
+            cached = getattr(self, "_algebraic_trajectory_jacobian", None)
+            if cached is None or cached[0] != cache_key:
+                cached = (cache_key, jax.jit(jax.jacfwd(geometry, argnums=0)))
+                self._algebraic_trajectory_jacobian = cached
+            transform = np.asarray(cached[1](initial, epochs))
+            mapped = np.einsum("ni,nip->np", local, transform)
         gradients = mapped
         if unsupported:
             gradients = np.full((len(epochs), len(names)), np.nan)
@@ -1243,13 +1248,13 @@ class LightCurve:
             )
         valid = np.asarray(diagnostics["gradient_valid"], dtype=bool).reshape(-1)
         valid = valid & np.all(np.isfinite(gradients), axis=1) & (not unsupported)
-        budget = diagnostics.get("angular_gradient_budget")
         if budget is not None and not unsupported:
             rows = budget["rows"]
-            # Propagate absolute errors before summation so cancellation in a
-            # fitted derivative cannot hide quadrature error or roundoff.
-            local_error = budget["errors"] + 16 * np.finfo(float).eps * np.abs(local[rows])
-            error = np.einsum("ni,nip->np", local_error, np.abs(transform[rows]))
+            if error is None:
+                # Propagate absolute errors before summation so cancellation in a
+                # fitted derivative cannot hide quadrature error or roundoff.
+                local_error = budget["errors"] + 16 * np.finfo(float).eps * np.abs(local[rows])
+                error = np.einsum("ni,nip->np", local_error, np.abs(transform[rows]))
             limit = np.maximum(budget["atol"], budget["rtol"] * np.maximum(1., np.abs(mapped[rows])))
             passed = np.all(np.isfinite(mapped[rows]) & np.isfinite(error) & (error <= limit), axis=1)
             valid[rows] = passed

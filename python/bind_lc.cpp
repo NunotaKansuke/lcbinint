@@ -317,7 +317,7 @@ bool kepler_projection(const OrbitJet& dt, const OrbitJet& motion, const OrbitJe
 
 py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
                                  const TimesArray& epochs, const TimesArray& input,
-                                 const TimesArray& local)
+                                 const TimesArray& local, const std::optional<py::dict>& budget)
 {
     using Jet = OrbitJet;
     const bool kepler = curve.orbital_motion() == LCBI_ORBIT_KEPLER;
@@ -353,6 +353,27 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
     const Jet mass_ratio = vbm ? 1./q : q;
     const Jet ca = scalar_cos(angle), sa = scalar_sin(angle);
     py::array_t<double> result(std::array<py::ssize_t,2>{epochs.size(), columns});
+    // The input epochs may be unsorted. Budget rows use original epoch
+    // indices, while errors keep the order of the integration pass.
+    std::vector<py::ssize_t> budget_slot;
+    std::optional<TimesArray> errors;
+    std::optional<py::array_t<double>> propagated;
+    if (budget) {
+        using RowArray = py::array_t<std::size_t, py::array::c_style | py::array::forcecast>;
+        const auto rows = (*budget)["rows"].cast<RowArray>();
+        errors = (*budget)["errors"].cast<TimesArray>();
+        if (rows.ndim() != 1 || errors->ndim() != 2 ||
+            errors->shape(0) != rows.size() || errors->shape(1) != 5)
+            throw std::invalid_argument("unexpected orbital error budget shape");
+        budget_slot.assign(epochs.size(), -1);
+        for (py::ssize_t slot = 0; slot < rows.size(); ++slot) {
+            const auto epoch = rows.data()[slot];
+            if (epoch >= budget_slot.size() || budget_slot[epoch] >= 0)
+                throw std::invalid_argument("invalid orbital error budget row");
+            budget_slot[epoch] = slot;
+        }
+        propagated.emplace(std::array<py::ssize_t,2>{rows.size(), columns});
+    }
     for (py::ssize_t i = 0; i < epochs.size(); ++i) {
         const Jet dt = epochs.data()[i] - epoch0;
         Jet x, y;
@@ -388,7 +409,20 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
         for (int j = 0; j < columns; ++j)
             result.mutable_data(i,0)[j] = g[0]*sx.derivative[j] + g[1]*sy.derivative[j]
                 + g[2]*radius.derivative[j] + g[3]*mass_ratio.derivative[j] + g[4]*separation.derivative[j];
+        if (budget && budget_slot[i] >= 0) {
+            const auto slot = budget_slot[i];
+            std::array<double,5> e{};
+            constexpr double eps = 16 * std::numeric_limits<double>::epsilon();
+            for (size_t k = 0; k < e.size(); ++k)
+                e[k] = errors->data(slot,0)[k] + eps * std::abs(g[k]);
+            for (int j = 0; j < columns; ++j)
+                propagated->mutable_data(slot,0)[j] =
+                    e[0]*std::abs(sx.derivative[j]) + e[1]*std::abs(sy.derivative[j]) +
+                    e[2]*std::abs(radius.derivative[j]) + e[3]*std::abs(mass_ratio.derivative[j]) +
+                    e[4]*std::abs(separation.derivative[j]);
+        }
     }
+    if (propagated) return py::make_tuple(result, *propagated);
     return result;
 }
 
@@ -2799,7 +2833,8 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             },
             py::arg("times"), py::arg("params"), py::arg("methods"),
             py::arg("resolutions"))
-        .def("_orbital_gradient_rows", &orbital_gradient_rows)
+        .def("_orbital_gradient_rows", &orbital_gradient_rows, py::arg("epochs"), py::arg("input"),
+             py::arg("local"), py::arg("budget") = py::none())
         .def("_compact_algebraic_boundary",
             [keys = py::make_tuple("magnifications", "status", "value_converged",
                  "support_certified", "seed_support_proven", "frontier_discovery_completed",

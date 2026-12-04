@@ -256,3 +256,42 @@ def test_projected_orbit_gradient_after_full_revolutions(orbit):
         minus = weighted_geometry({**p, name: p[name] - step})
         np.testing.assert_allclose(gradients[:, j], (plus-minus)/(2*step),
                                    atol=3e-5, rtol=2e-6, err_msg=name)
+
+
+@pytest.mark.parametrize("orbit", ["circular", "kepler"])
+def test_sparse_orbital_errors_match_full_trajectory_jacobian(orbit):
+    model = curve(orbit)
+    p = parameters(orbit)
+    del p["g1"]  # Check only the returned columns, in caller order.
+    p["g2"] = p.pop("g2")
+    times = np.array([.4, -.3, .4, .1, 1.2])
+    local = np.random.default_rng(617).normal(size=(times.size, 5))
+    rows = np.array([3, 0, 2])
+    errors = np.ones((3, 5)) * np.array([1e-12, 1e-2, 1e-12])[:, None]
+    def diagnostic():
+        return dict(local_gradients=local, gradient_valid=np.zeros(times.size, bool),
+                    gradient_stop=["unchecked"] * times.size,
+                    angular_gradient_budget=dict(rows=rows, errors=errors, atol=1e-6, rtol=1e-6))
+    native, reference = diagnostic(), diagnostic()
+    names, gradients, valid = model._map_algebraic_trajectory_gradients(times, p, native)
+    assert not hasattr(model, "_algebraic_trajectory_jacobian")
+    # An extra inactive geometry coordinate requests the general Jacobian.
+    full_names, full, full_valid = model._map_algebraic_trajectory_gradients(
+        times, dict(p, piEN=0.), reference)
+    assert names == full_names[:-1]
+    np.testing.assert_allclose(gradients, full[:, :-1], rtol=1e-10, atol=1e-11)
+    np.testing.assert_array_equal(valid, [False, False, True, True, False])
+    np.testing.assert_array_equal(valid, full_valid)
+    assert native["gradient_stop"] == reference["gradient_stop"]
+
+    # Compare the absolute error of every fitted column, even when two
+    # different error estimates would lead to the same validity flag.
+    ordered = CORE + ("g1", "g2", "g3") + (("lom_szs", "lom_ar") if orbit == "kepler" else ())
+    packed = np.array([p.get(k, 0.) for k in ordered])
+    _, bounds = model._native._orbital_gradient_rows(times, packed, local, native["angular_gradient_budget"])
+    _, transform = model._algebraic_trajectory_jacobian
+    jacobian = np.asarray(transform(np.array([p.get(k, 0.) for k in full_names]), times))
+    local_error = errors + 16*np.finfo(float).eps*np.abs(local[rows])
+    expected = np.einsum("ni,nip->np", local_error, np.abs(jacobian[rows, :, :-1]))
+    np.testing.assert_allclose(bounds[:, [ordered.index(k) for k in names]], expected,
+                               rtol=1e-10, atol=1e-16)
