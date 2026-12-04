@@ -110,7 +110,9 @@ def test_triple_lens_point_source_matches_legacy_amp_point3(
 
 
 def test_triple_lens_light_curve_smoke():
-    light_curve = lcbinint.LightCurve(lens="triple")
+    light_curve = lcbinint.LightCurve(
+        lens="triple", options=lcbinint.Options(finite_source_backend="default")
+    )
     times = np.array([-0.1, 0.0, 0.2])
     params = {
         "t0": 0.0,
@@ -140,7 +142,9 @@ def test_triple_lens_light_curve_smoke():
 
 
 def test_triple_lens_warm_roots_do_not_retry_only_because_images_are_deduplicated():
-    light_curve = lcbinint.LightCurve(lens="triple")
+    light_curve = lcbinint.LightCurve(
+        lens="triple", options=lcbinint.Options(finite_source_backend="default")
+    )
     times = np.linspace(-0.8, 0.8, 64)
     params = {
         "t0": 0.0,
@@ -165,7 +169,7 @@ def test_triple_lens_warm_roots_do_not_retry_only_because_images_are_deduplicate
 def test_triple_lens_finite_source_cartesian_inverse_ray():
     light_curve = lcbinint.LightCurve(
         lens="triple",
-        options=lcbinint.Options(mode=1),
+        options=lcbinint.Options(finite_source_backend="default", mode=1),
     )
     times = np.array([0.0])
     params = {
@@ -199,6 +203,7 @@ def test_triple_lens_auto_nbin_uses_calibrated_cartesian_resolution():
         "rho": 1.0e-3,
     }
     common_options = dict(
+        finite_source_backend="default",
         mode=1,
         point_source_threshold=20.0,
         hexadecapole_threshold=0.0,
@@ -233,6 +238,7 @@ def test_triple_lens_auto_respects_a_small_max_source_bins_cap():
         "rho": 1.0e-3,
     }
     common = dict(
+        finite_source_backend="default",
         mode=1,
         point_source_threshold=20.0,
         hexadecapole_threshold=0.0,
@@ -280,15 +286,16 @@ def test_triple_lens_finite_source_uses_hexadecapole_between_point_and_ir():
     assert info.finite_source_error_estimates[0] < 1.0e-3
 
 
-def test_triple_lens_auto_blocks_fast_paths_inside_five_source_radii():
-    """A calibrated near-caustic case must reach Cartesian integration.
-
-    This was a false point-source result with a 4.87-rho caustic distance;
-    its point result missed the 512-bin Cartesian reference by 1.3e-3.
-    """
+@pytest.mark.parametrize(
+    "backend, method", [(None, "algebraic_boundary"), ("default", "inverse_ray_cartesian")]
+)
+def test_triple_lens_auto_blocks_fast_paths_inside_five_source_radii(backend, method):
+    """A frozen near-caustic case must reach finite-source integration."""
     light_curve = lcbinint.LightCurve(
         lens="triple",
-        options=lcbinint.Options(param_type="lcbinint", caustic_bins=1400),
+        options=lcbinint.Options(
+            finite_source_backend=backend, param_type="lcbinint", caustic_bins=1400
+        ),
     )
     params = {
         "t0": 0.0,
@@ -305,15 +312,19 @@ def test_triple_lens_auto_blocks_fast_paths_inside_five_source_radii():
 
     info = light_curve.info(np.array([3.808742130329254]), params)
 
-    assert info.finite_source_method_names == ["inverse_ray_cartesian"]
-    assert info.magnifications[0] == pytest.approx(1.030906607613782, rel=1.0e-3)
+    assert info.finite_source_method_names == [method]
+    # VBMicrolensing MultiMag on the lcbinint COM geometry, uniform disk,
+    # Tol=RelTol=1e-9. MultiPoly and NoPoly agree to 3e-12.
+    assert info.magnifications[0] == pytest.approx(1.05057586103, rel=1.0e-3)
 
 
 def test_triple_lens_auto_does_not_fall_back_to_source_plane():
     """Automatic triple evaluation remains on the image-plane route."""
     light_curve = lcbinint.LightCurve(
         lens="triple",
-        options=lcbinint.Options(param_type="lcbinint", caustic_bins=1400),
+        options=lcbinint.Options(
+            finite_source_backend="default", param_type="lcbinint", caustic_bins=1400
+        ),
     )
     params = {
         "t0": 0.0,
@@ -361,7 +372,7 @@ def test_triple_lens_finite_source_approaches_point_source_for_small_rho():
 def test_triple_lens_finite_source_auto_uses_seed_complete_polar():
     light_curve = lcbinint.LightCurve(
         lens="triple",
-        options=lcbinint.Options(mode=4),
+        options=lcbinint.Options(finite_source_backend="default", mode=4),
     )
     times = np.array([0.0])
     params = {
@@ -382,11 +393,15 @@ def test_triple_lens_finite_source_auto_uses_seed_complete_polar():
     assert info.point_source_magnifications[0] >= 100.0
 
 
-def test_triple_lens_polar_seeds_finite_source_only_fold_component():
+@pytest.mark.parametrize(
+    "backend, method", [(None, "algebraic_boundary"), ("default", "inverse_ray_polar")]
+)
+def test_triple_lens_finite_source_only_fold_component(backend, method):
     """Centre-image-only polar converged low by 1.2e-3 on this frozen row."""
     light_curve = lcbinint.LightCurve(
         lens="triple",
         options=lcbinint.Options(
+            finite_source_backend=backend,
             param_type="lcbinint",
             caustic_bins=1200,
             inverse_ray_grid="polar",
@@ -414,7 +429,7 @@ def test_triple_lens_polar_seeds_finite_source_only_fold_component():
 
     info = light_curve.info(np.array([-0.046038516588439035]), params)
 
-    assert info.finite_source_method_names == ["inverse_ray_polar"]
+    assert info.finite_source_method_names == [method]
     assert info.magnifications[0] == pytest.approx(152.7134857937064, rel=1.0e-3)
 
 
