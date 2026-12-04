@@ -8125,7 +8125,13 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
             jac.grad_error=*std::max_element(components.begin(),components.end());
             if(result.converged) {
                 const double contact_margin=1.e-3*source_radius;
-                if(clear_disk() || (accepted!=Pass::exact &&
+                // Certify several nearby orbital separations in one phase cover.
+                // On a miss the narrow disk and limb tests retain their budgets.
+                const bool orbital_disk_clear=settings_.varying_projected_separation &&
+                    detail::angular_orbital_caustic_tree().clearance(
+                        separation,mass_ratio,source,source_radius,
+                        std::min(.002*separation,4.*source_radius))>source_radius;
+                if(orbital_disk_clear || clear_disk() || (accepted!=Pass::exact &&
                     detail::angular_binary_caustic_trees().exact.clearance(
                         separation,mass_ratio,source,contact_margin,0.,source_radius)>contact_margin))
                     jac.angular_gradient_errors=components;

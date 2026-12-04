@@ -194,7 +194,14 @@ inline BinaryCausticTrees& angular_binary_caustic_trees() {
     static thread_local BinaryCausticTrees cache(true);
     return cache;
 }
+// A separate tree preserves the narrow disk and exact limb enclosures when
+// a wider separation interval cannot certify the gradient contact margin.
+inline BinaryCausticTree& angular_orbital_caustic_tree() {
+    static thread_local BinaryCausticTree tree(true);
+    return tree;
+}
 inline void clear_binary_caustic_tree_cache() {
+    angular_orbital_caustic_tree().clear();
     auto& cache=binary_caustic_trees();cache.moving.clear();cache.exact.clear();
     auto& angular=angular_binary_caustic_trees();angular.moving.clear();angular.exact.clear();
 }
