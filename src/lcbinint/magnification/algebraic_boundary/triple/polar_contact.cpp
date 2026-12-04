@@ -44,6 +44,63 @@ struct Bounds {
 };
 struct Entry { Cell cell; Bounds bound; };
 
+// The active cells share one allocation. A popped slot is available to
+// either child, including when its uncertainty puts it in another bucket.
+class CellQueue {
+    struct Slot {
+        Entry entry;
+        int previous;
+    };
+    std::vector<Slot> slots_;
+    std::array<int,128> heads_;
+    int free_slot_ = -1;
+
+public:
+    CellQueue() { heads_.fill(-1); }
+    bool empty(int bucket) const { return heads_[bucket] < 0; }
+    std::size_t peak_size() const { return slots_.size(); }
+
+    void clear() {
+        heads_.fill(-1);
+        slots_.clear();
+        free_slot_ = -1;
+    }
+
+    void push(int bucket, const Entry& entry) {
+        int index = free_slot_;
+        if (index < 0) {
+            index = static_cast<int>(slots_.size());
+            slots_.push_back({entry, heads_[bucket]});
+        } else {
+            free_slot_ = slots_[index].previous;
+            slots_[index] = {entry, heads_[bucket]};
+        }
+        heads_[bucket] = index;
+    }
+
+    Entry pop(int bucket) {
+        const int index = heads_[bucket];
+        auto& slot = slots_[index];
+        heads_[bucket] = slot.previous;
+        slot.previous = free_slot_;
+        free_slot_ = index;
+        return slot.entry;
+    }
+
+    template<class Visitor>
+    bool visit_in_order(Visitor visit) const {
+        // Preserve the insertion order used to accumulate the arc estimates.
+        std::vector<int> indices;
+        for (int top : heads_) {
+            indices.clear();
+            for (int i=top; i>=0; i=slots_[i].previous) indices.push_back(i);
+            for (auto it=indices.rbegin(); it!=indices.rend(); ++it)
+                if (!visit(slots_[*it].entry)) return false;
+        }
+        return true;
+    }
+};
+
 double cross(Complex x, Complex y) { return x.real()*y.imag() - x.imag()*y.real(); }
 double dot(Complex x, Complex y) { return x.real()*y.real() + x.imag()*y.imag(); }
 
@@ -613,7 +670,7 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
     const double outer=2+std::max({lengths[1],lengths[2],source_norm+rho});
     if(!std::isfinite(outer/rho))return std::nullopt;
     Lens lens{g,poles,masses,lengths,source_norm+shift,1/(M_PI*rho*rho),shift,int(primary)};
-    std::array<std::vector<Entry>,128> queue;
+    CellQueue queue;
     int peak = -1;
     long double lo=0, hi=0;std::array<long double,8> sum{};
     // Keep an explicit allowance for area accumulation after subtracting
@@ -629,7 +686,7 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
         std::uint64_t repr;
         std::memcpy(&repr,&width,sizeof(repr));
         const int bucket=force_split?127:std::clamp(int(repr>>52)-1023+64,0,127);
-        queue[bucket].push_back({cell,b});
+        queue.push(bucket,{cell,b});
         peak=std::max(peak,bucket);
     };
     const auto add=[&](Cell cell,bool arc){
@@ -659,9 +716,7 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
     for (int j=0; j<8; ++j)
         if (!add({0,outer,std::polar(1.,(j+.5)*M_PI/4),0},Gradient)) return std::nullopt;
     const auto refine_top=[&](bool arc){
-        auto top=queue[peak].back();
-        queue[peak].pop_back();
-        while(peak>=0 && queue[peak].empty())--peak;
+        auto top=queue.pop(peak);
         lo-=top.bound.lo;hi-=top.bound.hi;
         Cell left,right;
         if(!divide(top.cell,top.bound,left,right))return false;
@@ -679,7 +734,9 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
             }
             return true;
         };
-        return visit(left,-1) && visit(right,1);
+        if(!visit(left,-1) || !visit(right,1))return false;
+        while(peak>=0 && queue.empty(peak))--peak;
+        return true;
     };
     while(peak>=0 && work<200000 && (Gradient?peak==127:uncertainty()>atol+rtol*lo))
         if(!refine_top(Gradient))return std::nullopt;
@@ -697,6 +754,7 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
         std::array<double,8> tangent{},delta{};
     };
     std::vector<ArcSample> frontier;
+    frontier.reserve(queue.peak_size());
     std::array<long double,8> variations{};
     long double improved=lo;
     EdgeCache cache;
@@ -729,8 +787,8 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
         frontier.push_back(std::move(sample));
         return true;
     };
-    for(const auto& bucket:queue)for(const auto& entry:bucket)
-        if(!append(append,entry,0))return std::nullopt;
+    if(!queue.visit_in_order([&](const Entry& entry){return append(append,entry,0);}))return std::nullopt;
+    std::vector<ArcSample> previous;
     for(int pass=0;;++pass){
         bool ready=true;
         std::array<long double,8> threshold;
@@ -751,8 +809,9 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
         }
         if(ready)break;
         if(pass>=12)return std::nullopt;
-        std::vector<ArcSample> previous;
+        previous.clear();
         previous.swap(frontier);
+        frontier.reserve(previous.size());
         for(auto& estimate:previous){
             bool refine=false;
             for(int j=0;j<8;++j)refine|=estimate.delta[j]>threshold[j];
@@ -780,7 +839,7 @@ static std::optional<AngularUniformValue> polar_contact_integral(Geometry g, dou
     const double allowance=atol+rtol*joint;
     if(!(joint>0 && std::isfinite(joint)))return std::nullopt;
     if(flux_error()>allowance){
-        for(auto& bucket:queue)bucket.clear();
+        queue.clear();
         peak=-1;
         for(const auto& arc:frontier)enqueue(arc.entry.cell,arc.entry.bound,false);
         while(peak>=0 && work<200000 && flux_error()>allowance){

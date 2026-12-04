@@ -31,15 +31,17 @@ struct Disk {Complex z,w;double r=0,h=0;};
 using Poly=std::vector<Complex>;
 inline Poly mul(const Poly&a,const Poly&b){Poly c(a.size()+b.size()-1);for(size_t i=0;i<a.size();++i)for(size_t j=0;j<b.size();++j)c[i+j]+=a[i]*b[j];return c;}
 inline Poly critical(const Geometry&p,double phi){auto l=p.lenses();auto m=p.masses();Poly all{1};for(auto z:l)all=mul(all,{z*z,-2.*z,1.});Poly c=all;for(auto&v:c)v*=-std::polar(1.,phi);for(int j=0;j<3;++j){Poly a{1};for(int k=0;k<3;++k)if(k!=j)a=mul(a,{l[k]*l[k],-2.*l[k],1.});for(size_t k=0;k<a.size();++k)c[k]+=m[j]*a[k];}return c;}
-inline std::pair<Complex,Complex> kappa(Complex z,const Geometry&p){Complex k{},d{};auto l=p.lenses();auto m=p.masses();for(int j=0;j<3;++j){auto inv=1./(z-l[j]);k+=m[j]*inv*inv;d-=2.*m[j]*inv*inv*inv;}return {k,d};}
+inline std::pair<Complex,Complex> kappa(Complex z,const Geometry&p){Complex k{},d{};auto l=p.lenses();auto m=p.masses();for(int j=0;j<3;++j){auto inv=std::conj(inverse_conjugate(z-l[j]));k+=m[j]*inv*inv;d-=2.*m[j]*inv*inv*inv;}return {k,d};}
 inline std::vector<Disk> cover(const Geometry&p,double phi,double half,std::vector<Complex>&roots,bool polish=true){
  const auto l=p.lenses();const auto m=p.masses();const auto phase=std::polar(1.,phi);
  if(roots.size()!=6){auto coefficients=critical(p,phi);for(auto c:coefficients)if(!std::isfinite(c.real()) || !std::isfinite(c.imag()))return {};lcbinint::math::PolynomialRootSolver solver;roots=solver.solve(coefficients).roots;}
  if(roots.size()!=6)return {};
  if(polish)for(auto&z:roots)for(int i=0;i<8;++i){auto[k,d]=kappa(z,p);if(fast_abs(d)==0)return {};auto step=(k-phase)/d;z-=step;if(fast_abs(step)<8e-16*(1+fast_abs(z)))break;}
  std::vector<Disk> out;
+ out.reserve(6);
  for(int i=0;i<6;++i){auto z=roots[i];auto[k,d]=kappa(z,p);double deriv=fast_abs(d);if(!(deriv>0&&std::isfinite(deriv)))return {};
-  double limit=INFINITY,condition=1,dc=0;for(int j=0;j<3;++j){double a=fast_abs(z-l[j]);limit=std::min(limit,.45*a);condition+=(m[j]+.01)/(a*a);dc+=2*(m[j]+.01)/(a*a*a);}
+  std::array<double,3> distances{};
+  double limit=INFINITY,condition=1,dc=0;for(int j=0;j<3;++j){double a=distances[j]=fast_abs(z-l[j]);limit=std::min(limit,.45*a);condition+=(m[j]+.01)/(a*a);dc+=2*(m[j]+.01)/(a*a*a);}
   for(int j=0;j<6;++j)if(i!=j)limit=std::min(limit,.45*fast_abs(z-roots[j]));
   const double beta=(fast_abs(k-phase)+2*std::sin(half/2)+eps*condition)/deriv;
   double r=std::max(1.3*beta,eps*(1+fast_abs(z)));
@@ -49,9 +51,13 @@ inline std::vector<Disk> cover(const Geometry&p,double phi,double half,std::vect
   // re-prove its contraction with that actual larger radius below.
   if(half>0)r=std::max(r,2*std::max(1.3*(fast_abs(k-phase)+eps*condition)/deriv,eps*(1+fast_abs(z))));
   bool ok=false;
-  for(int attempt=0;attempt<48&&r<limit;++attempt,r*=1.3){double q=eps*(1+dc)/deriv;for(int j=0;j<3;++j){double lower=fast_abs(z-l[j])-r;q+=6*(m[j]+dm)*r/(lower*lower*lower*lower*deriv);}if(beta+q*r<r*(1-eps)&&q<1-eps){ok=true;break;}}
+  for(int attempt=0;attempt<48&&r<limit;++attempt,r*=1.3){double q=eps*(1+dc)/deriv;for(int j=0;j<3;++j){double lower=distances[j]-r;q+=6*(m[j]+dm)*r/(lower*lower*lower*lower*deriv);}
+   // Each positive contraction term grows with r. Once contraction
+   // fails, increasing the disk radius cannot certify this phase arc.
+   if(!(q<1-eps))break;
+   if(beta+q*r<r*(1-eps)){ok=true;break;}}
   if(!ok)return {};
-  Complex w=z;double h=r,cond=1+fast_abs(z);for(int j=0;j<3;++j){double a=fast_abs(z-l[j]);w-=m[j]/std::conj(z-l[j]);h+=(m[j]+dm)*r/(a*(a-r));cond+=(m[j]+.01)/(a-r);}
+  Complex w=z;double h=r,cond=1+fast_abs(z);for(int j=0;j<3;++j){double a=distances[j];w-=m[j]/std::conj(z-l[j]);h+=(m[j]+dm)*r/(a*(a-r));cond+=(m[j]+.01)/(a-r);}
   h=h*(1+eps)+eps*(cond+fast_abs(w));
   if(!std::isfinite(w.real()) || !std::isfinite(w.imag()) || !std::isfinite(h) || !(h>=0))return {};
   out.push_back({z,w,r,h});
@@ -74,7 +80,15 @@ class Tree {
  // solving arc endpoints or accumulating winding for this source disk.
  std::vector<int> clear_arcs_;
  int last_blocked_phase_=-1;
- bool visit(int id,Complex source,double rho,int&budget){
+ struct Query {
+  Complex source;
+  double radius, source_norm;
+  bool needs_winding;
+  double clearance=INFINITY;
+ };
+ bool visit(int id,Query& query,int&budget){
+  const auto source=query.source;
+  const double rho=query.radius;
   if(!nodes_[id].ready){
    if(--budget<0)return false;
    auto&n=nodes_[id];
@@ -96,9 +110,15 @@ class Tree {
    n.ready=true;
   }
   auto&n=nodes_[id];bool clear=n.disks.size()==6;
-  if(clear)for(auto d:n.disks){double distance=fast_abs(d.w-source);if(distance-d.h<=rho+eps*(1+distance+rho)){clear=false;break;}}
+  double arc_clearance=INFINITY;
+  if(clear)for(const auto& disk:n.disks){
+   const double distance=fast_abs(disk.w-source);
+   if(distance-disk.h<=rho+eps*(1+distance+rho)){clear=false;break;}
+   arc_clearance=std::min(arc_clearance,distance-disk.h-eps*(1+distance+disk.h+query.source_norm));
+  }
   if(clear){
-   clear_arcs_.push_back(id);
+   query.clearance=std::min(query.clearance,arc_clearance);
+   if(query.needs_winding)clear_arcs_.push_back(id);
    return true;
   }
   for(auto d:n.disks)if(fast_abs(d.w-source)<rho-eps*(1+rho+fast_abs(source))) {
@@ -117,7 +137,7 @@ class Tree {
   if(n.depth>=24)return false;
   if(n.left<0){if(nodes_.size()>131070)return false;auto phi=n.phi,half=n.half*.5;auto depth=n.depth+1;auto roots=n.roots;int left=nodes_.size();nodes_[id].left=left;nodes_.push_back({phi-half,half,depth,-1,false,roots});nodes_.push_back({phi+half,half,depth,-1,false,roots});}
   int left=nodes_[id].left;
-  return visit(left,source,rho,budget)&&visit(left+1,source,rho,budget);
+  return visit(left,query,budget)&&visit(left+1,query,budget);
  }
 public:
  explicit Tree(const Geometry&p):geometry_(p){for(int j=0;j<32;++j)nodes_.push_back({2*pi*(j+.5)/32,pi/32,0});}
@@ -171,15 +191,16 @@ public:
   clear_arcs_.clear();
   // Keep only the phase index as a hint. Recheck the current source and
   // put the arcs back in phase order before summing the winding angle.
+  Query query{source,rho,fast_abs(source),overlapping_count<4};
   const int first=last_blocked_phase_;
-  if(first>=0 && !visit(first,source,rho,budget)) {
+  if(first>=0 && !visit(first,query,budget)) {
    if(budget>=0)refused_query_=std::array<double,3>{source.real(),source.imag(),rho};
    return -1;
   }
   const auto first_size=clear_arcs_.size();
   for(int j=0;j<32;++j) {
    if(j==first)continue;
-   if(!visit(j,source,rho,budget)) {
+   if(!visit(j,query,budget)) {
     last_blocked_phase_=j;
     if(budget>=0)refused_query_=std::array<double,3>{source.real(),source.imag(),rho};
     return -1;
@@ -187,14 +208,10 @@ public:
    if(j+1==first)
     std::rotate(clear_arcs_.begin(),clear_arcs_.begin()+first_size,clear_arcs_.end());
   }
-  double angle=0,error=0,clearance=INFINITY;
+  double angle=0,error=0;
+  const double clearance=query.clearance;
   for(int id:clear_arcs_) {
    auto& n=nodes_[id];
-   for(auto disk:n.disks) {
-    const double distance=fast_abs(disk.w-source);
-    clearance=std::min(clearance,distance-disk.h-eps*(1+distance+disk.h+fast_abs(source)));
-   }
-   if(overlapping_count>=4)continue;
    if(n.ends[0].empty()) {
     for(int side=0;side<2;++side) {
      auto roots=n.roots;

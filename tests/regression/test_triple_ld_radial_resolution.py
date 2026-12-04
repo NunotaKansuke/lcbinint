@@ -76,3 +76,18 @@ def test_ld_small_angular_tangents_preserve_geometry(transform):
         assert np.all(result.status == 0) and np.all(result.gradient_valid)
     assert np.max(abs(other.magnifications / base.magnifications - 1)) <= 1e-4
     assert np.max(abs(other.gradients-base.gradients)/(1+abs(base.gradients))) <= 1e-4
+
+
+def test_ld_complex_chart_with_colliding_radii_converges():
+    # Contact 992 previously exhausted the refinement budget in the primary frame.
+    m1, m2 = 0.25350284924441585, 0.07802729524371255
+    result = lc._native.triple_algebraic(
+        [0j, 1.1566721240780071, -0.8784418027790832 - 0.6772023392958206j],
+        [1 - m1 - m2, m1, m2], 0.8761125382125086 - 0.006269518094930038j,
+        0.001, limb=0.5, with_gradient=True, atol=0.001, rtol=0.001,
+        event_box_budget=8192,
+    )
+    assert result["support_complete"] and result["value_converged"] and result["gradient_valid"]
+    # Independent MultiPoly uniform disks, integrated over linear limb darkening
+    # with 128 Gauss-Legendre nodes (64-node value 34.91339081).
+    assert abs(result["mu"] - 34.91336475) <= result["error_estimate"]

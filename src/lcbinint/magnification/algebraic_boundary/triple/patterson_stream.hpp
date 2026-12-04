@@ -546,18 +546,38 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
   // A proposed partition must remain representable before replacing the
   // retained physical-radius cells. Coincident cuts otherwise create 0/0
   // material motion and poison a value-converged gradient.
+  std::vector<Cell> proposed;
+  const auto& nodes=first_order_rule(uniform_?3:5).x;
   for(std::size_t i=0;i<pairs.size();++i){const auto p=pairs[i];const double a=i?(pairs[i-1].center+p.center)*.5:map_.a,b=i+1<pairs.size()?(p.center+pairs[i+1].center)*.5:map_.b;
    const double lo=std::asinh((a-p.center)/p.scale),hi=std::asinh((b-p.center)/p.scale);
-   if(!(b>a) || !(hi>lo) || !std::isfinite(lo) || !std::isfinite(hi))return false;
-  }
-  cells_.clear();weighted_=false;mixed_=false;
-  for(std::size_t i=0;i<pairs.size();++i){const auto p=pairs[i];const double a=i?(pairs[i-1].center+p.center)*.5:map_.a,b=i+1<pairs.size()?(p.center+pairs[i+1].center)*.5:map_.b;
-   const double lo=std::asinh((a-p.center)/p.scale),hi=std::asinh((b-p.center)/p.scale);const int n=std::max(1,int(std::ceil((hi-lo)/(active_patterson_tuning().chart_width>0?active_patterson_tuning().chart_width:(geometry_probe_?INFINITY:first_order_chart_width(uniform_))))));
+   if(!(b>a && hi>lo && std::isfinite(lo) && std::isfinite(hi)))return false;
+   const int n=std::max(1,int(std::ceil((hi-lo)/(active_patterson_tuning().chart_width>0?active_patterson_tuning().chart_width:(geometry_probe_?INFINITY:first_order_chart_width(uniform_))))));
    std::array<double,8> lower{},upper{};const bool material=p.material&&(i==0||pairs[i-1].material)&&(i+1==pairs.size()||pairs[i+1].material);
    if(material)for(int j=0;j<8;++j){const double va=i?.5*(pairs[i-1].center_motion[j]+p.center_motion[j]):base_[j]+slope_[j]*(a-origin_),vb=i+1<pairs.size()?.5*(p.center_motion[j]+pairs[i+1].center_motion[j]):base_[j]+slope_[j]*(b-origin_);
     lower[j]=(va-p.center_motion[j]-p.scale_motion[j]*std::sinh(lo))/(p.scale*std::cosh(lo));upper[j]=(vb-p.center_motion[j]-p.scale_motion[j]*std::sinh(hi))/(p.scale*std::cosh(hi));}
-   for(int k=0;k<n;++k){Cell c{1,{lo+(hi-lo)*k/n,lo+(hi-lo)*(k+1)/n,i==0&&k==0&&map_.left,i+1==pairs.size()&&k+1==n&&map_.right},p.center,p.scale};c.material=material;c.center_motion=p.center_motion;c.scale_motion=p.scale_motion;for(int j=0;j<8;++j){c.lower_motion[j]=lower[j]+(upper[j]-lower[j])*k/n;c.upper_motion[j]=lower[j]+(upper[j]-lower[j])*(k+1)/n;}cells_.push_back(std::move(c));}
-  }return true;
+   for(int k=0;k<n;++k){
+    Cell c{1,{lo+(hi-lo)*k/n,lo+(hi-lo)*(k+1)/n,i==0&&k==0&&map_.left,
+              i+1==pairs.size()&&k+1==n&&map_.right},p.center,p.scale};
+    c.material=material;c.center_motion=p.center_motion;c.scale_motion=p.scale_motion;
+    for(int j=0;j<8;++j){
+     c.lower_motion[j]=lower[j]+(upper[j]-lower[j])*k/n;
+     c.upper_motion[j]=lower[j]+(upper[j]-lower[j])*(k+1)/n;
+    }
+    // The first geometry check uses seven nodes. Unweighted limb integrals
+    // also use a 31-node resolution guard. Distinct sinh coordinates can
+    // round to the same physical radius near a real fold on either mesh.
+    double previous=mapped(c,nodes.front())[0];
+    for(std::size_t j=1;j<nodes.size();++j){
+     const double radius=mapped(c,nodes[j])[0];
+     const bool ordered=nodes[j]>nodes[j-1] ? radius>previous : radius<previous;
+     if(!ordered)return false;
+     previous=radius;
+    }
+    proposed.push_back(std::move(c));
+   }
+  }
+  cells_=std::move(proposed);weighted_=false;mixed_=false;
+  return true;
  }
 public:
 #ifdef LCBININT_TRIPLE_MULTIRATE_ARCS
