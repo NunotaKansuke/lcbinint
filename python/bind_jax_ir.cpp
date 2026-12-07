@@ -8511,14 +8511,40 @@ bool valid_algebraic_boundary_batch(
 
 lcbinint::magnification::FiniteSourceSettings algebraic_boundary_finite_settings(
     double absolute_tolerance, double relative_tolerance,
-    double limb_c, double limb_d)
+    double limb_c, double limb_d, ffi::Buffer<ffi::F64> separation, bool moving_angular)
 {
     lcbinint::magnification::FiniteSourceSettings settings;
     settings.finite_source_tol = absolute_tolerance;
     settings.finite_source_reltol = relative_tolerance;
     settings.limb_darkening_c = limb_c;
     settings.limb_darkening_d = limb_d;
+    if (moving_angular && separation.dimensions().size() != 0) {
+        const auto* first = separation.typed_data();
+        const auto* end = first + separation.dimensions()[0];
+        settings.varying_projected_separation =
+            std::any_of(first + 1, end, [first](double s) { return s != *first; });
+    }
+    if (settings.varying_projected_separation)
+        settings.binary_integration_chart = lcbinint::BinaryIntegrationChart::angular;
     return settings;
+}
+
+// A moving batch can contain a single epoch whose angular contacts cannot
+// be isolated at machine precision. Retry that epoch with the static solver.
+template<class Evaluate>
+auto evaluate_algebraic_epoch(
+    const lcbinint::magnification::FiniteSourceMagnifier& magnifier,
+    const lcbinint::magnification::FiniteSourceSettings& settings, Evaluate evaluate)
+{
+    try {
+        return evaluate(magnifier);
+    } catch (const std::runtime_error&) {
+        if (!settings.varying_projected_separation) throw;
+        auto radial = settings;
+        radial.varying_projected_separation = false;
+        radial.binary_integration_chart = lcbinint::BinaryIntegrationChart::radial;
+        return evaluate(lcbinint::magnification::FiniteSourceMagnifier(radial));
+    }
 }
 
 std::string algebraic_ffi_failure(const char* route,std::int64_t index,std::int64_t count,
@@ -8565,7 +8591,7 @@ std::string algebraic_ffi_failure(const char* route,std::int64_t index,std::int6
 
 ffi::Error algebraic_boundary_batch_forward_ffi_impl(
     double absolute_tolerance, double relative_tolerance,
-    double limb_c, double limb_d,
+    double limb_c, double limb_d, bool moving_angular,
     ffi::BufferR1<ffi::F64> source_x,
     ffi::BufferR1<ffi::F64> source_y,
     ffi::Buffer<ffi::F64> separation,
@@ -8600,7 +8626,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
             "algebraic-boundary scalars must be finite and physical");
     }
     const auto settings = algebraic_boundary_finite_settings(
-        absolute_tolerance, relative_tolerance, limb_c, limb_d);
+        absolute_tolerance, relative_tolerance, limb_c, limb_d, separation, moving_angular);
     lcbinint::magnification::AlgebraicBoundarySettings algebraic_settings;
     algebraic_settings.absolute_tolerance = absolute_tolerance;
     algebraic_settings.relative_tolerance = relative_tolerance;
@@ -8630,11 +8656,13 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
         lcbinint::magnification::FiniteSourceResult value_result;
         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
         try {
-        const auto value = magnifier.algebraic_boundary_binary_mag(
-            separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
-            {source_x.typed_data()[index], source_y.typed_data()[index]},
-            *source_radius.typed_data(), algebraic_settings,
-            &value_result, &point_source_magnification, true);
+        const auto value = evaluate_algebraic_epoch(magnifier, settings, [&](const auto& solver) {
+            return solver.algebraic_boundary_binary_mag(
+                separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+                {source_x.typed_data()[index], source_y.typed_data()[index]},
+                *source_radius.typed_data(), algebraic_settings,
+                &value_result, &point_source_magnification, true);
+        });
         const bool integrated = value_result.decision.method ==
             lcbinint::magnification::FiniteSourceMethod::algebraic_boundary;
         value_converged->typed_data()[index] = integrated
@@ -8664,6 +8692,7 @@ XLA_FFI_DEFINE_HANDLER(
         .Attr<double>("relative_tolerance")
         .Attr<double>("limb_c")
         .Attr<double>("limb_d")
+        .Attr<bool>("moving_angular")
         .Arg<ffi::BufferR1<ffi::F64>>()
         .Arg<ffi::BufferR1<ffi::F64>>()
         .Arg<ffi::Buffer<ffi::F64>>()
@@ -8676,7 +8705,7 @@ XLA_FFI_DEFINE_HANDLER(
 
 ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
     double absolute_tolerance, double relative_tolerance,
-    double limb_c, double limb_d,
+    double limb_c, double limb_d, bool moving_angular,
     ffi::BufferR1<ffi::F64> source_x,
     ffi::BufferR1<ffi::F64> source_y,
     ffi::Buffer<ffi::F64> separation,
@@ -8724,7 +8753,7 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
             "algebraic-boundary scalars must be finite and physical");
     }
     const auto settings = algebraic_boundary_finite_settings(
-        absolute_tolerance, relative_tolerance, limb_c, limb_d);
+        absolute_tolerance, relative_tolerance, limb_c, limb_d, separation, moving_angular);
     lcbinint::magnification::AlgebraicBoundarySettings algebraic_settings;
     algebraic_settings.absolute_tolerance = absolute_tolerance;
     algebraic_settings.relative_tolerance = relative_tolerance;
@@ -8748,11 +8777,13 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
         lcbinint::magnification::FiniteSourceResult value_result;
         double point_source_magnification = std::numeric_limits<double>::quiet_NaN();
         try {
-        const auto result = magnifier.algebraic_boundary_binary_jacobian(
-            separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
-            {source_x.typed_data()[index], source_y.typed_data()[index]},
-            *source_radius.typed_data(), algebraic_settings,
-            &value_result, &point_source_magnification, true, &point);
+        const auto result = evaluate_algebraic_epoch(magnifier, settings, [&](const auto& solver) {
+            return solver.algebraic_boundary_binary_jacobian(
+                separation.typed_data()[(separation_shape.size() == 0) ? 0 : index], *mass_ratio.typed_data(),
+                {source_x.typed_data()[index], source_y.typed_data()[index]},
+                *source_radius.typed_data(), algebraic_settings,
+                &value_result, &point_source_magnification, true, &point);
+        });
         const bool integrated = value_result.decision.method ==
             lcbinint::magnification::FiniteSourceMethod::algebraic_boundary;
         value_converged->typed_data()[index] = integrated
@@ -8794,6 +8825,7 @@ XLA_FFI_DEFINE_HANDLER(
         .Attr<double>("relative_tolerance")
         .Attr<double>("limb_c")
         .Attr<double>("limb_d")
+        .Attr<bool>("moving_angular")
         .Arg<ffi::BufferR1<ffi::F64>>()
         .Arg<ffi::BufferR1<ffi::F64>>()
         .Arg<ffi::Buffer<ffi::F64>>()

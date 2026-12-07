@@ -60,9 +60,9 @@ _FFI_BINARY_ROUTING_DIAGNOSTICS_BATCH_TARGET = (
     "lcbinint_jax_binary_routing_diagnostics_batch_f64_v1"
 )
 _FFI_POLAR_EPOCH_TARGET = "lcbinint_jax_polar_epoch_f64_v1"
-_FFI_ALGEBRAIC_BOUNDARY_BATCH_TARGET = "lcbinint_jax_algebraic_boundary_batch_f64_v2"
+_FFI_ALGEBRAIC_BOUNDARY_BATCH_TARGET = "lcbinint_jax_algebraic_boundary_batch_f64_v3"
 _FFI_ALGEBRAIC_BOUNDARY_BATCH_JACOBIAN_TARGET = (
-    "lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v2"
+    "lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v3"
 )
 _FFI_POLAR_EPOCH_JACOBIAN_TARGET = "lcbinint_jax_polar_epoch_jacobian_f64_v1"
 _FFI_POLAR_EPOCH_DIRECTIONAL_TARGET = (
@@ -450,6 +450,7 @@ def _algebraic_boundary_batch_call(
     relative_tolerance,
     *,
     include_jacobian,
+    moving_angular=True,
 ):
     count = source_x.shape[0]
     outputs = (
@@ -470,15 +471,17 @@ def _algebraic_boundary_batch_call(
         relative_tolerance=np.float64(relative_tolerance),
         limb_c=np.float64(limb_c),
         limb_d=np.float64(limb_d),
+        moving_angular=np.bool_(moving_angular),
     )
 
 
-@partial(jax.custom_jvp, nondiff_argnums=(0, 1, 2, 3))
+@partial(jax.custom_jvp, nondiff_argnums=(0, 1, 2, 3, 4))
 def _algebraic_boundary_batch_transformable(
     limb_c,
     limb_d,
     absolute_tolerance,
     relative_tolerance,
+    moving_angular,
     source_x,
     source_y,
     separation,
@@ -496,13 +499,14 @@ def _algebraic_boundary_batch_transformable(
         limb_d,
         absolute_tolerance,
         relative_tolerance,
+        moving_angular=moving_angular,
         include_jacobian=False,
     ))
 
 
 @_algebraic_boundary_batch_transformable.defjvp
 def _algebraic_boundary_batch_jvp(*arguments):
-    limb_c, limb_d, absolute_tolerance, relative_tolerance, primals, tangents = arguments
+    limb_c, limb_d, absolute_tolerance, relative_tolerance, moving_angular, primals, tangents = arguments
     reject_higher_order_ad(primals)
     source_x, source_y, separation, mass_ratio, source_radius = primals
     source_x_dot, source_y_dot, separation_dot, mass_ratio_dot, source_radius_dot = tangents
@@ -523,6 +527,7 @@ def _algebraic_boundary_batch_jvp(*arguments):
         limb_d,
         absolute_tolerance,
         relative_tolerance,
+        moving_angular=moving_angular,
         include_jacobian=True,
     )
     tangent = (
@@ -555,8 +560,12 @@ def binary_algebraic_boundary_batch_ffi(
     absolute_tolerance=1.0e-4,
     relative_tolerance=1.0e-3,
     return_info=False,
+    moving_angular=True,
 ):
     """Evaluate a binary curve with scalar or epoch-dependent separation.
+
+    Batches with distinct separations use fixed-angle integration when
+    moving_angular is enabled. Scalar and constant separations use the static router.
 
     The custom JVP sends values and their analytic boundary Jacobian through
     the same value/Jacobian ABI used by the ordinary ``jax.grad`` API.  There
@@ -598,6 +607,7 @@ def binary_algebraic_boundary_batch_ffi(
         limb_d,
         absolute_tolerance,
         relative_tolerance,
+        moving_angular,
         source_x,
         source_y,
         *scalars[:2],

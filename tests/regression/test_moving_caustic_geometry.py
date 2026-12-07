@@ -36,3 +36,44 @@ def test_moving_seeds_match_individual_geometry(q, limb):
         for i in range(len(s))])
     assert np.isfinite(reverse).all()
     np.testing.assert_allclose(reverse, separate, rtol=5e-4, atol=5e-4)
+
+
+def test_constant_vector_separation_uses_scalar_route():
+    jax = pytest.importorskip("jax")
+    jax.config.update("jax_enable_x64", True)
+    import jax.numpy as jnp
+    from lcbinint_jax import binary_algebraic_boundary_batch_ffi as call
+
+    x = jnp.array([.013734066219337121, .0139])
+    y = jnp.array([.002045400548530131, .0061])
+    s = .5293689772540676
+
+    def evaluate(separation, x):
+        return call(x, y, separation, 128.91306496585582, .0026539089695669887,
+                    limb_c=.55845, absolute_tolerance=1e-4, relative_tolerance=1e-4)
+
+    scalar = jax.value_and_grad(lambda xx: evaluate(s, xx).sum())(x)
+    broadcast = jax.value_and_grad(lambda xx: evaluate(jnp.full_like(xx, s), xx).sum())(x)
+    for left, right in zip(scalar, broadcast):
+        np.testing.assert_array_equal(left, right)
+
+
+def test_moving_extreme_mass_ratio_retains_finite_gradient():
+    jax = pytest.importorskip("jax")
+    jax.config.update("jax_enable_x64", True)
+    import jax.numpy as jnp
+    from lcbinint_jax import binary_algebraic_boundary_batch_ffi as call
+
+    s = jnp.array([.53460147483028242, .53460147483028242 + 1e-10])
+    x = jnp.full(2, 9.3455853692711944e-8)
+    y = jnp.full(2, -1.3751070916121869e-7)
+
+    def objective(xx, yy, sep):
+        return call(xx, yy, sep, 15499133.519658864, 6.6117332425490384e-9,
+                    limb_c=.6101, absolute_tolerance=1e-4, relative_tolerance=1e-7).sum()
+
+    evaluate = jax.value_and_grad(objective)
+    mu, grad = evaluate(x, y, s)
+    separate = [evaluate(x[i:i+1], y[i:i+1], s[i]) for i in range(2)]
+    np.testing.assert_allclose(mu, sum(p[0] for p in separate), rtol=1e-7)
+    np.testing.assert_allclose(grad, np.concatenate([p[1] for p in separate]), rtol=1e-5)

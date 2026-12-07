@@ -1037,6 +1037,8 @@ def _algebraic_boundary_result(
         limb_d=limb_d,
         absolute_tolerance=absolute_tolerance,
         relative_tolerance=relative_tolerance,
+        moving_angular=(options.binary_integration_chart != "radial" and
+                        options.param_type in ("vbm", "vbm_center_of_mass", "center_of_mass")),
         return_info=True,
     )
 
