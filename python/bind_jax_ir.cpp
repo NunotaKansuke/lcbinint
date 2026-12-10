@@ -8524,13 +8524,15 @@ lcbinint::magnification::FiniteSourceSettings algebraic_boundary_finite_settings
         settings.varying_projected_separation =
             std::any_of(first + 1, end, [first](double s) { return s != *first; });
     }
-    if (settings.varying_projected_separation)
+    // The fixed-angle chart also serves a constant separation: the radial
+    // frontier never certifies its support, so its values would be rejected.
+    if (moving_angular)
         settings.binary_integration_chart = lcbinint::BinaryIntegrationChart::angular;
     return settings;
 }
 
-// A moving batch can contain a single epoch whose angular contacts cannot
-// be isolated at machine precision. Retry that epoch with the static solver.
+// An epoch whose angular contacts cannot be isolated at machine precision
+// is retried with the radial solver.
 template<class Evaluate>
 auto evaluate_algebraic_epoch(
     const lcbinint::magnification::FiniteSourceMagnifier& magnifier,
@@ -8539,7 +8541,7 @@ auto evaluate_algebraic_epoch(
     try {
         return evaluate(magnifier);
     } catch (const std::runtime_error&) {
-        if (!settings.varying_projected_separation) throw;
+        if (settings.binary_integration_chart != lcbinint::BinaryIntegrationChart::angular) throw;
         auto radial = settings;
         radial.varying_projected_separation = false;
         radial.binary_integration_chart = lcbinint::BinaryIntegrationChart::radial;
@@ -8600,7 +8602,8 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
     ffi::ResultBufferR1<ffi::F64> magnification,
     ffi::ResultBufferR1<ffi::PRED> value_converged,
     ffi::ResultBufferR1<ffi::PRED> support_certified,
-    ffi::ResultBufferR1<ffi::PRED> support_required)
+    ffi::ResultBufferR1<ffi::PRED> support_required,
+    ffi::ResultBufferR1<ffi::F64> value_error)
 {
     if (!valid_algebraic_boundary_batch(source_x, source_y, magnification)) {
         return ffi::Error::InvalidArgument(
@@ -8636,7 +8639,8 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
     const auto count = source_x.dimensions()[0];
     if (value_converged->dimensions()[0] != count ||
         support_certified->dimensions()[0] != count ||
-        support_required->dimensions()[0] != count) {
+        support_required->dimensions()[0] != count ||
+        value_error->dimensions()[0] != count) {
         return ffi::Error::InvalidArgument(
             "algebraic-boundary status buffers must match the input batch");
     }
@@ -8672,6 +8676,7 @@ ffi::Error algebraic_boundary_batch_forward_ffi_impl(
         support_required->typed_data()[index] = integrated;
         const double estimate = value_result.magnification;
         magnification->typed_data()[index] = estimate;
+        value_error->typed_data()[index] = value_result.error_estimate;
         } catch(const std::exception& error) {
             return ffi::Error::Internal(algebraic_ffi_failure("value",index,count,
                 source_x.typed_data()[index],source_y.typed_data()[index],
@@ -8701,7 +8706,8 @@ XLA_FFI_DEFINE_HANDLER(
         .Ret<ffi::BufferR1<ffi::F64>>()
         .Ret<ffi::BufferR1<ffi::PRED>>()
         .Ret<ffi::BufferR1<ffi::PRED>>()
-        .Ret<ffi::BufferR1<ffi::PRED>>());
+        .Ret<ffi::BufferR1<ffi::PRED>>()
+        .Ret<ffi::BufferR1<ffi::F64>>());
 
 ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
     double absolute_tolerance, double relative_tolerance,
@@ -8715,7 +8721,10 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
     ffi::ResultBufferR1<ffi::PRED> value_converged,
     ffi::ResultBufferR1<ffi::PRED> support_certified,
     ffi::ResultBufferR1<ffi::PRED> support_required,
-    ffi::ResultBufferR2<ffi::F64> jacobian)
+    ffi::ResultBufferR2<ffi::F64> jacobian,
+    ffi::ResultBufferR1<ffi::F64> value_error,
+    ffi::ResultBufferR2<ffi::F64> gradient_error,
+    ffi::ResultBufferR1<ffi::PRED> gradient_reliable)
 {
     if (!valid_algebraic_boundary_batch(source_x, source_y, magnification)) {
         return ffi::Error::InvalidArgument(
@@ -8727,9 +8736,16 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
         return ffi::Error::InvalidArgument(
             "algebraic-boundary Jacobian must have shape [N, 5]");
     }
+    if (gradient_error->dimensions()[0] != count ||
+        gradient_error->dimensions()[1] != algebraic_boundary_jacobian_size ||
+        gradient_reliable->dimensions()[0] != count) {
+        return ffi::Error::InvalidArgument(
+            "algebraic-boundary gradient diagnostics must match the Jacobian");
+    }
     if (value_converged->dimensions()[0] != count ||
         support_certified->dimensions()[0] != count ||
-        support_required->dimensions()[0] != count) {
+        support_required->dimensions()[0] != count ||
+        value_error->dimensions()[0] != count) {
         return ffi::Error::InvalidArgument(
             "algebraic-boundary status buffers must match the input batch");
     }
@@ -8805,6 +8821,29 @@ ffi::Error algebraic_boundary_batch_jacobian_ffi_impl(
             std::all_of(mapped.begin(), mapped.end(),
                 [](double component) { return std::isfinite(component); });
         std::copy(mapped.begin(), mapped.end(), row);
+        value_error->typed_data()[index] = value_result.error_estimate;
+        // Per-component absolute derivative errors in the same column order.
+        // A resolved fixed-angle value on a caustic-free disk reports one
+        // error per column and the integrator otherwise reports one bound.
+        // A point source has an exact derivative. A point or multipole
+        // approximation to a finite disk is the exact derivative of the
+        // accepted approximation; its error is not estimated and stays NaN.
+        std::array<double, algebraic_boundary_jacobian_size> errors;
+        errors.fill(std::numeric_limits<double>::quiet_NaN());
+        bool reliable = result.grad_reliable && candidate_available;
+        if (result.angular_gradient_errors) {
+            const auto& e = *result.angular_gradient_errors;
+            errors = {e[0], e[1], e[4], e[3], e[2]};
+            reliable = candidate_available &&
+                std::all_of(errors.begin(), errors.end(),
+                    [](double error) { return std::isfinite(error); });
+        } else if (integrated || *source_radius.typed_data() == 0.0) {
+            errors.fill(result.grad_error);
+            reliable = reliable && std::isfinite(result.grad_error);
+        }
+        std::copy(errors.begin(), errors.end(),
+            gradient_error->typed_data() + index * algebraic_boundary_jacobian_size);
+        gradient_reliable->typed_data()[index] = reliable;
         } catch(const std::exception& error) {
             return ffi::Error::Internal(algebraic_ffi_failure("jacobian",index,count,
                 source_x.typed_data()[index],source_y.typed_data()[index],
@@ -8835,7 +8874,10 @@ XLA_FFI_DEFINE_HANDLER(
         .Ret<ffi::BufferR1<ffi::PRED>>()
         .Ret<ffi::BufferR1<ffi::PRED>>()
         .Ret<ffi::BufferR1<ffi::PRED>>()
-        .Ret<ffi::BufferR2<ffi::F64>>());
+        .Ret<ffi::BufferR2<ffi::F64>>()
+        .Ret<ffi::BufferR1<ffi::F64>>()
+        .Ret<ffi::BufferR2<ffi::F64>>()
+        .Ret<ffi::BufferR1<ffi::PRED>>());
 
 py::capsule algebraic_boundary_batch_forward_ffi_capsule()
 {

@@ -602,8 +602,12 @@ def test_jax_and_native_use_same_value_and_derivative_conventions(coordinates, r
     def evaluate(x):
         return model(times, dict(p, u0=x)).magnifications
     values, gradients = jax.jvp(evaluate, (jnp.asarray(p["u0"]),), (jnp.asarray(1.),))
-    np.testing.assert_allclose(values, native.magnifications, rtol=2e-10, atol=2e-10)
-    np.testing.assert_allclose(gradients, native.gradients[:, 1], rtol=2e-7, atol=2e-7)
+    # A finite disk may take a different route on each side (the JAX batch
+    # integrates at fixed angle), so the values agree within the 1e-3 budget
+    # rather than to roundoff.
+    value_tol, gradient_tol = (2e-10, 2e-7) if rho == 0. else (1e-5, 1e-4)
+    np.testing.assert_allclose(values, native.magnifications, rtol=value_tol, atol=value_tol)
+    np.testing.assert_allclose(gradients, native.gradients[:, 1], rtol=gradient_tol, atol=gradient_tol)
 
 
 @pytest.mark.parametrize("key", ["mu", "gradients"])

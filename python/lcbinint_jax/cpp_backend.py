@@ -60,9 +60,9 @@ _FFI_BINARY_ROUTING_DIAGNOSTICS_BATCH_TARGET = (
     "lcbinint_jax_binary_routing_diagnostics_batch_f64_v1"
 )
 _FFI_POLAR_EPOCH_TARGET = "lcbinint_jax_polar_epoch_f64_v1"
-_FFI_ALGEBRAIC_BOUNDARY_BATCH_TARGET = "lcbinint_jax_algebraic_boundary_batch_f64_v3"
+_FFI_ALGEBRAIC_BOUNDARY_BATCH_TARGET = "lcbinint_jax_algebraic_boundary_batch_f64_v4"
 _FFI_ALGEBRAIC_BOUNDARY_BATCH_JACOBIAN_TARGET = (
-    "lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v3"
+    "lcbinint_jax_algebraic_boundary_batch_jacobian_f64_v4"
 )
 _FFI_POLAR_EPOCH_JACOBIAN_TARGET = "lcbinint_jax_polar_epoch_jacobian_f64_v1"
 _FFI_POLAR_EPOCH_DIRECTIONAL_TARGET = (
@@ -148,6 +148,7 @@ class AlgebraicBoundaryBatchResult(NamedTuple):
     value_converged: object
     support_certified: object
     support_required: object
+    value_error: object
 
 
 class FfiTrajectoryResult(NamedTuple):
@@ -459,8 +460,17 @@ def _algebraic_boundary_batch_call(
         jax.ShapeDtypeStruct((count,), jnp.bool_),
         jax.ShapeDtypeStruct((count,), jnp.bool_),
     )
+    # Forward: (..., value_error).  Jacobian: (..., jacobian, value_error,
+    # gradient_error[N, 5], gradient_reliable).  Errors are absolute.
     if include_jacobian:
-        outputs += (jax.ShapeDtypeStruct((count, 5), jnp.float64),)
+        outputs += (
+            jax.ShapeDtypeStruct((count, 5), jnp.float64),
+            jax.ShapeDtypeStruct((count,), jnp.float64),
+            jax.ShapeDtypeStruct((count, 5), jnp.float64),
+            jax.ShapeDtypeStruct((count,), jnp.bool_),
+        )
+    else:
+        outputs += (jax.ShapeDtypeStruct((count,), jnp.float64),)
     return jax.ffi.ffi_call(target, outputs)(
         source_x,
         source_y,
@@ -516,6 +526,9 @@ def _algebraic_boundary_batch_jvp(*arguments):
         support_certified,
         support_required,
         jacobian,
+        value_error,
+        _gradient_error,
+        _gradient_reliable,
     ) = _algebraic_boundary_batch_call(
         _FFI_ALGEBRAIC_BOUNDARY_BATCH_JACOBIAN_TARGET,
         source_x,
@@ -540,10 +553,12 @@ def _algebraic_boundary_batch_jvp(*arguments):
     status_tangent = jnp.zeros(value_converged.shape, dtype=jax.dtypes.float0)
     return (
         AlgebraicBoundaryBatchResult(
-            magnification, value_converged, support_certified, support_required
+            magnification, value_converged, support_certified, support_required,
+            value_error,
         ),
         AlgebraicBoundaryBatchResult(
-            tangent, status_tangent, status_tangent, status_tangent
+            tangent, status_tangent, status_tangent, status_tangent,
+            jnp.zeros_like(value_error),
         ),
     )
 
@@ -564,8 +579,9 @@ def binary_algebraic_boundary_batch_ffi(
 ):
     """Evaluate a binary curve with scalar or epoch-dependent separation.
 
-    Batches with distinct separations use fixed-angle integration when
-    moving_angular is enabled. Scalar and constant separations use the static router.
+    With moving_angular enabled, finite-source epochs use fixed-angle
+    integration for scalar, constant and epoch-dependent separations alike.
+    Disable it to use the radial router.
 
     The custom JVP sends values and their analytic boundary Jacobian through
     the same value/Jacobian ABI used by the ordinary ``jax.grad`` API.  There
