@@ -27,7 +27,7 @@ inline Z sample(const std::array<Z,5>& p,const Z& S,int t) {
     // dyadic content. Remove it before elimination and restore Disc's
     // homogeneous degree ten afterward.
     unsigned shift=std::numeric_limits<unsigned>::max();
-    for(const auto& x:c)if(x!=0)shift=std::min(shift,boost::multiprecision::lsb(x<0?-x:x));
+    for(const auto& x:c)if(x!=0)shift=std::min(shift,static_cast<unsigned>(boost::multiprecision::lsb(x<0?-x:x)));
     if(shift)for(auto& x:c)x>>=shift;
     // In the last row and column of Bezout(P,P'), the five off-diagonal
     // entries are c6*v[i] and the diagonal entry is 6*c6^2.
