@@ -584,12 +584,16 @@ def test_triple_polar_matches_native_and_has_all_parameter_gradients():
             -5.67472490e-1,
             -1.15738797,
             2.07718742e4,
-            -2.15022440e-1,
-            -1.40940954e-1,
         )
     )
     np.testing.assert_allclose(
-        gradient, reference_gradient, rtol=3.0e-3, atol=3.0e-4
+        gradient[:8], reference_gradient, rtol=3.0e-3, atol=3.0e-4
+    )
+    # The limb-darkening derivatives are flux differences, so their error is set
+    # by the absolute flux accuracy rather than by their own small size. The
+    # reference is a central difference at resolution=512, limb_samples=1024.
+    np.testing.assert_allclose(
+        gradient[8:], (-2.14362091e-1, -1.40433691e-1), rtol=0, atol=3.0e-5 * float(actual)
     )
 
 

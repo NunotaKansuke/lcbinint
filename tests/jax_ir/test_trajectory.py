@@ -371,8 +371,10 @@ def test_source_plane_bucket_does_not_rescue_failed_image_plane_epochs():
     )
     np.testing.assert_array_equal(result.method, (0, 1, 1))
     np.testing.assert_array_equal(result.support_valid, (True, False, False))
-    assert bool(jnp.isnan(result.magnification[1]))
-    assert bool(jnp.isnan(result.magnification[2]))
+    # Uncertified epochs keep their computed candidate; support_valid reports
+    # the failure (see docs/computed_candidates.md).
+    assert bool(jnp.isfinite(result.magnification[1]))
+    assert bool(jnp.isfinite(result.magnification[2]))
     np.testing.assert_array_equal(result.used_source_plane, (False, False, False))
     np.testing.assert_array_equal(result.attempted_counts, (1, 2, 0, 0))
 

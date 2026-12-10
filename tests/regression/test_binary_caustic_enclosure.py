@@ -48,8 +48,12 @@ def test_remote_ghost_veto_is_resolved_without_detailed_caustic():
     lcbinint = pytest.importorskip("lcbinint")
     vbm_module = pytest.importorskip("VBMicrolensing")
     params = dict(t0=0., u0=.3, tE=1., alpha=0., rho=.003, q=.01, s=1.2)
+    # The default fixed-angle chart adds a quadrupole correction to accepted
+    # point-source epochs; the radial chart keeps the bare point-source value
+    # this selector test compares against VBMicrolensing.
     curve = lcbinint.LightCurve(lens="binary", options=lcbinint.Options(
-        param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3))
+        param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3,
+        binary_integration_chart="radial"))
     times = np.linspace(-1, 1, 201)
     info = curve(times, params, with_diagnostics=True)
     assert set(info.finite_source_method_names) == {"point_source"}
@@ -69,8 +73,12 @@ def test_remote_ghost_veto_is_resolved_without_detailed_caustic():
 def test_lightcurve_api_shares_selector_and_reports_uncertified_support():
     lcbinint = pytest.importorskip("lcbinint")
 
+    # The default fixed-angle chart adds a quadrupole correction to accepted
+    # point-source epochs; the radial chart keeps the bare point-source value
+    # this selector test compares against VBMicrolensing.
     curve = lcbinint.LightCurve(lens="binary", options=lcbinint.Options(
-        param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3))
+        param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3,
+        binary_integration_chart="radial"))
     params = dict(t0=0., u0=.3, tE=1., alpha=0., rho=.003, q=.01, s=1.2)
     times = np.linspace(-1, 1, 201)
     result = curve(times, params, with_diagnostics=True)
@@ -160,7 +168,8 @@ def test_algebraic_boundary_backend_integrates_with_public_jax_grad():
     )
     native_result = native_curve(np.asarray(times), params, with_diagnostics=True)
     native = native_result.diagnostics
-    assert native["finite_source_method_name"] == ["point_source"]
+    # The fixed-angle chart corrects accepted point-source epochs by the quadrupole.
+    assert native["finite_source_method_name"] == ["quadrupole"]
     np.testing.assert_allclose(values, native["mu"], rtol=2e-12, atol=2e-12)
     step = 1e-4
     plus = native_curve(
@@ -201,8 +210,8 @@ def test_algebraic_boundary_backend_integrates_with_public_jax_grad():
     deep_info = deep_result.diagnostics
     assert deep_info["finite_source_method_name"] == ["algebraic_boundary"]
     assert deep_info["value_converged"].tolist() == [True]
-    # Frontier value convergence does not certify global support coverage.
-    assert deep_info["support_certified"].tolist() == [False]
+    # The default fixed-angle chart certifies support coverage at this epoch.
+    assert deep_info["support_certified"].tolist() == [True]
     np.testing.assert_allclose(
         deep_value, deep_result.magnifications, rtol=1e-8, atol=2e-8
     )
@@ -290,8 +299,10 @@ def test_native_algebraic_boundary_lightcurve_gradient_contract():
     deep_gradient = deep_curve(
         deep_time, deep_params, with_gradient=True
     )
-    np.testing.assert_array_equal(
-        deep_gradient.magnifications, deep_value.magnifications
+    # The fixed-angle chart integrates values and tangents in separate passes,
+    # which agree to rounding rather than bit for bit.
+    np.testing.assert_allclose(
+        deep_gradient.magnifications, deep_value.magnifications, rtol=1e-10, atol=0
     )
     np.testing.assert_array_equal(deep_gradient.status, deep_value.status)
     assert deep_gradient.gradient_valid.tolist() == [True]
@@ -336,6 +347,8 @@ def test_native_algebraic_boundary_lightcurve_gradient_contract():
             err_msg=f"wide-binary coordinate derivative for {name}",
         )
 
+    # The fixed-angle chart certifies this epoch; the radial chart still leaves
+    # its support uncertified, which is the path this case exercises.
     unconverged_curve = lcbinint.LightCurve(
         lens="binary",
         options=lcbinint.Options(
@@ -343,6 +356,7 @@ def test_native_algebraic_boundary_lightcurve_gradient_contract():
             nbin="auto",
             finite_source_tol=1e-3,
             finite_source_reltol=1e-3,
+            binary_integration_chart="radial",
         ),
         limb_darkening=lcbinint.LimbDarkening.linear(.5),
     )
@@ -379,8 +393,12 @@ def test_native_algebraic_boundary_lightcurve_gradient_contract():
 def test_point_strip_route_handles_reversed_and_jumping_trajectories(ordering):
     lcbinint = pytest.importorskip("lcbinint")
     vbm_module = pytest.importorskip("VBMicrolensing")
+    # The default fixed-angle chart adds a quadrupole correction to accepted
+    # point-source epochs; the radial chart keeps the bare point-source value
+    # this selector test compares against VBMicrolensing.
     curve = lcbinint.LightCurve(lens="binary", options=lcbinint.Options(
-        param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3))
+        param_type="vbm", nbin="auto", finite_source_tol=1e-3, finite_source_reltol=1e-3,
+        binary_integration_chart="radial"))
     times = np.linspace(-1., 1., 201)
     if ordering == "reverse":
         times = times[::-1].copy()
@@ -388,7 +406,7 @@ def test_point_strip_route_handles_reversed_and_jumping_trajectories(ordering):
         times = np.concatenate([times[::2], times[1::2][::-1]])
     params = dict(t0=0., u0=.3, tE=1., alpha=0., rho=.003, q=.01, s=1.2)
     diagnostic = curve._native._evaluate_algebraic_boundary(
-        times, params, 1e-3, 1e-3
+        times, params, 1e-3, 1e-3, binary_integration_chart="radial"
     )
     assert set(diagnostic["finite_source_method_name"]) == {"point_source"}
     reference = vbm_module.VBMicrolensing()
