@@ -5,6 +5,15 @@ import numpy as np
 
 from . import algebraic_boundary
 
+import os as _os
+from pathlib import Path as _Path
+
+# The native module otherwise reads the ephemeris from the build tree, which
+# pip deletes after building a wheel. Point it at the installed copy.
+_EPHEMERIS = _Path(__file__).with_name("data") / "earth_orbital_parallax_table.txt"
+if _EPHEMERIS.is_file():
+    _os.environ.setdefault("LCBININT_EARTH_EPHEMERIS", str(_EPHEMERIS))
+
 from . import _lcbinint as _native
 from ._lcbinint import *          # noqa: F401, F403
 from ._lcbinint import obs
