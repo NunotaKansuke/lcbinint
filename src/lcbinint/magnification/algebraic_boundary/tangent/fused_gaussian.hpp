@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry.hpp"
+#include "../triple/patterson_rule.hpp"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
@@ -91,14 +92,16 @@ inline const GaussianRule& gaussian_rule(int n) {
 // points integrate polynomials through degree 4*(2^level-1)-1. No derivative
 // error is estimated or used to choose the order or the accepted value mesh.
 template<class Eval>
-inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr){
- AdaptiveResult result;std::array<adaptive_detail::Sum,5> sum;
+inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const AdaptiveConfig&cfg,Eval&&eval,std::size_t primal_nodes,int reliability_retry=0,int forced_order=0,const std::vector<AdaptivePanel>* selected=nullptr,
+    const geometry_experiment::Pair* replay_neck=nullptr,
+    std::array<double,5>* embedded_gradient=nullptr){
+ AdaptiveResult result;std::array<adaptive_detail::Sum,5> sum,embedded_sum;
  adaptive_detail::Sum value_sum;
  bool valid=true;AdaptiveStop failure=AdaptiveStop::TopologyUnresolved;
  double failed_radius=0;
  int failed_rejection=-1;
  for(const auto&panel:selected?*selected:workspace.panels)if(panel.active){
-  const auto* hot=gaussian_panel_pair(panel);
+  const auto* hot=replay_neck?replay_neck:gaussian_panel_pair(panel);
   // Mixed product integration: exact for A(x)+sqrt(1-x^2)*B(x),
   // with quadratic A and B, including the smooth background. The seven
   // fixed cosine nodes stay away from rounded physical endpoints.
@@ -134,15 +137,20 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
   if(!forced_order && panel.depth==0&&!hot&&!(geometry_experiment::active&&!geometry_experiment::active->empty())){value_sum.add(panel.q[0]);for(int j=0;j<5;++j)sum[j].add(panel.q[j+1]);continue;}
 
   const int level=std::max(cfg.initial_level,panel.level);
-  const auto&rule=gaussian_rule(forced_order?forced_order:(reliability_retry?14:(hot?64:((1<<level)-1)*2)));
+  const auto* nested=embedded_gradient?&triple::patterson_rule(6):nullptr;
+  const auto* coarse=embedded_gradient?&triple::patterson_rule(5):nullptr;
+  const auto* regular=nested?nullptr:&gaussian_rule(
+      forced_order?forced_order:(reliability_retry?14:(hot?64:((1<<level)-1)*2)));
+  const auto& nodes=nested?nested->x:regular->x;
+  const auto& weights=nested?nested->w:regular->w;
   const double half=.5*(panel.xr-panel.xl),mid=.5*(panel.xr+panel.xl);
   std::vector<std::pair<double,const AdaptiveSample*>> anchors;
   for(int id:panel.samples)if(id>=0 && workspace.samples[id].reliable)
    anchors.emplace_back(workspace.samples[id].R,&workspace.samples[id]);
   std::sort(anchors.begin(),anchors.end(),[](const auto&a,const auto&b){return a.first<b.first;});
   AdaptiveSample previous;bool have_previous=false;
-  for(size_t k=0;k<rule.x.size();++k){
-   const double x=mid+half*rule.x[k];
+  for(size_t k=0;k<nodes.size();++k){
+   const double x=mid+half*nodes[k];
    auto map=panel.map;if(hot&&panel.weighted)map.left=map.right=true;
    if(panel.depth==0||!cfg.fold_maps)map.left=map.right=true;
    auto mapped=map(x);
@@ -161,7 +169,7 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
    if(hot&&!hot->real){
     const double lo=map(panel.xl)[0],hi=map(panel.xr)[0];
     FoldRadialMap hyperbolic{std::asinh((lo-hot->center)/hot->scale),std::asinh((hi-hot->center)/hot->scale),map.left&&panel.xl==-1,map.right&&panel.xr==1};
-    const auto y=hyperbolic(rule.x[k]);mapped[0]=hot->center+hot->scale*std::sinh(y[0]);jac=hot->scale*std::cosh(y[0])*y[1];
+    const auto y=hyperbolic(nodes[k]);mapped[0]=hot->center+hot->scale*std::sinh(y[0]);jac=hot->scale*std::cosh(y[0])*y[1];
    }
    double radius_lo=0;
    if(!hot) {
@@ -193,7 +201,7 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
      auto y=[&](long double R){const long double distance=left?critical-R:R-critical;return 2*asinhl(sqrtl(distance/(2*scale)));};
      FoldRadialMap hyperbolic{double(y(lo)),double(y(hi)),
         map.left&&panel.xl==-1&&!right,map.right&&panel.xr==1&&!left};
-     auto yy=hyperbolic(rule.x[k]);const long double sh=sinhl((long double)yy[0]*.5L);
+     auto yy=hyperbolic(nodes[k]);const long double sh=sinhl((long double)yy[0]*.5L);
      const long double radius=critical+(left?-1:1)*2*scale*sh*sh;
      mapped[0]=double(radius);radius_lo=double(radius-(long double)mapped[0]);
      jac=double((left?-1:1)*scale*sinhl((long double)yy[0])*yy[1]);
@@ -213,8 +221,10 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
    ++result.stats.node_evaluations;
    if(!sample.reliable && anchor && primal_nodes+result.stats.node_evaluations<cfg.max_node_evals){sample=eval(R,jac,panel.evaluator_cell,nullptr,true,radius_lo,level,nullptr);++result.stats.node_evaluations;}
    if(!sample.reliable){valid=false;failed_radius=R;failed_rejection=int(sample.reject_reason);break;}
-   value_sum.add(rule.w[k]*sample.value[0]);
-   for(int j=0;j<5;++j){valid=valid && std::isfinite(sample.value[j+1]);sum[j].add(rule.w[k]*sample.value[j+1]);}
+   value_sum.add(weights[k]*sample.value[0]);
+   for(int j=0;j<5;++j){valid=valid && std::isfinite(sample.value[j+1]);sum[j].add(weights[k]*sample.value[j+1]);}
+   if(coarse && k%2==1)
+    for(int j=0;j<5;++j)embedded_sum[j].add(coarse->w[k/2]*sample.value[j+1]);
    sample.R=R;previous=std::move(sample);have_previous=true;
   }
   if(!valid)break;
@@ -234,9 +244,82 @@ inline AdaptiveResult gaussian_replay_fixed(AdaptiveWorkspace&workspace,const Ad
  for(int j=0;j<5;++j)valid=valid&&std::isfinite(sum[j].get());
  if(!valid)throw GaussianReplayFailure{failure,result.stats.node_evaluations,failed_radius,failed_rejection,forced_order};
  for(int j=0;j<5;++j){result.grad_mu[j]=sum[j].get();result.grad_quality[j]=GradientQuality::FiniteValid;result.grad_reason[j]=GradientReason::Computed;}
+ if(embedded_gradient)
+  for(int j=0;j<5;++j)(*embedded_gradient)[j]=embedded_sum[j].get();
  result.mu=value_sum.get();
  result.stop=AdaptiveStop::Converged;
  return result;
+}
+
+// Estimate the scale of an interior closest approach from the squared
+// angular width at three already evaluated radial nodes. Match the retained
+// root chart and pair count before using adjacent samples.
+inline std::optional<geometry_experiment::Pair> replay_interior_neck(
+    const AdaptivePanel& panel,const AdaptiveWorkspace& workspace) {
+ const int stride=256/(1<<panel.level);
+ const auto lo=panel.map(panel.xl)[0],hi=panel.map(panel.xr)[0];
+ if(!(hi>lo))return std::nullopt;
+ std::optional<geometry_experiment::Pair> neck;
+ for(int k=2*stride;k<256-stride;k+=stride) {
+  const int i0=panel.samples[k-stride],i1=panel.samples[k],i2=panel.samples[k+stride];
+  if(i0<0 || i1<0 || i2<0)continue;
+  const auto& a=workspace.samples[i0];
+  const auto& b=workspace.samples[i1];
+  const auto& c=workspace.samples[i2];
+  if(!a.roots.valid || !b.roots.valid || !c.roots.valid ||
+     a.roots.pairs.size()!=b.roots.pairs.size() ||
+     c.roots.pairs.size()!=b.roots.pairs.size() ||
+     a.roots.reciprocal!=b.roots.reciprocal || c.roots.reciprocal!=b.roots.reciprocal)
+   continue;
+  const double left=a.R-b.R,right=c.R-b.R;
+  if(!(left*right<0))continue;
+  auto consider=[&](double av,double bv,double cv) {
+   if(!(bv>0 && bv<av && bv<cv))return;
+   const double y=bv;
+   const double da=(av-y)/left,dc=(cv-y)/right;
+   const double curve=(dc-da)/(right-left),slope=da-curve*left;
+   if(!(curve>0))return;
+   const double offset=-.5*slope/curve;
+   const double center=b.R+offset;
+   if(!(std::min(left,right)<offset && offset<std::max(left,right)))return;
+   const double scale=std::sqrt(std::max(y+slope*offset+curve*offset*offset,.25*y)/curve);
+   // Screen on the local radial scale relative to the panel.
+   if(scale>0 && scale<(hi-lo)/16 && (!neck || scale<neck->scale)) {
+    geometry_experiment::Pair next;
+    next.center=center;next.scale=scale;next.band_lo=lo;next.band_hi=hi;
+    neck=next;
+   }
+  };
+  // A single boundary root can approach a multiple root even when the
+  // other endpoint of its visible arc stays well separated. Its motion
+  // has the quartic slope in the denominator. Read both endpoint slopes
+  // from the existing root continuation state.
+  auto endpoint_slope=[](const RootPairWarm& roots,double t) {
+   const auto& pc=roots.pc_prev;
+   const double slope=(pc[1]+t*(2*pc[2]+t*(3*pc[3]+4*t*pc[4])))*(1+t*t);
+   return slope*slope;
+  };
+  auto half_angle_squared=[](const RootPair& pair) {
+   // sin²(width/2) is monotone for arcs no wider than a semicircle.
+   // It is quadratic near coincidence and needs no angle evaluation.
+   const double cosine=1+pair.m*pair.m-pair.v;
+   const double sine_squared=4*pair.v;
+   return cosine>0 ? sine_squared/(cosine*cosine+sine_squared) : 1.;
+  };
+  for(std::size_t j=0;j<b.roots.pairs.size();++j) {
+   const auto& ar=a.roots.pairs[j];
+   const auto& br=b.roots.pairs[j];
+   const auto& cr=c.roots.pairs[j];
+   consider(half_angle_squared(ar),half_angle_squared(br),half_angle_squared(cr));
+   if(a.roots.R_prev==a.R && b.roots.R_prev==b.R && c.roots.R_prev==c.R) {
+    consider(endpoint_slope(a.roots,ar.t_minus()),endpoint_slope(b.roots,br.t_minus()),
+             endpoint_slope(c.roots,cr.t_minus()));
+    consider(endpoint_slope(a.roots,ar.t_plus()),endpoint_slope(b.roots,br.t_plus()),
+             endpoint_slope(c.roots,cr.t_plus()));
+   }
+  }
+ }
+ return neck;
 }
 
 template<class Eval>
@@ -261,7 +344,40 @@ inline AdaptiveResult gaussian_replay(AdaptiveWorkspace& workspace,const Adaptiv
    GaussianReplayFailure last_failure{AdaptiveStop::TopologyUnresolved,0};
    std::array<double,5> candidate{};
    double candidate_value=0;
+   // When a single panel has an interior neck indicated by its
+   // retained roots, remap the existing rule while retaining endpoint maps
+   // and require agreement in all five derivative components.
+   const auto neck=selected.size()==1
+       ? replay_interior_neck(panel,workspace):std::nullopt;
+   if(neck) {
+    std::array<double,5> previous{};
+    for(int order:{63,128,254,510}) {
+     AdaptiveResult piece;
+     try {
+      piece=gaussian_replay_fixed(workspace,replay_config,eval,
+         primal_nodes+result.stats.node_evaluations,0,order,&selected,&*neck,
+         order==63?&previous:nullptr);
+     } catch(GaussianReplayFailure& failure) {
+      failure.node_evaluations+=result.stats.node_evaluations;
+      throw;
+     }
+     result.stats.node_evaluations+=piece.stats.node_evaluations;
+     bool converged=true;
+     for(int axis=0;axis<5;++axis) {
+      const double budget=2e-5+2e-4*std::max(std::fabs(previous[axis]),std::fabs(piece.grad_mu[axis]));
+      converged=converged && std::fabs(piece.grad_mu[axis]-previous[axis])<=budget;
+     }
+     previous=piece.grad_mu;
+     if(converged) {
+      candidate=piece.grad_mu;candidate_value=piece.mu;computed=true;
+      break;
+     }
+    }
+    if(!computed)throw GaussianReplayFailure{
+       AdaptiveStop::InnerAccuracyLimited,result.stats.node_evaluations};
+   }
    for(int order:{64,30,14}) {
+    if(computed)break;
     try {
      const auto piece=gaussian_replay_fixed(workspace,replay_config,eval,
          primal_nodes+result.stats.node_evaluations,0,order,&selected);
