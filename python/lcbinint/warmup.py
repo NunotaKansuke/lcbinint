@@ -16,6 +16,7 @@ POLAR = 3
 SPINE = 4
 SOURCE_PLANE = 5
 HOLONOMIC = 6
+ADAPTIVE_POLAR = 9
 
 METHOD_NAMES = (
     "point_source",
@@ -25,7 +26,13 @@ METHOD_NAMES = (
     "inverse_ray_spine",
     "source_plane_quadrature",
     "holonomic_binary",
+    "holonomic_seeded_radial",
+    "holonomic_auto_request",
+    "adaptive_polar",
 )
+
+# Native IDs 7 and 8 are reserved for the seeded holonomic dispatcher.
+WARMUP_METHOD_IDS = {METHOD_NAMES[i]: i for i in (*range(HOLONOMIC + 1), ADAPTIVE_POLAR)}
 
 GRID_SEARCH_MINIMUM = 4
 GRID_SEARCH_GROWTH = 1.5
@@ -52,6 +59,7 @@ class WarmupReport:
     parameter_fingerprint: tuple
     configuration_fingerprint: tuple
     geometry: object = None
+    adaptive_polar_seconds: np.ndarray | None = None
 
     @property
     def calibrated(self):
@@ -1023,6 +1031,29 @@ def build_warmup_report(
             resolutions[index] = bins
             statuses[index] = "calibrated"
 
+    adaptive_seconds = np.full(count, np.nan)
+    # A long, thin high-magnification image can span many fixed angular cells.
+    # Only compete against a calibrated fixed plan, using its independent
+    # self-convergence reference for the adaptive value.
+    candidates = np.flatnonzero(
+        grid_mask & (statuses == "calibrated") & (reference > 50)
+    )
+    if candidates.size and not curve.options.jax and cap >= 16:
+        timings = []
+        accepted = np.ones(candidates.size, dtype=bool)
+        for _ in range(grid_timing_repeats):
+            result = _native_evaluate(curve, times[candidates], params, ADAPTIVE_POLAR, 2)
+            accepted &= np.asarray(result["method"]) == ADAPTIVE_POLAR
+            accepted &= _inside(result["magnification"], result["converged"],
+                                reference[candidates], budget[candidates])
+            timings.append(result["seconds"])
+        adaptive_seconds[candidates] = np.median(timings, axis=0)
+        fixed_seconds = np.where(methods[candidates] == CARTESIAN,
+                                 cartesian_seconds[candidates], polar_seconds[candidates])
+        selected = candidates[accepted & (adaptive_seconds[candidates] < fixed_seconds)]
+        methods[selected] = ADAPTIVE_POLAR
+        resolutions[selected] = 2  # radial discovery bins, followed by refinement
+
     method_names = tuple(
         METHOD_NAMES[method] if resolution >= 0 else "auto_fallback"
         for method, resolution in zip(methods, resolutions)
@@ -1041,4 +1072,5 @@ def build_warmup_report(
         parameter_fingerprint=parameter_fingerprint,
         configuration_fingerprint=configuration_fingerprint,
         geometry=geometry,
+        adaptive_polar_seconds=adaptive_seconds,
     ), methods

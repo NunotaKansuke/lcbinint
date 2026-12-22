@@ -107,10 +107,12 @@ inline BennettBoundaryModelResidual bennett_boundary_model_residual(
 // Fit and moment evaluation are shared. Unlike the legacy forensic model,
 // the fast path never solves an unused sqrt(t)+t coefficient system.
 inline BennettBoundaryModelResidual bennett_endpoint_from_coefficients(
- double delta,double leading,double next,const BennettBoundaryWeights& weights) {
+ double delta,double leading,double next,const BennettBoundaryWeights& weights,
+ std::array<double,3>* retained_moments=nullptr) {
     BennettBoundaryModelResidual model;
     model.sqrt_coefficient=leading;model.three_half_coefficient=next;
     const auto moments=power_endpoint_quadrature_defects(delta,weights.node);
+    if (retained_moments) *retained_moments=moments;
     model.signed_residual=leading*moments[0]+next*moments[1];
     if(leading!=0)model.model_remainder=std::abs(next*next/(2*leading)*moments[2]);
     model.resolved=std::isfinite(model.signed_residual)&&std::isfinite(model.model_remainder);
@@ -128,12 +130,16 @@ inline BennettBoundaryModelResidual bennett_endpoint_flux_residual(
 // lattice-coordinate square roots before fitting: two sqrt evaluations,
 // no repeated source-brightness construction or subtraction near the limb.
 inline BennettBoundaryModelResidual bennett_linear_ld_endpoint_flux_residual(
- double delta,double depth,double next_depth,double c,const BennettBoundaryWeights& weights) {
+ double delta,double depth,double next_depth,double c,const BennettBoundaryWeights& weights,
+ std::array<double,3>* retained_moments=nullptr) {
     if(!(std::isfinite(delta)&&delta>=0&&delta<=1&&std::isfinite(depth)&&depth>=0&&depth<=1&&std::isfinite(next_depth)&&next_depth>=0&&next_depth<=1&&std::isfinite(c)&&c>=0&&c<=1))return {};
-    if(c==0||(depth==0&&next_depth==0))return {true};
+    if(c==0||(depth==0&&next_depth==0)) {
+        if (retained_moments) *retained_moments=power_endpoint_quadrature_defects(delta,weights.node);
+        return {true};
+    }
     if(delta<=64*std::numeric_limits<double>::epsilon())return {};
     const double u=c*std::sqrt(depth/delta),v=c*std::sqrt(next_depth/(delta+1)),next=v-u;
-    return bennett_endpoint_from_coefficients(delta,u-next*delta,next,weights);
+    return bennett_endpoint_from_coefficients(delta,u-next*delta,next,weights,retained_moments);
 }
 
 struct FiniteOneNodeLDModel {

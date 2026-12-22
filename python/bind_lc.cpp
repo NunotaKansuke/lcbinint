@@ -304,7 +304,7 @@ std::vector<lcbinint::model::MagnificationExecutionPlan> execution_plan_from(
     plan.reserve(methods.size());
     for (std::size_t i = 0; i < methods.size(); ++i) {
         if (methods[i] < 0 ||
-            methods[i] > static_cast<int>(Method::holonomic_auto) ||
+            methods[i] > static_cast<int>(Method::adaptive_polar) ||
             methods[i] == static_cast<int>(Method::holonomic_seeded_radial)) {
             throw std::invalid_argument("invalid warm-up finite-source method");
         }
@@ -1167,6 +1167,26 @@ void register_lc_submodule(py::module_& parent)
 
 	// --- Options: lcbi_options exposed directly ---
 	    py::class_<lcbi_options>(lc, "Options")
+            // Value-only callers commonly set only the coordinate system,
+            // grid and tolerance. Avoid converting unrelated orbit, parallax
+            // and numerical defaults on that keyword-only constructor.
+            .def(py::init([](const std::string& coordinates, py::object nbin,
+                             py::object grid, double tol, double reltol) {
+                auto options = lcbi_default_options();
+                apply_param_type(options, coordinates.empty() ? "vbm" : coordinates);
+                if (!nbin.is_none()) apply_nbin(options, nbin);
+                if (!grid.is_none()) {
+                    if (py::isinstance<py::str>(grid))
+                        apply_inverse_ray_grid(options, grid.cast<std::string>());
+                    else
+                        options.mode = grid.cast<int>();
+                }
+                if (tol > 0) options.finite_source_tol = tol;
+                if (reltol > 0) options.finite_source_reltol = reltol;
+                return options;
+            }), py::kw_only(), py::arg("coordinates") = "vbm", py::arg("nbin") = py::none(),
+                py::arg("inverse_ray_grid") = py::none(), py::arg("tol") = 0.,
+                py::arg("reltol") = 0.)
 	        .def(py::init([](
 	                std::string param_type,
 	                std::string coordinates,
@@ -1917,6 +1937,33 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             return lc.model().terrestrial;
         })
 
+        // Python already owns the contiguous NumPy result. Use the buffer
+        // protocol directly and keep a snapshot of the times across GIL release.
+        .def("_magnification_one", [](const LC& lc, double epoch, const py::dict& values) {
+            const auto params = params_from_dict(values);
+            double value;
+            py::gil_scoped_release release;
+            lc.magnification_into({epoch}, params, &value);
+            return value;
+        })
+        .def("_magnification_into", [](const LC& lc, py::buffer times, py::dict values,
+                                       py::buffer output) {
+            const auto src = times.request();
+            auto dst = output.request(true);
+            const auto format = py::format_descriptor<double>::format();
+            if (lc.source_kind() != SKind::single || src.ndim > 1 || dst.ndim != 1 ||
+                src.size != dst.size || src.format != format || dst.format != format ||
+                src.itemsize != sizeof(double) || dst.itemsize != sizeof(double) ||
+                (src.ndim == 1 && src.size > 1 && src.strides[0] != sizeof(double)) ||
+                (dst.size > 1 && dst.strides[0] != sizeof(double)) ||
+                reinterpret_cast<std::uintptr_t>(dst.ptr) % alignof(double) != 0)
+                throw std::invalid_argument("expected contiguous native float64 time and result arrays");
+            std::vector<double> epochs(src.size);
+            if (src.size) std::memcpy(epochs.data(), src.ptr, src.size * sizeof(double));
+            const auto params = params_from_dict(values);
+            py::gil_scoped_release release;
+            lc.magnification_into(epochs, params, static_cast<double*>(dst.ptr));
+        })
         // __call__ overload 1: lcbi_params object
         .def("__call__",
             [&](const LC& lc, const TimesArray& times, const lcbi_params& params) {

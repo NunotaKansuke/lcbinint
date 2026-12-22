@@ -632,7 +632,14 @@ private:
 
     static std::size_t bucket(std::int64_t key, std::size_t capacity)
     {
-        return static_cast<std::size_t>(key) & (capacity - 1);
+        // Disjoint images can each occupy thousands of consecutive rows.
+        // Mix high bits so their projected intervals cannot form a single
+        // long linear-probing cluster when they wrap onto the same buckets.
+        auto bits = static_cast<std::uint64_t>(key);
+        bits ^= bits >> 33;
+        bits *= UINT64_C(0xff51afd7ed558ccd);
+        bits ^= bits >> 33;
+        return static_cast<std::size_t>(bits) & (capacity - 1);
     }
 
     void reserve(std::size_t expected_rows, std::size_t expected_entries)

@@ -359,16 +359,22 @@ std::vector<double> LightCurve::magnification(
     const std::vector<double>& times,
     const lcbi_params&         params) const
 {
+    std::vector<double> mags(times.size());
+    magnification_into(times, params, mags.data());
+    return mags;
+}
+
+void LightCurve::magnification_into(const std::vector<double>& times,
+                                    const lcbi_params& params, double* output) const
+{
     const lcbi_params p = apply_coords(params);
     const auto cpp_params = model::from_c_params(p);
     if (!cpp_params.is_valid()) {
         throw std::runtime_error("invalid argument");
     }
     const auto runtime_opts = runtime_options();
-    std::vector<double> mags(times.size());
     fill_routed_magnification(
-        times, cpp_params, model::from_c_options(&runtime_opts), mags.data());
-    return mags;
+        times, cpp_params, model::from_c_options(&runtime_opts), output);
 }
 
 std::vector<double> LightCurve::magnification_preplanned(

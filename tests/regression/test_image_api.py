@@ -75,6 +75,21 @@ def test_geometry_helpers_group_binary_roots_into_physical_curves(
     assert sum(len(branch) for branch in critical_curves.x) == 4 * 64
 
 
+@pytest.mark.parametrize("bins", [63, 64])
+def test_binary_critical_curve_reflection_preserves_phase(bins):
+    lcbinint = pytest.importorskip("lcbinint")
+    curve = lcbinint.LightCurve()
+    critical = curve.critical_curves(s=0.6, q=0.1, n_points=bins)
+    phases = [[] for _ in range(bins)]
+    for xs, ys in zip(critical.x, critical.y):
+        for index, (x, y) in enumerate(zip(xs, ys)):
+            phases[index % bins].append(complex(x, y))
+    for i, roots in enumerate(phases):
+        assert len(roots) == 4
+        for root in roots:
+            assert min(abs(root.conjugate() - other) for other in phases[-i]) < 1e-12
+
+
 def test_geometry_helpers_group_triple_roots_into_physical_curves():
     lcbinint = pytest.importorskip("lcbinint")
     curve = lcbinint.LightCurve(

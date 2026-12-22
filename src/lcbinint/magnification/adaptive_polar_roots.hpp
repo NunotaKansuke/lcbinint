@@ -77,6 +77,9 @@ inline void polar_real_polynomial_roots(const std::array<long double, 7>& c, int
             if ((value < 0.0L) == (fa < 0.0L)) { a = x; fa = value; }
             else { b = x; fb = value; }
             long double next = x - value / slope;
+            // x is now a bracket endpoint. If Newton already rounds to x,
+            // bisecting would discard a converged iterate.
+            if (next == x) break;
             if (!(next > a && next < b)) next = 0.5L * (a + b);
             if (next == x || std::abs(next - x) <= 4.0L * std::numeric_limits<long double>::epsilon() * std::max(1.0L, std::abs(x))) {
                 x = next; break;
@@ -107,9 +110,17 @@ inline int polar_stationary_interval_variations(const std::array<long double,7>&
         if(!std::isfinite(c[j]) || (wide[j]!=0 && std::abs(c[j])<std::numeric_limits<T>::min())) return -1;
     }
     for(int j=1;j<6;++j){ap[j]=ap[j-1]*a;wp[j]=wp[j-1]*width;}
-    for(int j=0;j<6;++j)for(int i=j;i<6;++i){
-        const T term=c[i]*choose[i][j]*ap[i-j]*wp[j];
-        power[j]+=term;magnitude[j]+=std::abs(term);
+    if (a == 0) {
+        // At the origin the affine power-basis transform is diagonal.
+        for (int j=0; j<6; ++j) {
+            power[j] = c[j]*wp[j];
+            magnitude[j] = std::abs(power[j]);
+        }
+    } else {
+        for(int j=0;j<6;++j)for(int i=j;i<6;++i){
+            const T term=c[i]*choose[i][j]*ap[i-j]*wp[j];
+            power[j]+=term;magnitude[j]+=std::abs(term);
+        }
     }
     int last=0,variations=0;
     for(int k=0;k<6;++k){
@@ -157,6 +168,7 @@ inline bool polar_continue_stationary_roots(const std::array<long double, 7>& c,
             if (f==0) { converged=true;break; }
             if ((f<0)==(fa<0)) { lo=x;fa=f; } else hi=x;
             long double next=x-f/df;
+            if (next == x) { converged=true;break; }
             if (!(next>lo && next<hi)) next=.5L*(lo+hi);
             // These extrema become double partition cuts and are not the
             // physical limb roots. Stop once their consumed coordinates are
@@ -203,9 +215,16 @@ inline bool polar_checked_limb_partition(const std::array<long double,7>& wide,
         if(!(width>0) || a<0 || !std::isfinite(width)) return false;
         std::array<double,7> ap{},wp{},power{},magnitude{};ap[0]=wp[0]=1;
         for(int j=1;j<7;++j) {ap[j]=ap[j-1]*a;wp[j]=wp[j-1]*width;}
-        for(int j=0;j<7;++j) for(int i=j;i<7;++i) {
-            const double term=c[i]*choose[i][j]*ap[i-j]*wp[j];
-            power[j]+=term;magnitude[j]+=std::abs(term);
+        if (a == 0) {
+            for (int j=0; j<7; ++j) {
+                power[j] = c[j]*wp[j];
+                magnitude[j] = std::abs(power[j]);
+            }
+        } else {
+            for(int j=0;j<7;++j) for(int i=j;i<7;++i) {
+                const double term=c[i]*choose[i][j]*ap[i-j]*wp[j];
+                power[j]+=term;magnitude[j]+=std::abs(term);
+            }
         }
         std::array<long double,7> wide_power,wide_magnitude;
         bool wide_ready=false;
@@ -245,10 +264,9 @@ inline bool polar_checked_limb_partition(const std::array<long double,7>& wide,
                 if(!std::isfinite(wider_value) || !std::isfinite(wider_scale) || std::abs(wider_value)<=wider_margin)return false;
                 sign=wider_value<0 ? -1 : 1;
             }
-            if(last && last!=sign) ++variation;
+            if(last && last!=sign && ++variation > 1) return false;
             last=sign;
         }
-        if(variation>1) return false;
         counts[interval-1]=variation;
     }
     return true;

@@ -10,12 +10,14 @@
 #include <stdexcept>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 
 namespace lcbinint::magnification {
 
 // One-call polar integration context; no state survives a source evaluation.
 struct AdaptivePolarRequest {
     double absolute_tolerance = 1e-4, relative_tolerance = 0.0;
+    double discovery_grid_ratio = 6.0;
     double initial_angular_ratio = 256.0, effective_angular_ratio = 256.0;
     std::string angular_error_model = "not_executed", radial_quadrature = "not_executed";
     std::size_t discovery_maps = 0;
@@ -265,6 +267,9 @@ struct AdaptiveFluxRequest {
  double target=0,signed_error=0,remainder=0,acceptance_indicator=0;
  int max_bins=512,depth=0,largest_bins=0,max_axis_ratio=4,initial_bins=0;
  std::size_t budget=1000000,new_maps=0,reused_maps=0,refinements=0;
+ // Called once if a Cartesian refinement remains unresolved after its trial.
+ std::function<bool()> try_polar;
+ std::size_t route_trial_maps=0;
  bool met=false,executed=false;
  std::string stop_reason="not_executed";
  std::vector<std::array<double,2>> component_grid_bins;

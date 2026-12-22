@@ -301,3 +301,33 @@ def test_jax_warmup_aligns_auto_route_and_compiles_value():
         (jax.numpy.ones(TIMES.shape),),
     )
     assert np.all(np.isfinite(np.asarray(derivative)))
+
+
+def test_adaptive_polar_warmup_replays_high_magnification_value(monkeypatch):
+    # Paper corpus case 45, second-index distance stratum, epoch 15.
+    params = dict(t0=0., tE=1., alpha=0., u0=-0.0005946340368294945,
+                  s=3.1510731588524283, q=0.004535631073712478,
+                  rho=3.542193123724694e-05)
+    epochs = np.array([0.01254518110598963])
+    options = lcbinint.Options(coordinates="vbm", nbin="auto", reltol=1e-3)
+    def curve():
+        return lcbinint.LightCurve(options=options, limb_darkening=lcbinint.LimbDarkening.linear(.5))
+
+    # Fix only the candidate timing so the selection test is independent of
+    # host scheduling. Both calibration and replay use the real integrator.
+    evaluate = warmup_module._native_evaluate
+    def controlled_timing(*args):
+        result = evaluate(*args)
+        if args[3] == warmup_module.ADAPTIVE_POLAR:
+            result["seconds"] = np.zeros_like(result["seconds"])
+        return result
+
+    monkeypatch.setattr(warmup_module, "_native_evaluate", controlled_timing)
+    original = curve()
+    report = original.warmup(epochs, params)
+    assert report.methods == ("adaptive_polar",)
+    replay = curve()
+    replay.use_warmup_report(report, epochs)
+    actual = replay.magnification(epochs, params)
+    np.testing.assert_array_equal(actual, original.magnification(epochs, params))
+    np.testing.assert_allclose(actual, [895.4473755854584], rtol=1e-3)

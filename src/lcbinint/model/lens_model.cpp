@@ -341,6 +341,7 @@ MagnificationResult LensModel::magnification_source(
     const bool plan_needs_image_seeds =
         plan.method == magnification::FiniteSourceMethod::inverse_ray_cartesian ||
         plan.method == magnification::FiniteSourceMethod::inverse_ray_polar ||
+        plan.method == magnification::FiniteSourceMethod::adaptive_polar ||
         plan.method == magnification::FiniteSourceMethod::inverse_ray_spine;
     if (plan_needs_image_seeds) center_image_seeds.reserve(point_images.size());
     for (const auto& image : point_images) {
@@ -544,6 +545,7 @@ MagnificationResult LensModel::magnification_impl(
 
         double point_source_magnification = 0.0;
         int center_image_count = 0;
+        double local_error = 0;
         if ((plan == nullptr || use_seeded_radial_frontier) && options_.mode > 0) {
             // Routing needs the local safety indicators as well as the
             // scalar magnification. Compute both from one validated root set;
@@ -553,6 +555,8 @@ MagnificationResult LensModel::magnification_impl(
                 orbit.separation, effective_q, source_for_magnification);
             point_source_magnification = center.magnification;
             center_image_count = center.image_count;
+            local_error = (center.quadrupole_indicator + center.cusp_indicator) *
+                          params_.rho * params_.rho;
         } else {
             const auto point = point_magnifier_.binary_mag0_cached(
                 orbit.separation, effective_q, source_for_magnification);
@@ -563,6 +567,7 @@ MagnificationResult LensModel::magnification_impl(
         const bool plan_needs_image_seeds = plan != nullptr &&
             (plan->method == magnification::FiniteSourceMethod::inverse_ray_cartesian ||
              plan->method == magnification::FiniteSourceMethod::inverse_ray_polar ||
+             plan->method == magnification::FiniteSourceMethod::adaptive_polar ||
              plan->method == magnification::FiniteSourceMethod::inverse_ray_spine);
         if (plan_needs_image_seeds) {
             const auto point_images = point_magnifier_.binary_images(
@@ -602,7 +607,36 @@ MagnificationResult LensModel::magnification_impl(
                     &point_magnifier_,
                     plan->prepared_geometry.get());
         };
-        auto finite_result = evaluate_finite_source(finite_magnifier_);
+        auto initial_magnifier = finite_magnifier_;
+        const double radius = std::abs(params_.rho);
+        static const bool disable_mesh_adaptation =
+            std::getenv("LCBININT_DIAGNOSTIC_DISABLE_AUTO_CAUSTIC_BINS") != nullptr;
+        if (!disable_mesh_adaptation && plan == nullptr && !use_seeded_radial_frontier &&
+            static_orbit && options_.mode == 4 && options_.automatic_source_bins &&
+            options_.finite_source_reltol >= 1e-3 && params_.limb_darkening_d == 0 &&
+            point_source_magnification >= 50 && radius > 0 &&
+            30*local_error > std::max(options_.finite_source_tol,
+                                      options_.finite_source_reltol*point_source_magnification)) {
+            // Chord deviation scales quadratically with phase spacing on a
+            // smooth branch. Propose a mesh at that scale and inspect its
+            // geometry around this source before adopting it.
+            auto settings = finite_magnifier_->settings();
+            const double proposed = std::max(256.0, std::ceil(2.0/std::sqrt(radius)));
+            if (proposed < settings.caustic_bins) {
+                settings.caustic_bins = static_cast<int>(proposed);
+                auto candidate = cached_finite_source_magnifier(settings);
+                if (candidate->binary_disk_mesh_resolved(
+                        orbit.separation, effective_q, source_for_magnification, radius))
+                    initial_magnifier = std::move(candidate);
+            }
+        }
+        auto finite_result = evaluate_finite_source(initial_magnifier);
+        using Method = magnification::FiniteSourceMethod;
+        if (initial_magnifier != finite_magnifier_ &&
+            (!finite_result.converged || !std::isfinite(finite_result.magnification) ||
+             (finite_result.decision.method != Method::inverse_ray_polar &&
+              finite_result.decision.method != Method::inverse_ray_cartesian)))
+            finite_result = evaluate_finite_source(finite_magnifier_);
         if ((!finite_result.converged ||
                 !std::isfinite(finite_result.magnification)) &&
             exact_finite_magnifier_ != finite_magnifier_) {

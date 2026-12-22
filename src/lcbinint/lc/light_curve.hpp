@@ -84,6 +84,9 @@ public:
         const lcbi_params&         params
     ) const;
 
+    void magnification_into(const std::vector<double>& times,
+                            const lcbi_params& params, double* output) const;
+
     std::vector<double> magnification_preplanned(
         const std::vector<double>& times,
         const lcbi_params& params,

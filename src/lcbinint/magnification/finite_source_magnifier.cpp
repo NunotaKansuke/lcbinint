@@ -546,122 +546,41 @@ double refine_boundary_crossing_fraction(
     return 0.5 * (inside_fraction + outside_fraction);
 }
 
-// Correct a polar run edge along its known radial inside/outside segment.
-// Endpoint interpolation supplies the first secant estimate; one extra
-// lens-map probe updates the bracket and removes its leading curvature error
-// without paying for a full boundary root solve in every angular column.
+// Locate a limb crossing on a segment with known inside/outside endpoints.
 template <typename ImageMap>
-double refine_polar_boundary_crossing_fraction(
-    const ImageMap& mapper,
-    SourcePosition source,
-    double source_radius2,
-    SourcePosition inside,
-    SourcePosition outside,
-    double inside_residual,
-    double outside_residual,
-    double initial,
-    double grid_spacing)
+double refine_segment_crossing_fraction(
+    const ImageMap& mapper, SourcePosition source, double source_radius2,
+    SourcePosition inside, SourcePosition outside, double inside_value,
+    double outside_value, double initial, double grid_spacing)
 {
-    // Use the same 0.1 h^2 physical boundary-location target as the Cartesian
-    // implementation.  The old single-secant probe was an improvement over
-    // linear interpolation but did not provide Bennett's resolution target.
-    const double maximum_boundary_bracket = std::clamp(
-        0.1 * std::abs(grid_spacing),
-        1.0e-14,
-        0.25);
-    double inside_fraction = 0.0;
-    double outside_fraction = 1.0;
-    double inside_value = inside_residual;
-    double outside_value = outside_residual;
-    double fraction = std::clamp(initial, 0.0, 1.0);
-    for (int iteration = 0; iteration < 64; ++iteration) {
-        if (outside_fraction - inside_fraction <= maximum_boundary_bracket) {
-            return 0.5 * (inside_fraction + outside_fraction);
+    // A fractional bracket of 0.1 h localizes the limb to 0.1 h^2.
+    const double tolerance = std::clamp(0.1 * std::abs(grid_spacing), 1.e-14, 0.25);
+    double lo = 0.0;
+    double hi = 1.0;
+    for (int iteration = 0; hi - lo > tolerance; ++iteration) {
+        double candidate = 0.5 * (lo + hi);
+        if (iteration < 8) {
+            const double secant = lo - inside_value * (hi - lo) /
+                (outside_value - inside_value);
+            // Moving at least a fraction of the tolerance also probes the
+            // opposite side when consecutive secants stick to one endpoint.
+            const double margin = 0.4 * tolerance;
+            candidate = std::clamp(std::isfinite(secant) ? secant : initial,
+                                   lo + margin, hi - margin);
         }
-        const double denominator = outside_value - inside_value;
-        double candidate = denominator > 0.0
-            ? inside_fraction - inside_value *
-                (outside_fraction - inside_fraction) / denominator
-            : fraction;
-        if (!(candidate > inside_fraction && candidate < outside_fraction)) {
-            candidate = 0.5 * (inside_fraction + outside_fraction);
-        }
-        const SourcePosition probe {
+        const double residual = boundary_root_residual(mapper,
             inside.x + candidate * (outside.x - inside.x),
-            inside.y + candidate * (outside.y - inside.y),
-        };
-        const double residual = boundary_root_residual(
-            mapper, probe.x, probe.y, source, source_radius2);
-        if (residual == 0.0) {
-            return candidate;
-        }
+            inside.y + candidate * (outside.y - inside.y), source, source_radius2);
+        if (residual == 0.0) return candidate;
         if (residual <= 0.0) {
-            inside_fraction = candidate;
+            lo = candidate;
             inside_value = residual;
         } else {
-            outside_fraction = candidate;
+            hi = candidate;
             outside_value = residual;
         }
-        fraction = candidate;
     }
-    return 0.5 * (inside_fraction + outside_fraction);
-}
-
-// Locate a source-limb crossing between two neighbouring angular rays.  This
-// is the polar analogue of the Cartesian boundary solve and is used only for
-// the outer-coordinate rule (Bennett 2010, equation 15).
-template <typename ImageMap>
-double refine_angular_boundary_crossing_fraction(
-    const ImageMap& mapper,
-    SourcePosition source,
-    double source_radius2,
-    SourcePosition inside,
-    SourcePosition outside,
-    double inside_residual,
-    double outside_residual,
-    double initial,
-    double grid_spacing)
-{
-    const double maximum_boundary_bracket = std::clamp(
-        0.1 * std::abs(grid_spacing),
-        1.0e-14,
-        0.25);
-    double inside_fraction = 0.0;
-    double outside_fraction = 1.0;
-    double inside_value = inside_residual;
-    double outside_value = outside_residual;
-    double fraction = std::clamp(initial, 0.0, 1.0);
-    for (int iteration = 0; iteration < 64; ++iteration) {
-        if (outside_fraction - inside_fraction <= maximum_boundary_bracket) {
-            return 0.5 * (inside_fraction + outside_fraction);
-        }
-        const double denominator = outside_value - inside_value;
-        double candidate = denominator > 0.0
-            ? inside_fraction - inside_value *
-                (outside_fraction - inside_fraction) / denominator
-            : fraction;
-        if (!(candidate > inside_fraction && candidate < outside_fraction)) {
-            candidate = 0.5 * (inside_fraction + outside_fraction);
-        }
-        const SourcePosition probe {
-            inside.x + candidate * (outside.x - inside.x),
-            inside.y + candidate * (outside.y - inside.y),
-        };
-        const double residual = boundary_root_residual(
-            mapper, probe.x, probe.y, source, source_radius2);
-        if (residual == 0.0) {
-            return candidate;
-        }
-        if (residual <= 0.0) {
-            inside_fraction = candidate;
-            inside_value = residual;
-        } else {
-            outside_fraction = candidate;
-            outside_value = residual;
-        }
-        fraction = candidate;
-    }
-    return 0.5 * (inside_fraction + outside_fraction);
+    return 0.5 * (lo + hi);
 }
 
 template <typename ImageMap>
@@ -1628,7 +1547,7 @@ std::vector<SourcePosition> critical_curve_points_at_phase(
 
 void append_tracked_caustic_points(
     std::vector<std::vector<SourcePosition>>& branches,
-    std::vector<SourcePosition> points)
+    std::vector<SourcePosition>&& points)
 {
     const std::size_t n = branches.size();
     if (points.size() != n) {
@@ -1646,8 +1565,32 @@ void append_tracked_caustic_points(
     }
 
     if (n == 4) {
-        // Binary phase tracking is the 1400-step preparation hot path. Keep
-        // its exact minimum-cost assignment, with stack permutation storage.
+        // Distinct row minima also minimize the total assignment cost.
+        // In a tie or near a branch merger keep the original permutation rule.
+        std::array<int, 4> nearest;
+        unsigned used = 0;
+        for (int i = 0; i < 4; ++i) {
+            double best = std::numeric_limits<double>::infinity();
+            bool unique = false;
+            int index = 0;
+            for (int j = 0; j < 4; ++j) {
+                const double step = distance_squared(branches[i].back(), points[j]);
+                if (step < best) {
+                    best = step;
+                    index = j;
+                    unique = true;
+                } else if (step == best) {
+                    unique = false;
+                }
+            }
+            if (!unique || (used & (1u << index))) break;
+            nearest[i] = index;
+            used |= 1u << index;
+        }
+        if (used == 15) {
+            for (int i = 0; i < 4; ++i) branches[i].push_back(points[nearest[i]]);
+            return;
+        }
         std::array<int, 4> perm {0, 1, 2, 3}, best_perm = perm;
         double best_cost = std::numeric_limits<double>::infinity();
         do {
@@ -1737,6 +1680,92 @@ std::vector<std::vector<SourcePosition>> merge_tracked_phase_branches(
     return curves;
 }
 
+// Continue the four roots in phase within this single caustic construction.
+// A small Newton step alone is insufficient near coalescence: each root must
+// also be well conditioned at machine precision and distinct from the others.
+bool continue_critical_phase(const std::vector<std::vector<SourcePosition>>& branches,
+                             const BinaryLensMapper& lens, Complex phase,
+                             std::vector<SourcePosition>& points, bool& reversible)
+{
+    // Monic quartic after division by -phase. Its only phase-dependent
+    // terms multiply conj(phase), whose magnitude is one.
+    const double a = lens.separation.real();
+    const double a2 = a * a;
+    const double c1 = 2 * lens.m2 * a;
+    const double c0 = -lens.m2 * a2;
+    const Complex inverse = std::conj(phase);
+    const std::array<Complex, 4> coeff {
+        c0 * inverse, c1 * inverse, a2 - (lens.m1 + lens.m2) * inverse, -2 * a};
+    constexpr double eps = std::numeric_limits<double>::epsilon();
+    // Evaluate the same monic quartic on all four branches together. Keep
+    // positions separate from derivatives so Horner's independent lanes can
+    // be vectorized, even when one branch needs another correction.
+    std::array<double, 4> x, y, uncertainty;
+    for (int j = 0; j < 4; ++j) {
+        const auto& branch = branches[j];
+        const auto n = branch.size();
+        const auto last = branch[n-1], prev = branch[n-2];
+        x[j] = 2 * last.x - prev.x;
+        y[j] = 2 * last.y - prev.y;
+        if (n >= 4) {
+            x[j] = 4*(last.x + branch[n-3].x) - 6*prev.x - branch[n-4].x;
+            y[j] = 4*(last.y + branch[n-3].y) - 6*prev.y - branch[n-4].y;
+        }
+    }
+    unsigned finished = 0;
+    for (int iteration = 0; iteration < 5; ++iteration) {
+        std::array<double,4> fx, fy, dfx, dfy;
+        for (int j = 0; j < 4; ++j) {
+            double u = x[j]-2*a, v = y[j], du = 1, dv = 0;
+            for (int k = 2; k >= 0; --k) {
+                const double next_du = du*x[j] - dv*y[j] + u;
+                dv = du*y[j] + dv*x[j] + v;
+                du = next_du;
+                const double next_u = u*x[j] - v*y[j] + coeff[k].real();
+                v = u*y[j] + v*x[j] + coeff[k].imag();
+                u = next_u;
+            }
+            fx[j] = u; fy[j] = v; dfx[j] = du; dfy[j] = dv;
+        }
+        for (int j = 0; j < 4; ++j) {
+            if (finished & (1u << j)) continue;
+            const double df2 = dfx[j]*dfx[j] + dfy[j]*dfy[j];
+            if (!(df2 > 0 && std::isfinite(df2))) return false;
+            const double radius = std::abs(x[j]) + std::abs(y[j]);
+            const double scale = std::max(1.0, radius), stop = 8*eps*scale;
+            if (fx[j]*fx[j]+fy[j]*fy[j] <= stop*stop*df2) {
+                const double mag = (((radius + 2*std::abs(a))*radius + a2 + 1)*
+                                    radius + std::abs(c1))*radius + std::abs(c0);
+                uncertainty[j] = 32*eps*mag / std::max(std::abs(dfx[j]),std::abs(dfy[j]));
+                if (!(uncertainty[j] < 1e-10*scale)) return false;
+                finished |= 1u << j;
+            } else {
+                const double reciprocal = 1 / df2;
+                x[j] -= (fx[j]*dfx[j] + fy[j]*dfy[j])*reciprocal;
+                y[j] -= (fy[j]*dfx[j] - fx[j]*dfy[j])*reciprocal;
+            }
+        }
+        if (finished == 15) break;
+    }
+    if (finished != 15) return false;
+    double min_gap2 = std::numeric_limits<double>::infinity(), max_motion2 = 0.0;
+    for (int j = 0; j < 4; ++j) {
+        SourcePosition z{x[j], y[j]};
+        max_motion2 = std::max(max_motion2, distance_squared(z, branches[j].back()));
+        for (int k = 0; k < j; ++k) {
+            const double gap = uncertainty[j] + uncertainty[k] + 32*eps;
+            const double gap2 = distance_squared(z, points[k]);
+            if (gap2 <= gap*gap) return false;
+            min_gap2 = std::min(min_gap2, gap2);
+        }
+        points.push_back(z);
+    }
+    // Each displacement is below a quarter of the closest pair separation.
+    // The assigned root is then the unique nearest in either direction.
+    reversible = min_gap2 > 16*max_motion2;
+    return true;
+}
+
 std::vector<std::vector<SourcePosition>> build_binary_critical_curves(
     double separation,
     double mass_ratio,
@@ -1744,33 +1773,79 @@ std::vector<std::vector<SourcePosition>> build_binary_critical_curves(
 {
     std::vector<std::vector<SourcePosition>> branches(4);
     for (auto& branch : branches) branch.reserve(bins);
-    for (int i = 0; i < bins; ++i) {
-        const double phase_angle = 2.0 * kPi * static_cast<double>(i) /
-                                   static_cast<double>(bins);
-        append_tracked_caustic_points(
-            branches,
-            critical_curve_points_at_phase(separation, mass_ratio, phase_angle));
+    // For real lens positions and masses, the polynomial at -phase is
+    // the conjugate of the polynomial at +phase. Retain the first half
+    // sweep and feed its reflection through the same branch tracker.
+    const auto lens = make_binary_lens_mapper(separation, mass_ratio);
+    std::vector<SourcePosition> points;
+    points.reserve(4);
+    const int half = bins / 2;
+    std::vector<unsigned char> reversible(half+1, 0);
+    for (int i = 0; i <= half; ++i) {
+        const double phase_angle = 2.0 * kPi * static_cast<double>(i) / bins;
+        points.clear();
+        bool tracked = false;
+        if (branches.front().size() < 2 || !continue_critical_phase(
+                branches, lens, std::polar(1.0, phase_angle), points, tracked)) {
+            points = critical_curve_points_at_phase(separation, mass_ratio, phase_angle);
+        }
+        if (tracked) {
+            for (int j=0; j<4; ++j) branches[j].push_back(points[j]);
+            reversible[i] = 1;
+        } else {
+            append_tracked_caustic_points(branches, std::move(points));
+        }
+    }
+    const bool half_complete = branches.front().size() == static_cast<std::size_t>(half + 1);
+    std::array<int,4> reflected_branch{};
+    bool have_permutation = false;
+    for (int i = half + 1; i < bins; ++i) {
+        points.clear();
+        if (!half_complete) {
+            const double phase_angle = 2.0 * kPi * static_cast<double>(i) / bins;
+            points = critical_curve_points_at_phase(separation, mass_ratio, phase_angle);
+            append_tracked_caustic_points(branches, std::move(points));
+            continue;
+        }
+        const int index = bins-i;
+        for (const auto& branch : branches) {
+            const auto& z = branch[index];
+            points.push_back({z.x, -z.y});
+        }
+        if (have_permutation && reversible[index+1]) {
+            for (int j=0; j<4; ++j) branches[j].push_back(points[reflected_branch[j]]);
+        } else {
+            append_tracked_caustic_points(branches, std::move(points));
+            // Re-establish the reflected labels at the seam and after any
+            // ambiguous transition. Duplicate positions need the full tracker.
+            unsigned used = 0;
+            for (int j=0; j<4; ++j) {
+                for (int k=0; k<4; ++k) {
+                    if (branches[j].back().x == points[k].x && branches[j].back().y == points[k].y) {
+                        reflected_branch[j] = k;
+                        used |= 1u << k;
+                        break;
+                    }
+                }
+            }
+            have_permutation = used == 15;
+        }
     }
     return merge_tracked_phase_branches(std::move(branches));
 }
 
 std::vector<std::vector<SourcePosition>> map_binary_critical_curves_to_caustics(
-    const std::vector<std::vector<SourcePosition>>& critical_curves,
+    std::vector<std::vector<SourcePosition>> curves,
     double separation,
     double mass_ratio)
 {
-    const PointSourceMagnifier point_magnifier;
-    std::vector<std::vector<SourcePosition>> caustics;
-    caustics.reserve(critical_curves.size());
-    for (const auto& critical_curve : critical_curves) {
-        auto& caustic = caustics.emplace_back();
-        caustic.reserve(critical_curve.size());
-        for (const auto& image : critical_curve) {
-            caustic.push_back(point_magnifier.binary_lens_equation(
-                separation, mass_ratio, image));
+    const auto mapper = make_binary_lens_mapper(separation, mass_ratio);
+    for (auto& curve : curves) {
+        for (auto& point : curve) {
+            point = map_binary_lens_real(mapper, point.x, point.y);
         }
     }
-    return caustics;
+    return curves;
 }
 
 struct TripleCausticBranches {
@@ -2089,25 +2164,6 @@ public:
         bool integral_active = false;
         std::size_t run_group = 0;
 
-        bool contains(int ir) const
-        {
-            if (first.first > first.second || ir < first.first) {
-                return false;
-            }
-            if (ir <= first.second) {
-                return true;
-            }
-            for (const auto& interval : overflow) {
-                if (ir < interval.first) {
-                    return false;
-                }
-                if (ir <= interval.second) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
         std::int64_t first_unvisited_at_or_after(std::int64_t ir) const
         {
             if (first.first > first.second || ir < first.first) {
@@ -2125,6 +2181,26 @@ public:
                 }
             }
             return ir;
+        }
+
+        // The seed is unvisited. Existing intervals cannot change while
+        // expanding this run, so find both stopping indices just once.
+        std::pair<int, int> unvisited_span(int seed) const
+        {
+            int lo = 0;
+            int hi = std::numeric_limits<int>::max();
+            if (first.first <= first.second) {
+                if (seed < first.first) return {lo, first.first - 1};
+                lo = first.second + 1;
+                for (const auto& interval : overflow) {
+                    if (seed < interval.first) {
+                        hi = interval.first - 1;
+                        break;
+                    }
+                    lo = interval.second + 1;
+                }
+            }
+            return {lo, hi};
         }
 
         void add(int left, int right)
@@ -2610,7 +2686,7 @@ double inverse_ray_polar_core(
             // angular lattice (tangential cells up to six times wider than a
             // radial step). The adaptive integrator checks retained support
             // against image, footprint, and boundary probes.
-            coarse_settings.polar_grid_ratio = std::min(6.0, work->initial_angular_ratio);
+            coarse_settings.polar_grid_ratio = std::min(work->discovery_grid_ratio, work->initial_angular_ratio);
             struct DiscoveryScope {
                 AdaptivePolarRequest& work;
                 std::size_t saved_budget;
@@ -2709,13 +2785,6 @@ double inverse_ray_polar_core(
     // so disconnected runs and topology remain fully discoverable while the
     // common long-arc case avoids a queue push followed by a visited discard
     // for almost every cell.
-    auto cell_visited_normalized = [&](int ir, int iphi) {
-        if (ir < 0) {
-            return true;
-        }
-        const auto* intervals = visited.find(iphi);
-        return intervals != nullptr && intervals->contains(ir);
-    };
     auto add_visited_run = [&](int iphi, int left, int right) {
         if (right < left) {
             return;
@@ -2823,7 +2892,7 @@ double inverse_ray_polar_core(
         const double initial_delta = dr_mapped > 0.0
             ? std::clamp((source_radius - r_in) / dr_mapped, 0.0, 1.0)
             : 0.5;
-        const double delta = refine_polar_boundary_crossing_fraction(
+        const double delta = refine_segment_crossing_fraction(
             mapper,
             source,
             source_radius2,
@@ -2903,10 +2972,12 @@ double inverse_ray_polar_core(
             }
             const int ir = static_cast<int>(frontier_ir);
 
+            const auto span = intervals ? intervals->unvisited_span(ir) :
+                std::make_pair(0, std::numeric_limits<int>::max());
             left_inside_distances.clear();
             int left = ir;
             double left_outside_dz2 = -1.0;
-            while (left > 0 && !cell_visited_normalized(left - 1, iphi)) {
+            while (left > span.first) {
                 double neighbor_dz2 = 0.0;
                 if (!cell_inside(left - 1, &neighbor_dz2)) {
                     left_outside_dz2 = neighbor_dz2;
@@ -2918,7 +2989,7 @@ double inverse_ray_polar_core(
             right_inside_distances.clear();
             int right = ir;
             double right_outside_dz2 = -1.0;
-            while (!cell_visited_normalized(right + 1, iphi)) {
+            while (right < span.second) {
                 double neighbor_dz2 = 0.0;
                 if (!cell_inside(right + 1, &neighbor_dz2)) {
                     right_outside_dz2 = neighbor_dz2;
@@ -3154,7 +3225,7 @@ double inverse_ray_polar_core(
             const double initial = denominator > 0.0
                 ? std::clamp(-inside_residual / denominator, 0.0, 1.0)
                 : 0.5;
-            const double fraction = refine_angular_boundary_crossing_fraction(
+            const double fraction = refine_segment_crossing_fraction(
                 mapper, source, source_radius2,
                 inside_position, outside_position,
                 inside_residual, outside_residual,
@@ -3508,6 +3579,9 @@ bool find_polar_inside_start(
     const int seed_iphi = std::clamp(static_cast<int>(seed_phi / dphi), 0, phi_bins - 1);
     const double source_radius2 = source_radius * source_radius;
     constexpr int max_shell = 10;
+    // A shell revisits the same angular offsets at different radii.
+    std::array<SourcePosition, 2*max_shell+1> directions;
+    unsigned known_directions = 0;
     for (int shell = 0; shell <= max_shell; ++shell) {
         for (int dir = -1; dir <= 1; dir += 2) {
             for (int d_ir = -shell; d_ir <= shell; ++d_ir) {
@@ -3523,7 +3597,13 @@ bool find_polar_inside_start(
                 }
                 const double radius = (static_cast<double>(ir) + 0.5) * dr;
                 const double phi = (static_cast<double>(iphi) + 0.5) * dphi;
-                const SourcePosition image {radius * std::cos(phi), radius * std::sin(phi)};
+                const int index = d_iphi + max_shell;
+                const unsigned bit = 1u << index;
+                if (!(known_directions & bit)) {
+                    directions[index] = {std::cos(phi), std::sin(phi)};
+                    known_directions |= bit;
+                }
+                const SourcePosition image {radius * directions[index].x, radius * directions[index].y};
                 const SourcePosition mapped = map_lens_real(mapper, image.x, image.y);
                 if (distance_squared(mapped, source) <= source_radius2) {
                     *start_radius = radius;
@@ -5989,9 +6069,11 @@ detail::CartesianRunFillResult fill_cartesian_run_union(
                 const double outside_x = static_cast<double>(outside_ix) * incr;
                 const double y = static_cast<double>(run.iy) * incr;
                 const double fraction = bennett_root_enabled
-                    ? refine_boundary_crossing_fraction(
+                    ? refine_segment_crossing_fraction(
                         mapper, source, source_radius2,
-                        inside_x, outside_x, y, initial, incr)
+                        {inside_x, y}, {outside_x, y},
+                        inside.mapped_distance2 - source_radius2,
+                        outside.mapped_distance2 - source_radius2, initial, incr)
                     : initial;
                 ++contribution.edges;
                 const double node_value = brightness_at_distance2(
@@ -6294,9 +6376,9 @@ double fill_all_cartesian_components_multirun(
             const double initial = denominator > 0.0
                 ? std::clamp(-inside_residual / denominator, 0.0, 1.0)
                 : 0.5;
-            const double candidate = refine_vertical_boundary_crossing_fraction(
-                mapper, source, source_radius2, x,
-                inside_y, outside_y, inside_residual, outside_residual,
+            const double candidate = refine_segment_crossing_fraction(
+                mapper, source, source_radius2,
+                {x, inside_y}, {x, outside_y}, inside_residual, outside_residual,
                 initial, incr);
             eta = std::max(eta, candidate);
             found_crossing = true;
@@ -6616,11 +6698,7 @@ double inverse_ray_cartesian_core(
         std::getenv("LCBININT_DIAGNOSTIC_UNSORTED_SEEDS") == nullptr);
     auto images = lattice_snapped_seeds(
         mapper, source, source_radius, incr, raw_images, !use_multirun);
-    struct EvaluatedSeed {
-        SourcePosition position;
-        double jacobian;
-    };
-    std::vector<EvaluatedSeed> evaluated_images;
+    std::vector<EvaluatedCartesianSeed> evaluated_images;
     evaluated_images.reserve(images.size());
     for (const auto& image : images) {
         evaluated_images.push_back({
@@ -6692,25 +6770,18 @@ double inverse_ray_cartesian_core(
         if (diagnostics != nullptr) {
             diagnostics->parity_free_topology = true;
         }
-        std::vector<EvaluatedCartesianSeed> multirun_seeds;
-        multirun_seeds.reserve(evaluated_images.size());
-        for (const auto& seed : evaluated_images) {
-            multirun_seeds.push_back({seed.position, seed.jacobian});
-            if (diagnostics != nullptr &&
-                std::abs(seed.jacobian) < kFoldJacobianThreshold) {
-                ++diagnostics->fold_seed_count;
-            }
+        if (diagnostics != nullptr) {
+            for (const auto& seed : evaluated_images)
+                diagnostics->fold_seed_count += std::abs(seed.jacobian) < kFoldJacobianThreshold;
         }
-        if(adaptive_flux_request()) {
-            std::vector<AdaptiveEvaluatedCartesianSeed> adaptive_seeds;
-            adaptive_seeds.reserve(multirun_seeds.size());
-            for(const auto& seed:multirun_seeds)adaptive_seeds.push_back({seed.position,seed.jacobian});
-            area=fill_all_adaptive_cartesian_components_multirun(mapper,source,source_radius,settings,
-                finite_magnifier,adaptive_seeds,incr,walk_magnification_hint,diagnostics);
+        if (adaptive_flux_request()) {
+            area = fill_all_adaptive_cartesian_components_multirun(
+                mapper, source, source_radius, settings, finite_magnifier,
+                evaluated_images, incr, walk_magnification_hint, diagnostics);
         } else {
-        area = fill_all_cartesian_components_multirun(
-            mapper, source, source_radius, settings, finite_magnifier,
-            multirun_seeds, incr, walk_magnification_hint, diagnostics, trace);
+            area = fill_all_cartesian_components_multirun(
+                mapper, source, source_radius, settings, finite_magnifier,
+                evaluated_images, incr, walk_magnification_hint, diagnostics, trace);
         }
         if (!std::isfinite(area)) {
             return std::numeric_limits<double>::quiet_NaN();
@@ -8186,19 +8257,18 @@ const std::vector<SourcePosition>& FiniteSourceMagnifier::cached_binary_image_se
         const int yh = cell(std::nextafter(source.y+reach,INFINITY),caustic_cache_min_y_,caustic_cache_grid_step_y_,1);
         if (xl != 0 || xh != caustic_cache_grid_size_-1 || yl != 0 || yh != caustic_cache_grid_size_-1) {
             std::size_t count = 0;
-            const std::size_t total = caustic_cache_points_.size();
+            const std::size_t total = caustic_point_count_;
             const double bound2 = std::nextafter(reach*reach*(1+16*std::numeric_limits<double>::epsilon()),INFINITY);
-            for (int iy=yl;iy<=yh;++iy) for(int ix=xl;ix<=xh;++ix)
-                for(const auto& ref:caustic_cache_branch_grid_[iy*caustic_cache_grid_size_+ix]) {
-                    const auto& vertex = branches[ref.branch][ref.pos];
-                    if (vertex.x < xlo || vertex.x > xhi || vertex.y < ylo || vertex.y > yhi) continue;
-                    if (distance_squared(vertex,source) > bound2) continue;
-                    selected[ref.branch].push_back(ref.pos); ++count;
-                }
+            visit_caustic_vertices(xl, xh, yl, yh, [&](int branch, int j) {
+                const auto& vertex = branches[branch][j];
+                if (vertex.x < xlo || vertex.x > xhi || vertex.y < ylo || vertex.y > yhi) return;
+                if (distance_squared(vertex, source) > bound2) return;
+                selected[branch].push_back(j);
+                ++count;
+            });
             // Dense queries use the original linear traversal. Only its
             // execution cost changes; the retained candidate set is identical.
             if (count < total/2) {
-                for(auto& vertices:selected) std::sort(vertices.begin(),vertices.end());
                 selection = &selected;
             }
         }
@@ -8274,9 +8344,9 @@ void FiniteSourceMagnifier::clear_binary_epoch_caches() const
     caustic_enclosure_.clear();
     caustic_cache_valid_ = false;
     caustic_cache_branches_.clear();
-    caustic_cache_points_.clear();
-    caustic_cache_grid_.clear();
-    caustic_cache_branch_grid_.clear();
+    caustic_point_count_ = 0;
+    caustic_blocks_.clear();
+    caustic_cells_.clear();
     binary_seed_cache_entries_.clear();
     binary_seed_cache_index_.clear();
     binary_seed_cache_oldest_ = 0;
@@ -8381,19 +8451,16 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
                                std::abs(caustic_cache_separation_ - separation) <=
                                    std::max(separation_tolerance, 0.0);
     if (!cache_matches) {
-        const auto critical_curves =
-            build_binary_critical_curves(separation, mass_ratio, bins);
         caustic_cache_branches_ = map_binary_critical_curves_to_caustics(
-            critical_curves, separation, mass_ratio);
-        caustic_cache_points_.clear();
-        caustic_cache_points_.reserve(static_cast<std::size_t>(bins) * 4);
+            build_binary_critical_curves(separation, mass_ratio, bins), separation, mass_ratio);
+        caustic_point_count_ = 0;
         caustic_cache_min_x_ = std::numeric_limits<double>::infinity();
         caustic_cache_max_x_ = -std::numeric_limits<double>::infinity();
         caustic_cache_min_y_ = std::numeric_limits<double>::infinity();
         caustic_cache_max_y_ = -std::numeric_limits<double>::infinity();
         for (const auto& branch : caustic_cache_branches_) {
+            caustic_point_count_ += branch.size();
             for (const auto& point : branch) {
-                caustic_cache_points_.push_back(point);
                 caustic_cache_min_x_ = std::min(caustic_cache_min_x_, point.x);
                 caustic_cache_max_x_ = std::max(caustic_cache_max_x_, point.x);
                 caustic_cache_min_y_ = std::min(caustic_cache_min_y_, point.y);
@@ -8402,50 +8469,40 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
         }
         const double width = std::max(caustic_cache_max_x_ - caustic_cache_min_x_, 1.0e-12);
         const double height = std::max(caustic_cache_max_y_ - caustic_cache_min_y_, 1.0e-12);
+        // A coarse auto mesh has only four vertices per phase. Bound the
+        // index size in proportion to that population; segment distances
+        // and disk-support tests still examine the actual vertex coordinates.
+        caustic_cache_grid_size_ = std::clamp(
+            static_cast<int>(std::sqrt(caustic_point_count_)), 16, 128);
         caustic_cache_grid_step_x_ = width / static_cast<double>(caustic_cache_grid_size_);
         caustic_cache_grid_step_y_ = height / static_cast<double>(caustic_cache_grid_size_);
-        caustic_cache_grid_.assign(
-            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_), {});
-        for (std::size_t i = 0; i < caustic_cache_points_.size(); ++i) {
-            const auto& point = caustic_cache_points_[i];
-            const int ix = std::clamp(static_cast<int>((point.x - caustic_cache_min_x_) /
-                                           caustic_cache_grid_step_x_),
-                0,
-                caustic_cache_grid_size_ - 1);
-            const int iy = std::clamp(static_cast<int>((point.y - caustic_cache_min_y_) /
-                                           caustic_cache_grid_step_y_),
-                0,
-                caustic_cache_grid_size_ - 1);
-            caustic_cache_grid_[static_cast<std::size_t>(iy * caustic_cache_grid_size_ + ix)]
-                .push_back(static_cast<int>(i));
-        }
-        // Build branch-position grid for fast per-segment distance queries.
-        caustic_cache_branch_grid_.assign(
-            static_cast<std::size_t>(caustic_cache_grid_size_ * caustic_cache_grid_size_), {});
-        // max_seg_len is used as a safety margin when bounding the grid search
-        // radius in binary_caustic_distance. The monodromy reconstruction makes
-        // every branch a physical closed curve, including its last-to-first
-        // segment.
-        double max_seg2 = 0.0;
+        constexpr int block_size = 16;
+        caustic_blocks_.clear();
+        caustic_cells_.resize(caustic_point_count_);
+        caustic_blocks_.reserve(caustic_point_count_ / block_size + caustic_cache_branches_.size());
+        std::size_t offset = 0;
+        double max_seg2 = 0;
         for (int b = 0; b < static_cast<int>(caustic_cache_branches_.size()); ++b) {
-            const auto& br = caustic_cache_branches_[static_cast<std::size_t>(b)];
-            const int n = static_cast<int>(br.size());
-            for (int j = 0; j < n; ++j) {
-                const auto& pt = br[static_cast<std::size_t>(j)];
-                const auto& next_pt = br[static_cast<std::size_t>((j + 1) % n)];
-                const double seg2 = distance_squared(pt, next_pt);
-                if (seg2 > max_seg2) {
-                    max_seg2 = seg2;
+            const auto& branch = caustic_cache_branches_[b];
+            const int n = static_cast<int>(branch.size());
+            for (int start = 0; start < n; start += block_size) {
+                const int end = std::min(start + block_size, n);
+                CausticBlock block{b, start, end, caustic_cache_grid_size_, -1,
+                                   caustic_cache_grid_size_, -1, offset};
+                for (int j = start; j < end; ++j) {
+                    const auto point = branch[j];
+                    max_seg2 = std::max(max_seg2, distance_squared(point, branch[j + 1 == n ? 0 : j + 1]));
+                    const int x = std::clamp(static_cast<int>((point.x - caustic_cache_min_x_) /
+                        caustic_cache_grid_step_x_), 0, caustic_cache_grid_size_ - 1);
+                    const int y = std::clamp(static_cast<int>((point.y - caustic_cache_min_y_) /
+                        caustic_cache_grid_step_y_), 0, caustic_cache_grid_size_ - 1);
+                    caustic_cells_[offset++] = {static_cast<unsigned char>(x), static_cast<unsigned char>(y)};
+                    block.xmin = std::min(x, block.xmin);
+                    block.xmax = std::max(x, block.xmax);
+                    block.ymin = std::min(y, block.ymin);
+                    block.ymax = std::max(y, block.ymax);
                 }
-                const int ix = std::clamp(
-                    static_cast<int>((pt.x - caustic_cache_min_x_) / caustic_cache_grid_step_x_),
-                    0, caustic_cache_grid_size_ - 1);
-                const int iy = std::clamp(
-                    static_cast<int>((pt.y - caustic_cache_min_y_) / caustic_cache_grid_step_y_),
-                    0, caustic_cache_grid_size_ - 1);
-                caustic_cache_branch_grid_[
-                    static_cast<std::size_t>(iy * caustic_cache_grid_size_ + ix)]
-                    .push_back({b, j});
+                caustic_blocks_.push_back(block);
             }
         }
         caustic_cache_max_seg_len_ = std::sqrt(max_seg2);
@@ -8464,6 +8521,43 @@ FiniteSourceMagnifier::binary_caustic_branches(
 {
     ensure_binary_caustic_cache(separation, mass_ratio);
     return caustic_cache_branches_;
+}
+
+// Check the local deviation from each coarser chord, including the
+// closing segment. This mesh resolution diagnostic supplements the
+// ordinary disk-support and flux checks.
+bool FiniteSourceMagnifier::binary_disk_mesh_resolved(
+    double separation, double mass_ratio, SourcePosition source, double radius) const
+{
+    const int bins = std::max(settings_.caustic_bins, 32);
+    if (binary_topology_boundary_margin(separation, mass_ratio) < 2.0 / bins)
+        return false;
+    const auto& branches = binary_caustic_branches(separation, mass_ratio);
+    if (caustic_point_count_ != 4 * static_cast<std::size_t>(bins))
+        return false;
+    for (const auto& branch : branches) {
+        const auto n = branch.size();
+        if (n < 3) return false;
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto prev = branch[i == 0 ? n-1 : i-1];
+            const auto mid = branch[i];
+            const auto next = branch[i+1 == n ? 0 : i+1];
+            const double reach = std::max(std::abs(mid.x-prev.x)+std::abs(mid.y-prev.y),
+                                          std::abs(mid.x-next.x)+std::abs(mid.y-next.y));
+            const double sag = std::abs((mid.x-prev.x)+(mid.x-next.x)) +
+                               std::abs((mid.y-prev.y)+(mid.y-next.y));
+            const double guard = 4*radius + reach + sag;
+            if (std::max(std::abs(mid.x-source.x),std::abs(mid.y-source.y)) > guard)
+                continue;
+            if (!(sag < radius / 32)) return false;
+            // An unresolved extremum at the limb may hide a crossing sliver.
+            const double d2 = distance_squared(mid,source);
+            if (std::abs(d2-radius*radius) < sag*(2*radius+sag) &&
+                (d2-distance_squared(prev,source))*(d2-distance_squared(next,source)) >= 0)
+                return false;
+        }
+    }
+    return true;
 }
 
 std::vector<std::vector<SourcePosition>>
@@ -8531,7 +8625,7 @@ double FiniteSourceMagnifier::binary_caustic_distance(
     double nearest_dist = hint_nearest_point_dist;
     if (!std::isfinite(nearest_dist)) {
         double nearest2 = std::numeric_limits<double>::infinity();
-        for (const auto& pt : caustic_cache_points_) {
+        for (const auto& branch : caustic_cache_branches_) for (const auto& pt : branch) {
             const double dx = source.x - pt.x;
             const double dy = source.y - pt.y;
             const double d2 = dx * dx + dy * dy;
@@ -8542,7 +8636,7 @@ double FiniteSourceMagnifier::binary_caustic_distance(
         nearest_dist = std::sqrt(nearest2);
     }
 
-    if (caustic_cache_branch_grid_.empty()) {
+    if (caustic_blocks_.empty()) {
         return nearest_dist;
     }
 
@@ -8566,31 +8660,22 @@ double FiniteSourceMagnifier::binary_caustic_distance(
                          caustic_cache_grid_step_y_),
         0, caustic_cache_grid_size_ - 1);
 
-    double distance = nearest_dist;
-    for (int iy = iy0; iy <= iy1; ++iy) {
-        for (int ix = ix0; ix <= ix1; ++ix) {
-            for (const auto& ref : caustic_cache_branch_grid_[
-                    static_cast<std::size_t>(iy * caustic_cache_grid_size_ + ix)]) {
-                const auto& branch =
-                    caustic_cache_branches_[static_cast<std::size_t>(ref.branch)];
-                const int n = static_cast<int>(branch.size());
-                if (n < 2) {
-                    continue;
-                }
-                const int prev = (ref.pos > 0) ? ref.pos - 1 : n - 1;
-                const int next = (ref.pos + 1) % n;
-                distance = std::min(distance,
-                    point_segment_distance(source,
-                        branch[static_cast<std::size_t>(prev)],
-                        branch[static_cast<std::size_t>(ref.pos)]));
-                distance = std::min(distance,
-                    point_segment_distance(source,
-                        branch[static_cast<std::size_t>(ref.pos)],
-                        branch[static_cast<std::size_t>(next)]));
-            }
+    double best2 = nearest_dist * nearest_dist;
+    SourcePosition best_point{};
+    bool improved = false;
+    visit_caustic_vertices(ix0, ix1, iy0, iy1, [&](int b, int j) {
+        const auto& branch = caustic_cache_branches_[b];
+        const int n = static_cast<int>(branch.size());
+        if (n < 2) return;
+        const auto candidate = closest_point_on_segment(source, branch[j], branch[j + 1 == n ? 0 : j + 1]);
+        const double d2 = distance_squared(candidate, source);
+        if (d2 < best2) {
+            best2 = d2;
+            best_point = candidate;
+            improved = true;
         }
-    }
-    return distance;
+    });
+    return improved ? std::hypot(source.x-best_point.x, source.y-best_point.y) : nearest_dist;
 }
 
 double FiniteSourceMagnifier::binary_caustic_distance_for_source(
@@ -8780,7 +8865,7 @@ double FiniteSourceMagnifier::binary_sampled_caustic_distance(
         return std::numeric_limits<double>::infinity();
     }
 
-    if (search_radius > 0.0 && !caustic_cache_grid_.empty()) {
+    if (search_radius > 0.0 && !caustic_blocks_.empty()) {
         const int ix0 = std::clamp(static_cast<int>((source.x - search_radius - caustic_cache_min_x_) /
                                        caustic_cache_grid_step_x_),
             0,
@@ -8797,26 +8882,14 @@ double FiniteSourceMagnifier::binary_sampled_caustic_distance(
                                        caustic_cache_grid_step_y_),
             0,
             caustic_cache_grid_size_ - 1);
-        for (int iy = iy0; iy <= iy1; ++iy) {
-            for (int ix = ix0; ix <= ix1; ++ix) {
-                const auto& cell =
-                    caustic_cache_grid_[static_cast<std::size_t>(iy * caustic_cache_grid_size_ + ix)];
-                for (const int index : cell) {
-                    const auto& point = caustic_cache_points_[static_cast<std::size_t>(index)];
-                    const double dx = source.x - point.x;
-                    const double dy = source.y - point.y;
-                    const double candidate = dx * dx + dy * dy;
-                    if (candidate < distance2) {
-                        distance2 = candidate;
-                    }
-                }
-            }
-        }
+        visit_caustic_vertices(ix0, ix1, iy0, iy1, [&](int b, int j) {
+            distance2 = std::min(distance2, distance_squared(source, caustic_cache_branches_[b][j]));
+        });
         if (distance2 == std::numeric_limits<double>::infinity()) {
             return distance2;
         }
     } else {
-        for (const auto& point : caustic_cache_points_) {
+        for (const auto& branch : caustic_cache_branches_) for (const auto& point : branch) {
             const double dx = source.x - point.x;
             const double dy = source.y - point.y;
             const double candidate = dx * dx + dy * dy;
@@ -8915,6 +8988,8 @@ const char* finite_source_method_name(FiniteSourceMethod method)
         return "holonomic_binary";
     case FiniteSourceMethod::holonomic_seeded_radial:
         return "holonomic_seeded_radial";
+    case FiniteSourceMethod::adaptive_polar:
+        return "adaptive_polar";
     case FiniteSourceMethod::holonomic_auto:
         return "holonomic_auto_request";
     default:
@@ -9488,6 +9563,50 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_preplanned(
             rolling_prepared);
     }
 
+    if (method == FiniteSourceMethod::adaptive_polar) {
+        if (settings_.limb_darkening_d != 0.0 || !(settings_.limb_darkening_c >= 0.0 &&
+                                                  settings_.limb_darkening_c <= 1.0)) {
+            return {std::numeric_limits<double>::quiet_NaN(), 0,
+                    {method, 0, "unsupported adaptive polar limb profile"},
+                    std::numeric_limits<double>::infinity(), 0, false};
+        }
+        AdaptivePolarRequest request;
+        const bool explicit_tolerance = has_explicit_finite_source_tolerance(settings_);
+        const double atol = explicit_tolerance ? settings_.finite_source_tol
+                                                : kDefaultFiniteSourceAbsoluteTolerance;
+        request.absolute_tolerance = std::max(atol, std::numeric_limits<double>::min());
+        request.relative_tolerance = explicit_tolerance
+            ? std::max(0.0, settings_.finite_source_reltol)
+            : kDefaultFiniteSourceRelativeTolerance;
+        // Bind only for this evaluation, including stack unwinding on failure.
+        struct RestoreRequest {
+            AdaptivePolarRequest* previous;
+            ~RestoreRequest() { adaptive_polar_request() = previous; }
+        } restore {adaptive_polar_request()};
+        adaptive_polar_request() = &request;
+        FiniteSourceResult result;
+        try {
+            result = binary_mag_preplanned(
+                separation, mass_ratio, source, source_radius, point_source_magnification,
+                FiniteSourceMethod::inverse_ray_polar, 2, center_image_seeds, &point_magnifier);
+        } catch (const AdaptiveFluxBudgetExhausted&) {
+            return {std::numeric_limits<double>::quiet_NaN(), 0,
+                    {method, static_cast<int>(request.maps), "adaptive polar discovery map budget"},
+                    std::numeric_limits<double>::infinity(), 0, false};
+        }
+        result.decision.method = method;
+        result.decision.reason = "preplanned adaptive polar inverse-ray";
+        result.decision.estimated_evaluations = static_cast<int>(request.maps);
+        result.converged = result.converged && request.executed && request.met;
+        result.diagnostic_stop = request.stop_reason;
+        if (result.converged && !finite_source_error_within_budget(
+                settings_, result.magnification, result.error_estimate)) {
+            result.converged = false;
+            result.diagnostic_stop = "estimated_error_exceeds_final_budget";
+        }
+        return result;
+    }
+
     if (method == FiniteSourceMethod::inverse_ray_cartesian ||
         method == FiniteSourceMethod::inverse_ray_polar) {
         FiniteSourceSettings planned = settings_;
@@ -10047,10 +10166,27 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
     // automatic binary fallback.
     constexpr double kGrazeQuadratureDistanceFactor = 2.0;
     bool tangent_band = false;
-    if (std::isfinite(refined_dist) &&
+    if (!(sampled_dist < source_radius) && std::isfinite(refined_dist) &&
         refined_dist < kGrazeQuadratureDistanceFactor * source_radius) {
-        const auto scan = scan_caustic_branches(
-            binary_caustic_branches(separation, mass_ratio), source, source_radius);
+        const auto& branches = binary_caustic_branches(separation, mass_ratio);
+        // Both ends of any chord within two source radii lie inside this
+        // padded query. The scan still checks adjacent chords for phantom
+        // jumps and the original vertex and segment predicates for entry.
+        auto& candidates = binary_seed_vertex_selection_scratch_;
+        candidates.resize(branches.size());
+        for (auto& vertices : candidates) vertices.clear();
+        const double reach = 2 * source_radius + caustic_cache_max_seg_len_;
+        const auto cell = [&](double value, double origin, double step, int pad) {
+            return static_cast<int>(std::clamp(std::floor((value-origin)/step) + pad,
+                0., static_cast<double>(caustic_cache_grid_size_ - 1)));
+        };
+        visit_caustic_vertices(
+            cell(source.x - reach, caustic_cache_min_x_, caustic_cache_grid_step_x_, -1),
+            cell(source.x + reach, caustic_cache_min_x_, caustic_cache_grid_step_x_, 1),
+            cell(source.y - reach, caustic_cache_min_y_, caustic_cache_grid_step_y_, -1),
+            cell(source.y + reach, caustic_cache_min_y_, caustic_cache_grid_step_y_, 1),
+            [&](int branch, int j) { candidates[branch].push_back(j); });
+        const auto scan = scan_caustic_branches(branches, source, source_radius, false, &candidates);
         // Segment-interior minima prove a caustic entry that vertex-only
         // flags cannot see when both endpoints remain outside the disk.
         const bool caustic_enters_disk =
@@ -10124,6 +10260,10 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
         // practical allowance to their relative budget.
         polar.absolute_tolerance = std::max(atol, std::numeric_limits<double>::min());
         polar.relative_tolerance = rtol;
+        // Elongated high-magnification arcs admit a wider tangential discovery
+        // cell. Seed witnesses and adaptive quadrature still check the flux.
+        if (point_source_magnification >= 50 && rtol >= 1e-3)
+            polar.discovery_grid_ratio = 12.0;
         struct RequestScope {
             AdaptiveFluxRequest* old_cartesian = adaptive_flux_request();
             AdaptivePolarRequest* old_polar = adaptive_polar_request();
@@ -10137,34 +10277,99 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag(
                 lightweight_flux_error_mode() = old_lightweight;
             }
         };
-        FiniteSourceResult integrated;
-        {
-            RequestScope scope(route.polar ? nullptr : &cartesian, route.polar ? &polar : nullptr);
-            integrated = binary_mag_preplanned(
+        // A disk separated from the caustic has regular image boundaries.
+        // Start its loose-tolerance Cartesian estimate on the guarded 8-bin
+        // grid. The component witnesses and local refinements remain active.
+        const int cartesian_start = rtol >= 1e-3 && refined_dist > 1.35*source_radius ? 8 : 16;
+        std::optional<FiniteSourceMagnifier> alternate_magnifier;
+        auto integrate = [&](bool use_polar, int initial_cartesian_bins) {
+            RequestScope scope(use_polar ? nullptr : &cartesian, use_polar ? &polar : nullptr);
+            // An alternate polar chart must establish its own 3/5-image
+            // support, without mutating the retained Cartesian seed storage.
+            const bool alternate_polar = use_polar && !route.polar;
+            if (alternate_polar && !alternate_magnifier) alternate_magnifier.emplace(settings_);
+            const auto& magnifier = alternate_polar ? *alternate_magnifier : *this;
+            auto result = magnifier.binary_mag_preplanned(
                 separation, mass_ratio, source, source_radius, point_source_magnification,
-                route.polar ? FiniteSourceMethod::inverse_ray_polar
-                            : FiniteSourceMethod::inverse_ray_cartesian,
-                route.polar ? 2 : 16, center_image_seeds, &point_magnifier);
+                use_polar ? FiniteSourceMethod::inverse_ray_polar
+                          : FiniteSourceMethod::inverse_ray_cartesian,
+                use_polar ? 2 : initial_cartesian_bins, center_image_seeds, &point_magnifier);
+            // The original 16-bin chart reports its own retained-grid
+            // convergence; fixed-grid diagnostics have a different contract.
+            const bool require_chart_support = alternate_polar || (!use_polar && initial_cartesian_bins == 8);
+            result.converged = (!require_chart_support || result.converged) &&
+                (use_polar ? polar.executed && polar.met : cartesian.executed && cartesian.met);
+            result.error_estimate = use_polar ? polar.error_indicator
+                                              : cartesian.acceptance_indicator / normalization;
+            result.refinement_level = use_polar ? polar.largest_angular_depth : 0;
+            result.decision.estimated_evaluations = use_polar ? polar.maps : cartesian.new_maps;
+            result.diagnostic_stop = use_polar ? polar.stop_reason : cartesian.stop_reason;
+            if (result.converged && !finite_source_error_within_budget(
+                    settings_, result.magnification, result.error_estimate)) {
+                result.converged = false;
+                result.diagnostic_stop = "estimated_error_exceeds_final_budget";
+            }
+            return apply_tangent_band_floor(std::move(result));
+        };
+        const bool try_other_chart = !route.polar && rtol >= 1e-3;
+        std::optional<FiniteSourceResult> alternate;
+        if (try_other_chart) {
+            cartesian.route_trial_maps = 65536;
+            cartesian.try_polar = [&] {
+                // The polar attempt cannot consume the Cartesian work state.
+                // On an inconclusive trial continue its retained rows and error
+                // history. Diagnostic counters also belong to the outer call.
+                struct RestoreDiagnostics {
+                    ProbeCounters counters = probe_counters();
+                    adaptive_detail::RefinementWorkTrace trace =
+                        std::move(adaptive_detail::refinement_work_trace());
+                    ~RestoreDiagnostics() {
+                        probe_counters() = counters;
+                        adaptive_detail::refinement_work_trace() = std::move(trace);
+                    }
+                } restore;
+                polar.budget = 8192;
+                alternate = integrate(true, cartesian_start);
+                return alternate->converged && std::isfinite(alternate->magnification);
+            };
         }
-        integrated.converged = route.polar ? polar.executed && polar.met
-                                          : cartesian.executed && cartesian.met;
-        integrated.error_estimate = route.polar ? polar.error_indicator
-                                                : cartesian.acceptance_indicator / normalization;
-        integrated.refinement_level = route.polar ? polar.largest_angular_depth : 0;
-        integrated.decision.estimated_evaluations = route.polar ? polar.maps : cartesian.new_maps;
+        auto integrated = integrate(route.polar, cartesian_start);
         integrated.decision.reason = route.within_training_domain
             ? "auto empirical Cartesian/polar geometry selector"
             : "auto adaptive polar outside selector calibration bounds";
-        integrated.diagnostic_stop = route.polar ? polar.stop_reason : cartesian.stop_reason;
-        // Cartesian normalizes its relative request against the initial
-        // retained flux. Also enforce the LC budget at the returned value,
-        // including the implicit default tolerance.
-        if (integrated.converged && !finite_source_error_within_budget(
-                settings_, integrated.magnification, integrated.error_estimate)) {
-            integrated.converged = false;
-            integrated.diagnostic_stop = "estimated_error_exceeds_final_budget";
+        if (try_other_chart && !integrated.converged) {
+            if (!alternate || !alternate->converged) {
+                // The first chart has now exhausted its own refinement. Give
+                // polar its normal budget before reporting nonconvergence.
+                const auto trial_maps = polar.maps;
+                polar = AdaptivePolarRequest{};
+                polar.relative_tolerance = rtol;
+                polar.absolute_tolerance = std::max(atol, std::numeric_limits<double>::min());
+                if (point_source_magnification >= 50) polar.discovery_grid_ratio = 12.0;
+                alternate = integrate(true, cartesian_start);
+                alternate->decision.estimated_evaluations += trial_maps;
+            }
+            if (alternate->converged && std::isfinite(alternate->magnification)) {
+                alternate->decision.estimated_evaluations += cartesian.new_maps;
+                alternate->decision.reason = "auto polar after unresolved Cartesian refinement";
+                return cache_and_return(std::move(*alternate));
+            }
+            if (cartesian_start != 16) {
+                const auto spent = cartesian.new_maps + alternate->decision.estimated_evaluations;
+                cartesian = AdaptiveFluxRequest{};
+                cartesian.absolute_target_floor = cartesian.target = atol * normalization;
+                cartesian.relative_target = rtol;
+                cartesian.max_bins = std::min(512, settings_.max_source_bins);
+                integrated = integrate(false, 16);
+                integrated.decision.estimated_evaluations += spent;
+                integrated.decision.reason = "auto 16-bin Cartesian after unresolved trials";
+            } else {
+                integrated.decision.estimated_evaluations += alternate->decision.estimated_evaluations;
+            }
+        } else if (alternate) {
+            integrated.decision.estimated_evaluations += alternate->decision.estimated_evaluations;
         }
-        return cache_and_return(apply_tangent_band_floor(std::move(integrated)));
+        return cache_and_return(std::move(integrated));
     }
 
     const bool auto_polar =

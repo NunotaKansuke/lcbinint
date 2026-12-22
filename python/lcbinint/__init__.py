@@ -1,3 +1,5 @@
+from functools import cached_property as _cached_property
+
 from . import _lcbinint as _native
 from ._lcbinint import *          # noqa: F401, F403
 from ._lcbinint import obs
@@ -210,7 +212,6 @@ class LightCurve:
                 else:
                     kwargs["site"] = limited_site
         self._native = _NativeLightCurve(*positional, **kwargs)
-        self.limb_darkening = LimbDarkening(self._native.ld_c, self._native.ld_d)
         self._options = Options._from_native(
             self._native.options, jax=jax, t_lim=t_lim
         )
@@ -224,6 +225,10 @@ class LightCurve:
             from .jax_backend import _earth_ephemeris
 
             _earth_ephemeris(t_lim, self._native.t_ref)
+
+    @_cached_property
+    def limb_darkening(self):
+        return LimbDarkening(self._native.ld_c, self._native.ld_d)
 
     @property
     def options(self):
@@ -251,7 +256,7 @@ class LightCurve:
         return merged
 
     def _validate_time_limit(self, times):
-        if not self.parallax or self._options.t_lim is None or times is None:
+        if self._options.t_lim is None or times is None or not self.parallax:
             return
         try:
             import numpy as np
@@ -391,7 +396,7 @@ class LightCurve:
         """
         import numpy as np
 
-        from .warmup import METHOD_NAMES, WarmupReport
+        from .warmup import WARMUP_METHOD_IDS, WarmupReport
 
         if self._options.jax:
             raise NotImplementedError(
@@ -414,7 +419,7 @@ class LightCurve:
         resolutions = np.asarray(report.resolutions, dtype=int)
         if len(methods) != concrete_times.size or resolutions.shape != concrete_times.shape:
             raise ValueError("warm-up report arrays do not match the requested epochs")
-        if any(method not in METHOD_NAMES for method in methods):
+        if any(method not in WARMUP_METHOD_IDS for method in methods):
             raise ValueError("warm-up report contains an unknown finite-source method")
         if np.any(resolutions < 0):
             raise ValueError("warm-up report contains an uncalibrated resolution")
@@ -422,7 +427,7 @@ class LightCurve:
         self.clear_warmup()
         self._warmup_profile = report
         self._warmup_methods = np.asarray(
-            [METHOD_NAMES.index(method) for method in methods], dtype=np.int64
+            [WARMUP_METHOD_IDS[method] for method in methods], dtype=np.int64
         )
         self._warmup_drift_warned = False
         return report
@@ -493,6 +498,22 @@ class LightCurve:
                     self._warmup_methods.tolist(),
                     self._warmup_profile.resolutions.tolist(),
                 )
+        if self._native.source == "single":
+            import numpy as np
+
+            if type(times) in (tuple, list) and len(times) == 1 and type(times[0]) is float:
+                return np.array([self._native._magnification_one(times[0], merged)])
+
+            epochs = np.asarray(times, dtype=np.float64, order="C")
+            if epochs.ndim > 1:
+                raise ValueError("times must be one-dimensional")
+            # NumPy can represent unaligned native doubles with a distinct
+            # buffer format. Normalize these uncommon views before export.
+            if not epochs.flags.aligned:
+                epochs = epochs.copy()
+            result = np.empty(epochs.size, dtype=np.float64)
+            self._native._magnification_into(epochs, merged, result)
+            return result
         return self._native(times, merged)
 
     def magnification(self, times, params=None, **kwargs):

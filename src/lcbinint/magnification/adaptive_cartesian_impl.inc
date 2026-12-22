@@ -213,11 +213,6 @@ double refine_adaptive_boundary_crossing_fraction(
     return finish(0.5 * (inside_fraction + outside_fraction),inside_fraction,outside_fraction);
 }
 
-struct AdaptiveEvaluatedCartesianSeed {
-    SourcePosition position;
-    double jacobian = 0.0;
-};
-
 struct AdaptiveRunCellState {
     double mapped_distance2 = std::numeric_limits<double>::quiet_NaN();
 };
@@ -410,12 +405,13 @@ adaptive_detail::CartesianRunFillResult fill_adaptive_cartesian_run_union(
                         settings.limb_darkening_d == 0.0) {
                         const double second_dz2 = second->mapped_distance2;
                         ++counters.boundary_model_reused_evaluations;
+                        std::array<double,3> endpoint_moments{};
                         auto model = second_dz2 <= source_radius2
                             ? (light_error
                                 ? adaptive_detail::bennett_linear_ld_endpoint_flux_residual(fraction,
                                     1-std::clamp(inside.mapped_distance2*inverse_source_radius2,0.,1.),
                                     1-std::clamp(second_dz2*inverse_source_radius2,0.,1.),
-                                    settings.limb_darkening_c,boundary_weights)
+                                    settings.limb_darkening_c,boundary_weights,&endpoint_moments)
                                 : adaptive_detail::bennett_boundary_model_residual(fraction,node_value,
                                     brightness_at_distance2(second_dz2),edge_brightness,settings.bennett_delta_c))
                             : adaptive_detail::BennettBoundaryModelResidual {};
@@ -432,7 +428,8 @@ adaptive_detail::CartesianRunFillResult fill_adaptive_cartesian_run_union(
                                     const double t=fraction+2;
                                     const double actual=settings.limb_darkening_c*std::sqrt(std::max(0.,1-third.mapped_distance2*inverse_source_radius2)/t);
                                     const double quadratic=(actual-model.sqrt_coefficient-model.three_half_coefficient*t)/2;
-                                    const auto moments=adaptive_detail::power_endpoint_quadrature_defects(fraction,boundary_weights.node);
+                                    const auto moments = light_error ? endpoint_moments :
+                                        adaptive_detail::power_endpoint_quadrature_defects(fraction,boundary_weights.node);
                                     const double held_defect=quadratic*(moments[2]-(2*fraction+1)*moments[1]+fraction*(fraction+1)*moments[0]);
                                     model.signed_residual+=held_defect;
                                     model.model_remainder+=std::abs(held_defect);
@@ -933,7 +930,7 @@ double fill_all_adaptive_cartesian_components_multirun(
     double source_radius,
     const FiniteSourceSettings& settings,
     const FiniteSourceMagnifier* finite_magnifier,
-    const std::vector<AdaptiveEvaluatedCartesianSeed>& evaluated_seeds,
+    const std::vector<EvaluatedCartesianSeed>& evaluated_seeds,
     double incr,
     double magnification_hint,
     LegacyAreaDiagnostics* diagnostics,
@@ -1764,7 +1761,7 @@ double fill_all_adaptive_cartesian_components_multirun(
                 for(int bins=settings.source_bins*2;bins<=adaptive->max_bins;bins*=2) {
                     const double h=source_radius/bins;
                     const auto ix=std::llround(witness[0]/h),iy=std::llround(witness[1]/h);
-                    std::vector<AdaptiveEvaluatedCartesianSeed> local;
+                    std::vector<EvaluatedCartesianSeed> local;
                     for(int dy=-1;dy<=1 && local.empty();++dy)for(int dx=-1;dx<=1;++dx) {
                         const std::array<double,2> key{(ix+dx)*h,(iy+dy)*h};double distance;
                         const auto [saved,inserted]=adaptive->mapped.access(key,adaptive->new_maps<adaptive->budget);
@@ -1851,6 +1848,15 @@ double fill_all_adaptive_cartesian_components_multirun(
         record_cost(current[0]);
         refinement_work.initial(double(adaptive->new_maps),current[1],current[0]);
         while(std::isfinite(current[1]) && current[1]>adaptive->target) {
+            // Only an unresolved initial estimate or a later refinement may
+            // request a different chart. Always admit a converged grid first.
+            if (adaptive->route_trial_maps && adaptive->new_maps >= adaptive->route_trial_maps) {
+                adaptive->route_trial_maps = 0;
+                if (adaptive->try_polar()) {
+                    adaptive->stop_reason = "cartesian_route_trial";
+                    break;
+                }
+            }
             adaptive->mapped.materialize();
             std::size_t selected=retained.size();double priority=-1,total_priority=0,best_efficiency=-1;
             for(std::size_t i=0;i<retained.size();++i) {
@@ -1961,7 +1967,7 @@ double fill_all_adaptive_cartesian_components_multirun(
                         std::array<std::int64_t,2> clip=side?
                             std::array<std::int64_t,2>{old.runs[b].run.iy*2,old.runs.back().run.iy*2+pad}:
                             std::array<std::int64_t,2>{old.runs.front().run.iy*2-pad,old.runs[a].run.iy*2};
-                        std::vector<AdaptiveEvaluatedCartesianSeed> local{{{(sr.lo+(sr.hi-sr.lo)/2)*hx,sr.iy*hy},0}};
+                        std::vector<EvaluatedCartesianSeed> local{{{(sr.lo+(sr.hi-sr.lo)/2)*hx,sr.iy*hy},0}};
                         auto fs=settings;fs.source_bins=previous.bins*cap_x_factor;
                         std::vector<RetainedAdaptiveComponent> band;
                         while(true) {
@@ -2026,7 +2032,7 @@ double fill_all_adaptive_cartesian_components_multirun(
             if(!lifted || lifted->empty()){previous.blocked=true;continue;}
             const int next_bins=previous.bins*factor_x,next_row_bins=previous.row_bins*factor_y;
             const double next_h=source_radius/next_bins,next_row_h=source_radius/next_row_bins;
-            std::vector<AdaptiveEvaluatedCartesianSeed> next_seeds;next_seeds.reserve(lifted->size());
+            std::vector<EvaluatedCartesianSeed> next_seeds;next_seeds.reserve(lifted->size());
             for(const auto& seed:*lifted)next_seeds.push_back({{seed.ix*next_h,seed.iy*next_row_h},0});
             auto next_settings=settings;next_settings.source_bins=next_bins;
             std::vector<RetainedAdaptiveComponent> children;

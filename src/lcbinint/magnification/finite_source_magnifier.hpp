@@ -49,6 +49,7 @@ enum class FiniteSourceMethod {
     // point/hex/integral selector and replaces only its integral branch.
     holonomic_seeded_radial,
     holonomic_auto,
+    adaptive_polar,
 };
 
 // Canonical, engine-neutral finite-source geometry for one source position:
@@ -285,6 +286,8 @@ public:
     const std::vector<std::vector<SourcePosition>>& binary_caustic_branches(
         double separation,
         double mass_ratio) const;
+    bool binary_disk_mesh_resolved(double separation, double mass_ratio,
+                                   SourcePosition source, double radius) const;
     std::vector<std::vector<SourcePosition>> binary_critical_curve_branches(
         double separation,
         double mass_ratio) const;
@@ -348,7 +351,7 @@ private:
     mutable double caustic_cache_mass_ratio_ = 0.0;
     mutable int caustic_cache_bins_ = 0;
     mutable std::vector<std::vector<SourcePosition>> caustic_cache_branches_;
-    mutable std::vector<SourcePosition> caustic_cache_points_;
+    mutable std::size_t caustic_point_count_ = 0;
     mutable double caustic_cache_min_x_ = 0.0;
     mutable double caustic_cache_max_x_ = 0.0;
     mutable double caustic_cache_min_y_ = 0.0;
@@ -356,9 +359,34 @@ private:
     mutable double caustic_cache_grid_step_x_ = 1.0;
     mutable double caustic_cache_grid_step_y_ = 1.0;
     mutable int caustic_cache_grid_size_ = 128;
-    mutable std::vector<std::vector<int>> caustic_cache_grid_;
-    struct CausticSegRef { int branch; int pos; };
-    mutable std::vector<std::vector<CausticSegRef>> caustic_cache_branch_grid_;
+    // Consecutive vertices generally occupy nearby grid cells. Keep their
+    // branch order and visit whole contiguous blocks for rectangle queries.
+    struct CausticBlock {
+        int branch, begin, end;
+        int xmin, xmax, ymin, ymax;
+        std::size_t offset;
+    };
+    struct CausticCell { unsigned char x, y; };
+    mutable std::vector<CausticBlock> caustic_blocks_;
+    mutable std::vector<CausticCell> caustic_cells_;
+
+    template<class Visitor>
+    void visit_caustic_vertices(int xl, int xh, int yl, int yh, Visitor visit) const
+    {
+        for (const auto& block : caustic_blocks_) {
+            if (block.xmax < xl || block.xmin > xh || block.ymax < yl || block.ymin > yh)
+                continue;
+            if (block.xmin >= xl && block.xmax <= xh && block.ymin >= yl && block.ymax <= yh) {
+                for (int j = block.begin; j < block.end; ++j) visit(block.branch, j);
+            } else {
+                for (int j = block.begin; j < block.end; ++j) {
+                    const auto cell = caustic_cells_[block.offset + (j - block.begin)];
+                    if (cell.x >= xl && cell.x <= xh && cell.y >= yl && cell.y <= yh)
+                        visit(block.branch, j);
+                }
+            }
+        }
+    }
     mutable double caustic_cache_max_seg_len_ = 0.0;
     mutable bool caustic_enclosure_attempted_ = false;
     mutable double caustic_enclosure_separation_ = 0.0;
