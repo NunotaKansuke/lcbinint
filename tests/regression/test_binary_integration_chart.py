@@ -19,6 +19,27 @@ def options(chart, **kwargs):
                       binary_integration_chart=chart)
 
 
+def test_narrow_planetary_images_separation_derivative():
+    params = dict(s=1.02, q=1.e-5, rho=1.e-4, u0=3.e-4, alpha=.9, tE=10., t0=0.)
+    times = np.linspace(-.06, .06, 161)[[70, 87]]
+    model = lc.LightCurve(lens="binary", ld_c=.9, options=options(
+        "angular", finite_source_tol=1.e-3, finite_source_reltol=1.e-3))
+    scalar = lc.LightCurve(lens="binary", ld_c=.9, options=options(
+        "angular", finite_source_tol=1.e-8, finite_source_reltol=1.e-8))
+    result = model(times, params, with_gradient=True)
+    assert result.value_converged.all() and result.gradient_valid.all()
+    gradient = result.gradients[:, result.gradient_parameters.index("s")]
+    # Much smaller steps amplify rounding in the scalar magnifications.
+    for h in (8.e-4, 3.e-4):
+        def at(i):
+            value = scalar(times, dict(params, s=params["s"] + i*h))
+            assert value.value_converged.all()
+            return value.magnifications
+
+        reference = (at(-2) - at(2) + 8*(at(1) - at(-1))) / (12*h)
+        np.testing.assert_allclose(gradient, reference, rtol=2.e-6, atol=0.)
+
+
 @pytest.mark.parametrize("ld", [0., .5])
 @pytest.mark.parametrize("q,rho", [(1.e-4, .05), (1.e-3, .5)])
 def test_broad_disk_tangents_against_tighter_scalar_stencil(ld, q, rho):

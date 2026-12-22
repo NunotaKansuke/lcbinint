@@ -627,20 +627,20 @@ struct Solver {
         return v;
     }
     // Polish the physical fold on the lens map, independent of its seed.
-    template<bool WithGradient=true>
-    bool polish_contact(long double t,long double r,long double lo,long double hi,
+    template<bool WithGradient,class L>
+    bool contact_steps(L t,L r,long double lo,long double hi,
                         int count_change,double& angle,int max_iterations=20) {
-        using L=long double; using Z=std::complex<L>;
+        using Z=std::complex<L>;
         const auto inner=[](Z v,Z u){return v.real()*u.real()+v.imag()*u.imag();};
         const L s=a,M=m,N=1-M,h=rho;
         if(!(r>0) || !std::isfinite(r))return false;
         for(int iter=0;iter<max_iterations;++iter) {
-            const Z u=std::polar(1.L,t),I(0,1),b=r-s*u;
+            const Z u=std::polar(L(1),t),I(0,1),b=r-s*u;
             // The map and its two derivatives share the same lens pole.
             const L norm=std::norm(b);
             const L inverse=1/norm;
             const Z inverse_b=std::isnormal(norm) && std::isfinite(inverse) ?
-                Z(b.real()*inverse,-b.imag()*inverse) : 1.L/b;
+                Z(b.real()*inverse,-b.imag()*inverse) : L(1)/b;
             const Z j=u*inverse_b,j2=j*inverse_b,j3=j2*inverse_b;
             const Z g=u*(r-M/r)-N*j-Z(X,Y);
             const Z gr=u*(1+M/(r*r))+N*j2;
@@ -653,7 +653,10 @@ struct Solver {
             const L dt=(fr*fr-f*frr)/det,dr=(frt*f-ft*fr)/det;
             if(!std::isfinite(dt) || !std::isfinite(dr) || std::abs(dr)>.4L*r ||
                t+dt<lo || t+dt>hi)break;
-            if(std::abs(dt)<=2e-15L && std::abs(dr)<=2e-15L*(1+r)) {
+            if constexpr(std::is_same_v<L,double>){
+                if(std::abs(dt)<1e-11 && std::abs(dr)<1e-11*(1+r))
+                    return contact_steps<WithGradient,long double>(t+dt,r+dr,lo,hi,count_change,angle,6);
+            } else if(std::abs(dt)<=2e-15L && std::abs(dr)<=2e-15L*(1+r)) {
                 // Reject spurious stationary points (especially near a lens pole).
                 const L eps=128*std::numeric_limits<L>::epsilon();
                 const L noise=eps*(1+r+M/r+N*std::abs(j)+std::abs(Z(X,Y)));
@@ -679,6 +682,18 @@ struct Solver {
             r+=dr;t+=dt;
         }
         return false;
+    }
+    template<bool WithGradient=true>
+    bool polish_contact(long double t,long double r,long double lo,long double hi,
+                        int count_change,double& angle,int max_iterations=20) {
+        // For a continued fold, only use double to predict a better seed.
+        // Small sources are sensitive to cancellation in g. Always certify
+        // in extended precision and retry the original seed on failure.
+        if constexpr(WithGradient) {
+            if(count_change==0 && rho>=.001 &&
+               contact_steps<true,double>(double(t),double(r),lo,hi,count_change,angle,7))return true;
+        }
+        return contact_steps<WithGradient,long double>(t,r,lo,hi,count_change,angle,max_iterations);
     }
     template<bool WithGradient=true>
     bool contact(double lo,double hi,const std::vector<double>& radii,int count_change,double& angle) {

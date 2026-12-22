@@ -2050,6 +2050,19 @@ int main()
                 if(result.integral[k]!=ref.integral[0] || result.error[k]!=ref.error[0])return 255;
             }
         }
+        // For a narrow ring, set u=r-1/r. The odd part of r dr/du is
+        // u/2, so the projected position derivative is exactly pi*rho/4.
+        // Subtracting nearly equal lens terms at each node loses this limit.
+        if constexpr(std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
+            for(double rho : {1.e-4,1.5e-4,2.e-4}) {
+                const double upper=.5*(rho+std::hypot(rho,2.));
+                const linear_limb::RadialPair pair(1/upper,upper,{.6,.8},0.,.5,1.,rho,0.,0.);
+                const auto result=pair.integrate<true>({},1.25e-7);
+                const double expected=pi*rho/4.;
+                if(!(std::abs(result.integral[1]-.6*expected)<=2e-10*expected &&
+                     std::abs(result.integral[2]-.8*expected)<=2e-10*expected))return 244;
+            }
+        }
         for(double rho : {.003,.4,2.}) {
             const double upper=.5*(rho+std::hypot(rho,2.));
             const linear_limb::RadialPair pair(1/upper,upper,{1.,0.},0.,.5,1.,rho,0.,0.);

@@ -1,5 +1,8 @@
 # Binary angular audit
 
+The [peak gradient audit](PEAKS.md) measures narrow planetary images
+and continued folds, with scalar difference checks for changed derivatives.
+
 The [wide-sector benchmark](WIDE_SECTORS.md) measures the four longest
 large-disk gradient calls and checks the subdivision change on two
 additional grids.

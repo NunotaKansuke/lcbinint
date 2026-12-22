@@ -22,7 +22,7 @@ struct PairResult { Moments integral{},error{}; };
 
 // Precompute everything shared by the radial samples of one occupied interval.
 // In ray coordinates the source offset is g(r)=r-m/r-(1-m)/(r-a*e)-Z/e.
-template<class Real> class RadialPairArithmetic {
+template<class Real,bool Centered=false> class RadialPairArithmetic {
     using Z=std::complex<Real>;
     Real lo_,hi_,width_,m_,n_,rho_,dm_,a_;
     // Constant across every sample and refinement of the radial pair.
@@ -36,7 +36,7 @@ template<class Real> class RadialPairArithmetic {
         explicit Components(Z v):re(v.real()),im(v.imag()) {}
         Z complex() const {return {re,im};}
     };
-    Components e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_,inv_lo_;
+    Components at_lo_,e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_,inv_lo_;
     double X_,Y_,q_;
     static Z reciprocal(Z v) {
         const Real d=std::norm(v);
@@ -60,14 +60,25 @@ template<class Real> class RadialPairArithmetic {
 
     template<bool Gradient,class T>
     [[gnu::always_inline]] inline void moments(const T& r,const T& ir,const T& vr,const T& vi,
-                        const T& sine2,const T& root,const Motion& motion,
+                        const T& cosine,const T& sine2,const T& root,const Motion& motion,
                         T (&out)[Gradient?6:1]) const {
         const T normalized=r/rho_;
         out[0]=normalized*width_*width_*sine2*root;
         if constexpr(Gradient) {
             // The sqrt-limb term vanishes at both moving boundaries.
             // dr in the cosine coordinate cancels its derivative singularity.
-            const T shifted=r-m_*ir,gx=(shifted-n_*vr)-z_.re,gy=-n_*vi-z_.im;
+            const T shifted=r-m_*ir;
+            T gx,gy;
+            if constexpr(Centered) {
+                // g(r) = g(lo) + (r-lo) g[lo,r]. Use the unrounded
+                // displacement and the same divided difference as surface().
+                const T dr=width_*(1+cosine);
+                gx=at_lo_.re+dr*((1+m_lo_*ir)+(lo_pole_.re*vr-lo_pole_.im*vi));
+                gy=at_lo_.im+dr*(lo_pole_.re*vi+lo_pole_.im*vr);
+            } else {
+                gx=(shifted-n_*vr)-z_.re;
+                gy=-n_*vi-z_.im;
+            }
             const T iv2r=vr*vr-vi*vi,iv2i=vr*vi+vi*vr;
             const T scale=normalized/root;
             const T dtheta=-(gx*(n_*r*iv2i)+gy*(shifted-n_*r*iv2r));
@@ -90,7 +101,7 @@ template<class Real> class RadialPairArithmetic {
         if(!(weight>0.) || !std::isfinite(weight))
             throw std::runtime_error("unresolved weighted radial interval");
         Real values[Gradient?6:1];
-        moments<Gradient>(r,ir,iv.real(),iv.imag(),Real(sine2),std::sqrt(weight),motion,values);
+        moments<Gradient>(r,ir,iv.real(),iv.imag(),Real(cosine),Real(sine2),std::sqrt(weight),motion,values);
         Moments result{};
         std::copy(std::begin(values),std::end(values),result.begin());
         return result;
@@ -117,7 +128,7 @@ template<class Real> class RadialPairArithmetic {
         if(_mm512_cmp_pd_mask(surf,_mm512_setzero_pd(),_CMP_GT_OQ)!=255 ||
            _mm512_cmp_pd_mask(surf,_mm512_set1_pd(std::numeric_limits<double>::max()),_CMP_LE_OQ)!=255)return false;
         V values[Gradient?6:1];
-        moments<Gradient>(r,ir,vr,vi,sine2,_mm512_sqrt_pd(surf),motion,values);
+        moments<Gradient>(r,ir,vr,vi,cosine,sine2,_mm512_sqrt_pd(surf),motion,values);
         for(int k=0;k<(Gradient?6:1);++k)_mm512_storeu_pd(out[k].data(),values[k]);
         return true;
     }
@@ -143,7 +154,7 @@ template<class Real> class RadialPairArithmetic {
             if(_mm256_movemask_pd(_mm256_and_pd(_mm256_cmp_pd(surf,_mm256_setzero_pd(),_CMP_GT_OQ),
                                                 _mm256_cmp_pd(surf,largest,_CMP_LE_OQ)))!=15)return false;
             V values[Gradient?6:1];
-            moments<Gradient>(r,ir,vr,vi,sine2,_mm256_sqrt_pd(surf),motion,values);
+            moments<Gradient>(r,ir,vr,vi,cosine,sine2,_mm256_sqrt_pd(surf),motion,values);
             for(int k=0;k<(Gradient?6:1);++k)_mm256_storeu_pd(out[k].data()+i,values[k]);
         }
         return true;
@@ -172,6 +183,21 @@ public:
         e_(Z(e)),pole_(a_*Z(e)),z_(Z(X,Y)*std::conj(Z(e))),X_(X),Y_(Y),q_(q) {
         const Z inv_lo=reciprocal(lo_-pole_.complex()),inv_hi=reciprocal(hi_-pole_.complex());
         inv_lo_=Components(inv_lo);
+        if constexpr(Centered) {
+            using Wide=std::complex<long double>;
+            const Wide dir(e);
+            const long double r=lo_,mass=m_,sep=a_;
+            const Wide offset=(r-mass/r)-(1-mass)/(r-sep*dir)-Wide(X_,Y_)*std::conj(dir);
+            // The two endpoints lie on the same source circle. Its chord
+            // has slope D=g[lo,hi], so (g(lo)+width*D) is orthogonal
+            // to D. Remove the component due to rounded boundary radii.
+            const Z slope=1.+m_both_+n_*inv_lo*inv_hi;
+            const Real norm=std::norm(slope);
+            if(!std::isnormal(norm))throw std::runtime_error("degenerate radial chord");
+            const Z anchor(offset);
+            const Real shift=width_+(anchor*std::conj(slope)).real()/norm;
+            at_lo_=Components(anchor-shift*slope);
+        }
         end_offsets_=Components((lo_-m_lo_)+(hi_-m_hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_.complex());
         lo_pole_=Components(n_*inv_lo);
         hi_pole_=Components(n_*inv_hi);
@@ -193,6 +219,14 @@ public:
                 (1.+hi_+m_/lo_+std::abs(X_)+std::abs(Y_));
             if(tol*rho_<=roundoff)return extended();
             try {
+                // Opposite sides of a small image can cancel to order rho^2.
+                // Anchor once in extended precision only for intervals short
+                // compared with the distances to both poles.
+                if(tol*rho_*rho_<=roundoff && width_<=.01*lo_ &&
+                   width_*width_<=1.e-4*std::norm(lo_-pole_.complex())) {
+                    const RadialPairArithmetic<double,true> centered(lo_,hi_,e_.complex(),a_,m_,q_,rho_,X_,Y_);
+                    return centered.template integrate_rule<Gradient>(motion,tol);
+                }
                 return integrate_rule<Gradient>(motion,tol);
             } catch(const std::runtime_error&) {
                 return extended();
