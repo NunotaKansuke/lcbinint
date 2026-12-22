@@ -350,6 +350,28 @@ bool cartesian_run_budget_test()
 int main()
 {
     {
+        // The 31-point extension must integrate through degree 47.
+        // Symmetry handles the odd powers. Reusing K15 estimates is safe
+        // only for shared nodes and a bound on every inherited weight.
+        using Rule=lcbinint::ray_experiment::ExtendedAngularRule;
+        using K=boost::math::quadrature::gauss_kronrod<double,15>;
+        for(int k=0;k<16;++k) {
+            if(!(Rule::weights[k]>0 && Rule::nodes[k]<1 &&
+                 (k==0 ? Rule::nodes[k]==0 : Rule::nodes[k]>Rule::nodes[k-1])))
+                throw std::runtime_error("invalid nested angular rule");
+            if(k%2==0 && (Rule::nodes[k]!=K::abscissa()[k/2] ||
+               Rule::weights[k]>Rule::inherited_bound*K::weights()[k/2]))
+                throw std::runtime_error("invalid inherited angular sample");
+        }
+        for(int degree=0;degree<=46;degree+=2) {
+            double moment=degree==0?Rule::weights[0]:0.;
+            for(int k=1;k<16;++k)
+                moment+=2*Rule::weights[k]*std::pow(Rule::nodes[k],degree);
+            if(std::abs(moment-2./(degree+1))>2e-15)
+                throw std::runtime_error("incorrect nested angular moment");
+        }
+    }
+    {
         // A source centered on the lens map of this point must contain it.
         // At these radii the two boundaries can look like a complex sextic pair.
         using namespace lcbinint::ray_experiment;
@@ -829,7 +851,7 @@ int main()
         return 42;
     }
     const TripleReferenceCase triple_reference_cases[] = {
-        // Generated from /moao38_7/nunota/binfit/integral/lcbinint.c amp_point3.
+        // Generated with the amp_point3 reference implementation in lcbinint.c.
         {{-0.09263782795758546, -0.03908195790173323},
             1.0, 1.0e-3, 1.0e-4, 0.5, 1.2, 10.529790084883288, 5.0e-4},
         {{-0.00479425538604203, 0.008775825618903728},

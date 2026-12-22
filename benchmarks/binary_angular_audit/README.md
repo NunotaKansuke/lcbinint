@@ -1,7 +1,8 @@
 # Binary angular audit
 
-The [binary and triple comparison](LENS_MATRIX.md) reports the overhead
-of gradients and matched public API timings against VBMicrolensing.
+The [gradient tuning audit](GRADIENT_TUNING.md) compares the new binary
+and triple kernels with `94fde481` and VBMicrolensing. The
+[previous comparison](LENS_MATRIX.md) defines the timing protocol.
 
 For the earlier 119-case comparison against VBMicrolensing and
 `3f42f351`, see the [full light-curve benchmark](CURVES.md).

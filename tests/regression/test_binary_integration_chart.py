@@ -20,6 +20,32 @@ def options(chart, **kwargs):
 
 
 @pytest.mark.parametrize("ld", [0., .5])
+@pytest.mark.parametrize("q,rho", [(1.e-4, .05), (1.e-3, .5)])
+def test_broad_disk_tangents_against_tighter_scalar_stencil(ld, q, rho):
+    # The scalar solver bisects panels without the gradient rule extension.
+    params = dict(t0=0., tE=10., u0=-1.e-5, s=.6, alpha=.5, q=q, rho=rho)
+    times = 10. * np.linspace(-.08, .08, 401)[[18, 112, 175, 200, 235, 319, 383]]
+    model = lc.LightCurve(lens="binary", ld_c=ld, options=options("angular"))
+    strict = lc.LightCurve(lens="binary", ld_c=ld, options=options(
+        "angular", finite_source_tol=1.e-8, finite_source_reltol=1.e-8))
+    result = model(times, params, with_gradient=True)
+    assert result.value_converged.all() and result.support_certified.all()
+    assert result.gradient_valid.all() if rho == .5 else result.gradient_valid.sum() >= 6
+    for key, scale in [("rho", rho), ("q", q), ("s", rho), ("u0", rho), ("alpha", 1.)]:
+        gradient = result.gradients[:, result.gradient_parameters.index(key)]
+        for relative_step in (1.e-3, 3.e-4, 1.e-4):
+            h = relative_step * scale
+
+            def at(i):
+                value = strict(times, {**params, key: params[key] + i*h})
+                assert value.value_converged.all()
+                return value.magnifications
+
+            reference = (at(-2) - at(2) + 8*(at(1) - at(-1))) / (12*h)
+            np.testing.assert_allclose(gradient, reference, rtol=1.e-5, atol=1.e-5)
+
+
+@pytest.mark.parametrize("ld", [0., .5])
 def test_curve_chart_retains_requested_solver(ld, monkeypatch):
     angular = lc.LightCurve(lens="binary", options=options("angular"), ld_c=ld)
     radial = lc.LightCurve(lens="binary", options=options("radial"), ld_c=ld)

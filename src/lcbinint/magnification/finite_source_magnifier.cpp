@@ -8026,6 +8026,13 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
     std::string reason;
     int evaluations=0;
     const auto clear_disk=[&]{
+        // A fixed lens can often reuse the exact phase cover directly.
+        // On a miss, retain the full disk query and its recovery budget.
+        if(!settings_.varying_projected_separation) {
+            auto& exact=detail::angular_binary_caustic_trees().exact;
+            if(exact.clearance(separation,mass_ratio,source,source_radius,0.)>source_radius)
+                return true;
+        }
         return detail::angular_binary_caustic_disk_clearance(separation,mass_ratio,source,
             source_radius,source_radius)>source_radius;
     };

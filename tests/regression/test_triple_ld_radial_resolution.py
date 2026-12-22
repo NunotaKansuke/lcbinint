@@ -56,6 +56,30 @@ def test_ld_angular_tangent_has_sufficient_radial_resolution(case,parameter,refe
     assert abs(value-reference)/(1+abs(reference))<=1e-4
 
 
+def test_central_contact_angle_against_tighter_scalar_stencil():
+    # The middle epoch has a small angular derivative between two large
+    # derivatives of opposite sign. Test it at a tighter flux tolerance.
+    c = CASES[1070]
+    params = c["params"]
+
+    def curve(rtol):
+        return lc.LightCurve(lens="triple", ld_c=c["limb"], options=lc.Options(
+            coordinates="vbm", finite_source_tol=0., finite_source_reltol=rtol))
+
+    result = curve(1.e-5)(c["epochs"], params, with_gradient=True)
+    assert result.value_converged.all() and result.gradient_valid.all()
+    derivative = result.gradients[1, result.gradient_parameters.index("alpha")]
+    strict = curve(1.e-7)
+    for h in (1.e-5, 3.e-6):
+        def at(i):
+            value = strict([0.], dict(params, alpha=params["alpha"] + i*h))
+            assert value.value_converged.all()
+            return value.magnifications[0]
+
+        reference = (at(-2) - at(2) + 8*(at(1) - at(-1))) / (12*h)
+        assert abs(derivative - reference) < 1.e-5
+
+
 @pytest.mark.parametrize("transform", ["period", "epoch_shift"])
 def test_ld_small_angular_tangents_preserve_geometry(transform):
     c = CASES[1070]

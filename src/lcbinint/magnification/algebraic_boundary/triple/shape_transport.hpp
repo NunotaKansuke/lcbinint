@@ -1,5 +1,6 @@
 #pragma once
 #include "radial_panel.hpp"
+#include "fused_radius.hpp"
 #include "value_trace.hpp"
 #include "gradient_angular_chart.hpp"
 #include "gradient_radial_chart.hpp"
@@ -183,9 +184,71 @@ inline void endpoint_derivatives(const Evaluation<true>& jet,Endpoint& out){
  const double inverse=-1/jet.dtheta;out.radial_motion=jet.dR*inverse;for(int j=0;j<8;++j)out.motion[j]=jet.dp[j]*inverse;
  out.slope=jet.dtheta;
 }
+
+// Use the same relative slope test as the ordinary endpoint polish.
+// A failed test must leave the original binary128 recovery available.
+// The extended solution is never tagged as a retained binary128 root.
+inline constexpr bool has_extended_precision =
+    std::numeric_limits<long double>::digits > std::numeric_limits<double>::digits;
+inline bool extended_endpoint(const fused_detail::Ray<long double>& ray,
+                              double initial,double width,long double& theta,
+                              fused_detail::Jet<long double>& q,ShapeGradientResult& work) {
+    theta=initial;
+    for(int iteration=0;iteration<5;++iteration) {
+        q=ray.sample<false,true>(theta);
+        ++work.evaluations;
+        if(!(std::isfinite(q.t) && std::abs(q.t)>0 && q.roundoff<std::abs(q.t)*width*1.e-7L))return false;
+        const auto step=q.phi/q.t;
+        if(!(std::abs(theta-initial)+std::abs(step)<=.25L*width))return false;
+        const auto floor=16*std::numeric_limits<long double>::epsilon()*(1+std::abs(theta));
+        if(std::abs(step)<std::max(floor,2*q.roundoff/std::abs(q.t)))return true;
+        theta-=step;
+    }
+    return false;
+}
+
+// An arc shares its polished endpoints and their velocity across nodes.
+// Recompute the angular map in extended precision before testing the
+// roundoff of the physical field. Never promote an already rounded node.
+struct ExtendedLimb {
+    using T=long double;
+    fused_detail::Ray<T> ray;
+    T start,half_width;
+    std::array<T,8> mid,half;
+    bool valid=false;
+    ExtendedLimb(double R,const Geometry& p,double lo,double hi,
+                 const std::array<double,8>& motion,ShapeGradientResult& work)
+        :ray(R,p) {
+        fused_detail::Jet<T> a,b;
+        T end;
+        if(!extended_endpoint(ray,lo,hi-lo,start,a,work) ||
+           !extended_endpoint(ray,hi,hi-lo,end,b,work))return;
+        half_width=(end-start)/2;
+        for(int j=0;j<8;++j){
+            const T left=-(a.p[j]+a.r*motion[j])/a.t;
+            const T right=-(b.p[j]+b.r*motion[j])/b.t;
+            mid[j]=(left+right)/2;half[j]=(right-left)/2;
+        }
+        valid=half_width>0;
+    }
+    bool node(double R,double x,double shape,const std::array<double,8>& motion,
+              double& flux,std::array<double,8>& tangent)const{
+        const auto q=ray.sample<false,true>(start+half_width*(1+T(x)));
+        if(!(q.phi>0 && q.roundoff<1e-7L*q.phi))return false;
+        const T root=std::sqrt(q.phi/shape);
+        const T A=R*half_width/(2*root*shape),B=half_width*root+A*q.r;
+        const T C=A*q.t,D=R*root+C*x;
+        flux=double(R*half_width*root);
+        for(int j=0;j<8;++j) {
+            tangent[j]=double(A*q.p[j]+B*motion[j]+C*mid[j]+D*half[j]);
+            if(!std::isfinite(tangent[j]))return false;
+        }
+        return std::isfinite(flux);
+    }
+};
 inline bool endpoint_impl(const Ray& ray,double R,const Geometry& p,double theta,double width,
                      Endpoint& out,ShapeGradientResult& work,PolarMixedJet* mixed=nullptr,bool polished=false,const local_precision::Q* retained_wide=nullptr,const Ray::Core* retained_core=nullptr,double endpoint_relative=0,bool recover_roundoff=false,
-                     std::optional<local_precision::Gradient>* wide_jet=nullptr) {
+                     std::optional<local_precision::Gradient>* wide_jet=nullptr,bool allow_extended=false) {
     LCBININT_COUPLED_SCOPE(endpoint);
     const double initial=theta,eps=std::numeric_limits<double>::epsilon();
     bool resolved=false,bailed=false;Evaluation<true> jet{};double roundoff=0;
@@ -247,6 +310,19 @@ inline bool endpoint_impl(const Ray& ray,double R,const Geometry& p,double theta
         // Upgrade only the unresolved endpoint; the primal proof and every
         // other radius stay retained. No broad small-arc quad threshold.
         using Q=local_precision::Q;Q refined;
+        if constexpr(has_extended_precision)if(allow_extended && !bailed) {
+            fused_detail::Jet<long double> z;
+            long double t;
+            if(extended_endpoint(fused_detail::Ray<long double>(R,p),theta,width,t,z,work) &&
+               std::abs(t-initial)<=.25L*width) {
+                out.theta=double(t);out.slope=double(z.t);out.radial_motion=double(-z.r/z.t);
+                out.error=4*eps*(1+std::abs(out.theta))+double(2*(std::abs(z.phi)+z.roundoff)/std::abs(z.t));
+                for(int j=0;j<8;++j)out.motion[j]=double(-z.p[j]/z.t);
+                if(std::isfinite(out.slope) && std::isfinite(out.radial_motion) &&
+                   std::all_of(out.motion.begin(),out.motion.end(),[](double x){return std::isfinite(x);}))
+                    return true;
+            }
+        }
         if(!local_precision::endpoint(R,bailed?initial:theta,p,refined))return false;
         if(bailed && fabsq(refined-Q(initial))>Q(.25)*Q(width))return false;
         const auto q=ray.precise().evaluate(refined);
@@ -344,8 +420,8 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
                 if(std::abs(dl)<width*.25)l+=dl;if(std::abs(dh)<width*.25)h+=dh;
             }
             const bool polished=anchor&&anchor->radius==R&&anchor->count==topology.arcs.size();const auto* frozen=polished?&anchor->arcs[next_anchor.count]:nullptr;
-            if(!endpoint_impl(ray,R,p,l,width,lo,work,nullptr,polished,frozen&&frozen->wide_lo?&frozen->precise_lo:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][0]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff,with_limb?&wide_lo:nullptr)){work.reason="gradient_replay_left_endpoint";return false;}
-            if(!endpoint_impl(ray,R,p,h,width,hi,work,nullptr,polished,frozen&&frozen->wide_hi?&frozen->precise_hi:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][1]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff,with_limb?&wide_hi:nullptr)){work.reason="gradient_replay_right_endpoint";return false;}
+            if(!endpoint_impl(ray,R,p,l,width,lo,work,nullptr,polished,frozen&&frozen->wide_lo?&frozen->precise_lo:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][0]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff,with_limb?&wide_lo:nullptr,value_gate>=1e-6)){work.reason="gradient_replay_left_endpoint";return false;}
+            if(!endpoint_impl(ray,R,p,h,width,hi,work,nullptr,polished,frozen&&frozen->wide_hi?&frozen->precise_hi:nullptr,polished&&geometry_cores?&(*geometry_cores)[next_anchor.count][1]:nullptr,paired_transport?endpoint_relative_budget(value_gate):0,recover_roundoff,with_limb?&wide_hi:nullptr,value_gate>=1e-6)){work.reason="gradient_replay_right_endpoint";return false;}
             }
             if(!(lo.slope>0 && hi.slope<0)){work.reason="gradient_replay_endpoint_orientation";return false;}
             if(!(hi.theta>lo.theta) || resolved_count==resolved_arcs.size())return false;
@@ -440,6 +516,8 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
         double previous=0;bool accepted=false;
         local_precision::Arc<true> precise;
         std::optional<PoleLimbArc> pole_arc;
+        std::optional<ExtendedLimb> wide;
+
         // These velocities belong to the endpoints and are shared by every promoted node.
         std::array<local_precision::Q,8> precise_mid,precise_half;
         for(int current_level=2;current_level<=maximum;++current_level) {
@@ -466,7 +544,15 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
             }
             ++work.evaluations;
             auto& tangent=point.tangent;auto& flux=point.flux;
-            if(!(jet.phi>0) || phi_error>tangent_phi_roundoff*jet.phi) {
+            const bool promote=!(jet.phi>0) || phi_error>tangent_phi_roundoff*jet.phi;
+            bool extended=false;
+            if constexpr(has_extended_precision) {
+                if(promote && !full && value_gate>=1.e-6 && !precise.ready) {
+                    if(!wide)wide.emplace(R,p,lo.theta,hi.theta,motion,work);
+                    extended=wide->valid && wide->node(R,x,shape,motion,flux,tangent);
+                }
+            }
+            if(promote && !extended) {
                 using Q=local_precision::Q;
                 if(!precise.ready) {
                     if(full){precise.lo=Q(lo.theta);precise.hi=Q(hi.theta);}
@@ -509,7 +595,7 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
                         tangent[j]=double(A*q.dp[j]+B*Q(motion[j])+C*precise_mid[j]+D*precise_half[j]);
                     }
                 }
-            } else {
+            } else if(!extended) {
                 const double root=std::sqrt(jet.phi/shape);flux=R*half*root;
                 // Contract scalar geometry factors once, then transport all
                 // eight RHS. Endpoint motion is affine in the node coordinate.

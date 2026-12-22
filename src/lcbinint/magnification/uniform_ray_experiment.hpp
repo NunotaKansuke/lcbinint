@@ -26,6 +26,29 @@ using Motion = std::array<double,5>;
 using Vec = std::array<double,6>; // Flux and derivatives in x, y, rho, q, s.
 constexpr double pi = 3.14159265358979323846;
 inline double dot(C p,C q) {return std::real(std::conj(p)*q);}
+
+// A nested extension of G7/K15, distinct from the usual G15/K31.
+// The 16 new abscissae are the roots of the monic even polynomial E16
+// for which P15*E16 is orthogonal to degrees 0..15 on [-1,1]. P15 is
+// the node polynomial of K15. Matching the even moments through degree
+// 30 then gives these positive weights and exactness through degree 47.
+// Even indices reuse the original K15 nodes. See test_core for moments.
+struct ExtendedAngularRule {
+    static constexpr double nodes[]{
+        0.0, 0.10452827381078071, 0.20778495500789848, 0.3085792479105878,
+        0.4058451513773972, 0.498636786552832, 0.5860872354676911, 0.6673480981043002,
+        0.7415311855993945, 0.8076889391724376, 0.8648644233597691, 0.9122048827832628,
+        0.9491079123427585, 0.9753835882088934, 0.9914553711208126, 0.9986871096784667};
+    static constexpr double weights[]{
+        0.10474321356480584, 0.10409995547269736, 0.10221418000570275, 0.09919685766743291,
+        0.09517802993183068, 0.0902618021465586, 0.08449876530124302, 0.07787534711524599,
+        0.07033204641040065, 0.061821985645449856, 0.05238437082098269, 0.042193500584546594,
+        0.03157770621704586, 0.021039446258726797, 0.011319468444683435, 0.003634931195049884};
+    // Largest inherited weight ratio is below 0.501. A single upper
+    // bound propagates the nonnegative error sums without storing each one.
+    static constexpr double inherited_bound=.501;
+};
+
 struct Solver {
     double a,q,rho,m,X,Y;
     double value_atol=0.,value_rtol=0.;
@@ -1068,6 +1091,42 @@ struct Solver {
             }
             return terms;
         }();
+        using Extension=ExtendedAngularRule;
+        // An extended panel pays off mainly for sources larger than the
+        // smaller Einstein radius. Avoid the resonant regime where the
+        // central and planetary caustics can overlap. This approximate
+        // displacement selects work only. Every fold proof remains required.
+        const bool try_extension=WithGradient && rho*rho>std::min(m,1.-m) &&
+            2*rho<std::abs(a-1/a);
+        static const auto extended_nodes=[&] {
+            std::array<std::array<std::array<double,2>,16>,31> nodes{};
+            const auto fill=[&](auto&& self,double lo,double hi,size_t panel)->void {
+                if(panel>=nodes.size())return;
+                const double mid=.5*(lo+hi),half=.5*(hi-lo);
+                for(int i=-15;i<=15;i+=2)
+                    nodes[panel][(i+15)/2]=mapped_node(mid+half*(i<0?-1.:1.)*Extension::nodes[std::abs(i)]);
+                self(self,lo,mid,2*panel+1);
+                self(self,mid,hi,2*panel+2);
+            };
+            fill(fill,0.,pi,0);
+            return nodes;
+        }();
+        // The degree-24 and degree-25 Legendre moments vanish for
+        // polynomials through degree 22 on the extended rule.
+        static const auto extended_tail=[] {
+            std::array<std::array<double,2>,31> terms{};
+            for(int i=-15;i<=15;++i) {
+                const double x=(i<0?-1.:1.)*Extension::nodes[std::abs(i)];
+                double p=1.,q=x;
+                for(int n=2;n<=25;++n) {
+                    const double next=((2*n-1)*x*q-(n-1)*p)/n;
+                    p=q;
+                    q=next;
+                }
+                terms[i+15]={p,q};
+            }
+            return terms;
+        }();
         Vec val{};
         Vec errors{};
         // Cancellation in the lens map is amplified when its offset is
@@ -1143,69 +1202,108 @@ struct Solver {
                 stretch[axis]=std::abs(span[axis]/length);
             }
             const double uniform=limb_c==0.?1.:std::abs((1.-limb_c)/(1.-limb_c/3.));
+            // Reuse the storage when descending into a child. A parent
+            // has already made its refinement decision before recursion.
+            std::array<Vec,WithGradient?15:0> samples;
             const auto step=[&](auto&& self,double lo,double hi,int depth,size_t panel)->void {
                 const double mid=.5*(lo+hi),half=.5*(hi-lo);
                 std::array<double,components> high{},low{},absolute{},inner_error{};
                 double even=0.,odd=0.;
                 double radius_error=0.;
-                for (int i=-7;i<=7;++i) {
-                    const int k=std::abs(i);
-                    const double x=mid+half*(i<0?-1.:1.)*K::abscissa()[k];
-                    const auto node=panel<panel_nodes.size()?panel_nodes[panel][i+7]:mapped_node(x);
-                    const double w=half*.5*length*node[1]/(pi*rho*rho);
-                    Motion motion{};
-                    if constexpr(WithGradient)
-                        for(size_t axis=0;axis<motion.size();++axis)
-                            motion[axis]=left[axis]*(1-node[0])+right[axis]*node[0];
-                    auto v=sample<WithGradient>(c[j-1]+length*node[0],motion,tol);
-                    Motion transport{};
-                    if constexpr(WithGradient)
-                        for(size_t axis=0;axis<motion.size();++axis) {
-                            transport[axis]=v[0]*span[axis]/length;
-                            v[axis+1]+=transport[axis];
-                        }
-                    const double weight=w*K::weights()[k];
-                    even+=weight*v[0]*tail[i+7][0];
-                    odd+=weight*v[0]*tail[i+7][1];
-                    radius_error+=weight*radial_area_error;
-                    if(limb_c!=0.) {
-                        for(int h=0;h<components;++h)
-                            inner_error[h]+=weight*limb_node_error[h];
+                const auto evaluate_nodes=[&](auto extending) {
+                    constexpr bool extra=decltype(extending)::value;
+                    constexpr int limit=extra?15:7;
+                    for (int i=-limit;i<=limit;i+=extra?2:1) {
+                        const int k=std::abs(i);
+                        const auto node=[&]{
+                            if constexpr(extra)
+                                return panel<extended_nodes.size()?extended_nodes[panel][(i+15)/2]:
+                                    mapped_node(mid+half*(i<0?-1.:1.)*Extension::nodes[k]);
+                            else return panel<panel_nodes.size()?panel_nodes[panel][i+7]:mapped_node(mid+half*(i<0?-1.:1.)*K::abscissa()[k]);
+                        }();
+                        const double w=half*.5*length*node[1]/(pi*rho*rho);
+                        Motion motion{};
                         if constexpr(WithGradient)
                             for(size_t axis=0;axis<motion.size();++axis)
-                                inner_error[axis+1]+=weight*limb_node_error[0]*
-                                    stretch[axis];
+                                motion[axis]=left[axis]*(1-node[0])+right[axis]*node[0];
+                        auto v=sample<WithGradient>(c[j-1]+length*node[0],motion,tol);
+                        Motion transport{};
+                        if constexpr(WithGradient)
+                            for(size_t axis=0;axis<motion.size();++axis) {
+                                transport[axis]=v[0]*span[axis]/length;
+                                v[axis+1]+=transport[axis];
+                            }
+                        const double weight=w*(extra?Extension::weights[k]:K::weights()[k]);
+                        even+=weight*v[0]*(extra?extended_tail[i+15][0]:tail[i+7][0]);
+                        odd+=weight*v[0]*(extra?extended_tail[i+15][1]:tail[i+7][1]);
+                        radius_error+=weight*radial_area_error;
+                        if(limb_c!=0.) {
+                            for(int h=0;h<components;++h)
+                                inner_error[h]+=weight*limb_node_error[h];
+                            if constexpr(WithGradient)
+                                for(size_t axis=0;axis<motion.size();++axis)
+                                    inner_error[axis+1]+=weight*limb_node_error[0]*
+                                        stretch[axis];
+                        }
+                        for (int h=0;h<components;++h) {
+                            const double term=weight*v[h];
+                            high[h]+=term;
+                            absolute[h]+=std::abs(term);
+                            if constexpr(!extra && WithGradient) samples[i+7][h]=term;
+                            if constexpr(!extra)if(!(k%2))low[h]+=w*G::weights()[k/2]*v[h];
+                        }
+                        if constexpr(WithGradient) {
+                            // The two image boundaries and the two terms in a
+                            // moving-contact derivative can nearly cancel even
+                            // at a single node. Keep their pre-cancellation scale.
+                            for(size_t axis=0;axis<motion.size();++axis)
+                                absolute[axis+1]+=weight*(uniform*tangent_absolute[axis]+
+                                    std::abs(transport[axis]));
+                        }
                     }
+                };
+                evaluate_nodes(std::false_type{});
+                const auto refine=[&](bool extended) {
+                    // These moments detect unresolved variation, not a direct
+                    // error estimate. Allow smooth tails above the local target.
+                    bool split=std::max(std::abs(even),std::abs(odd))>
+                        16*tol*(.001+half+std::abs(high[0]));
                     for (int h=0;h<components;++h) {
-                        const double term=weight*v[h];
-                        high[h]+=term;
-                        absolute[h]+=std::abs(term);
-                        if (!(k%2))low[h]+=w*G::weights()[k/2]*v[h];
+                        if (!std::isfinite(high[h]) || !std::isfinite(low[h]))
+                            throw std::runtime_error("nonfinite angular ray quadrature");
+                        const double defect=std::abs(high[h]-low[h]);
+                        const double target=tol*(.001+half+std::abs(high[h]));
+                        // A large tangent can cancel in the global sum. Cap
+                        // the relative term by the flux on an extended panel.
+                        if(extended && defect>tol*(.001+half+std::abs(high[0])))split=true;
+                        // Refining a tangent panel cannot remove cancellation in
+                        // its radial samples. Charge both the defect and the
+                        // measured uncertainty to its global error budget.
+                        const bool noise_limited=h>0 && depth>0 &&
+                            defect<=map_roundoff*absolute[h]+inner_error[h];
+                        if(defect>target && (extended || !noise_limited))split=true;
                     }
-                    if constexpr(WithGradient) {
-                        // The two image boundaries and the two terms in a
-                        // moving-contact derivative can nearly cancel even
-                        // at a single node. Keep their pre-cancellation scale.
-                        for(size_t axis=0;axis<motion.size();++axis)
-                            absolute[axis+1]+=weight*(uniform*tangent_absolute[axis]+
-                                std::abs(transport[axis]));
+                    return split;
+                };
+                bool split=refine(false);
+                // Prefer bisection for the first panel or a large flux
+                // mismatch. Otherwise add 16 samples before splitting.
+                if constexpr(WithGradient)if(split && try_extension && depth>0 &&
+                    std::abs(high[0]-low[0])<1.e-3*(half+std::abs(high[0]))) {
+                    low=high;high={};even=odd=0.;
+                    constexpr double bound=Extension::inherited_bound;
+                    for(auto& ax:absolute)ax*=bound;
+                    for(auto& ax:inner_error)ax*=bound;
+                    radius_error*=bound;
+                    for(int i=-7;i<=7;++i){
+                        const int k=std::abs(i);
+                        const double ratio=Extension::weights[2*k]/K::weights()[k];
+                        for(int h=0;h<components;++h)high[h]+=ratio*samples[i+7][h];
+                        even+=ratio*samples[i+7][0]*extended_tail[2*i+15][0];
+                        odd+=ratio*samples[i+7][0]*extended_tail[2*i+15][1];
                     }
-                }
-                // These moments detect unresolved variation, not a direct
-                // error estimate. Allow smooth tails above the local target.
-                bool split=std::max(std::abs(even),std::abs(odd))>
-                    16*tol*(.001+half+std::abs(high[0]));
-                for (int h=0;h<components;++h) {
-                    if (!std::isfinite(high[h]) || !std::isfinite(low[h]))
-                        throw std::runtime_error("nonfinite angular ray quadrature");
-                    const double defect=std::abs(high[h]-low[h]);
-                    const double target=tol*(.001+half+std::abs(high[h]));
-                    // Refining a tangent panel cannot remove cancellation in
-                    // its radial samples. Charge both the defect and the
-                    // measured uncertainty to its global error budget.
-                    const bool noise_limited=h>0 && depth>0 &&
-                        defect<=map_roundoff*absolute[h]+inner_error[h];
-                    if(defect>target && !noise_limited)split=true;
+                    evaluate_nodes(std::true_type{});
+                    split=refine(true);
                 }
                 if (split && depth==16) throw std::runtime_error("angular refinement exhausted");
                 if (split) {

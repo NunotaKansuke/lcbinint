@@ -17,6 +17,16 @@ int main() {
  for(int k=0;k<80;++k) {
   Geometry p{.1+.2*random(gen),.1+.2*random(gen),.1+.2*std::abs(random(gen)),.2,.08,1.,-.4,.6};const double R=.3+1.1*std::abs(random(gen)),theta=3*random(gen);
   fused::Ray<double> ray(R,p);const auto q=ray.sample(theta);const auto ref=evaluate<true>(R,theta,p);
+  // The extended limb filter skips mixed partials. Check each retained
+  // direction against the independent three-pole binary128 evaluator.
+  const auto extended=fused::Ray<long double>(R,p).sample<false,true>(theta);
+  const auto precise=local_precision::evaluate<true>(R,theta,p);
+  const auto check=[](long double x,__float128 reference) {
+   if(!(fabsq(x-reference)<=1.e-11L*(1+fabsq(reference))))
+    throw std::runtime_error("extended first-order field");
+  };
+  check(extended.phi,precise.phi);check(extended.r,precise.dR);check(extended.t,precise.dtheta);
+  for(int i=0;i<8;++i)check(extended.p[i],precise.dp[i]);
   const auto close=[](double a,double b){if(std::abs(a-b)>2e-5*(1+std::abs(b)))throw std::runtime_error("fused field independent spatial FD");};
   close(q.phi,ref.phi);close(q.r,ref.dR);close(q.t,ref.dtheta);
   for(double h:{1e-5,3e-6}) {

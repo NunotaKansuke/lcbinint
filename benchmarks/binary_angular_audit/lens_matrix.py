@@ -145,7 +145,36 @@ def combine(dest, *sources):
         np.savez(f"{dest}.{group}.npz", **data)
 
 
-def report(before, after, path):
+def check_results(old, new, compare_gradients):
+    """Keep exact equality as the default for the original timing matrix."""
+    if set(old.files) != set(new.files):
+        raise RuntimeError("different native result sets")
+    changes = {}
+    for key in old.files:
+        if key.endswith("/ms"):
+            continue
+        a, b = old[key], new[key]
+        if a.shape != b.shape or a.dtype != b.dtype:
+            raise RuntimeError(f"native layout change in {key}")
+        if np.array_equal(a, b):
+            continue
+        if compare_gradients and "/1/" in key:
+            field = key.split("/")[-1]
+            if field == "gradient_valid" and not np.any(a & ~b):
+                changes["new_valid"] = changes.get("new_valid", 0) + int((b & ~a).sum())
+                continue
+            # Regression limits against the baseline, independent of the
+            # user's requested tolerance and the solver's own validity checks.
+            if field in ("magnifications", "gradients"):
+                delta = float(np.max(np.abs(b - a) / np.maximum(1., np.abs(a))))
+                if delta <= (1e-8 if field == "magnifications" else 1e-6):
+                    changes[field] = max(changes.get(field, 0.), delta)
+                    continue
+        raise RuntimeError(f"native change in {key}")
+    return changes
+
+
+def report(before, after, path, *, compare_gradients=False):
     methods = {(r["case"], r["method"]): r for r in map(json.loads, Path(path).read_text().splitlines())}
     references = {}
     for r in json.loads((TRIPLE / "references.json").read_text()):
@@ -156,11 +185,9 @@ def report(before, after, path):
                      "method", "vbm_ms", "comparison", "vbm_over_value", "vbm_over_grad"])
     for group in ("binary", "triple"):
         with np.load(f"{before}.{group}.npz") as old, np.load(f"{after}.{group}.npz") as new:
-            if set(old.files) != set(new.files):
-                raise RuntimeError("different native result sets")
-            for k in old.files:
-                if not k.endswith("/ms") and not np.array_equal(old[k], new[k]):
-                    raise RuntimeError(f"native change in {k}")
+            changes = check_results(old, new, compare_gradients)
+            if compare_gradients:
+                print(group, changes, file=sys.stderr)
             for name, _, t, _, _, rtol in inputs(group):
                 v, g = np.median(new[name + "/ms"], axis=1)
                 valid = new[name + "/1/gradient_valid"].sum()
@@ -192,6 +219,8 @@ def main():
     parser.add_argument("action", choices=["worker", "native", "vbm", "stress", "combine", "report"])
     parser.add_argument("args", nargs="+")
     parser.add_argument("--reps", type=int, default=7)
+    parser.add_argument("--compare-gradients", action="store_true",
+                        help="report bounded changes in gradient calls, rejecting lost validity")
     args = parser.parse_args()
     if len(os.sched_getaffinity(0)) != 1 or args.reps < 1:
         parser.error("pin to one CPU and use positive repetitions")
@@ -215,7 +244,7 @@ def main():
     elif args.action == "combine":
         combine(*args.args)
     else:
-        report(*args.args)
+        report(*args.args, compare_gradients=args.compare_gradients)
 
 
 if __name__ == "__main__":

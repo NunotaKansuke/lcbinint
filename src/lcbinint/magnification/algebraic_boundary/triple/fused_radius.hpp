@@ -35,7 +35,9 @@ template<class T> class Ray {
 
 public:
  Ray(double radius,const Geometry& p):R(radius),m0(T(1)-T(p.m1)-T(p.m2)),m1(p.m1),m2(p.m2),rho(p.rho),inv_rho2(T(1)/(rho*rho)),radial(R-m0/R),primary(m0/R),source_size(square_root(T(p.X)*T(p.X)+T(p.Y)*T(p.Y))),source{T(p.X),T(p.Y)},l1{T(p.a)},l2{T(p.bx),T(p.by)}{}
- template<bool Mixed=true> Jet<T> sample(T theta)const {
+ // First-order limb transport needs parameter derivatives without
+ // the second spatial derivatives or mixed parameter derivatives.
+ template<bool Mixed=true,bool Parameters=Mixed> Jet<T> sample(T theta)const {
   T sn,cs;if constexpr(std::is_same_v<T,Q>)sincosq(theta,&sn,&cs);else{sn=std::sin(theta);cs=std::cos(theta);}
   const C w{cs,sn},z{R*cs,R*sn},I{0,1},wb=conjugate(w),zb=conjugate(z);
   const C i0{cs/R,sn/R},i1=inverse_conj(z-l1),i2=inverse_conj(z-l2);
@@ -47,16 +49,19 @@ public:
   const T deflection=primary+m1*square_root(norm(i1))+m2*square_root(norm(i2));
   const T shear_bound=m0/(R*R)+m1*norm(i1)+m2*norm(i2),delta=T(32)*epsilon<T>()*(R+source_size+deflection+R*shear_bound);
   out.roundoff=(T(2)*square_root(normg)*delta+delta*delta)*inv_rho2+T(16)*epsilon<T>()*(T(1)+normg*inv_rho2);
-  if constexpr(Mixed) {
-   const C c0=q0*i0,c1=q1*i1,c2=q2*i2,cubic=C{m0}*c0+C{m1}*c1+C{m2}*c2;
-   const C grr=C{T(-2)}*wb*wb*cubic,grt=I*(w-wb*shear+C{T(2)}*zb*wb*cubic),gtt=C{T(-1)}*z-zb*shear+C{T(2)}*zb*zb*cubic;
-   out.rr=inv2*(norm(gr)+dot(g,grr));out.rt=inv2*(dot(gr,gt)+dot(g,grt));out.tt=inv2*(norm(gt)+dot(g,gtt));
+  if constexpr(Parameters || Mixed) {
    out.p[0]=T(2)*g.re*inv_rho2;out.p[1]=T(2)*g.im*inv_rho2;out.p[2]=T(2)*normg*inv_rho2/rho;
-   out.rp[0]=T(2)*gr.re*inv_rho2;out.rp[1]=T(2)*gr.im*inv_rho2;out.rp[2]=T(-2)*out.r/rho;
-   out.tp[0]=T(2)*gt.re*inv_rho2;out.tp[1]=T(2)*gt.im*inv_rho2;out.tp[2]=T(-2)*out.t/rho;
    const std::array<C,5> gp{i0-i1,i0-i2,C{-m1}*q1,C{-m2}*q2,I*C{m2}*q2};
-   const std::array<C,5> grp{C{T(-1)}*wb*(q0-q1),C{T(-1)}*wb*(q0-q2),C{T(2)*m1}*wb*c1,C{T(2)*m2}*wb*c2,C{T(-2)}*I*C{m2}*wb*c2};
-   for(int j=0;j<5;++j){out.p[j+3]=inv2*dot(g,gp[j]);out.rp[j+3]=inv2*(dot(gr,gp[j])+dot(g,grp[j]));out.tp[j+3]=inv2*(dot(gt,gp[j])+R*(g.re*grp[j].im-g.im*grp[j].re));}
+   for(int j=0;j<5;++j)out.p[j+3]=inv2*dot(g,gp[j]);
+   if constexpr(Mixed) {
+    const C c0=q0*i0,c1=q1*i1,c2=q2*i2,cubic=C{m0}*c0+C{m1}*c1+C{m2}*c2;
+    const C grr=C{T(-2)}*wb*wb*cubic,grt=I*(w-wb*shear+C{T(2)}*zb*wb*cubic),gtt=C{T(-1)}*z-zb*shear+C{T(2)}*zb*zb*cubic;
+    out.rr=inv2*(norm(gr)+dot(g,grr));out.rt=inv2*(dot(gr,gt)+dot(g,grt));out.tt=inv2*(norm(gt)+dot(g,gtt));
+    out.rp[0]=T(2)*gr.re*inv_rho2;out.rp[1]=T(2)*gr.im*inv_rho2;out.rp[2]=T(-2)*out.r/rho;
+    out.tp[0]=T(2)*gt.re*inv_rho2;out.tp[1]=T(2)*gt.im*inv_rho2;out.tp[2]=T(-2)*out.t/rho;
+    const std::array<C,5> grp{C{T(-1)}*wb*(q0-q1),C{T(-1)}*wb*(q0-q2),C{T(2)*m1}*wb*c1,C{T(2)*m2}*wb*c2,C{T(-2)}*I*C{m2}*wb*c2};
+    for(int j=0;j<5;++j){out.rp[j+3]=inv2*(dot(gr,gp[j])+dot(g,grp[j]));out.tp[j+3]=inv2*(dot(gt,gp[j])+R*(g.re*grp[j].im-g.im*grp[j].re));}
+   }
   }
   return out;
  }
