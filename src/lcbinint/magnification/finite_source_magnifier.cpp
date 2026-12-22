@@ -7173,6 +7173,7 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
             columns.clear();
         }
         caustic_geometry_.blocks.clear();
+        caustic_geometry_.block_groups.clear();
         caustic_geometry_.nearest_block = 0;
         for (int b = 0; b < static_cast<int>(caustic_geometry_.branches.size()); ++b) {
             const auto& br = caustic_geometry_.branches[static_cast<std::size_t>(b)];
@@ -7200,6 +7201,25 @@ void FiniteSourceMagnifier::ensure_binary_caustic_cache(
                 auto& cell = caustic_geometry_.branch_grid[iy * caustic_geometry_.grid_size + ix];
                 if (cell.empty()) caustic_geometry_.occupied_columns[iy].push_back(ix);
                 cell.push_back({b, j});
+            }
+        }
+        // A typical grid has 350 blocks. A second level of boxes lets
+        // neighbouring epochs skip most of them after checking the last
+        // nearest block. Include the closing segment of every branch.
+        auto& groups = caustic_geometry_.block_groups;
+        constexpr std::size_t group_size = 16;
+        for (std::size_t i = 0; i < caustic_geometry_.blocks.size(); ++i) {
+            const auto& box = caustic_geometry_.blocks[i];
+            if (groups.empty() || groups.back().branch != box.branch ||
+                i - groups.back().begin == group_size) {
+                groups.push_back({box.xmin, box.xmax, box.ymin, box.ymax, box.branch, i, i+1});
+            } else {
+                auto& group = groups.back();
+                group.xmin = std::min(group.xmin, box.xmin);
+                group.xmax = std::max(group.xmax, box.xmax);
+                group.ymin = std::min(group.ymin, box.ymin);
+                group.ymax = std::max(group.ymax, box.ymax);
+                group.end = i+1;
             }
         }
         for (auto& columns : caustic_geometry_.occupied_columns) std::sort(columns.begin(), columns.end());
@@ -7281,8 +7301,7 @@ double FiniteSourceMagnifier::binary_caustic_distance(
 
     double distance = hint_nearest_point_dist;
     if (caustic_geometry_.blocks.empty()) return distance;
-    auto visit = [&](std::size_t i) {
-        const auto& box = caustic_geometry_.blocks[i];
+    const auto excluded = [&](const auto& box) {
         // The Euclidean box distance stays tight for diagonally separated
         // sources. Squared comparison avoids a square root for every block.
         const double dx = std::max({box.xmin - source.x, source.x - box.xmax, 0.0});
@@ -7290,7 +7309,11 @@ double FiniteSourceMagnifier::binary_caustic_distance(
         const double margin = 16 * std::numeric_limits<double>::epsilon() *
             (1. + std::abs(source.x) + std::abs(source.y) + dx + dy);
         const double limit = distance + margin;
-        if (dx * dx + dy * dy > limit * limit) return;
+        return dx * dx + dy * dy > limit * limit;
+    };
+    const auto visit = [&](std::size_t i) {
+        const auto& box = caustic_geometry_.blocks[i];
+        if (excluded(box)) return;
         const auto& branch = caustic_geometry_.branches[box.branch];
         for (std::size_t j = box.begin; j < box.end; ++j) {
             const auto& next = branch[j + 1 == branch.size() ? 0 : j + 1];
@@ -7305,8 +7328,11 @@ double FiniteSourceMagnifier::binary_caustic_distance(
     // actual distance for this query can discard another block.
     const auto seed = caustic_geometry_.nearest_block;
     visit(seed);
-    for (std::size_t i = 0; i < caustic_geometry_.blocks.size(); ++i)
-        if (i != seed) visit(i);
+    for (const auto& group : caustic_geometry_.block_groups) {
+        if (excluded(group)) continue;
+        for (std::size_t i = group.begin; i < group.end; ++i)
+            if (i != seed) visit(i);
+    }
     return distance;
 }
 
@@ -9803,8 +9829,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             for (; next < cache.points.size(); ++next) {
                 const auto& p = cache.points[next];
                 // The other half of the critical curve is its conjugate.
-                const double distance = std::hypot(source.x-p.x, std::abs(source.y)-std::abs(p.y));
-                if (distance < radius) {
+                const double dx = source.x-p.x, dy = std::abs(source.y)-std::abs(p.y);
+                if (std::abs(dx) < radius && std::abs(dy) < radius && std::hypot(dx,dy) < radius) {
                     // A vertex bounds distance from above. Leave the reported
                     // clearance at zero; only a lower bound can certify a gap.
                     near_vertex = true;

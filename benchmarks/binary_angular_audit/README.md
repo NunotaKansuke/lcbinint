@@ -1,5 +1,8 @@
 # Binary angular audit
 
+For the subsequent 119-case comparison against VBMicrolensing and
+`3f42f351`, see the [full light-curve benchmark](CURVES.md).
+
 The two native builds use GCC 11.5, CMake Release, IPO off, JAX FFI on,
 Python 3.10 and NumPy 2.2.6. The baseline is `0e436fa0`. The patched
 version contains the angular panel check and radial arithmetic changes in

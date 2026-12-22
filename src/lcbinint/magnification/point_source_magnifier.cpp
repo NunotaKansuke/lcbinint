@@ -8,6 +8,9 @@
 #include <cmath>
 #include <limits>
 #include <vector>
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
+#include <immintrin.h>
+#endif
 
 namespace lcbinint::magnification {
 namespace {
@@ -1096,6 +1099,76 @@ bool polish_binary_root_fixed_degree(
     return false;
 }
 
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
+// The five roots share a quintic, but can stop on different Newton steps.
+// Keep the scalar evaluation order (including the Adams bound) in each
+// lane. Retry the original routine from its original inputs if a root needs
+// a fractional jump, a zero-derivative rescue or exceptional arithmetic.
+__attribute__((target("avx512f"), optimize("fp-contract=off")))
+bool polish_binary_roots_packed(const std::array<::complex, 6>& coefficients,
+    std::array<::complex, 5>& roots, unsigned& floor_passed)
+{
+    if (coefficients[5] == ::complex{}) return false;
+    using V = __m512d;
+    V x = _mm512_setr_pd(roots[0].re,roots[1].re,roots[2].re,roots[3].re,roots[4].re,0.,0.,0.);
+    V y = _mm512_setr_pd(roots[0].im,roots[1].im,roots[2].im,roots[3].im,roots[4].im,0.,0.,0.);
+    __mmask8 active = 0x1f;
+    V bound{};
+    unsigned passed = 0;
+    for (int step=1; step<=10; ++step) {
+        V pr = _mm512_set1_pd(coefficients[5].re), pi = _mm512_set1_pd(coefficients[5].im);
+        V dr{}, di{};
+        V error{}, radius{};
+        if (step==1) {
+            error = _mm512_sqrt_pd(pr*pr+pi*pi);
+            radius = _mm512_sqrt_pd(x*x+y*y);
+        }
+        for (int k=4; k>=0; --k) {
+            const V next_dr = pr + (dr*x-di*y);
+            di = pi + (dr*y+di*x);
+            dr = next_dr;
+            const V next_pr = coefficients[k].re + (pr*x-pi*y);
+            pi = coefficients[k].im + (pr*y+pi*x);
+            pr = next_pr;
+            if (step==1) error = radius*error + _mm512_sqrt_pd(pr*pr+pi*pi);
+        }
+        if (step==1) {
+            const V stopping = 2.e-15*error;
+            bound = stopping*stopping;
+        }
+        const V residual = pr*pr+pi*pi;
+        const V zero{};
+        if (active & ~_mm512_cmp_pd_mask(residual, _mm512_set1_pd(
+                std::numeric_limits<double>::max()), _CMP_LE_OQ)) return false;
+        const __mmask8 near = _mm512_cmp_pd_mask(residual,bound,_CMP_LT_OQ);
+        const __mmask8 singular = _mm512_cmp_pd_mask(dr,zero,_CMP_EQ_OQ) &
+                                  _mm512_cmp_pd_mask(di,zero,_CMP_EQ_OQ);
+        const __mmask8 done = _mm512_cmp_pd_mask(residual,zero,_CMP_EQ_OQ) |
+            (near & (singular | _mm512_cmp_pd_mask(residual,.01*bound,_CMP_LT_OQ)));
+        const __mmask8 update = active & ~done;
+        if (update & singular) return false;
+        const V denom = dr*dr+di*di;
+        const V nx = x - _mm512_maskz_div_pd(update,pr*dr+pi*di,denom);
+        const V ny = y - _mm512_maskz_div_pd(update,pi*dr-pr*di,denom);
+        const __mmask8 fixed = _mm512_cmp_pd_mask(nx,x,_CMP_EQ_OQ) &
+                               _mm512_cmp_pd_mask(ny,y,_CMP_EQ_OQ);
+        passed |= active & (done | fixed) &
+            _mm512_cmp_pd_mask(residual,_mm512_set1_pd(1.e-8*1.e-8),_CMP_LE_OQ);
+        // A near root can take one final step. It must be validated at the
+        // updated position, not with the residual before that step.
+        x = _mm512_mask_mov_pd(x,update,nx);
+        y = _mm512_mask_mov_pd(y,update,ny);
+        active = update & ~(near | fixed);
+        if (!active) {
+            for (int i=0; i<5; ++i) roots[i] = {x[i],y[i]};
+            floor_passed = passed;
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 bool polish_binary_root_set(
     std::array<::complex, 6>& coefficients, std::array<::complex, 5>& roots, unsigned& floor_passed)
 {
@@ -1103,6 +1176,10 @@ bool polish_binary_root_set(
     // polynomial just to update each source sample. Polish independently,
     // then require the same residual and complete-set/Vieta validation as
     // before. A coalesced/missing root or failed Newton step retries cold.
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
+    if (__builtin_cpu_supports("avx512f") &&
+        polish_binary_roots_packed(coefficients, roots, floor_passed)) return true;
+#endif
     floor_passed = 0;
     for (std::size_t i = 0; i < roots.size(); ++i) {
         auto& root = roots[i];

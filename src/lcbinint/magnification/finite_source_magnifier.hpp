@@ -458,6 +458,8 @@ private:
             std::size_t branch, begin, end;
         };
         std::vector<CausticSegmentBlock> blocks;
+        // Each group encloses a consecutive range of blocks on one branch.
+        std::vector<CausticSegmentBlock> block_groups;
         std::size_t nearest_block = 0;
     };
     mutable CausticGeometry caustic_geometry_, alternate_caustic_geometry_;

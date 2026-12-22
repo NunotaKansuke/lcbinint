@@ -1063,24 +1063,35 @@ int main()
 
     // Switching the binary frame can alternate q and 1/q on the same curve.
     // Check the nearest segment against all segments, including the closing edge.
-    for (double q : {0.01, 100.0, 0.01, 0.3, 1.0/0.3, 0.3}) {
-        const auto& branches = finite_magnifier.binary_caustic_branches(1.15, q);
-        for (const auto source : std::array<lcbinint::SourcePosition, 4>{{
-            {0.013,-0.021}, {-0.12,0.04}, {2.2,1.3}, branches.front().back()}}) {
-            double closest = std::numeric_limits<double>::infinity();
+    // Use a nonmultiple of the block and group sizes to exercise both tails.
+    for (int bins : {128, 521}) {
+        auto indexed_settings = finite_settings;
+        indexed_settings.caustic_bins = bins;
+        lcbinint::magnification::FiniteSourceMagnifier indexed_magnifier(indexed_settings);
+        for (double q : {0.01, 100.0, 0.01, 0.3, 1.0/0.3, 0.3}) {
+            const auto& branches = indexed_magnifier.binary_caustic_branches(1.15, q);
+            std::vector<lcbinint::SourcePosition> queries{{0.013,-0.021}, {-0.12,0.04}, {2.2,1.3}};
             for (const auto& branch : branches) {
-                auto start = branch.back();
-                for (const auto end : branch) {
-                    const std::complex<double> v(end.x-start.x, end.y-start.y);
-                    const std::complex<double> d(source.x-start.x, source.y-start.y);
-                    const double t = std::norm(v) > 0 ?
-                        std::clamp((std::conj(v)*d).real()/std::norm(v), 0., 1.) : 0.;
-                    closest = std::min(closest, std::abs(d-t*v));
-                    start = end;
-                }
+                queries.push_back(branch.back());
+                for (std::size_t j = 0; j < branch.size(); j += 127)
+                    queries.push_back({branch[j].x + 1.e-6, branch[j].y - 1.e-5});
             }
-            const double indexed = finite_magnifier.binary_caustic_distance_for_source(1.15, q, source);
-            if (!(std::abs(indexed-closest) <= 1.e-13*(1.+closest))) return 251;
+            for (const auto source : queries) {
+                double closest = std::numeric_limits<double>::infinity();
+                for (const auto& branch : branches) {
+                    auto start = branch.back();
+                    for (const auto end : branch) {
+                        const std::complex<double> v(end.x-start.x, end.y-start.y);
+                        const std::complex<double> d(source.x-start.x, source.y-start.y);
+                        const double t = std::norm(v) > 0 ?
+                            std::clamp((std::conj(v)*d).real()/std::norm(v), 0., 1.) : 0.;
+                        closest = std::min(closest, std::abs(d-t*v));
+                        start = end;
+                    }
+                }
+                const double indexed = indexed_magnifier.binary_caustic_distance_for_source(1.15, q, source);
+                if (!(std::abs(indexed-closest) <= 1.e-13*(1.+closest))) return 251;
+            }
         }
     }
 
@@ -1285,6 +1296,25 @@ int main()
         if (first.root_used_warm_start || !nearby.root_used_warm_start ||
             distant.root_used_warm_start || changed_lens.root_used_warm_start)
             return 125;
+        // Mixed Newton stopping times, including a repeated position and
+        // transitions between three and five physical images.
+        for (double q : {0.01, 1.0, 100.0}) {
+            bool three = false, five = false;
+            for (int step = 0; step <= 320; ++step) {
+                const SourcePosition p{.01 * (std::abs(step-160)-80), .012};
+                const auto reference = PointSourceMagnifier{}.binary_mag0(1.2, q, p);
+                const auto value = cached.binary_mag0_cached(1.2, q, p);
+                const auto repeated = cached.binary_mag0_cached(1.2, q, p);
+                three |= value.image_count == 3;
+                five |= value.image_count == 5;
+                for (const auto& sample : {value, repeated}) {
+                    if (sample.image_count != reference.image_count ||
+                        !close_relative(sample.magnification, reference.magnification, 1.e-9))
+                        return 252;
+                }
+            }
+            if (!three || !five) return 253;
+        }
         const SourcePosition sources[]{{0.2, 0.3}, {10.0, -20.0},
                                       {-8.0, 15.0}, {0.20001, 0.30001}};
         double values[4]{};
