@@ -371,6 +371,37 @@ int main()
                 throw std::runtime_error("incorrect nested angular moment");
         }
     }
+#if defined(__SIZEOF_INT128__)
+    {
+        using lcbinint::ray_experiment::Solver;
+        auto check=[](auto scalar) {
+            using T=decltype(scalar);
+            Solver::Bernstein<T> b,scale;
+            scale.fill(1);
+            int resolved=0;
+            for(int i=1;i<=1000;++i) {
+                for(int j=0;j<7;++j)b[j]=std::sin(i*(j+1.)+j*j);
+                const int count=Solver::fixed_count(b,scale);
+                if(count<0)continue;
+                ++resolved;
+                int budget=120;
+                if(count!=Solver::bernstein_count(b,scale,0,budget,nullptr,0,1))
+                    throw std::runtime_error("incorrect dyadic ray count");
+            }
+            if(resolved<900)throw std::runtime_error("too few resolved dyadic ray counts");
+            b.fill(1);
+            b[0]=T(1.e-36);
+            if(Solver::fixed_count(b,scale)>=0)
+                throw std::runtime_error("accepted uncertain Bernstein sign");
+            scale.fill(T(1.e150));
+            if(Solver::fixed_count(b,scale)>=0)
+                throw std::runtime_error("accepted extreme Bernstein scale");
+        };
+        check(0.);
+        check(0.L);
+        check(__float128(0));
+    }
+#endif
     {
         // A source centered on the lens map of this point must contain it.
         // At these radii the two boundaries can look like a complex sextic pair.

@@ -1,5 +1,9 @@
 # Binary angular audit
 
+The [ray counting and contact audit](RAY_AND_CONTACT.md) measures binary
+root counting and checks triple angular derivatives against tighter scalar
+differences, including a contact where the sign changed.
+
 The [gradient tuning audit](GRADIENT_TUNING.md) compares the new binary
 and triple kernels with `94fde481` and VBMicrolensing. The
 [previous comparison](LENS_MATRIX.md) defines the timing protocol.

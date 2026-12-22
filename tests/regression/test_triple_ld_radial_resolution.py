@@ -40,6 +40,36 @@ CASES = {940: {'epochs': [-1e-05, 0.0, 1e-05],
         'rtol': 0.001}}
 CASES[945] = dict(CASES[940], epochs=[-0.0003, 0., 0.0003],
                   params=dict(CASES[940]['params'], rho=0.03))
+CASES[830] = {
+    'epochs': [-1e-05, 0.0, 1e-05], 'limb': 1.0,
+    'params': {
+        't0': -0.5273748376839497, 'u0': -2.3680490494211806,
+        'tE': 1.0, 'alpha': -1.7899219577976597,
+        's': 2.7828068134389476, 'q': 0.000107144570220487,
+        'q2': 0.00033739825502579593, 'sep2': 0.5883926340401363,
+        'ang': 2.7608575169013916, 'rho': 0.001,
+    },
+}
+CASES[1395] = {
+    'epochs': [-0.0003, 0.0, 0.0003], 'limb': 0.5,
+    'params': {
+        't0': -1.0062416935938907, 'u0': -1.1222280083533476,
+        'tE': 1.0, 'alpha': -2.3017109781284146,
+        's': 1.9982415275937482, 'q': 0.0003050878794266921,
+        'q2': 0.0003485681750324007, 'sep2': 0.9369862879664976,
+        'ang': 1.5467907575708821, 'rho': 0.03,
+    },
+}
+CASES[1515] = {
+    'epochs': [-0.0003, 0.0, 0.0003], 'limb': 0.5,
+    'params': {
+        't0': 1.255882558436532, 'u0': 0.0035771612799303286,
+        'tE': 1.0, 'alpha': 0.003671324967900347,
+        's': 1.7918573818493355, 'q': 0.0010886471615905282,
+        'q2': 0.0024460734995836874, 'sep2': 1.0400206072513902,
+        'ang': 0.7776922930606145, 'rho': 0.03,
+    },
+}
 
 REFERENCES = [(940,'alpha',-2.52720645),(940,'ang',-.3258105),
               (1070,'alpha',-12.1934985),(1070,'ang',-.04751065),
@@ -56,17 +86,20 @@ def test_ld_angular_tangent_has_sufficient_radial_resolution(case,parameter,refe
     assert abs(value-reference)/(1+abs(reference))<=1e-4
 
 
-def test_central_contact_angle_against_tighter_scalar_stencil():
-    # The middle epoch has a small angular derivative between two large
-    # derivatives of opposite sign. Test it at a tighter flux tolerance.
-    c = CASES[1070]
+@pytest.mark.parametrize("case,rtol", [
+    (1070, 1.e-5), (1070, 1.e-3), (830, 1.e-3), (1395, 1.e-3), (1515, 1.e-4),
+])
+def test_central_contact_angle_against_tighter_scalar_stencil(case, rtol):
+    # At the central epoch the small angular derivative is particularly
+    # sensitive to cancellation between neighbouring fold cells.
+    c = CASES[case]
     params = c["params"]
 
     def curve(rtol):
         return lc.LightCurve(lens="triple", ld_c=c["limb"], options=lc.Options(
             coordinates="vbm", finite_source_tol=0., finite_source_reltol=rtol))
 
-    result = curve(1.e-5)(c["epochs"], params, with_gradient=True)
+    result = curve(rtol)(c["epochs"], params, with_gradient=True)
     assert result.value_converged.all() and result.gradient_valid.all()
     derivative = result.gradients[1, result.gradient_parameters.index("alpha")]
     strict = curve(1.e-7)

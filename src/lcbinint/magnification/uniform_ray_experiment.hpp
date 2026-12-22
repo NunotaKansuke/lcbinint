@@ -168,6 +168,62 @@ struct Solver {
         const int rc=bernstein_count(right,right_scale,depth+1,budget,brackets,mid,hi);
         return rc<0?-1:lc+rc;
     }
+#if defined(__SIZEOF_INT128__)
+    // A count needs signs only. Dyadic de Casteljau subdivision can do
+    // the averages in fixed point even for a polynomial built in binary128.
+    // Keep the last entry of each row in place for the right child.
+    template<class Integer>
+    static int dyadic_count(Bernstein<Integer> b,Integer guard,int depth,int& budget) {
+        if(--budget<0)return -1;
+        int changes=0;
+        for(int i=0;i<7;++i) {
+            if(!(b[i]>guard || b[i]<-guard))return -1;
+            if(i>0)changes+=((b[i]<0)!=(b[i-1]<0));
+        }
+        if(changes<2)return changes;
+        if(depth>=48)return -1;
+        Bernstein<Integer> left;
+        left[0]=b[0];
+        for(int k=1;k<=6;++k) {
+            for(int j=0;j<=6-k;++j)b[j]=(b[j]+b[j+1])>>1;
+            left[k]=b[0];
+        }
+        const int l=dyadic_count(left,guard,depth+1,budget);
+        if(l<0)return -1;
+        const int r=dyadic_count(b,guard,depth+1,budget);
+        return r<0?-1:l+r;
+    }
+
+    template<class T>
+    static int fixed_count(const Bernstein<T>& b,const Bernstein<T>& scale) {
+        using Integer=std::conditional_t<std::is_same_v<T,double>,long long,__int128>;
+        constexpr int bits=std::is_same_v<T,double>?60:121;
+        constexpr int precision=std::is_same_v<T,__float128>?112:std::numeric_limits<T>::digits-1;
+        static_assert(bits >= precision && bits + 2 < int(sizeof(Integer)*8));
+        const T largest=*std::max_element(scale.begin(),scale.end());
+        // Bound the exponent before conversion to double. The original
+        // per-coefficient check handles extreme ranges and close signs.
+        if(!(largest>=T(1.e-100) && largest<=T(1.e100)))return -1;
+        int exponent;
+        std::frexp(double(largest),&exponent);
+        const T factor=T(std::ldexp(1.,bits-exponent));
+        constexpr Integer limit=Integer(1)<<(bits+1);
+        Bernstein<Integer> scaled;
+        for(int i=0;i<7;++i) {
+            const T x=b[i]*factor;
+            if(!(x<T(limit) && x>-T(limit)))return -1;
+            scaled[i]=Integer(x);
+        }
+        // The scaled maximum majorant is below 2^(bits+1), including
+        // exponent rounding. Positive averaging cannot increase it. Use
+        // the same 2048 eps guard as bernstein_count, plus 512 integer
+        // units for conversion and at most 6*48 rounded midpoint steps.
+        // The limit above also leaves headroom for every signed sum.
+        constexpr Integer guard=(Integer(1)<<(bits-precision+12))+512;
+        int budget=120;
+        return dyadic_count(scaled,guard,0,budget);
+    }
+#endif
     template<class T>
     int isolate_positive(double theta,Brackets* brackets=nullptr) const {
         // Absolute-expression majorants cover cancellation when building P.
@@ -192,6 +248,15 @@ struct Solver {
         for(int i=0;i<7;++i){b[i]/=choose[i];scale[i]/=choose[i];}
         int budget=std::is_same_v<T,WideRay>?480:120;
         if(brackets)brackets->clear();
+#if defined(__SIZEOF_INT128__)
+        if constexpr(std::is_same_v<T,double> || std::is_same_v<T,long double> ||
+                     std::is_same_v<T,__float128>) {
+            if(!brackets) {
+                const int result=fixed_count(b,scale);
+                if(result>=0)return result;
+            }
+        }
+#endif
         return bernstein_count(b,scale,0,budget,brackets,0,1);
     }
     int positive_root_count(double theta) {

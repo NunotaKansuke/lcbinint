@@ -495,7 +495,12 @@ out->events_=events_;out->hints_=hints_;out->origin_=origin_;out->base_=base_;ou
   if(arc_sector_>=0){left&=map_.left;right&=map_.right;}
 #endif
   const auto event_motion=[&](const RadialEvent* e)->std::optional<std::array<double,8>>{if(!e||!moving_)return std::nullopt;const double angle=(e->reciprocal?std::acos(-1.):0)+2*std::atan(e->coordinate);const auto q=fused_detail::Ray<double>(e->radius,p_).sample(angle);if(!(std::isfinite(q.r)&&std::abs(q.r)>1e-12&&q.roundoff<1e-7&&std::abs(q.phi)<1e-6&&std::abs(q.t)<1e-6))return std::nullopt;std::array<double,8> out{};for(int j=0;j<8;++j){out[j]=-q.p[j]/q.r;if(!std::isfinite(out[j]))return std::nullopt;}return out;};
-  auto add=[&](double a,double b,bool at_left,double scale,bool fold){const double limit=2*std::asinh(std::sqrt((b-a)/(2*scale))),center=at_left?a:b,end=at_left?b:a,sign=at_left?1:-1;const auto neighbour=event_motion(at_left?left_neighbour:right_neighbour);
+  auto add=[&](double a,double b,bool at_left,double scale,bool fold){const double limit=2*std::asinh(std::sqrt((b-a)/(2*scale))),center=at_left?a:b,end=at_left?b:a,sign=at_left?1:-1;
+   // For limb darkening use mapped_transport's affine interpolation of
+   // the physical endpoint velocities. The internal boundaries cancel
+   // between cells. Differentiating the auxiliary fold scale instead
+   // introduces large cancelling terms as the neighbouring events meet.
+   const auto neighbour=uniform_?event_motion(at_left?left_neighbour:right_neighbour):std::nullopt;
    const int n=std::max(1,int(std::ceil(limit/(active_patterson_tuning().chart_width>0?active_patterson_tuning().chart_width:(geometry_probe_?INFINITY:first_order_chart_width(uniform_))))));
    std::array<double,8> cm{},sm{},limit_motion{};if(neighbour)for(int j=0;j<8;++j){cm[j]=base_[j]+slope_[j]*(center-origin_);sm[j]=(at_left?1:-1)*.5*(cm[j]-(*neighbour)[j]);const double ve=base_[j]+slope_[j]*(end-origin_),sh=std::sinh(limit*.5);limit_motion[j]=(sign*(ve-cm[j])-sm[j]*2*sh*sh)/(scale*std::sinh(limit));}
    for(int i=0;i<n;++i){Cell c{at_left?2:3,{limit*i/n,limit*(i+1)/n,false,fold&&i+1==n},center,scale};c.material=bool(neighbour);c.center_motion=cm;c.scale_motion=sm;for(int j=0;j<8;++j){c.lower_motion[j]=limit_motion[j]*i/n;c.upper_motion[j]=limit_motion[j]*(i+1)/n;}cells_.push_back(std::move(c));}
