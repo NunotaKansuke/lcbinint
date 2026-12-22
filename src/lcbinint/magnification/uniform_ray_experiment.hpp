@@ -792,16 +792,17 @@ struct Solver {
         const double scale=length/(2*rho*rho);
         ++ray_calls;
         double sum=width*(upper+lower),previous=scale*.5*sum;
-        linear_limb::IsolatedRule<limit> limb;
+        linear_limb::IsolatedRule<limit,WithGradient> limb;
         const double norm=WithLimb ? 1.-limb_c/3. : 1.;
         const double uniform_weight=WithLimb ? (1.-limb_c)/norm : 1.;
         const double limb_weight=WithLimb ? limb_c/norm : 0.;
         const auto radial_moment=[&](int index,double r0,double r1,C direction) {
-            limb.set(index,{r0,r1,direction,a,m,q,rho,X,Y},.125*tol);
+            if constexpr(WithLimb && !WithGradient)
+                limb.set(index,{r0,r1,direction,a,m,q,rho,X,Y},.125*tol);
         };
         if constexpr(WithLimb && !WithGradient) {
             radial_moment(limit/2,lower,upper,e);
-            previous=scale*.5*(uniform_weight*sum+limb_weight*limb.sum(2)[0]);
+            previous=scale*.5*(uniform_weight*sum+limb_weight*limb.sum(2).integral[0]);
         }
         // At a moving fold both radii approach the same limiting value.
         // Differentiating the moving sector preserves its square-root width,
@@ -812,7 +813,9 @@ struct Solver {
         // The square-root brightness and its moving-sector derivatives vanish
         // quadratically at the two contacts. Store their coefficients on the
         // same nodes as the linearly vanishing uniform chord.
-        std::array<linear_limb::IsolatedRule<limit>, WithLimb && WithGradient ? 5 : 0> dark_tangents;
+        Motion stretch{};
+        if constexpr(WithGradient)
+            for(size_t h=0;h<5;++h)stretch[h]=(dright[h]-dleft[h])/length;
         const auto add_tangent=[&](int index,C direction,double v,double sine,double r0,double r1) {
             auto& anchor=anchors[0];
             anchor.radii[0]=r0;anchor.radii[1]=r1;
@@ -822,14 +825,14 @@ struct Solver {
             if constexpr(WithLimb) {
                 const linear_limb::RadialPair pair(r0,r1,direction,a,m,q,rho,X,Y);
                 const auto weighted=pair.integrate<true>(motion,.125*tol);
-                limb.moments[index]=weighted.integral[0];
-                limb.errors[index]=weighted.error[0];
+                auto& node=limb.nodes[index];
+                node.integral[0]=weighted.integral[0];
+                node.error[0]=weighted.error[0];
                 for(size_t h=0;h<5;++h) {
-                    const double stretch=(dright[h]-dleft[h])/length;
-                    const double transport=weighted.integral[0]*stretch;
+                    const double transport=weighted.integral[0]*stretch[h];
                     const double tangent=weighted.integral[h+1]+transport;
-                    dark_tangents[h].moments[index]=tangent;
-                    dark_tangents[h].errors[index]=weighted.error[h+1]+std::abs(stretch)*weighted.error[0]+
+                    node.integral[h+1]=tangent;
+                    node.error[h+1]=weighted.error[h+1]+std::abs(stretch[h])*weighted.error[0]+
                         roundoff*(std::abs(weighted.integral[h+1])+std::abs(transport)+std::abs(tangent));
                 }
             }
@@ -851,7 +854,7 @@ struct Solver {
                 boundary_weight+=std::abs(limb_weight)*std::min(1.,std::sqrt(brightness_error)/rho);
             }
             for(size_t h=0;h<5;++h) {
-                const double jacobian=flux[0]*((dright[h]-dleft[h])/length);
+                const double jacobian=flux[0]*stretch[h];
                 const double term=flux[h+1]+jacobian;
                 tangent_sum[h]+=sine*term;
                 tangent_absolute_sum[h]+=sine*boundary_weight*(std::abs(term)+tangent_absolute[h]+std::abs(jacobian));
@@ -860,10 +863,14 @@ struct Solver {
         };
         if constexpr(WithGradient) {
             add_tangent(limit/2,e,.5,1.,lower,upper);
-            if constexpr(WithLimb)previous=scale*.5*(uniform_weight*sum+limb_weight*limb.sum(2)[0]);
+            typename decltype(limb)::Node initial;
+            if constexpr(WithLimb) {
+                initial=limb.sum(2);
+                previous=scale*.5*(uniform_weight*sum+limb_weight*initial.integral[0]);
+            }
             for(size_t h=0;h<5;++h) {
                 last_tangent[h]=scale*.5*uniform_weight*tangent_sum[h];
-                if constexpr(WithLimb)last_tangent[h]+=scale*.5*limb_weight*dark_tangents[h].sum(2)[0];
+                if constexpr(WithLimb)last_tangent[h]+=scale*.5*limb_weight*initial.integral[h+1];
             }
         } else radius_error=scalar_pair_uncertainty(lower,upper,e);
         const Anchor middle_anchor=anchors[0];
@@ -888,10 +895,11 @@ struct Solver {
                 } else radius_error+=sine*scalar_pair_uncertainty(r0,r1,direction);
             }
             double area=scale*sum/n,inner_error=0.;
+            typename decltype(limb)::Node weighted;
             if constexpr(WithLimb) {
-                const auto weighted=limb.sum(n);
-                area=uniform_weight*area+limb_weight*(scale/n)*weighted[0];
-                inner_error=std::abs(limb_weight)*(scale/n)*weighted[1];
+                weighted=limb.sum(n);
+                area=uniform_weight*area+limb_weight*(scale/n)*weighted.integral[0];
+                inner_error=std::abs(limb_weight)*(scale/n)*weighted.error[0];
             }
             const double change=std::abs(area-previous);
             const double target=tol*(.001+pi/2+std::abs(area));
@@ -901,9 +909,8 @@ struct Solver {
                     double tangent=(scale/n)*uniform_weight*tangent_sum[h];
                     double weighted_error=0.;
                     if constexpr(WithLimb) {
-                        const auto weighted=dark_tangents[h].sum(n);
-                        tangent+=(scale/n)*limb_weight*weighted[0];
-                        weighted_error=(scale/n)*std::abs(limb_weight)*weighted[1];
+                        tangent+=(scale/n)*limb_weight*weighted.integral[h+1];
+                        weighted_error=(scale/n)*std::abs(limb_weight)*weighted.error[h+1];
                     }
                     const double delta=tangent-last_tangent[h];
                     const double signed_change=h==2 ? delta-2*(area-previous)/rho : delta;
@@ -1036,6 +1043,12 @@ struct Solver {
                 anchors[0]=sector_anchor(midpoint,count,r0,r1);
             }
             constexpr int components=WithGradient?6:1;
+            Motion span{},stretch{};
+            if constexpr(WithGradient)for(size_t axis=0;axis<span.size();++axis) {
+                span[axis]=right[axis]-left[axis];
+                stretch[axis]=std::abs(span[axis]/length);
+            }
+            const double uniform=limb_c==0.?1.:std::abs((1.-limb_c)/(1.-limb_c/3.));
             const auto step=[&](auto&& self,double lo,double hi,int depth)->void {
                 const double mid=.5*(lo+hi),half=.5*(hi-lo);
                 std::array<double,components> high{},low{},absolute{},inner_error{};
@@ -1051,9 +1064,12 @@ struct Solver {
                         for(size_t axis=0;axis<motion.size();++axis)
                             motion[axis]=left[axis]*(1-node[0])+right[axis]*node[0];
                     auto v=sample<WithGradient>(c[j-1]+length*node[0],motion,tol);
+                    Motion transport{};
                     if constexpr(WithGradient)
-                        for(size_t axis=0;axis<motion.size();++axis)
-                            v[axis+1]+=v[0]*(right[axis]-left[axis])/length;
+                        for(size_t axis=0;axis<motion.size();++axis) {
+                            transport[axis]=v[0]*span[axis]/length;
+                            v[axis+1]+=transport[axis];
+                        }
                     const double weight=w*K::weights()[k];
                     even+=weight*v[0]*tail[i+7][0];
                     odd+=weight*v[0]*tail[i+7][1];
@@ -1064,7 +1080,7 @@ struct Solver {
                         if constexpr(WithGradient)
                             for(size_t axis=0;axis<motion.size();++axis)
                                 inner_error[axis+1]+=weight*limb_node_error[0]*
-                                    std::abs((right[axis]-left[axis])/length);
+                                    stretch[axis];
                     }
                     for (int h=0;h<components;++h) {
                         const double term=weight*v[h];
@@ -1076,10 +1092,9 @@ struct Solver {
                         // The two image boundaries and the two terms in a
                         // moving-contact derivative can nearly cancel even
                         // at a single node. Keep their pre-cancellation scale.
-                        const double uniform=limb_c==0.?1.:std::abs((1.-limb_c)/(1.-limb_c/3.));
                         for(size_t axis=0;axis<motion.size();++axis)
                             absolute[axis+1]+=weight*(uniform*tangent_absolute[axis]+
-                                std::abs(v[0]*(right[axis]-left[axis])/length));
+                                std::abs(transport[axis]));
                     }
                 }
                 // These moments detect unresolved variation, not a direct

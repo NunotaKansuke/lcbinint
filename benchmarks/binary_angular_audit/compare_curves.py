@@ -31,31 +31,48 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", nargs="+", required=True)
     parser.add_argument("--candidate", nargs="+", required=True)
-    parser.add_argument("--vbm", required=True)
-    parser.add_argument("--annulus", type=argparse.FileType("w"))
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--vbm")
+    mode.add_argument("--gradient", action="store_true")
+    parser.add_argument("--annulus")
     args = parser.parse_args()
+    if args.gradient and args.annulus:
+        parser.error("--annulus requires --vbm")
     old, new = ([np.load(path) for path in group] for group in (args.baseline, args.candidate))
-    vbm = np.load(args.vbm)
+    vbm = np.load(args.vbm) if args.vbm else None
     writer = csv.writer(sys.stdout, lineterminator="\n")
     if args.annulus:
+        args.annulus = argparse.FileType("w")(args.annulus)
         audit = csv.writer(args.annulus, lineterminator="\n")
         audit.writerow(["id", "epoch_index", "candidate", "vbm", "annulus64", "annulus128"])
-    writer.writerow(["case", "ld", "tol", "epochs", "baseline_ms", "candidate_ms",
-                     "vbm_ms", "baseline_over_candidate", "vbm_over_candidate",
-                     "max_relative_difference_vbm", "above_tol_vbm", "invalid_gradients"])
+    fields = ["case", "ld", "tol", "epochs", "baseline_ms", "candidate_ms"]
+    checks = ["mu", "ok", "status", "support", "certified", "grad_mu", "grad_ok", "jac", "valid"]
+    if args.gradient:
+        fields += ["baseline_over_candidate"]
+        checks += ["grad_status", "grad_support", "grad_certified"]
+    else:
+        fields += ["vbm_ms", "baseline_over_candidate", "vbm_over_candidate",
+                   "max_relative_difference_vbm", "above_tol_vbm"]
+    writer.writerow(fields + ["invalid_gradients"])
     for row in cases():
         prefix = row["id"] + "/"
-        for run in old + new + [vbm]:
+        for run in old + new + ([vbm] if args.vbm else []):
             if prefix + "error" in run:
                 raise RuntimeError(prefix + str(run[prefix + "error"]))
-        for key in ("mu", "ok", "status", "support", "certified", "grad_mu", "grad_ok",
-                    "jac", "valid"):
+        for key in checks:
             ref = old[0][prefix + key]
             if not np.isfinite(ref).all() or any(
                     not np.array_equal(run[prefix + key], ref) for run in old[1:] + new):
                 raise ValueError(f"{prefix}{key} changed or nonfinite")
         if not old[0][prefix + "ok"].all() or not old[0][prefix + "grad_ok"].all():
             raise ValueError(prefix + "unconverged value")
+        if args.gradient:
+            baseline, candidate = (
+                np.median([run[prefix + "grad_ms"] for run in runs]) for runs in (old, new))
+            writer.writerow([row["case"], row["limb"], row["tol"], row["n_times"],
+                             baseline, candidate, round(baseline / candidate, 5),
+                             np.count_nonzero(~new[0][prefix + "valid"])])
+            continue
         baseline, candidate, other = (
             np.median([run[prefix + "ms"] for run in runs]) for runs in (old, new, [vbm]))
         difference = np.abs(new[0][prefix + "mu"] / vbm[prefix + "mu"] - 1.)

@@ -794,6 +794,10 @@ int main()
             }
             if (!close_relative(flux, captured[i], 1e-13)) return 154;
         }
+        point_magnifier.binary_mag0_batch(0., q, sources.data(), captured.data(),
+            sources.size(), images.data());
+        for (std::size_t i = 0; i < sources.size(); ++i)
+            if (!images[i].empty() || captured[i] != 0.) return 169;
     }
     const auto triple_images = point_magnifier.triple_images(triple_geometry, triple_mapped);
     if (triple_images.empty() || triple_images.size() > 10) {
@@ -1122,6 +1126,19 @@ int main()
                                 return 100;
                             if (angular_tree.clearance(current, q_input, source, radius, width)>radius)
                                 return 250;
+                            // A limb tangent to the caustic in either normal
+                            // direction must never receive a clearance certificate.
+                            if(k==0 || k==12) {
+                                const double half=.5*std::arg(phase);
+                                for(double sign:{-1.,1.}) {
+                                    const lcbinint::SourcePosition tangent{
+                                        w.real()+sign*radius*std::sin(half),
+                                        w.imag()+sign*radius*std::cos(half)};
+                                    const double margin=1.e-3*radius;
+                                    if(angular_tree.clearance(current,q_input,tangent,margin,width,radius)>margin)
+                                        return 254;
+                                }
+                            }
                         }
                     }
                 }
@@ -1895,6 +1912,26 @@ int main()
         // image-plane limb term and its radius derivative independently.
         using namespace lcbinint::ray_experiment;
         using Rule=boost::math::quadrature::gauss<double,30>;
+        // Refinement inserts only odd nodes. Compare each of the six
+        // simultaneously accumulated components with a separate scalar rule.
+        linear_limb::IsolatedRule<32,true> joint;
+        std::array<linear_limb::IsolatedRule<32,false>,6> separate;
+        for(int n=2;n<=32;n*=2) {
+            for(int j=1;j<n;j+=2) {
+                const int i=j*(32/n);
+                for(int k=0;k<6;++k) {
+                    const double f=std::cos((k+1)*i),err=1.e-12*(k+i);
+                    separate[k].nodes[i]={{f},{err}};
+                    joint.nodes[i].integral[k]=f;
+                    joint.nodes[i].error[k]=err;
+                }
+            }
+            const auto result=joint.sum(n);
+            for(int k=0;k<6;++k) {
+                const auto ref=separate[k].sum(n);
+                if(result.integral[k]!=ref.integral[0] || result.error[k]!=ref.error[0])return 255;
+            }
+        }
         for(double rho : {.003,.4,2.}) {
             const double upper=.5*(rho+std::hypot(rho,2.));
             const linear_limb::RadialPair pair(1/upper,upper,{1.,0.},0.,.5,1.,rho,0.,0.);

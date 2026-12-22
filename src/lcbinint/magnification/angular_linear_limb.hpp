@@ -274,16 +274,20 @@ using RadialPair=RadialPairArithmetic<double>;
 // vanish like sin(t) at the angular endpoints. Interpolate after dividing by
 // sin^2(t), then integrate the Chebyshev polynomials U_k against 1-x^2.
 // This uses the same nested nodes as the uniform-area rule.
-template<int Limit>
+template<int Limit,bool Gradient>
 struct IsolatedRule {
-    std::array<double,Limit> moments{},errors{};
+    // Each refinement fills the odd nodes before summing. The even nodes
+    // are exactly those written at the preceding order, starting at n=2.
+    static constexpr int axes=Gradient?6:1;
+    struct Node { std::array<double,axes> integral,error; };
+    std::array<Node,Limit> nodes;
 
     void set(int i,const RadialPair& pair,double tolerance) {
         const auto v=pair.integrate<false>({},tolerance);
-        moments[i]=v.integral[0];
-        errors[i]=v.error[0];
+        static_assert(!Gradient);
+        nodes[i]={{v.integral[0]},{v.error[0]}};
     }
-    std::array<double,2> sum(int n) const {
+    Node sum(int n) const {
         constexpr double pi=3.14159265358979323846;
         static const auto weights=[] {
             std::array<std::array<double,Limit>,Limit+1> table{};
@@ -296,11 +300,14 @@ struct IsolatedRule {
             }
             return table;
         }();
-        std::array<double,2> result{};
+        Node result{};
         for(int j=1;j<n;++j) {
             const auto i=j*(Limit/n);
-            result[0]+=weights[n][j]*moments[i];
-            result[1]+=std::abs(weights[n][j])*errors[i];
+            const double w=weights[n][j];
+            for(int k=0;k<axes;++k) {
+                result.integral[k]+=w*nodes[i].integral[k];
+                result.error[k]+=std::abs(w)*nodes[i].error[k];
+            }
         }
         return result;
     }

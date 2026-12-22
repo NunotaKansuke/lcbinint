@@ -2028,17 +2028,26 @@ bool check_hex_gradient(const PointSourceMagnifier& point, double separation, do
     if (!hex.success) return false;
     std::array<double,5> integral{};
     constexpr int angles = 12;
+    static const auto directions=[] {
+        std::array<SourcePosition,angles> unit{};
+        for (int i=0; i<angles; ++i) {
+            const double angle=(2*i+1)*kPi/angles;
+            unit[i]={std::cos(angle),std::sin(angle)};
+        }
+        return unit;
+    }();
+    // Separate scratch from the hex stencil being checked. Every batch
+    // replaces its images, retaining only the per-thread allocation.
+    thread_local std::array<std::vector<BinaryImage>,angles> images;
     for (int ring=0; ring<2; ++ring) {
         const double radius=std::sqrt(u[ring]);
         const double weight=(ring==1 ? outer_weight : 1.0-outer_weight)/angles;
         std::array<SourcePosition,angles> offsets, samples;
         for (int i=0; i<angles; ++i) {
-            const double angle=(2*i+1)*kPi/angles;
-            offsets[i]={radius*std::cos(angle),radius*std::sin(angle)};
+            offsets[i]={radius*directions[i].x,radius*directions[i].y};
             samples[i]={source.x+rho*offsets[i].x,source.y+rho*offsets[i].y};
         }
         std::array<double,angles> values;
-        std::array<std::vector<BinaryImage>,angles> images;
         point.binary_mag0_batch(separation,q,samples.data(),values.data(),angles,images.data(),&source);
         for (int i=0; i<angles; ++i) {
             if (images[i].size()!=stencil[0].size()) return false;
@@ -7937,7 +7946,9 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
         settings_.binary_integration_chart == BinaryIntegrationChart::angular ? &center : nullptr).magnification;
     if (point_source_magnification) *point_source_magnification = point_mu;
     autodiff::AlgebraicBoundaryJacobian jacobian;
-    std::array<std::vector<BinaryImage>, 13> image_stencil;
+    // The hex route overwrites the centre and all twelve samples before
+    // consuming them. Keep their vector capacity across epochs on this thread.
+    thread_local std::array<std::vector<BinaryImage>, 13> image_stencil;
     jacobian.jacobian.fill(std::numeric_limits<double>::quiet_NaN());
     auto value = binary_mag_in_frame(separation, mass_ratio, source, source_radius,
         point_mu, nullptr, true, &point, true,

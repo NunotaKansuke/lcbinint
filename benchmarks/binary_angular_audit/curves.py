@@ -73,14 +73,14 @@ def vbm_params(p):
             np.log(p["rho"]), np.log(p["tE"]), p["t0"]]
 
 
-def measure(lib, native, case, reps):
+def measure(lib, native, case, reps, time_gradient=False):
     p, c, tol = case["params"], case["limb"], case["tol"]
     t = epochs(case)
     if native:
         model = lib.LightCurve(lens="binary", ld_c=c, options=lib.Options(
             coordinates="vbm", binary_integration_chart="angular",
             finite_source_tol=tol, finite_source_reltol=tol))
-        evaluate = lambda: model(t, p)
+        evaluate = (lambda: model(t, p, with_gradient=True)) if time_gradient else (lambda: model(t, p))
     else:
         model = lib.VBMicrolensing()
         model.a1, model.a2, model.Tol, model.RelTol = c, 0., tol, tol
@@ -96,15 +96,21 @@ def measure(lib, native, case, reps):
             times.append(elapsed / 1e6)
         if i < reps:
             del result
+    if time_gradient:
+        gradient = result
+        result = model(t, p)
     mu = np.asarray(result.magnifications if native else result[0])
     if mu.shape != t.shape or not np.all(np.isfinite(mu) & (mu > 0)):
         raise ValueError("invalid magnification")
-    arrays = dict(mu=mu, ms=times)
+    arrays = {"mu": mu, "grad_ms" if time_gradient else "ms": times}
     if native:
-        gradient = model(t, p, with_gradient=True)
+        if not time_gradient:
+            gradient = model(t, p, with_gradient=True)
         arrays.update(ok=result.value_converged, status=result.status,
                       support=result.support_required, certified=result.support_certified,
                       grad_mu=gradient.magnifications, grad_ok=gradient.value_converged,
+                      grad_status=gradient.status, grad_support=gradient.support_required,
+                      grad_certified=gradient.support_certified,
                       jac=gradient.gradients, valid=gradient.gradient_valid)
     return arrays
 
@@ -116,14 +122,18 @@ def main():
     group.add_argument("--build", type=Path)
     group.add_argument("--vbm", action="store_true")
     parser.add_argument("--reps", type=int, default=5)
+    parser.add_argument("--gradient", action="store_true",
+                        help="time the native value and Jacobian call together")
     args = parser.parse_args()
+    if args.gradient and args.vbm:
+        parser.error("--gradient requires --build")
     if args.reps < 1 or len(os.sched_getaffinity(0)) != 1:
         parser.error("use a single CPU and a positive repeat count")
     lib = load(args.build)
     data = {}
     for case in cases():
         try:
-            result = measure(lib, not args.vbm, case, args.reps)
+            result = measure(lib, not args.vbm, case, args.reps, args.gradient)
         except Exception as error:
             print(case["id"], error, file=sys.stderr, flush=True)
             result = dict(error=str(error))

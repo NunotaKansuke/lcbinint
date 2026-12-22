@@ -66,8 +66,11 @@ class BinaryCausticTree {
                     distance=binary_caustic_norm({source.x-disk.first.x,y-std::abs(disk.first.y)});
                 } else {
                     const double dx=source.x-disk.first.x;
-                    distance=std::min(std::hypot(dx-offset_x,y-std::abs(disk.first.y+offset_y)),
-                                      std::hypot(dx+offset_x,y-std::abs(disk.first.y-offset_y)));
+                    // Both offsets use the same padded distance bound as
+                    // the centre query, including the scaled extreme case.
+                    distance=std::min(
+                        binary_caustic_norm({dx-offset_x,y-std::abs(disk.first.y+offset_y)}),
+                        binary_caustic_norm({dx+offset_x,y-std::abs(disk.first.y-offset_y)}));
                 }
                 if(distance<required)return 0.0;
                 const double norm_error=4*std::numeric_limits<double>::epsilon()*distance;

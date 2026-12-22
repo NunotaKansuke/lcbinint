@@ -1521,6 +1521,7 @@ void PointSourceMagnifier::binary_mag0_batch(
     if (separation == 0.0 || mass_ratio <= 0.0) {
         for (std::size_t i = 0; i < count; ++i) {
             magnifications[i] = 0.0;
+            if (images) images[i].clear();
         }
         return;
     }

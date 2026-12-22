@@ -1,6 +1,7 @@
 // Analytic point-source and hexadecapole tangents shared by the selector.
 #include "lcbinint/magnification/algebraic_boundary_autodiff.hpp"
 #include "lcbinint/magnification/point_source_magnifier.hpp"
+#include "binary_quadrupole.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,27 +18,29 @@ using Jet = ForwardJet<5>;
 Jet binary_point_gradient(const BinaryGeometry<double>& lens, double dm_dq,
     double da_ds, const std::vector<BinaryImage>& images)
 {
-    using C = std::complex<double>;
+    using namespace image_math;
     Jet total(0.);
     for (const auto& image : images) {
         const double x = image.position.x, y = image.position.y;
         const double xa = x - lens.a;
         const C u = C(xa, -y) / (xa*xa + y*y);
         const C v = C(x, -y) / (x*x + y*y);
-        const C u2 = u*u, v2 = v*v;
+        const C u2 = product(u,u), v2 = product(v,v);
         const C ku = lens.m1*u2, kv = lens.m2*v2;
         const C k = std::conj(ku+kv);
         const double J = 1. - std::norm(k);
         if (!(std::abs(J) > 1.e-14)) continue;
         const double mu = 1. / std::abs(J);
         const C w = (2.*mu/J)*k;
-        const C root = -2.*w*(ku*u + kv*v);
-        const C source = (root - std::conj(root*k))/J;
+        const C root = product(-2.*w, product(ku,u) + product(kv,v));
+        const C source = (root - std::conj(product(root,k)))/J;
         total.value += mu;
         total.derivative[0] += source.real();
         total.derivative[1] -= source.imag();
-        total.derivative[3] += dm_dq*(source*(lens.a + std::conj(u-v)) + w*(u2-v2)).real();
-        total.derivative[4] += da_ds*(lens.m1*source*(1. + std::conj(u2)) + 2.*w*ku*u).real();
+        total.derivative[3] += dm_dq*(real_product(source,lens.a + std::conj(u-v)) +
+            real_product(w,u2-v2));
+        total.derivative[4] += da_ds*(real_product(lens.m1*source,1. + std::conj(u2)) +
+            real_product(product(2.*w,ku),u));
     }
     return total;
 }
