@@ -1,5 +1,9 @@
 # Binary angular audit
 
+The [wide-sector benchmark](WIDE_SECTORS.md) measures the four longest
+large-disk gradient calls and checks the subdivision change on two
+additional grids.
+
 The [ray counting and contact audit](RAY_AND_CONTACT.md) measures binary
 root counting and checks triple angular derivatives against tighter scalar
 differences, including a contact where the sign changed.

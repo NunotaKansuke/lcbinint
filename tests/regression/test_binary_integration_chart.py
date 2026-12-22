@@ -45,6 +45,18 @@ def test_broad_disk_tangents_against_tighter_scalar_stencil(ld, q, rho):
             np.testing.assert_allclose(gradient, reference, rtol=1.e-5, atol=1.e-5)
 
 
+@pytest.mark.parametrize("q", [1.e-4, 1.e-3])
+def test_close_pair_broad_disk_keeps_central_gradient(q):
+    # Starting with quarters at small lens separation can inflate the
+    # accumulated derivative error despite an accurate central flux.
+    params = dict(t0=0., tE=1., u0=.1*.05, s=.35, alpha=.7, q=q, rho=.05)
+    model = lc.LightCurve(lens="binary", ld_c=.9, options=options("angular"))
+    result = model([0.], params, with_gradient=True)
+    assert result.value_converged.all() and result.support_certified.all()
+    assert result.gradient_valid.all()
+    assert np.isfinite(result.gradients).all()
+
+
 @pytest.mark.parametrize("ld", [0., .5])
 def test_curve_chart_retains_requested_solver(ld, monkeypatch):
     angular = lc.LightCurve(lens="binary", options=options("angular"), ld_c=ld)

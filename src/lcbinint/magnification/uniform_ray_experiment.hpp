@@ -1391,7 +1391,22 @@ struct Solver {
                         errors[3]+=2*(map_roundoff*absolute[0]+inner_error[0]+radius_error)/rho;
                 }
             };
-            step(step,0,pi,0,0);
+            // For a wide source, a single radial interval can span most of
+            // a turn. Start its gradient integral on halves, or quarters
+            // when the dominant lens is more than half an Einstein radius
+            // from the ray origin and the sweep exceeds three quadrants.
+            // Smaller offsets give a more uniform angular sampling of the
+            // main image. This skips coarse panels that usually split.
+            // Keep the dyadic indices, embedded tests and depth limit of
+            // the original subdivision tree.
+            int depth=0;
+            if constexpr(WithGradient) {
+                if(try_extension && count==2 && length>pi)
+                    depth=(m<.5 && a>.5 && length>1.5*pi)?2:1;
+            }
+            const int panels=1<<depth;
+            for(int k=0;k<panels;++k)
+                step(step,pi*k/panels,pi*(k+1)/panels,depth,panels-1+k);
         }
         if constexpr(WithGradient) {
             val[3]-=2*val[0]/rho;
