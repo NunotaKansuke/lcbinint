@@ -1221,6 +1221,36 @@ int main()
         }
         if(!resolved || detail::avx2_filter::count(1.,.1,.2,.3,0.))
             throw std::runtime_error("AVX2 projection acceptance");
+        if(projection::fast_vector_filter_available()) {
+            // Check both sides of the register boundary and the last
+            // singleton against scalar de Casteljau in the same order.
+            std::array<double,17> row{},left{},right{};
+            for(int i=0;i<=16;++i)row[i]=(i%2 ? -1. : 1.)/(1.+i);
+            detail::vector_filter::split_rows(row.data(),left.data(),right.data());
+            for(int k=1;k<=16;++k) {
+                for(int j=0;j<=16-k;++j)row[j]=.5*(row[j]+row[j+1]);
+                if(left[k]!=row[0] || right[16-k]!=row[16-k])
+                    throw std::runtime_error("packed Bernstein subdivision");
+            }
+            // The eight crossings finish on different iterations. A failed
+            // batch must leave every predictor intact for a scalar retry.
+            using Solver=lcbinint::ray_experiment::Solver;
+            Solver::ScalarRay rays[4];
+            std::array<double,8> seeds{.95,1.05,.96,1.04,.93,1.06,.97,1.08};
+            auto expected=seeds;
+            for(int i=0;i<4;++i) {
+                rays[i]={.01*i,.002*i,.005*i,-.003*i,.25,.75,.01};
+                if(!rays[i].polish_pair(expected[2*i],expected[2*i+1],nullptr))
+                    throw std::runtime_error("invalid scalar crossing fixture");
+            }
+            auto packed=seeds;
+            if(!Solver::polish_four(rays,packed.data()) || packed!=expected)
+                throw std::runtime_error("packed radial crossing differs from scalar");
+            seeds[7]=.01;
+            packed=seeds;
+            if(Solver::polish_four(rays,packed.data()) || packed!=seeds)
+                throw std::runtime_error("partial radial batch committed");
+        }
     }
 #endif
     namespace exact = lcbinint::algebraic_boundary::exact_support_detail;

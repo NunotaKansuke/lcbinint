@@ -352,6 +352,51 @@ struct Solver {
     ScalarRay scalar_ray(C e) const {
         return {a*e.real(),a*e.imag(),X*e.real()+Y*e.imag(),Y*e.real()-X*e.imag(),m,1-m,rho*rho};
     }
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+    __attribute__((target("avx512f")))
+    static __m512d duplicate_four(double a,double b,double c,double d) {
+        return _mm512_setr_pd(a,a,b,b,c,c,d,d);
+    }
+    // Four independent directions, with a falling and a rising crossing
+    // in adjacent lanes. Commit only complete batches. Scalar retries
+    // therefore start from the same predictors as the generic path.
+    __attribute__((target("avx512f,avx512dq"),optimize("fp-contract=off")))
+    static bool polish_four(const ScalarRay* rays,double* radii) {
+        using V=__m512d;
+        const V lx=duplicate_four(rays[0].lx,rays[1].lx,rays[2].lx,rays[3].lx);
+        const V ly=duplicate_four(rays[0].ly,rays[1].ly,rays[2].ly,rays[3].ly);
+        const V sx=duplicate_four(rays[0].sx,rays[1].sx,rays[2].sx,rays[3].sx);
+        const V sy=duplicate_four(rays[0].sy,rays[1].sy,rays[2].sy,rays[3].sy);
+        const V m=_mm512_set1_pd(rays[0].m), n=_mm512_set1_pd(rays[0].n);
+        const V h2=_mm512_set1_pd(rays[0].h2);
+        V r=_mm512_loadu_pd(radii);
+        if(_mm512_cmp_pd_mask(r,V{},_CMP_GT_OQ)!=0xff)return false;
+        __mmask8 active=0xff;
+        for(int k=0;k<12;++k) {
+            const V u=r-lx,inv=1./(u*u+ly*ly),ir=1./r;
+            const V vr=u*inv,vi=ly*inv;
+            const V real=n*(vr*vr-vi*vi),imag=2.*n*vr*vi;
+            const V gx=(r-m*ir)-sx-n*vr,gy=-sy-n*vi;
+            const V der=gx*(1.+m*ir*ir+real)+gy*imag;
+            const V dr=(gx*gx+gy*gy-h2)/(2.*der);
+            const V step=_mm512_abs_pd(dr);
+            if(active & ~_mm512_cmp_pd_mask(step,.4*r,_CMP_LE_OQ))return false;
+            const V next=_mm512_mask_sub_pd(r,active,r,dr);
+            const __mmask8 oriented=(0x55 & _mm512_cmp_pd_mask(der,V{},_CMP_LT_OQ)) |
+                                    (0xaa & _mm512_cmp_pd_mask(der,V{},_CMP_GT_OQ));
+            active &= ~(oriented & _mm512_cmp_pd_mask(step,4e-14*(1.+next),_CMP_LT_OQ));
+            if(!active) {
+                if((_mm512_cmp_pd_mask(next,_mm512_permute_pd(next,0x55),_CMP_LT_OQ)&0x55)!=0x55)
+                    return false;
+                _mm512_storeu_pd(radii,next);
+                return true;
+            }
+            if(active & _mm512_cmp_pd_mask(next,r,_CMP_EQ_OQ))return false;
+            r=next;
+        }
+        return false;
+    }
+#endif
     template<bool WithGradient=true>
     Anchor& intersections(double t,C e,std::array<RadialPoint,6>& points) {
         ++ray_calls;
@@ -877,22 +922,44 @@ struct Solver {
         double previous_change=INFINITY;
         for(int n=4;n<=limit;n*=2) {
             const int stride=limit/n;
-            for(int i=stride;i<limit;i+=2*stride) {
-                const auto [v,sine]=nodes[i];
-                const double angle=lo+length*v;
-                const double center=left+(right-left)*v+bend*sine*sine;
-                double r0=center-width*sine,r1=center+width*sine;
-                const C direction=std::polar(1.,angle);
-                const auto ray=scalar_ray(direction);
-                ++ray_calls;
-                if(!polish_pair(ray,r0,r1) &&
-                   !(projected_pair(direction,center,r0,r1) && polish_pair(ray,r0,r1)))
-                    solve_pair(angle,ray,r0,r1);
-                if constexpr(WithLimb && !WithGradient)radial_moment(i,r0,r1,direction);
-                sum+=sine*(r1-r0)*(.5*r1+.5*r0);
-                if constexpr(WithGradient) {
-                    add_tangent(i,direction,v,sine,r0,r1);
-                } else radius_error+=sine*scalar_pair_uncertainty(r0,r1,direction);
+            // Each refinement adds 2, 4, 8 or 16 independent rays. Sum
+            // them in the original order, including the scalar first pair.
+            const int count=std::min(n/2,4);
+            for(int start=stride;start<limit;start+=8*stride) {
+                ScalarRay rays[4];
+                C directions[4];
+                double radii[8],centers[4],angles[4];
+                for(int j=0;j<count;++j) {
+                    const auto [v,sine]=nodes[start+2*j*stride];
+                    angles[j]=lo+length*v;
+                    centers[j]=left+(right-left)*v+bend*sine*sine;
+                    radii[2*j]=centers[j]-width*sine;
+                    radii[2*j+1]=centers[j]+width*sine;
+                    directions[j]=std::polar(1.,angles[j]);
+                    rays[j]=scalar_ray(directions[j]);
+                }
+                bool packed=false;
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+                packed=count==4 && projection::fast_vector_filter_available() && polish_four(rays,radii);
+#endif
+                for(int j=0;j<count;++j) {
+                    const int i=start+2*j*stride;
+                    const auto [v,sine]=nodes[i];
+                    const C direction=directions[j];
+                    const auto& ray=rays[j];
+                    double r0=radii[2*j],r1=radii[2*j+1];
+                    ++ray_calls;
+                    if(packed) {
+                        if constexpr(WithGradient)endpoints={ray.at(r0),ray.at(r1)};
+                    } else if(!polish_pair(ray,r0,r1) &&
+                              !(projected_pair(direction,centers[j],r0,r1) && polish_pair(ray,r0,r1)))
+                        solve_pair(angles[j],ray,r0,r1);
+                    if constexpr(WithLimb && !WithGradient)radial_moment(i,r0,r1,direction);
+                    sum+=sine*(r1-r0)*(.5*r1+.5*r0);
+                    if constexpr(WithGradient) {
+                        add_tangent(i,direction,v,sine,r0,r1);
+                    } else radius_error+=sine*scalar_pair_uncertainty(r0,r1,direction);
+                }
             }
             double area=scale*sum/n,inner_error=0.;
             typename decltype(limb)::Node weighted;

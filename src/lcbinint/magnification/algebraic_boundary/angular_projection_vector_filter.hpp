@@ -19,6 +19,26 @@ inline void store(double* x,V v){_mm512_storeu_pd(x,v);}
 inline double max_abs16(const double* x){
     return _mm512_reduce_max_pd(_mm512_max_pd(mag(load(x)),mag(load(x+8))));
 }
+inline V shift_one(V lo,V hi){
+    return _mm512_castsi512_pd(_mm512_alignr_epi64(_mm512_castpd_si512(hi),_mm512_castpd_si512(lo),1));
+}
+inline void split_rows(const double* w,double* left,double* right){
+    // Shift adjacent controls in registers. After eight averages the
+    // remaining nine entries fit in one register plus a single neighbour.
+    V lo=load(w),hi=load(w+8);
+    const V end=set(w[16]);
+    #pragma GCC unroll 8
+    for(int k=1;k<=8;++k) {
+        lo=(lo+shift_one(lo,hi))*set(.5);
+        hi=(hi+shift_one(hi,end))*set(.5);
+        left[k]=lo[0];right[16-k]=hi[8-k];
+    }
+    #pragma GCC unroll 8
+    for(int k=9;k<=16;++k) {
+        lo=(lo+shift_one(lo,hi))*set(.5);
+        left[k]=lo[0];right[16-k]=lo[16-k];
+    }
+}
 #include "angular_projection_vector_kernel.inc"
 }
 #pragma GCC pop_options
@@ -43,6 +63,12 @@ inline double max_abs16(const double* x){
     const V b=_mm256_max_pd(mag(load(x+8)),mag(load(x+12)));
     const V peak=_mm256_max_pd(a,b);
     return std::max(std::max(peak[0],peak[1]),std::max(peak[2],peak[3]));
+}
+inline void split_rows(double* w,double* left,double* right){
+    for(int k=1;k<=16;++k) {
+        for(int j=0;j<=16-k;j+=4)store(w+j,(load(w+j)+load(w+j+1))*set(.5));
+        left[k]=w[0];right[16-k]=w[16-k];
+    }
 }
 #include "angular_projection_vector_kernel.inc"
 }

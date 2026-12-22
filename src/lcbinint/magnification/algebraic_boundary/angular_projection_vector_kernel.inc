@@ -152,16 +152,41 @@ inline bool isolate_box(const Coeff& b,double lo,double hi,double off,int depth,
 // Carry one radius for the 17 Bernstein coefficients; an ambiguous sign
 // asks the existing double-double isolator to resolve the whole chart.
 struct RoundedControls { alignas(64) double h[24]{}; };
-inline bool isolate_rounded(RoundedControls w,double error,double lo,double hi,double off,
-                            int depth,std::vector<AngularRootBox>& out) {
+inline int rounded_changes(const RoundedControls& w,double error) {
     unsigned pos=0,neg=0;
     for(int i=0;i<17;i+=lanes) {
         const auto h=load(w.h+i);
         pos|=bits(greater(h,set(error)))<<i;
         neg|=bits(greater(set(-error),h))<<i;
     }
-    if(((pos|neg)&0x1ffff)!=0x1ffff)return false;
-    const int changes=__builtin_popcount((pos^(pos>>1))&0xffff);
+    if(((pos|neg)&0x1ffff)!=0x1ffff)return -1;
+    return __builtin_popcount((pos^(pos>>1))&0xffff);
+}
+inline double split_rounded(RoundedControls& w,RoundedControls& left,RoundedControls& right,
+                            double error,double scale) {
+    left.h[0]=w.h[0];right.h[16]=w.h[16];
+    split_rows(w.h,left.h,right.h);
+    return std::nextafter(error+32*std::numeric_limits<double>::epsilon()*scale+
+        32*std::numeric_limits<double>::min(),INFINITY);
+}
+// A warm chart only needs the Descartes bound. Use the same stopping
+// rules as count_box, but retry the untouched chart on any uncertain sign.
+inline int count_rounded(RoundedControls w,double error,int depth,int& budget) {
+    const int n=rounded_changes(w,error);
+    if(n<=1 || (n==2 && depth>=20) || depth==26 || --budget<0)return n;
+    const double scale=std::max(std::abs(w.h[16]),max_abs16(w.h));
+    if(!(scale<0x1p1000))return -1;
+    RoundedControls left,right;
+    const double child_error=split_rounded(w,left,right,error,scale);
+    const int l=count_rounded(left,child_error,depth+1,budget);
+    if(l<0)return -1;
+    const int r=count_rounded(right,child_error,depth+1,budget);
+    return r<0 ? -1 : std::min(n,l+r);
+}
+inline bool isolate_rounded(RoundedControls w,double error,double lo,double hi,double off,
+                            int depth,std::vector<AngularRootBox>& out) {
+    const int changes=rounded_changes(w,error);
+    if(changes<0)return false;
     if(!changes)return true;
     if(depth>=26 && changes>1)return false;
     const double scale=std::max(std::abs(w.h[16]),max_abs16(w.h));
@@ -179,16 +204,7 @@ inline bool isolate_rounded(RoundedControls w,double error,double lo,double hi,d
         return true;
     }
     RoundedControls left,right;
-    left.h[0]=w.h[0];right.h[16]=w.h[16];
-    for(int k=1;k<=16;++k) {
-        for(int j=0;j<=16-k;j+=lanes) {
-            const auto a=load(w.h+j),b=load(w.h+j+1);
-            store(w.h+j,(a+b)*set(.5));
-        }
-        left.h[k]=w.h[0];right.h[16-k]=w.h[16-k];
-    }
-    const double child_error=std::nextafter(error+32*std::numeric_limits<double>::epsilon()*scale+
-        32*std::numeric_limits<double>::min(),INFINITY);
+    const double child_error=split_rounded(w,left,right,error,scale);
     const double mid=.5*(lo+hi);
     return isolate_rounded(left,child_error,lo,mid,off,depth+1,out) &&
            isolate_rounded(right,child_error,mid,hi,off,depth+1,out);
@@ -219,14 +235,18 @@ inline std::optional<int> count(double a,double m,double X,double Y,double rho,s
         return weights;
     }();
     Sample samples[17];
-    double u[24],v[24];
-    for(int i=0;i<24;++i) {
-        const int k=i%17;
-        const double t=(k<9?2*k-8:1+2*(k-9)-8)*0.125;
-        u[i]=k<9?1:-t;v[i]=k<9?t:1;
-    }
+    static constexpr auto directions=[] {
+        struct Table {double u[24],v[24];};
+        Table d{};
+        for(int i=0;i<24;++i) {
+            const int k=i%17;
+            const double t=(k<9?2*k-8:1+2*(k-9)-8)*0.125;
+            d.u[i]=k<9?1:-t;d.v[i]=k<9?t:1;
+        }
+        return d;
+    }();
     for(int i=0;i<17;i+=lanes) {
-        const auto b=sample(load(u+i),load(v+i),a,m,X,Y,rho);
+        const auto b=sample(load(directions.u+i),load(directions.v+i),a,m,X,Y,rho);
         for(int l=0;l<lanes&&i+l<17;++l) {
             if(!std::isfinite(b.hi[l])||!std::isfinite(b.lo[l])||!std::isfinite(b.err[l]))return std::nullopt;
             samples[i+l]={b.hi[l],b.lo[l],b.err[l]};
@@ -260,20 +280,26 @@ inline std::optional<int> count(double a,double m,double X,double Y,double rho,s
         }
         for(int i=0;i<=16;++i)if(!control.bounded(i))return std::nullopt;
         if(!control.known(0)||!control.known(16))return std::nullopt;
+        RoundedControls centers;
+        double radius=0.;
+        for(int i=0;i<=16;++i) {
+            centers.h[i]=control.h[i];
+            radius=std::max(radius,std::abs(control.l[i])+control.r[i]);
+        }
+        radius=std::nextafter(radius,INFINITY);
         if(roots) {
-            RoundedControls centers;
-            double radius=0.;
-            for(int i=0;i<=16;++i) {
-                centers.h[i]=control.h[i];
-                radius=std::max(radius,std::abs(control.l[i])+control.r[i]);
-            }
             const auto begin=roots->size();
             const double offset=chart?2*std::atan(1.):0;
-            if(!isolate_rounded(centers,std::nextafter(radius,INFINITY),-1,1,offset,0,*roots)) {
+            if(!isolate_rounded(centers,radius,-1,1,offset,0,*roots)) {
                 roots->resize(begin);
                 if(!isolate_box(control,-1,1,offset,0,budget,*roots))return std::nullopt;
             }
-        } else total+=count_box(control,0,budget);
+        } else {
+            int remaining=budget;
+            const int n=count_rounded(centers,radius,0,remaining);
+            if(n<0)total+=count_box(control,0,budget);
+            else {total+=n;budget=remaining;}
+        }
     }
     return std::min(16,total);
 }

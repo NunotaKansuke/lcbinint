@@ -27,7 +27,16 @@ template<class Real> class RadialPairArithmetic {
     Real lo_,hi_,width_,m_,n_,rho_,dm_,a_;
     // Constant across every sample and refinement of the radial pair.
     Real m_lo_,m_hi_,m_both_;
-    Z e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_;
+    // Keep the SIMD loops independent of the compiler's decision to
+    // inline std::complex accessors across target attributes. In particular
+    // GCC PGO can put scalar calls between adjacent AVX-512 operations.
+    struct Components {
+        Real re,im;
+        Components()=default;
+        explicit Components(Z v):re(v.real()),im(v.imag()) {}
+        Z complex() const {return {re,im};}
+    };
+    Components e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_;
     double X_,Y_,q_;
     static Z reciprocal(Z v) {
         const Real d=std::norm(v);
@@ -40,13 +49,13 @@ template<class Real> class RadialPairArithmetic {
     // T can be one scalar or a pack of independent radial samples.
     template<class T>
     [[gnu::always_inline]] inline void surface(const T& ir,const T& vr,const T& vi,T& weight) const {
-        const T lr=(1+m_lo_*ir)+(lo_pole_.real()*vr-lo_pole_.imag()*vi);
-        const T li=lo_pole_.real()*vi+lo_pole_.imag()*vr;
-        const T hr=(1+m_hi_*ir)+(hi_pole_.real()*vr-hi_pole_.imag()*vi);
-        const T hi=hi_pole_.real()*vi+hi_pole_.imag()*vr;
-        const T lhr=-m_both_*ir-(both_poles_.real()*vr-both_poles_.imag()*vi);
-        const T lhi=-(both_poles_.real()*vi+both_poles_.imag()*vr);
-        weight=(lr*hr+li*hi)+(end_offsets_.real()*lhr+end_offsets_.imag()*lhi);
+        const T lr=(1+m_lo_*ir)+(lo_pole_.re*vr-lo_pole_.im*vi);
+        const T li=lo_pole_.re*vi+lo_pole_.im*vr;
+        const T hr=(1+m_hi_*ir)+(hi_pole_.re*vr-hi_pole_.im*vi);
+        const T hi=hi_pole_.re*vi+hi_pole_.im*vr;
+        const T lhr=-m_both_*ir-(both_poles_.re*vr-both_poles_.im*vi);
+        const T lhi=-(both_poles_.re*vi+both_poles_.im*vr);
+        weight=(lr*hr+li*hi)+(end_offsets_.re*lhr+end_offsets_.im*lhi);
     }
 
     template<bool Gradient,class T>
@@ -58,11 +67,11 @@ template<class Real> class RadialPairArithmetic {
         if constexpr(Gradient) {
             // The sqrt-limb term vanishes at both moving boundaries.
             // dr in the cosine coordinate cancels its derivative singularity.
-            const T shifted=r-m_*ir,gx=(shifted-n_*vr)-z_.real(),gy=-n_*vi-z_.imag();
+            const T shifted=r-m_*ir,gx=(shifted-n_*vr)-z_.re,gy=-n_*vi-z_.im;
             const T iv2r=vr*vr-vi*vi,iv2i=vr*vi+vi*vr;
             const T scale=normalized/root;
             const T dtheta=-(gx*(n_*r*iv2i)+gy*(shifted-n_*r*iv2r));
-            const Real cs=e_.real(),sn=e_.imag();
+            const Real cs=e_.re,sn=e_.im;
             out[1]=scale*((cs*gx-sn*gy)+dtheta*motion[0]);
             out[2]=scale*((sn*gx+cs*gy)+dtheta*motion[1]);
             out[3]=scale*((gx*gx+gy*gy)/rho_+dtheta*motion[2]);
@@ -75,7 +84,7 @@ template<class Real> class RadialPairArithmetic {
     template<bool Gradient>
     Moments at(double cosine,double sine2,const Motion& motion) const {
         const Real r=lo_+width_*(Real(1)+Real(cosine)),ir=1/r;
-        const Z iv=reciprocal(r-pole_);
+        const Z iv=reciprocal(r-pole_.complex());
         Real weight;
         surface(ir,iv.real(),iv.imag(),weight);
         if(!(weight>0.) || !std::isfinite(weight))
@@ -98,11 +107,11 @@ template<class Real> class RadialPairArithmetic {
     bool packed_samples(const Nodes& nodes,const Motion& motion,Samples<Gradient>& out) const {
         using V=__m512d;
         const V cosine=_mm512_loadu_pd(nodes.cosine.data()),sine2=_mm512_loadu_pd(nodes.sine2.data());
-        const V r=lo_+width_*(1.+cosine),ir=1./r,u=r-pole_.real();
-        const V d=u*u+pole_.imag()*pole_.imag();
+        const V r=lo_+width_*(1.+cosine),ir=1./r,u=r-pole_.re;
+        const V d=u*u+pole_.im*pole_.im;
         if(_mm512_cmp_pd_mask(d,_mm512_set1_pd(std::numeric_limits<double>::min()),_CMP_GE_OQ)!=255 ||
            _mm512_cmp_pd_mask(d,_mm512_set1_pd(std::numeric_limits<double>::max()),_CMP_LE_OQ)!=255)return false;
-        const V vr=u/d,vi=pole_.imag()/d;
+        const V vr=u/d,vi=pole_.im/d;
         V surf;
         surface(ir,vr,vi,surf);
         if(_mm512_cmp_pd_mask(surf,_mm512_setzero_pd(),_CMP_GT_OQ)!=255 ||
@@ -124,11 +133,11 @@ template<class Real> class RadialPairArithmetic {
         for(int i=0;i<8;i+=4) {
             const V cosine=_mm256_loadu_pd(nodes.cosine.data()+i);
             const V sine2=_mm256_loadu_pd(nodes.sine2.data()+i);
-            const V r=lo_+width_*(1.+cosine),ir=1./r,u=r-pole_.real();
-            const V d=u*u+pole_.imag()*pole_.imag();
+            const V r=lo_+width_*(1.+cosine),ir=1./r,u=r-pole_.re;
+            const V d=u*u+pole_.im*pole_.im;
             if(_mm256_movemask_pd(_mm256_and_pd(_mm256_cmp_pd(d,smallest,_CMP_GE_OQ),
                                                 _mm256_cmp_pd(d,largest,_CMP_LE_OQ)))!=15)return false;
-            const V vr=u/d,vi=pole_.imag()/d;
+            const V vr=u/d,vi=pole_.im/d;
             V surf;
             surface(ir,vr,vi,surf);
             if(_mm256_movemask_pd(_mm256_and_pd(_mm256_cmp_pd(surf,_mm256_setzero_pd(),_CMP_GT_OQ),
@@ -160,12 +169,12 @@ public:
                double X,double Y):
         lo_(lo),hi_(hi),width_((Real(hi)-lo_)*Real(.5)),m_(m),n_(1-m_),rho_(rho),dm_(Real(1)/((1+Real(q))*(1+Real(q)))),
         a_(a),m_lo_(m_/lo_),m_hi_(m_/hi_),m_both_(m_lo_/hi_),
-        e_(e),pole_(a_*e_),z_(Z(X,Y)*std::conj(e_)),X_(X),Y_(Y),q_(q) {
-        const Z inv_lo=reciprocal(lo_-pole_),inv_hi=reciprocal(hi_-pole_);
-        end_offsets_=(lo_-m_lo_)+(hi_-m_hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_;
-        lo_pole_=n_*inv_lo;
-        hi_pole_=n_*inv_hi;
-        both_poles_=lo_pole_*inv_hi;
+        e_(Z(e)),pole_(a_*Z(e)),z_(Z(X,Y)*std::conj(Z(e))),X_(X),Y_(Y),q_(q) {
+        const Z inv_lo=reciprocal(lo_-pole_.complex()),inv_hi=reciprocal(hi_-pole_.complex());
+        end_offsets_=Components((lo_-m_lo_)+(hi_-m_hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_.complex());
+        lo_pole_=Components(n_*inv_lo);
+        hi_pole_=Components(n_*inv_hi);
+        both_poles_=Components(lo_pole_.complex()*inv_hi);
     }
 
     template<bool Gradient>
@@ -173,7 +182,7 @@ public:
         if constexpr(Gradient && std::is_same_v<Real,double> &&
                      std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
             const auto extended=[&] {
-                const RadialPairArithmetic<long double> precise(lo_,hi_,e_,a_,m_,q_,rho_,X_,Y_);
+                const RadialPairArithmetic<long double> precise(lo_,hi_,e_.complex(),a_,m_,q_,rho_,X_,Y_);
                 return precise.template integrate_rule<Gradient>(motion,tol);
             };
             // Forming the small lens-source offset in a narrow image loses
