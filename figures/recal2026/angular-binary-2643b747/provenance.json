@@ -1,0 +1,19 @@
+{
+  "commit": "2643b747098012d28da759c0ed75bab7581b5d15",
+  "native": "/rogue1_8/nunota/lcbinint/build-accuracy-20261127/algebraic/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so",
+  "native_sha256": "f387caa36b33eb562f4a9da6432ff5ed16c737b6abd934cc3ad9a904c8c5e562",
+  "script": "955de5b0a75b2399da33f3c12feb0a6a2bb0c693ba7b5e55e074eb5c84d11220",
+  "inputs": "e79599e1365020aa4911f079bbafd4951bb2056dc21730b049fec2a6c241ec09",
+  "adjudications": "15edcc514d0583be54c275c55b260f2485bcd95d749854730b61c620e3185df7",
+  "vbm": "5.5",
+  "host": "rogue1",
+  "cpu": [
+    20
+  ],
+  "atol": 1e-12,
+  "reltol": [
+    0.001,
+    0.0001
+  ],
+  "timing": "single epoch, warm 1 median 3, public LightCurve and BinaryLightCurve, one CPU; object and input setup excluded"
+}

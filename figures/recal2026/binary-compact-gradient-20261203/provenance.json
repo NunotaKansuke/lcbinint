@@ -1,0 +1,29 @@
+{
+  "revisions": {
+    "lcbinint": {
+      "commit": "6a4aafc994d6f955cbbceb852cd0ceb95091e8c0",
+      "patch_sha256": "d9ff7c930f628f17cf9357f1dce8d414c1d37d840cea7d31d31527b822dea33d"
+    },
+    "autodiff-vbm": {
+      "commit": "24e44d23678c478724b46d6a04be0faa34cfcb79",
+      "patch_sha256": "724837bd5c74cd631f5846ecf11301a28dbf90638e132f337daf9714045cf0ae"
+    }
+  },
+  "host": "rogue1",
+  "packages": {
+    "jax": "0.6.2",
+    "jaxlib": "0.6.2",
+    "VBMicrolensing": "5.5",
+    "numpy": "2.2.6"
+  },
+  "hashes": {
+    "/rogue1_8/nunota/lcbinint/figures/recal2026/binary-compact-gradient-20261203/measure.py": "7c074819e081180e833d9e8a965df5fbe6f8785e9532e3183f8135caae5b7f34",
+    "/rogue1_8/nunota/lcbinint/figures/recal2026/binary-compact-gradient-20261203/render.py": "de58749796bf871a3a227d075400c26f97b1d1516ce9a29f34ae8966e34699ba",
+    "/rogue1_8/nunota/lcbinint/figures/recal2026/adaptive-vbm-six-panel-20261014/inputs.tsv": "e79599e1365020aa4911f079bbafd4951bb2056dc21730b049fec2a6c241ec09",
+    "/rogue1_8/nunota/lcbinint/figures/recal2026/polar-relative-matched-six-panel-20261015/reference-adjudications.tsv": "15edcc514d0583be54c275c55b260f2485bcd95d749854730b61c620e3185df7",
+    "/rogue1_8/nunota/lcbinint/build-accuracy-20261127/angular-main/ffi-build/lcbinint/_lcbinint.cpython-310-x86_64-linux-gnu.so": "e1607a29e28ba11e7bc659df431ca662a976576cd279616ae6950f6bac593f5d",
+    "/rogue1_8/nunota/autodiff-vbm/.claude/worktrees/autodiff-vbm-performance-b905f4/src/autodiff_vbm/_autodiff_vbm_native.cpython-310-x86_64-linux-gnu.so": "3f982b09704f5b39b2af6e1812f07ca1a456104bdd92b784dbf3bcba2bfd3365",
+    "/rogue1_8/nunota/autodiff-vbm/.claude/worktrees/autodiff-vbm-performance-b905f4/src/autodiff_vbm/_autodiff_vbm_limb_native.cpython-310-x86_64-linux-gnu.so": "3547ec68cb503956d7e154a5b0f2d9d8706dbf8eaea9e5b54cb769b04a9a55e4"
+  },
+  "timing": "One float64 static epoch, seven physical gradient parameters, current native LightCurve vs BinaryLightCurve / jitted synchronous jacfwd of autodiff-vbm BinaryLightCurve. Inputs prepared outside timing. One warmup then three alternating paired measurements; median per engine. Warm repeated identical calls include API and allow caches. Cores 20,21,22,23 for uniform value, uniform gradient, linear value, linear gradient. Absolute and relative tolerances both equal target for all engines. Gradient validity is obtained in a separate untimed diagnostics call with value and scaled gradient differences recorded. Prior 2643b747 value maps used atol 1e-12; current values are not a before/after speedup. Earlier atol=1e-12 linear-gradient pilot stopped before first paired row; excluded."
+}

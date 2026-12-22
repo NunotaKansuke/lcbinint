@@ -1,0 +1,68 @@
+diff --git a/native/vbm_limb_ffi.cpp b/native/vbm_limb_ffi.cpp
+index a6e0f7b..8ddc481 100644
+--- a/native/vbm_limb_ffi.cpp
++++ b/native/vbm_limb_ffi.cpp
+@@ -1146,7 +1146,9 @@ ContourDerivativeResult finite_limb_dark_magnification(
+         for (std::size_t k = 1; k < count; ++k) {
+             const LimbNode& inner = node_at(k - 1);
+             const LimbNode& outer = node_at(k);
+-            if (!high_order) {
++            // A contour-count change places a contact inside this annulus.
++            // Use the topology-sensitive embedded rule until it is resolved.
++            if (!high_order || inner.nim < 0 || inner.nim != outer.nim) {
+                 const Jet weight = (outer.cumulative - inner.cumulative)
+                     / (outer.bin_squared - inner.bin_squared);
+                 total_weight[k] = total_weight[k] + weight;
+@@ -1228,6 +1230,29 @@ ContourDerivativeResult finite_limb_dark_magnification(
+                           * h_step / 4.0);
+             }
+         }
++        if (smooth[1]) {
++            // B(x) = x M(rho sqrt(x)) has known origin slope M(0) at
++            // regular source centres. Both outer interpolants can agree
++            // while extrapolating that slope poorly on the first annulus.
++            const auto& edge = node_at(1);
++            const double width = edge.bin_squared;
++            const double secant = edge.mean.value;
++            double slope = secant;
++            for (int j : {2, 3}) {
++                const auto& next = node_at(j);
++                slope -= 0.5 * width * (next.mean.value - secant) /
++                    (next.bin_squared - width);
++            }
++            // Integral of (1 - 2*x/width) against the brightness profile.
++            // Its constant part cancels. Factor the linear-LD moment to
++            // avoid subtracting nearly equal integrals for a narrow annulus.
++            const double mu = std::sqrt(1.0 - width);
++            const double drop = width / (1.0 + mu);
++            const double moment = (a1 / (1.0 - a1 / 3.0)) * (2.0 / 15.0)
++                * drop * drop * (1.0 + 3.0 * mu + mu * mu) / (1.0 + mu);
++            const double defect = std::abs((node_at(0).mean.value - slope) * moment);
++            eval.annulus_error[1][0] = std::max(eval.annulus_error[1][0], defect);
++        }
+         if (!high_order) {
+             // VBM adds the second difference of M at a node to both annuli
+             // that meet there.
+diff --git a/test/test_limb.py b/test/test_limb.py
+index 680cc2f..3b8782d 100644
+--- a/test/test_limb.py
++++ b/test/test_limb.py
+@@ -47,6 +47,18 @@ def test_binary_mag_dark_matches_independent_radial_integral(parameters):
+     assert abs(got - expected) < 1e-5 * max(1.0, abs(expected))
+ 
+ 
++@pytest.mark.fast
++@pytest.mark.parametrize("source_x", [0.5740171038150883, 0.5540171038150883])
++def test_fold_annuli_meet_value_budget(source_x):
++    params = (1.2, 0.1, source_x, -0.024707957997947422, 0.01, 0.5)
++    s, q, x, y, rho, a1 = params
++    model = AutodiffVBM()
++    model.Tol = model.RelTol = 1e-3
++    expected = _fixed_radial_reference(*params, nodes=128)
++    got = float(model.BinaryMagDark(s, q, x, y, rho, a1=a1))
++    assert abs(got - expected) <= model.RelTol * abs(expected)
++
++
+ @pytest.mark.fast
+ def test_binary_mag_dark_gradient_matches_finite_difference():
+     adv = AutodiffVBM()

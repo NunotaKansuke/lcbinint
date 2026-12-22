@@ -1,0 +1,3609 @@
+id	value	gradient	nv	ng	ad_value_us	ad_gradient_us
+0	algebraic_boundary	algebraic_boundary	29	45	93.495	132.822
+1	algebraic_boundary	algebraic_boundary	29	45		
+2	algebraic_boundary	algebraic_boundary	29	45		
+3	algebraic_boundary	algebraic_boundary	29	45		
+8	algebraic_boundary	algebraic_boundary	36	52		
+9	algebraic_boundary	algebraic_boundary	36	52		
+10	algebraic_boundary	algebraic_boundary	52	52		
+11	algebraic_boundary	algebraic_boundary	52	52		
+16	algebraic_boundary	algebraic_boundary	59	149		
+17	algebraic_boundary	algebraic_boundary	45	158		
+18	algebraic_boundary	algebraic_boundary	45	188	71.491	102.362
+19	algebraic_boundary	algebraic_boundary	45	158		
+24	algebraic_boundary	algebraic_boundary	173	323		
+25	algebraic_boundary	algebraic_boundary	173	293		
+26	algebraic_boundary	algebraic_boundary	143	263		
+27	algebraic_boundary	algebraic_boundary	113	233		
+32	algebraic_boundary	algebraic_boundary	112	202		
+33	algebraic_boundary	algebraic_boundary	112	202		
+34	algebraic_boundary	algebraic_boundary	112	142		
+35	algebraic_boundary	algebraic_boundary	112	142		
+40	algebraic_boundary	algebraic_boundary	120	150	46.059	65.571
+41	algebraic_boundary	algebraic_boundary	120	150		
+42	algebraic_boundary	algebraic_boundary	120	120		
+43	algebraic_boundary	algebraic_boundary	120	120		
+48	algebraic_boundary	algebraic_boundary	180	180		
+49	algebraic_boundary	algebraic_boundary	150	180		
+50	algebraic_boundary	algebraic_boundary	120	180		
+51	algebraic_boundary	algebraic_boundary	120	180		
+56	algebraic_boundary	algebraic_boundary	180	270		
+57	algebraic_boundary	algebraic_boundary	180	270		
+58	algebraic_boundary	algebraic_boundary	210	270	427.628	578.106
+59	algebraic_boundary	algebraic_boundary	240	330		
+64	algebraic_boundary	algebraic_boundary	45	180		
+65	algebraic_boundary	algebraic_boundary	45	45		
+66	algebraic_boundary	algebraic_boundary	45	45		
+67	algebraic_boundary	algebraic_boundary	45	45		
+72	algebraic_boundary	algebraic_boundary	112	112		
+73	algebraic_boundary	algebraic_boundary	112	112		
+74	algebraic_boundary	algebraic_boundary	112	112		
+75	algebraic_boundary	algebraic_boundary	112	112		
+80	algebraic_boundary	algebraic_boundary	76	76	133.134	188.876
+81	algebraic_boundary	algebraic_boundary	76	76		
+82	algebraic_boundary	algebraic_boundary	76	76		
+83	algebraic_boundary	algebraic_boundary	76	76		
+88	algebraic_boundary	algebraic_boundary	300	480		
+89	algebraic_boundary	algebraic_boundary	420	510		
+90	algebraic_boundary	algebraic_boundary	270	450		
+91	algebraic_boundary	algebraic_boundary	240	330		
+96	algebraic_boundary	algebraic_boundary	52	52		
+97	algebraic_boundary	algebraic_boundary	52	52		
+98	algebraic_boundary	algebraic_boundary	36	52	74.234	109.08
+99	algebraic_boundary	algebraic_boundary	36	52		
+104	algebraic_boundary	algebraic_boundary	210	300		
+105	algebraic_boundary	algebraic_boundary	240	300		
+106	algebraic_boundary	algebraic_boundary	240	300		
+107	algebraic_boundary	algebraic_boundary	210	300		
+112	algebraic_boundary	algebraic_boundary	36	52		
+113	algebraic_boundary	algebraic_boundary	36	52		
+114	algebraic_boundary	algebraic_boundary	36	36		
+115	algebraic_boundary	algebraic_boundary	36	36		
+120	algebraic_boundary	algebraic_boundary	143	203	50.234	69.507
+121	algebraic_boundary	algebraic_boundary	38	203		
+122	algebraic_boundary	algebraic_boundary	38	203		
+123	algebraic_boundary	algebraic_boundary	38	203		
+128	algebraic_boundary	algebraic_boundary	36	52		
+129	algebraic_boundary	algebraic_boundary	52	52		
+130	algebraic_boundary	algebraic_boundary	52	52		
+131	algebraic_boundary	algebraic_boundary	52	52		
+136	algebraic_boundary	algebraic_boundary	82	232		
+137	algebraic_boundary	algebraic_boundary	293	473		
+138	algebraic_boundary	algebraic_boundary	203	323	49.419	70.074
+139	algebraic_boundary	algebraic_boundary	143	323		
+144	algebraic_boundary	algebraic_boundary	45	218		
+145	algebraic_boundary	algebraic_boundary	45	188		
+146	algebraic_boundary	algebraic_boundary	45	188		
+147	algebraic_boundary	algebraic_boundary	45	188		
+152	algebraic_boundary	algebraic_boundary	112	112		
+153	algebraic_boundary	algebraic_boundary	82	112		
+154	algebraic_boundary	algebraic_boundary	112	112		
+155	algebraic_boundary	algebraic_boundary	112	142		
+160	algebraic_boundary	algebraic_boundary	270	420	80.313	117.307
+161	algebraic_boundary	algebraic_boundary	270	390		
+162	algebraic_boundary	algebraic_boundary	240	360		
+163	algebraic_boundary	algebraic_boundary	210	330		
+168	algebraic_boundary	algebraic_boundary	262	292		
+169	algebraic_boundary	algebraic_boundary	262	292		
+170	algebraic_boundary	algebraic_boundary	202	292		
+171	algebraic_boundary	algebraic_boundary	232	322		
+176	algebraic_boundary	algebraic_boundary	45	45		
+177	algebraic_boundary	algebraic_boundary	45	45		
+178	algebraic_boundary	algebraic_boundary	45	45	71.024	99.905
+179	algebraic_boundary	algebraic_boundary	45	45		
+184	algebraic_boundary	algebraic_boundary	120	150		
+185	algebraic_boundary	algebraic_boundary	120	120		
+186	algebraic_boundary	algebraic_boundary	120	120		
+187	algebraic_boundary	algebraic_boundary	120	120		
+192	algebraic_boundary	algebraic_boundary	149	239		
+193	algebraic_boundary	algebraic_boundary	119	209		
+194	algebraic_boundary	algebraic_boundary	119	209		
+195	algebraic_boundary	algebraic_boundary	89	239		
+200	algebraic_boundary	algebraic_boundary	120	180	45.698	65.508
+201	algebraic_boundary	algebraic_boundary	120	180		
+202	algebraic_boundary	algebraic_boundary	120	180		
+203	algebraic_boundary	algebraic_boundary	120	120		
+208	algebraic_boundary	algebraic_boundary	29	45		
+209	algebraic_boundary	algebraic_boundary	29	45		
+210	algebraic_boundary	algebraic_boundary	29	45		
+211	algebraic_boundary	algebraic_boundary	45	45		
+216	algebraic_boundary	algebraic_boundary	97	187		
+217	algebraic_boundary	algebraic_boundary	97	187		
+218	algebraic_boundary	algebraic_boundary	97	157	104.211	155.633
+219	algebraic_boundary	algebraic_boundary	149	217		
+224	algebraic_boundary	algebraic_boundary	36	36		
+225	algebraic_boundary	algebraic_boundary	36	36		
+226	algebraic_boundary	algebraic_boundary	36	36		
+227	algebraic_boundary	algebraic_boundary	36	52		
+232	algebraic_boundary	algebraic_boundary	67	127		
+233	algebraic_boundary	algebraic_boundary	67	97		
+234	algebraic_boundary	algebraic_boundary	67	97		
+235	algebraic_boundary	algebraic_boundary	67	97		
+240	algebraic_boundary	algebraic_boundary	180	210	67.084	96.023
+241	algebraic_boundary	algebraic_boundary	180	180		
+242	algebraic_boundary	algebraic_boundary	180	180		
+243	algebraic_boundary	algebraic_boundary	180	240		
+248	algebraic_boundary	algebraic_boundary	120	210		
+249	algebraic_boundary	algebraic_boundary	120	210		
+250	algebraic_boundary	algebraic_boundary	120	180		
+251	algebraic_boundary	algebraic_boundary	120	180		
+256	algebraic_boundary	algebraic_boundary	36	36		
+257	algebraic_boundary	algebraic_boundary	36	36		
+258	algebraic_boundary	algebraic_boundary	36	36	108.586	159.574
+259	algebraic_boundary	algebraic_boundary	36	36		
+264	algebraic_boundary	algebraic_boundary	300	420		
+265	algebraic_boundary	algebraic_boundary	330	420		
+266	algebraic_boundary	algebraic_boundary	270	450		
+267	algebraic_boundary	algebraic_boundary	300	450		
+272	algebraic_boundary	algebraic_boundary	120	120		
+273	algebraic_boundary	algebraic_boundary	90	120		
+274	algebraic_boundary	algebraic_boundary	90	120		
+275	algebraic_boundary	algebraic_boundary	60	120		
+280	algebraic_boundary	algebraic_boundary	59	119	67.572	98.301
+281	algebraic_boundary	algebraic_boundary	59	119		
+282	algebraic_boundary	algebraic_boundary	59	149		
+283	algebraic_boundary	algebraic_boundary	89	89		
+288	algebraic_boundary	algebraic_boundary	120	150		
+289	algebraic_boundary	algebraic_boundary	120	150		
+290	algebraic_boundary	algebraic_boundary	120	150		
+291	algebraic_boundary	algebraic_boundary	120	150		
+296	algebraic_boundary	algebraic_boundary	52	52		
+297	algebraic_boundary	algebraic_boundary	52	52		
+298	algebraic_boundary	algebraic_boundary	36	52	64.339	98.439
+299	algebraic_boundary	algebraic_boundary	36	52		
+304	algebraic_boundary	algebraic_boundary	76	241		
+305	algebraic_boundary	algebraic_boundary	76	211		
+306	algebraic_boundary	algebraic_boundary	76	211		
+307	algebraic_boundary	algebraic_boundary	76	76		
+312	algebraic_boundary	algebraic_boundary	22	38		
+313	algebraic_boundary	algebraic_boundary	22	38		
+314	algebraic_boundary	algebraic_boundary	22	173		
+315	algebraic_boundary	algebraic_boundary	38	173		
+320	algebraic_boundary	algebraic_boundary	60	150	47.068	66.892
+321	algebraic_boundary	algebraic_boundary	90	120		
+322	algebraic_boundary	algebraic_boundary	120	120		
+323	algebraic_boundary	algebraic_boundary	90	180		
+328	algebraic_boundary	algebraic_boundary	180	240		
+329	algebraic_boundary	algebraic_boundary	60	68		
+330	algebraic_boundary	algebraic_boundary	36	68		
+331	algebraic_boundary	algebraic_boundary	36	60		
+336	algebraic_boundary	algebraic_boundary	112	172		
+337	algebraic_boundary	algebraic_boundary	82	142		
+338	algebraic_boundary	algebraic_boundary	112	142	309.719	436.319
+339	algebraic_boundary	algebraic_boundary	112	142		
+344	algebraic_boundary	algebraic_boundary	105	195		
+345	algebraic_boundary	algebraic_boundary	105	195		
+346	algebraic_boundary	algebraic_boundary	105	195		
+347	algebraic_boundary	algebraic_boundary	105	195		
+352	algebraic_boundary	algebraic_boundary	165	255		
+353	algebraic_boundary	algebraic_boundary	165	255		
+354	algebraic_boundary	algebraic_boundary	165	225		
+355	algebraic_boundary	algebraic_boundary	135	225		
+360	algebraic_boundary	algebraic_boundary	36	52	84.984	127.117
+361	algebraic_boundary	algebraic_boundary	52	52		
+362	algebraic_boundary	algebraic_boundary	52	52		
+363	algebraic_boundary	algebraic_boundary	52	52		
+368	algebraic_boundary	algebraic_boundary	36	36		
+369	algebraic_boundary	algebraic_boundary	36	36		
+370	algebraic_boundary	algebraic_boundary	36	36		
+371	algebraic_boundary	algebraic_boundary	36	36		
+376	algebraic_boundary	algebraic_boundary	180	210		
+377	algebraic_boundary	algebraic_boundary	150	210		
+378	algebraic_boundary	algebraic_boundary	150	240	60.647	83.555
+379	algebraic_boundary	algebraic_boundary	210	240		
+384	algebraic_boundary	algebraic_boundary	292	322		
+385	algebraic_boundary	algebraic_boundary	292	322		
+386	algebraic_boundary	algebraic_boundary	262	322		
+387	algebraic_boundary	algebraic_boundary	292	322		
+392	algebraic_boundary	algebraic_boundary	270	330		
+393	algebraic_boundary	algebraic_boundary	210	270		
+394	algebraic_boundary	algebraic_boundary	210	270		
+395	algebraic_boundary	algebraic_boundary	210	270		
+400	algebraic_boundary	algebraic_boundary	82	172	56.261	80.375
+401	algebraic_boundary	algebraic_boundary	82	172		
+402	algebraic_boundary	algebraic_boundary	82	172		
+403	algebraic_boundary	algebraic_boundary	112	202		
+408	algebraic_boundary	algebraic_boundary	45	45		
+409	algebraic_boundary	algebraic_boundary	29	45		
+410	algebraic_boundary	algebraic_boundary	45	45		
+411	algebraic_boundary	algebraic_boundary	45	45		
+416	algebraic_boundary	algebraic_boundary	52	52		
+417	algebraic_boundary	algebraic_boundary	36	52		
+418	algebraic_boundary	algebraic_boundary	36	52	77.99	117.82
+419	algebraic_boundary	algebraic_boundary	36	36		
+424	algebraic_boundary	algebraic_boundary	322	352		
+425	algebraic_boundary	algebraic_boundary	292	412		
+426	algebraic_boundary	algebraic_boundary	412	502		
+427	algebraic_boundary	algebraic_boundary	352	442		
+432	algebraic_boundary	algebraic_boundary	150	180		
+433	algebraic_boundary	algebraic_boundary	120	180		
+434	algebraic_boundary	algebraic_boundary	120	210		
+435	algebraic_boundary	algebraic_boundary	150	210		
+440	algebraic_boundary	algebraic_boundary	112	112	364.875	510.17
+441	algebraic_boundary	algebraic_boundary	112	142		
+442	algebraic_boundary	algebraic_boundary	112	112		
+443	algebraic_boundary	algebraic_boundary	112	112		
+448	algebraic_boundary	algebraic_boundary	36	36		
+449	algebraic_boundary	algebraic_boundary	36	36		
+450	algebraic_boundary	algebraic_boundary	36	36		
+451	algebraic_boundary	algebraic_boundary	36	36		
+456	algebraic_boundary	algebraic_boundary	82	82		
+457	algebraic_boundary	algebraic_boundary	82	82		
+458	algebraic_boundary	algebraic_boundary	82	82	48.208	69.964
+459	algebraic_boundary	algebraic_boundary	82	82		
+464	algebraic_boundary	algebraic_boundary	150	180		
+465	algebraic_boundary	algebraic_boundary	150	180		
+466	algebraic_boundary	algebraic_boundary	120	180		
+467	algebraic_boundary	algebraic_boundary	90	180		
+472	algebraic_boundary	algebraic_boundary	173	203		
+473	algebraic_boundary	algebraic_boundary	38	203		
+474	algebraic_boundary	algebraic_boundary	38	203		
+475	algebraic_boundary	algebraic_boundary	38	203		
+480	algebraic_boundary	algebraic_boundary	150	180	101.419	139.543
+481	algebraic_boundary	algebraic_boundary	180	180		
+482	algebraic_boundary	algebraic_boundary	120	180		
+483	algebraic_boundary	algebraic_boundary	120	180		
+488	algebraic_boundary	algebraic_boundary	36	36		
+489	algebraic_boundary	algebraic_boundary	36	36		
+490	algebraic_boundary	algebraic_boundary	36	36		
+491	algebraic_boundary	algebraic_boundary	36	36		
+496	algebraic_boundary	algebraic_boundary	180	300		
+497	algebraic_boundary	algebraic_boundary	180	330		
+498	algebraic_boundary	algebraic_boundary	180	300	179.982	251.429
+499	algebraic_boundary	algebraic_boundary	180	270		
+504	algebraic_boundary	algebraic_boundary	142	202		
+505	algebraic_boundary	algebraic_boundary	172	232		
+506	algebraic_boundary	algebraic_boundary	202	292		
+507	algebraic_boundary	algebraic_boundary	142	232		
+512	algebraic_boundary	algebraic_boundary	89	89		
+513	algebraic_boundary	algebraic_boundary	89	89		
+514	algebraic_boundary	algebraic_boundary	89	89		
+515	algebraic_boundary	algebraic_boundary	89	89		
+520	algebraic_boundary	algebraic_boundary	120	240	54.596	75.48
+521	algebraic_boundary	algebraic_boundary	180	210		
+522	algebraic_boundary	algebraic_boundary	180	270		
+523	algebraic_boundary	algebraic_boundary	180	240		
+528	algebraic_boundary	algebraic_boundary	180	180		
+529	algebraic_boundary	algebraic_boundary	180	180		
+530	algebraic_boundary	algebraic_boundary	150	180		
+531	algebraic_boundary	algebraic_boundary	150	180		
+536	algebraic_boundary	algebraic_boundary	142	532		
+537	algebraic_boundary	algebraic_boundary	263	413		
+538	algebraic_boundary	algebraic_boundary	203	323	49.536	71.125
+539	algebraic_boundary	algebraic_boundary	173	293		
+544	algebraic_boundary	algebraic_boundary	52	84		
+545	algebraic_boundary	algebraic_boundary	188	218		
+546	algebraic_boundary	algebraic_boundary	188	188		
+547	algebraic_boundary	algebraic_boundary	188	218		
+552	algebraic_boundary	algebraic_boundary	150	240		
+553	algebraic_boundary	algebraic_boundary	150	240		
+554	algebraic_boundary	algebraic_boundary	120	240		
+555	algebraic_boundary	algebraic_boundary	120	240		
+560	algebraic_boundary	algebraic_boundary	29	53	107.404	150.181
+561	algebraic_boundary	algebraic_boundary	45	53		
+562	algebraic_boundary	algebraic_boundary	45	53		
+563	algebraic_boundary	algebraic_boundary	45	45		
+568	algebraic_boundary	algebraic_boundary	45	45		
+569	algebraic_boundary	algebraic_boundary	45	45		
+570	algebraic_boundary	algebraic_boundary	45	45		
+571	algebraic_boundary	algebraic_boundary	45	180		
+576	algebraic_boundary	algebraic_boundary	45	210		
+577	algebraic_boundary	algebraic_boundary	45	210		
+578	algebraic_boundary	algebraic_boundary	45	180	167.373	244.256
+579	algebraic_boundary	algebraic_boundary	45	210		
+584	algebraic_boundary	algebraic_boundary	36	36		
+585	algebraic_boundary	algebraic_boundary	36	60		
+586	algebraic_boundary	algebraic_boundary	44	60		
+587	algebraic_boundary	algebraic_boundary	180	240		
+592	algebraic_boundary	algebraic_boundary	76	76		
+593	algebraic_boundary	algebraic_boundary	76	76		
+594	algebraic_boundary	algebraic_boundary	76	76		
+595	algebraic_boundary	algebraic_boundary	76	76		
+600	algebraic_boundary	algebraic_boundary	82	172	69.275	97.4
+601	algebraic_boundary	algebraic_boundary	82	142		
+602	algebraic_boundary	algebraic_boundary	82	142		
+603	algebraic_boundary	algebraic_boundary	82	142		
+608	algebraic_boundary	algebraic_boundary	53	53		
+609	algebraic_boundary	algebraic_boundary	37	53		
+610	algebraic_boundary	algebraic_boundary	37	53		
+611	algebraic_boundary	algebraic_boundary	53	53		
+616	algebraic_boundary	algebraic_boundary	59	89		
+617	algebraic_boundary	algebraic_boundary	59	89		
+618	algebraic_boundary	algebraic_boundary	59	119	104.365	147.663
+619	algebraic_boundary	algebraic_boundary	59	119		
+624	algebraic_boundary	algebraic_boundary	119	119		
+625	algebraic_boundary	algebraic_boundary	89	119		
+626	algebraic_boundary	algebraic_boundary	89	119		
+627	algebraic_boundary	algebraic_boundary	89	119		
+632	algebraic_boundary	algebraic_boundary	120	210		
+633	algebraic_boundary	algebraic_boundary	120	210		
+634	algebraic_boundary	algebraic_boundary	120	210		
+635	algebraic_boundary	algebraic_boundary	120	210		
+640	algebraic_boundary	algebraic_boundary	36	36	62.047	90.751
+641	algebraic_boundary	algebraic_boundary	36	36		
+642	algebraic_boundary	algebraic_boundary	36	36		
+643	algebraic_boundary	algebraic_boundary	36	36		
+648	algebraic_boundary	algebraic_boundary	113	113		
+649	algebraic_boundary	algebraic_boundary	113	113		
+650	algebraic_boundary	algebraic_boundary	83	113		
+651	algebraic_boundary	algebraic_boundary	67	113		
+656	algebraic_boundary	algebraic_boundary	120	180		
+657	algebraic_boundary	algebraic_boundary	120	180		
+658	algebraic_boundary	algebraic_boundary	120	180	68.105	98.639
+659	algebraic_boundary	algebraic_boundary	120	180		
+664	algebraic_boundary	algebraic_boundary	36	44		
+665	algebraic_boundary	algebraic_boundary	36	60		
+666	algebraic_boundary	algebraic_boundary	36	60		
+667	algebraic_boundary	algebraic_boundary	36	60		
+672	algebraic_boundary	algebraic_boundary	36	52		
+673	algebraic_boundary	algebraic_boundary	36	52		
+674	algebraic_boundary	algebraic_boundary	36	52		
+675	algebraic_boundary	algebraic_boundary	36	52		
+680	algebraic_boundary	algebraic_boundary	36	36	72.804	109.047
+681	algebraic_boundary	algebraic_boundary	36	36		
+682	algebraic_boundary	algebraic_boundary	36	52		
+683	algebraic_boundary	algebraic_boundary	36	52		
+688	algebraic_boundary	algebraic_boundary	330	420		
+689	algebraic_boundary	algebraic_boundary	360	420		
+690	algebraic_boundary	algebraic_boundary	360	450		
+691	algebraic_boundary	algebraic_boundary	360	480		
+696	algebraic_boundary	algebraic_boundary	203	263		
+697	algebraic_boundary	algebraic_boundary	203	263		
+698	algebraic_boundary	algebraic_boundary	173	233	47.41	66.066
+699	algebraic_boundary	algebraic_boundary	173	233		
+704	algebraic_boundary	algebraic_boundary	262	262		
+705	algebraic_boundary	algebraic_boundary	262	262		
+706	algebraic_boundary	algebraic_boundary	262	262		
+707	algebraic_boundary	algebraic_boundary	262	292		
+712	algebraic_boundary	algebraic_boundary	202	262		
+713	algebraic_boundary	algebraic_boundary	202	262		
+714	algebraic_boundary	algebraic_boundary	202	262		
+715	algebraic_boundary	algebraic_boundary	202	262		
+720	algebraic_boundary	algebraic_boundary	240	360	65.25	92.363
+721	algebraic_boundary	algebraic_boundary	270	360		
+722	algebraic_boundary	algebraic_boundary	120	240		
+723	algebraic_boundary	algebraic_boundary	150	240		
+728	algebraic_boundary	algebraic_boundary	450	570		
+729	algebraic_boundary	algebraic_boundary	300	450		
+730	algebraic_boundary	algebraic_boundary	270	390		
+731	algebraic_boundary	algebraic_boundary	180	240		
+736	algebraic_boundary	algebraic_boundary	97	97		
+737	algebraic_boundary	algebraic_boundary	97	97		
+738	algebraic_boundary	algebraic_boundary	97	97	393.438	564.494
+739	algebraic_boundary	algebraic_boundary	97	97		
+744	algebraic_boundary	algebraic_boundary	173	263		
+745	algebraic_boundary	algebraic_boundary	173	293		
+746	algebraic_boundary	algebraic_boundary	203	383		
+747	algebraic_boundary	algebraic_boundary	203	323		
+752	algebraic_boundary	algebraic_boundary	60	76		
+753	algebraic_boundary	algebraic_boundary	60	76		
+754	algebraic_boundary	algebraic_boundary	76	76		
+755	algebraic_boundary	algebraic_boundary	76	76		
+760	algebraic_boundary	algebraic_boundary	112	112	308.384	443.452
+761	algebraic_boundary	algebraic_boundary	112	112		
+762	algebraic_boundary	algebraic_boundary	112	112		
+763	algebraic_boundary	algebraic_boundary	112	112		
+768	algebraic_boundary	algebraic_boundary	89	157		
+769	algebraic_boundary	algebraic_boundary	89	157		
+770	algebraic_boundary	algebraic_boundary	89	157		
+771	algebraic_boundary	algebraic_boundary	89	157		
+776	algebraic_boundary	algebraic_boundary	82	112		
+777	algebraic_boundary	algebraic_boundary	112	142		
+778	algebraic_boundary	algebraic_boundary	112	142	62.141	94.913
+779	algebraic_boundary	algebraic_boundary	112	172		
+784	algebraic_boundary	algebraic_boundary	172	262		
+785	algebraic_boundary	algebraic_boundary	172	262		
+786	algebraic_boundary	algebraic_boundary	142	262		
+787	algebraic_boundary	algebraic_boundary	142	232		
+792	algebraic_boundary	algebraic_boundary	89	149		
+793	algebraic_boundary	algebraic_boundary	89	119		
+794	algebraic_boundary	algebraic_boundary	89	119		
+795	algebraic_boundary	algebraic_boundary	89	89		
+800	algebraic_boundary	algebraic_boundary	45	53	90.436	127.576
+801	algebraic_boundary	algebraic_boundary	45	53		
+802	algebraic_boundary	algebraic_boundary	45	53		
+803	algebraic_boundary	algebraic_boundary	45	53		
+808	algebraic_boundary	algebraic_boundary	52	52		
+809	algebraic_boundary	algebraic_boundary	52	52		
+810	algebraic_boundary	algebraic_boundary	52	52		
+811	algebraic_boundary	algebraic_boundary	52	52		
+816	algebraic_boundary	algebraic_boundary	36	36		
+817	algebraic_boundary	algebraic_boundary	36	36		
+818	algebraic_boundary	algebraic_boundary	36	36	147.847	218.816
+819	algebraic_boundary	algebraic_boundary	36	36		
+824	algebraic_boundary	algebraic_boundary	52	52		
+825	algebraic_boundary	algebraic_boundary	36	52		
+826	algebraic_boundary	algebraic_boundary	36	52		
+827	algebraic_boundary	algebraic_boundary	36	36		
+832	algebraic_boundary	algebraic_boundary	120	180		
+833	algebraic_boundary	algebraic_boundary	120	180		
+834	algebraic_boundary	algebraic_boundary	120	150		
+835	algebraic_boundary	algebraic_boundary	120	150		
+840	algebraic_boundary	algebraic_boundary	36	36	72.876	113.095
+841	algebraic_boundary	algebraic_boundary	36	36		
+842	algebraic_boundary	algebraic_boundary	36	36		
+843	algebraic_boundary	algebraic_boundary	36	36		
+848	algebraic_boundary	algebraic_boundary	14	38		
+849	algebraic_boundary	algebraic_boundary	22	38		
+850	algebraic_boundary	algebraic_boundary	22	38		
+851	algebraic_boundary	algebraic_boundary	22	143		
+856	algebraic_boundary	algebraic_boundary	36	36		
+857	algebraic_boundary	algebraic_boundary	36	36		
+858	algebraic_boundary	algebraic_boundary	36	36	256.803	371.022
+859	algebraic_boundary	algebraic_boundary	36	36		
+864	algebraic_boundary	algebraic_boundary	263	353		
+865	algebraic_boundary	algebraic_boundary	233	383		
+866	algebraic_boundary	algebraic_boundary	233	323		
+867	algebraic_boundary	algebraic_boundary	203	263		
+872	algebraic_boundary	algebraic_boundary	180	210		
+873	algebraic_boundary	algebraic_boundary	180	300		
+874	algebraic_boundary	algebraic_boundary	330	480		
+875	algebraic_boundary	algebraic_boundary	210	300		
+880	algebraic_boundary	algebraic_boundary	202	262	151.312	211.381
+881	algebraic_boundary	algebraic_boundary	202	262		
+882	algebraic_boundary	algebraic_boundary	202	262		
+883	algebraic_boundary	algebraic_boundary	202	262		
+888	algebraic_boundary	algebraic_boundary	180	270		
+889	algebraic_boundary	algebraic_boundary	180	270		
+890	algebraic_boundary	algebraic_boundary	150	270		
+891	algebraic_boundary	algebraic_boundary	150	240		
+896	algebraic_boundary	algebraic_boundary	36	52		
+897	algebraic_boundary	algebraic_boundary	36	36		
+898	algebraic_boundary	algebraic_boundary	36	36	68.213	103.41
+899	algebraic_boundary	algebraic_boundary	36	36		
+904	algebraic_boundary	algebraic_boundary	52	52		
+905	algebraic_boundary	algebraic_boundary	36	52		
+906	algebraic_boundary	algebraic_boundary	36	52		
+907	algebraic_boundary	algebraic_boundary	36	36		
+912	algebraic_boundary	algebraic_boundary	76	211		
+913	algebraic_boundary	algebraic_boundary	76	76		
+914	algebraic_boundary	algebraic_boundary	76	76		
+915	algebraic_boundary	algebraic_boundary	76	76		
+920	algebraic_boundary	algebraic_boundary	382	412	474.563	655.703
+921	algebraic_boundary	algebraic_boundary	412	502		
+922	algebraic_boundary	algebraic_boundary	352	412		
+923	algebraic_boundary	algebraic_boundary	202	292		
+928	algebraic_boundary	algebraic_boundary	180	300		
+929	algebraic_boundary	algebraic_boundary	180	270		
+930	algebraic_boundary	algebraic_boundary	180	240		
+931	algebraic_boundary	algebraic_boundary	180	270		
+936	algebraic_boundary	algebraic_boundary	83	113		
+937	algebraic_boundary	algebraic_boundary	83	113		
+938	algebraic_boundary	algebraic_boundary	83	113	217.19	316.378
+939	algebraic_boundary	algebraic_boundary	67	121		
+944	algebraic_boundary	algebraic_boundary	180	240		
+945	algebraic_boundary	algebraic_boundary	180	210		
+946	algebraic_boundary	algebraic_boundary	60	76		
+947	algebraic_boundary	algebraic_boundary	36	60		
+952	algebraic_boundary	algebraic_boundary	270	330		
+953	algebraic_boundary	algebraic_boundary	270	360		
+954	algebraic_boundary	algebraic_boundary	330	360		
+955	algebraic_boundary	algebraic_boundary	330	360		
+960	algebraic_boundary	algebraic_boundary	36	52	74.408	112.374
+961	algebraic_boundary	algebraic_boundary	36	36		
+962	algebraic_boundary	algebraic_boundary	36	36		
+963	algebraic_boundary	algebraic_boundary	36	36		
+968	algebraic_boundary	algebraic_boundary	180	240		
+969	algebraic_boundary	algebraic_boundary	180	240		
+970	algebraic_boundary	algebraic_boundary	180	240		
+971	algebraic_boundary	algebraic_boundary	180	240		
+976	algebraic_boundary	algebraic_boundary	52	60		
+977	algebraic_boundary	algebraic_boundary	52	60		
+978	algebraic_boundary	algebraic_boundary	36	60	62.871	91.663
+979	algebraic_boundary	algebraic_boundary	36	60		
+984	algebraic_boundary	algebraic_boundary	142	202		
+985	algebraic_boundary	algebraic_boundary	112	202		
+986	algebraic_boundary	algebraic_boundary	112	202		
+987	algebraic_boundary	algebraic_boundary	112	202		
+992	algebraic_boundary	algebraic_boundary	36	36		
+993	algebraic_boundary	algebraic_boundary	36	36		
+994	algebraic_boundary	algebraic_boundary	36	36		
+995	algebraic_boundary	algebraic_boundary	36	36		
+1000	algebraic_boundary	algebraic_boundary	150	180	383.538	539.434
+1001	algebraic_boundary	algebraic_boundary	150	180		
+1002	algebraic_boundary	algebraic_boundary	150	210		
+1003	algebraic_boundary	algebraic_boundary	240	330		
+1008	algebraic_boundary	algebraic_boundary	120	150		
+1009	algebraic_boundary	algebraic_boundary	120	120		
+1010	algebraic_boundary	algebraic_boundary	90	150		
+1011	algebraic_boundary	algebraic_boundary	90	150		
+1016	algebraic_boundary	algebraic_boundary	89	119		
+1017	algebraic_boundary	algebraic_boundary	89	89		
+1018	algebraic_boundary	algebraic_boundary	89	89	73.08	110.517
+1019	algebraic_boundary	algebraic_boundary	89	89		
+1024	algebraic_boundary	algebraic_boundary	180	240		
+1025	algebraic_boundary	algebraic_boundary	150	300		
+1026	algebraic_boundary	algebraic_boundary	180	300		
+1027	algebraic_boundary	algebraic_boundary	240	330		
+1032	algebraic_boundary	algebraic_boundary	76	76		
+1033	algebraic_boundary	algebraic_boundary	76	76		
+1034	algebraic_boundary	algebraic_boundary	76	76		
+1035	algebraic_boundary	algebraic_boundary	76	76		
+1040	algebraic_boundary	algebraic_boundary	322	322	168.709	236.077
+1041	algebraic_boundary	algebraic_boundary	262	322		
+1042	algebraic_boundary	algebraic_boundary	262	322		
+1043	algebraic_boundary	algebraic_boundary	262	322		
+1048	algebraic_boundary	algebraic_boundary	127	203		
+1049	algebraic_boundary	algebraic_boundary	67	203		
+1050	algebraic_boundary	algebraic_boundary	97	173		
+1051	algebraic_boundary	algebraic_boundary	97	173		
+1056	algebraic_boundary	algebraic_boundary	90	180		
+1057	algebraic_boundary	algebraic_boundary	90	180		
+1058	algebraic_boundary	algebraic_boundary	60	150	54.38	73.178
+1059	algebraic_boundary	algebraic_boundary	90	150		
+1064	algebraic_boundary	algebraic_boundary	120	180		
+1065	algebraic_boundary	algebraic_boundary	120	180		
+1066	algebraic_boundary	algebraic_boundary	120	180		
+1067	algebraic_boundary	algebraic_boundary	120	180		
+1072	algebraic_boundary	algebraic_boundary	142	142		
+1073	algebraic_boundary	algebraic_boundary	142	142		
+1074	algebraic_boundary	algebraic_boundary	142	142		
+1075	algebraic_boundary	algebraic_boundary	142	142		
+1080	algebraic_boundary	algebraic_boundary	45	45	95.412	136.426
+1081	algebraic_boundary	algebraic_boundary	29	45		
+1082	algebraic_boundary	algebraic_boundary	45	45		
+1083	algebraic_boundary	algebraic_boundary	45	45		
+1088	algebraic_boundary	algebraic_boundary	180	270		
+1089	algebraic_boundary	algebraic_boundary	180	300		
+1090	algebraic_boundary	algebraic_boundary	180	300		
+1091	algebraic_boundary	algebraic_boundary	180	300		
+1096	algebraic_boundary	algebraic_boundary	232	322		
+1097	algebraic_boundary	algebraic_boundary	232	292		
+1098	algebraic_boundary	algebraic_boundary	202	262	119.136	169.641
+1099	algebraic_boundary	algebraic_boundary	76	76		
+1104	algebraic_boundary	algebraic_boundary	52	165		
+1105	algebraic_boundary	algebraic_boundary	52	157		
+1106	algebraic_boundary	algebraic_boundary	52	52		
+1107	algebraic_boundary	algebraic_boundary	36	52		
+1112	algebraic_boundary	algebraic_boundary	52	52		
+1113	algebraic_boundary	algebraic_boundary	52	52		
+1114	algebraic_boundary	algebraic_boundary	52	52		
+1115	algebraic_boundary	algebraic_boundary	36	52		
+1120	algebraic_boundary	algebraic_boundary	203	263	49.201	67.333
+1121	algebraic_boundary	algebraic_boundary	203	203		
+1122	algebraic_boundary	algebraic_boundary	173	233		
+1123	algebraic_boundary	algebraic_boundary	173	233		
+1128	algebraic_boundary	algebraic_boundary	112	172		
+1129	algebraic_boundary	algebraic_boundary	112	142		
+1130	algebraic_boundary	algebraic_boundary	112	172		
+1131	algebraic_boundary	algebraic_boundary	112	142		
+1136	algebraic_boundary	algebraic_boundary	180	330		
+1137	algebraic_boundary	algebraic_boundary	180	300		
+1138	algebraic_boundary	algebraic_boundary	180	300	204.568	276.126
+1139	algebraic_boundary	algebraic_boundary	180	270		
+1144	algebraic_boundary	algebraic_boundary	149	419		
+1145	algebraic_boundary	algebraic_boundary	209	419		
+1146	algebraic_boundary	algebraic_boundary	389	509		
+1147	algebraic_boundary	algebraic_boundary	299	539		
+1152	algebraic_boundary	algebraic_boundary	76	271		
+1153	algebraic_boundary	algebraic_boundary	76	271		
+1154	algebraic_boundary	algebraic_boundary	76	241		
+1155	algebraic_boundary	algebraic_boundary	76	241		
+1160	algebraic_boundary	algebraic_boundary	143	263	49.877	69.606
+1161	algebraic_boundary	algebraic_boundary	173	263		
+1162	algebraic_boundary	algebraic_boundary	38	233		
+1163	algebraic_boundary	algebraic_boundary	173	233		
+1168	algebraic_boundary	algebraic_boundary	45	45		
+1169	algebraic_boundary	algebraic_boundary	45	45		
+1170	algebraic_boundary	algebraic_boundary	45	45		
+1171	algebraic_boundary	algebraic_boundary	45	45		
+1176	algebraic_boundary	algebraic_boundary	202	262		
+1177	algebraic_boundary	algebraic_boundary	202	262		
+1178	algebraic_boundary	algebraic_boundary	232	262	205.086	285.184
+1179	algebraic_boundary	algebraic_boundary	232	262		
+1184	algebraic_boundary	algebraic_boundary	120	180		
+1185	algebraic_boundary	algebraic_boundary	120	180		
+1186	algebraic_boundary	algebraic_boundary	120	180		
+1187	algebraic_boundary	algebraic_boundary	120	180		
+1192	algebraic_boundary	algebraic_boundary	36	36		
+1193	algebraic_boundary	algebraic_boundary	36	36		
+1194	algebraic_boundary	algebraic_boundary	36	36		
+1195	algebraic_boundary	algebraic_boundary	36	36		
+1200	algebraic_boundary	algebraic_boundary	120	180	78.736	110.44
+1201	algebraic_boundary	algebraic_boundary	120	180		
+1202	algebraic_boundary	algebraic_boundary	120	210		
+1203	algebraic_boundary	algebraic_boundary	120	210		
+1208	algebraic_boundary	algebraic_boundary	45	150		
+1209	algebraic_boundary	algebraic_boundary	45	45		
+1210	algebraic_boundary	algebraic_boundary	45	45		
+1211	algebraic_boundary	algebraic_boundary	45	45		
+1216	algebraic_boundary	algebraic_boundary	120	120		
+1217	algebraic_boundary	algebraic_boundary	90	120		
+1218	algebraic_boundary	algebraic_boundary	120	120	48.826	70.063
+1219	algebraic_boundary	algebraic_boundary	120	150		
+1224	algebraic_boundary	algebraic_boundary	322	502		
+1225	algebraic_boundary	algebraic_boundary	352	502		
+1226	algebraic_boundary	algebraic_boundary	262	382		
+1227	algebraic_boundary	algebraic_boundary	262	382		
+1232	algebraic_boundary	algebraic_boundary	52	52		
+1233	algebraic_boundary	algebraic_boundary	52	52		
+1234	algebraic_boundary	algebraic_boundary	52	52		
+1235	algebraic_boundary	algebraic_boundary	36	52		
+1240	algebraic_boundary	algebraic_boundary	420	690	92.286	129.945
+1241	algebraic_boundary	algebraic_boundary	420	660		
+1242	algebraic_boundary	algebraic_boundary	420	720		
+1243	algebraic_boundary	algebraic_boundary	270	450		
+1248	algebraic_boundary	algebraic_boundary	112	112		
+1249	algebraic_boundary	algebraic_boundary	112	142		
+1250	algebraic_boundary	algebraic_boundary	112	112		
+1251	algebraic_boundary	algebraic_boundary	112	112		
+1256	algebraic_boundary	algebraic_boundary	240	300		
+1257	algebraic_boundary	algebraic_boundary	240	300		
+1258	algebraic_boundary	algebraic_boundary	240	300	48.466	68.92
+1259	algebraic_boundary	algebraic_boundary	240	300		
+1264	algebraic_boundary	algebraic_boundary	210	300		
+1265	algebraic_boundary	algebraic_boundary	210	300		
+1266	algebraic_boundary	algebraic_boundary	210	300		
+1267	algebraic_boundary	algebraic_boundary	210	300		
+1272	algebraic_boundary	algebraic_boundary	233	353		
+1273	algebraic_boundary	algebraic_boundary	233	293		
+1274	algebraic_boundary	algebraic_boundary	233	293		
+1275	algebraic_boundary	algebraic_boundary	233	323		
+1280	algebraic_boundary	algebraic_boundary	76	271	262.618	363.356
+1281	algebraic_boundary	algebraic_boundary	76	271		
+1282	algebraic_boundary	algebraic_boundary	211	271		
+1283	algebraic_boundary	algebraic_boundary	211	271		
+1288	algebraic_boundary	algebraic_boundary	52	52		
+1289	algebraic_boundary	algebraic_boundary	52	52		
+1290	algebraic_boundary	algebraic_boundary	52	52		
+1291	algebraic_boundary	algebraic_boundary	52	52		
+1296	algebraic_boundary	algebraic_boundary	59	89		
+1297	algebraic_boundary	algebraic_boundary	59	89		
+1298	algebraic_boundary	algebraic_boundary	89	119	63.219	93.655
+1299	algebraic_boundary	algebraic_boundary	59	119		
+1304	algebraic_boundary	algebraic_boundary	202	322		
+1305	algebraic_boundary	algebraic_boundary	202	352		
+1306	algebraic_boundary	algebraic_boundary	353	473		
+1307	algebraic_boundary	algebraic_boundary	263	353		
+1312	algebraic_boundary	algebraic_boundary	52	187		
+1313	algebraic_boundary	algebraic_boundary	52	187		
+1314	algebraic_boundary	algebraic_boundary	52	217		
+1315	algebraic_boundary	algebraic_boundary	52	187		
+1320	algebraic_boundary	algebraic_boundary	150	210	54.044	76.994
+1321	algebraic_boundary	algebraic_boundary	180	180		
+1322	algebraic_boundary	algebraic_boundary	150	180		
+1323	algebraic_boundary	algebraic_boundary	150	180		
+1328	algebraic_boundary	algebraic_boundary	82	172		
+1329	algebraic_boundary	algebraic_boundary	82	112		
+1330	algebraic_boundary	algebraic_boundary	52	82		
+1331	algebraic_boundary	algebraic_boundary	82	82		
+1336	algebraic_boundary	algebraic_boundary	150	180		
+1337	algebraic_boundary	algebraic_boundary	150	180		
+1338	algebraic_boundary	algebraic_boundary	45	180	60.017	86.623
+1339	algebraic_boundary	algebraic_boundary	45	180		
+1344	algebraic_boundary	algebraic_boundary	28	28		
+1345	algebraic_boundary	algebraic_boundary	36	36		
+1346	algebraic_boundary	algebraic_boundary	36	36		
+1347	algebraic_boundary	algebraic_boundary	36	36		
+1352	algebraic_boundary	algebraic_boundary	28	28		
+1353	algebraic_boundary	algebraic_boundary	36	44		
+1354	algebraic_boundary	algebraic_boundary	97	127		
+1355	algebraic_boundary	algebraic_boundary	142	172		
+1360	algebraic_boundary	algebraic_boundary	232	292	544.172	753.347
+1361	algebraic_boundary	algebraic_boundary	142	202		
+1362	algebraic_boundary	algebraic_boundary	112	142		
+1363	algebraic_boundary	algebraic_boundary	82	142		
+1368	algebraic_boundary	algebraic_boundary	240	330		
+1369	algebraic_boundary	algebraic_boundary	360	630		
+1370	algebraic_boundary	algebraic_boundary	390	540		
+1371	algebraic_boundary	algebraic_boundary	360	450		
+1376	algebraic_boundary	algebraic_boundary	156	216		
+1377	algebraic_boundary	algebraic_boundary	156	246		
+1378	algebraic_boundary	algebraic_boundary	52	157	63.766	98.803
+1379	algebraic_boundary	algebraic_boundary	52	52		
+1384	algebraic_boundary	algebraic_boundary	150	240		
+1385	algebraic_boundary	algebraic_boundary	180	180		
+1386	algebraic_boundary	algebraic_boundary	180	180		
+1387	algebraic_boundary	algebraic_boundary	180	180		
+1392	algebraic_boundary	algebraic_boundary	36	36		
+1393	algebraic_boundary	algebraic_boundary	36	36		
+1394	algebraic_boundary	algebraic_boundary	36	36		
+1395	algebraic_boundary	algebraic_boundary	36	36		
+1400	algebraic_boundary	algebraic_boundary	38	323	49.289	68.622
+1401	algebraic_boundary	algebraic_boundary	143	293		
+1402	algebraic_boundary	algebraic_boundary	173	263		
+1403	algebraic_boundary	algebraic_boundary	143	233		
+1408	algebraic_boundary	algebraic_boundary	187	187		
+1409	algebraic_boundary	algebraic_boundary	52	187		
+1410	algebraic_boundary	algebraic_boundary	52	157		
+1411	algebraic_boundary	algebraic_boundary	52	52		
+1416	algebraic_boundary	algebraic_boundary	143	233		
+1417	algebraic_boundary	algebraic_boundary	143	203		
+1418	algebraic_boundary	algebraic_boundary	38	173	49.1	68.133
+1419	algebraic_boundary	algebraic_boundary	38	173		
+1424	algebraic_boundary	algebraic_boundary	29	53		
+1425	algebraic_boundary	algebraic_boundary	45	45		
+1426	algebraic_boundary	algebraic_boundary	29	45		
+1427	algebraic_boundary	algebraic_boundary	45	45		
+1432	algebraic_boundary	algebraic_boundary	45	180		
+1433	algebraic_boundary	algebraic_boundary	45	180		
+1434	algebraic_boundary	algebraic_boundary	45	180		
+1435	algebraic_boundary	algebraic_boundary	45	150		
+1440	algebraic_boundary	algebraic_boundary	45	45	68.686	99.884
+1441	algebraic_boundary	algebraic_boundary	45	45		
+1442	algebraic_boundary	algebraic_boundary	45	180		
+1443	algebraic_boundary	algebraic_boundary	44	60		
+1448	algebraic_boundary	algebraic_boundary	203	233		
+1449	algebraic_boundary	algebraic_boundary	203	263		
+1450	algebraic_boundary	algebraic_boundary	233	353		
+1451	algebraic_boundary	algebraic_boundary	52	225		
+1456	algebraic_boundary	algebraic_boundary	119	179		
+1457	algebraic_boundary	algebraic_boundary	89	209		
+1458	algebraic_boundary	algebraic_boundary	119	209	81.539	118.995
+1459	algebraic_boundary	algebraic_boundary	149	209		
+1464	algebraic_boundary	algebraic_boundary	22	263		
+1465	algebraic_boundary	algebraic_boundary	22	203		
+1466	algebraic_boundary	algebraic_boundary	22	203		
+1467	algebraic_boundary	algebraic_boundary	22	203		
+1472	algebraic_boundary	algebraic_boundary	240	300		
+1473	algebraic_boundary	algebraic_boundary	120	180		
+1474	algebraic_boundary	algebraic_boundary	45	180		
+1475	algebraic_boundary	algebraic_boundary	45	45		
+1480	algebraic_boundary	algebraic_boundary	180	180	56.889	80.378
+1481	algebraic_boundary	algebraic_boundary	120	180		
+1482	algebraic_boundary	algebraic_boundary	120	180		
+1483	algebraic_boundary	algebraic_boundary	90	120		
+1488	algebraic_boundary	algebraic_boundary	36	36		
+1489	algebraic_boundary	algebraic_boundary	36	36		
+1490	algebraic_boundary	algebraic_boundary	36	36		
+1491	algebraic_boundary	algebraic_boundary	36	36		
+1496	algebraic_boundary	algebraic_boundary	89	89		
+1497	algebraic_boundary	algebraic_boundary	89	119		
+1498	algebraic_boundary	algebraic_boundary	89	119	88.348	133.461
+1499	algebraic_boundary	algebraic_boundary	89	149		
+1504	algebraic_boundary	algebraic_boundary	36	36		
+1505	algebraic_boundary	algebraic_boundary	36	36		
+1506	algebraic_boundary	algebraic_boundary	36	36		
+1507	algebraic_boundary	algebraic_boundary	36	36		
+1512	algebraic_boundary	algebraic_boundary	59	119		
+1513	algebraic_boundary	algebraic_boundary	59	89		
+1514	algebraic_boundary	algebraic_boundary	59	89		
+1515	algebraic_boundary	algebraic_boundary	89	119		
+1520	algebraic_boundary	algebraic_boundary	165	225	93.034	130.693
+1521	algebraic_boundary	algebraic_boundary	165	255		
+1522	algebraic_boundary	algebraic_boundary	210	330		
+1523	algebraic_boundary	algebraic_boundary	180	210		
+1528	algebraic_boundary	algebraic_boundary	173	203		
+1529	algebraic_boundary	algebraic_boundary	173	233		
+1530	algebraic_boundary	algebraic_boundary	173	233		
+1531	algebraic_boundary	algebraic_boundary	143	203		
+1536	algebraic_boundary	algebraic_boundary	36	36		
+1537	algebraic_boundary	algebraic_boundary	36	36		
+1538	algebraic_boundary	algebraic_boundary	36	36	73.238	105.035
+1539	algebraic_boundary	algebraic_boundary	36	36		
+1544	algebraic_boundary	algebraic_boundary	142	202		
+1545	algebraic_boundary	algebraic_boundary	112	172		
+1546	algebraic_boundary	algebraic_boundary	112	142		
+1547	algebraic_boundary	algebraic_boundary	82	142		
+1552	algebraic_boundary	algebraic_boundary	60	120		
+1553	algebraic_boundary	algebraic_boundary	120	120		
+1554	algebraic_boundary	algebraic_boundary	120	150		
+1555	algebraic_boundary	algebraic_boundary	120	180		
+1560	algebraic_boundary	algebraic_boundary	45	180	63.245	90.563
+1561	algebraic_boundary	algebraic_boundary	45	180		
+1562	algebraic_boundary	algebraic_boundary	45	180		
+1563	algebraic_boundary	algebraic_boundary	45	180		
+1568	algebraic_boundary	algebraic_boundary	38	143		
+1569	algebraic_boundary	algebraic_boundary	38	143		
+1570	algebraic_boundary	algebraic_boundary	38	173		
+1571	algebraic_boundary	algebraic_boundary	38	173		
+1576	algebraic_boundary	algebraic_boundary	36	52		
+1577	algebraic_boundary	algebraic_boundary	36	52		
+1578	algebraic_boundary	algebraic_boundary	36	52	67.802	103.379
+1579	algebraic_boundary	algebraic_boundary	36	52		
+1584	algebraic_boundary	algebraic_boundary	82	172		
+1585	algebraic_boundary	algebraic_boundary	82	172		
+1586	algebraic_boundary	algebraic_boundary	82	172		
+1587	algebraic_boundary	algebraic_boundary	112	172		
+1592	algebraic_boundary	algebraic_boundary	113	233		
+1593	algebraic_boundary	algebraic_boundary	22	233		
+1594	algebraic_boundary	algebraic_boundary	38	203		
+1595	algebraic_boundary	algebraic_boundary	22	173		
+1600	algebraic_boundary	algebraic_boundary	90	210	52.161	74.722
+1601	algebraic_boundary	algebraic_boundary	60	180		
+1602	algebraic_boundary	algebraic_boundary	90	180		
+1603	algebraic_boundary	algebraic_boundary	120	150		
+1608	algebraic_boundary	algebraic_boundary	262	352		
+1609	algebraic_boundary	algebraic_boundary	202	352		
+1610	algebraic_boundary	algebraic_boundary	6315	6585		
+1611	algebraic_boundary	algebraic_boundary	262	352		
+1616	algebraic_boundary	algebraic_boundary	45	45		
+1617	algebraic_boundary	algebraic_boundary	45	45		
+1618	algebraic_boundary	algebraic_boundary	45	45	280.863	390.965
+1619	algebraic_boundary	algebraic_boundary	45	45		
+1624	algebraic_boundary	algebraic_boundary	120	210		
+1625	algebraic_boundary	algebraic_boundary	120	210		
+1626	algebraic_boundary	algebraic_boundary	120	210		
+1627	algebraic_boundary	algebraic_boundary	180	210		
+1632	algebraic_boundary	algebraic_boundary	135	225		
+1633	algebraic_boundary	algebraic_boundary	135	225		
+1634	algebraic_boundary	algebraic_boundary	135	225		
+1635	algebraic_boundary	algebraic_boundary	135	225		
+1640	algebraic_boundary	algebraic_boundary	209	239	418.29	574.776
+1641	algebraic_boundary	algebraic_boundary	209	239		
+1642	algebraic_boundary	algebraic_boundary	209	269		
+1643	algebraic_boundary	algebraic_boundary	239	239		
+1648	algebraic_boundary	algebraic_boundary	45	180		
+1649	algebraic_boundary	algebraic_boundary	180	180		
+1650	algebraic_boundary	algebraic_boundary	76	226		
+1651	algebraic_boundary	algebraic_boundary	36	44		
+1656	algebraic_boundary	algebraic_boundary	210	330		
+1657	algebraic_boundary	algebraic_boundary	240	330		
+1658	algebraic_boundary	algebraic_boundary	270	360	71.996	101.0
+1659	algebraic_boundary	algebraic_boundary	210	270		
+1664	algebraic_boundary	algebraic_boundary	180	270		
+1665	algebraic_boundary	algebraic_boundary	180	210		
+1666	algebraic_boundary	algebraic_boundary	180	210		
+1667	algebraic_boundary	algebraic_boundary	45	210		
+1672	algebraic_boundary	algebraic_boundary	120	150		
+1673	algebraic_boundary	algebraic_boundary	120	180		
+1674	algebraic_boundary	algebraic_boundary	150	180		
+1675	algebraic_boundary	algebraic_boundary	120	180		
+1680	algebraic_boundary	algebraic_boundary	36	36	141.394	207.901
+1681	algebraic_boundary	algebraic_boundary	36	36		
+1682	algebraic_boundary	algebraic_boundary	36	44		
+1683	algebraic_boundary	algebraic_boundary	36	44		
+1688	algebraic_boundary	algebraic_boundary	36	52		
+1689	algebraic_boundary	algebraic_boundary	52	52		
+1690	algebraic_boundary	algebraic_boundary	52	52		
+1691	algebraic_boundary	algebraic_boundary	52	187		
+1696	algebraic_boundary	algebraic_boundary	45	180		
+1697	algebraic_boundary	algebraic_boundary	45	45		
+1698	algebraic_boundary	algebraic_boundary	45	45	109.368	156.232
+1699	algebraic_boundary	algebraic_boundary	45	45		
+1704	algebraic_boundary	algebraic_boundary	382	472		
+1705	algebraic_boundary	algebraic_boundary	382	472		
+1706	algebraic_boundary	algebraic_boundary	322	442		
+1707	algebraic_boundary	algebraic_boundary	292	352		
+1712	algebraic_boundary	algebraic_boundary	60	90		
+1713	algebraic_boundary	algebraic_boundary	90	90		
+1714	algebraic_boundary	algebraic_boundary	90	90		
+1715	algebraic_boundary	algebraic_boundary	90	120		
+1720	algebraic_boundary	algebraic_boundary	45	45	298.709	412.829
+1721	algebraic_boundary	algebraic_boundary	45	45		
+1722	algebraic_boundary	algebraic_boundary	45	45		
+1723	algebraic_boundary	algebraic_boundary	45	45		
+1728	algebraic_boundary	algebraic_boundary	36	36		
+1729	algebraic_boundary	algebraic_boundary	36	36		
+1730	algebraic_boundary	algebraic_boundary	36	36		
+1731	algebraic_boundary	algebraic_boundary	36	36		
+1736	algebraic_boundary	algebraic_boundary	180	240		
+1737	algebraic_boundary	algebraic_boundary	180	240		
+1738	algebraic_boundary	algebraic_boundary	210	300	51.722	72.429
+1739	algebraic_boundary	algebraic_boundary	270	360		
+1744	algebraic_boundary	algebraic_boundary	120	180		
+1745	algebraic_boundary	algebraic_boundary	120	180		
+1746	algebraic_boundary	algebraic_boundary	180	180		
+1747	algebraic_boundary	algebraic_boundary	180	270		
+1752	algebraic_boundary	algebraic_boundary	38	203		
+1753	algebraic_boundary	algebraic_boundary	143	203		
+1754	algebraic_boundary	algebraic_boundary	173	233		
+1755	algebraic_boundary	algebraic_boundary	173	263		
+1760	algebraic_boundary	algebraic_boundary	150	210	85.797	125.379
+1761	algebraic_boundary	algebraic_boundary	90	210		
+1762	algebraic_boundary	algebraic_boundary	120	210		
+1763	algebraic_boundary	algebraic_boundary	112	150		
+1768	algebraic_boundary	algebraic_boundary	28	36		
+1769	algebraic_boundary	algebraic_boundary	36	36		
+1770	algebraic_boundary	algebraic_boundary	36	36		
+1771	algebraic_boundary	algebraic_boundary	36	36		
+1776	algebraic_boundary	algebraic_boundary	45	45		
+1777	algebraic_boundary	algebraic_boundary	45	45		
+1778	algebraic_boundary	algebraic_boundary	45	45	73.043	105.696
+1779	algebraic_boundary	algebraic_boundary	45	150		
+1784	algebraic_boundary	algebraic_boundary	76	106		
+1785	algebraic_boundary	algebraic_boundary	76	106		
+1786	algebraic_boundary	algebraic_boundary	76	106		
+1787	algebraic_boundary	algebraic_boundary	76	106		
+1792	algebraic_boundary	algebraic_boundary	36	36		
+1793	algebraic_boundary	algebraic_boundary	36	36		
+1794	algebraic_boundary	algebraic_boundary	36	36		
+1795	algebraic_boundary	algebraic_boundary	36	36		
+1800	algebraic_boundary	algebraic_boundary	180	210	54.116	77.828
+1801	algebraic_boundary	algebraic_boundary	150	210		
+1802	algebraic_boundary	algebraic_boundary	180	240		
+1803	algebraic_boundary	algebraic_boundary	210	270		
+1808	algebraic_boundary	algebraic_boundary	120	210		
+1809	algebraic_boundary	algebraic_boundary	150	240		
+1810	algebraic_boundary	algebraic_boundary	150	210		
+1811	algebraic_boundary	algebraic_boundary	180	240		
+1816	algebraic_boundary	algebraic_boundary	413	601		
+1817	algebraic_boundary	algebraic_boundary	233	383		
+1818	algebraic_boundary	algebraic_boundary	233	323	54.133	74.173
+1819	algebraic_boundary	algebraic_boundary	173	293		
+1824	algebraic_boundary	algebraic_boundary	142	202		
+1825	algebraic_boundary	algebraic_boundary	112	202		
+1826	algebraic_boundary	algebraic_boundary	112	172		
+1827	algebraic_boundary	algebraic_boundary	112	172		
+1832	algebraic_boundary	algebraic_boundary	82	172		
+1833	algebraic_boundary	algebraic_boundary	82	142		
+1834	algebraic_boundary	algebraic_boundary	82	142		
+1835	algebraic_boundary	algebraic_boundary	52	172		
+1840	algebraic_boundary	algebraic_boundary	45	158	108.93	150.492
+1841	algebraic_boundary	algebraic_boundary	45	158		
+1842	algebraic_boundary	algebraic_boundary	45	53		
+1843	algebraic_boundary	algebraic_boundary	45	53		
+1848	algebraic_boundary	algebraic_boundary	119	179		
+1849	algebraic_boundary	algebraic_boundary	89	149		
+1850	algebraic_boundary	algebraic_boundary	89	209		
+1851	algebraic_boundary	algebraic_boundary	119	299		
+1856	algebraic_boundary	algebraic_boundary	52	52		
+1857	algebraic_boundary	algebraic_boundary	52	157		
+1858	algebraic_boundary	algebraic_boundary	52	157	84.28	126.977
+1859	algebraic_boundary	algebraic_boundary	52	157		
+1864	algebraic_boundary	algebraic_boundary	262	382		
+1865	algebraic_boundary	algebraic_boundary	262	352		
+1866	algebraic_boundary	algebraic_boundary	322	382		
+1867	algebraic_boundary	algebraic_boundary	262	322		
+1872	algebraic_boundary	algebraic_boundary	36	36		
+1873	algebraic_boundary	algebraic_boundary	36	36		
+1874	algebraic_boundary	algebraic_boundary	36	36		
+1875	algebraic_boundary	algebraic_boundary	28	36		
+1880	algebraic_boundary	algebraic_boundary	150	180	57.966	82.083
+1881	algebraic_boundary	algebraic_boundary	150	180		
+1882	algebraic_boundary	algebraic_boundary	180	210		
+1883	algebraic_boundary	algebraic_boundary	210	330		
+1888	algebraic_boundary	algebraic_boundary	172	202		
+1889	algebraic_boundary	algebraic_boundary	172	232		
+1890	algebraic_boundary	algebraic_boundary	172	262		
+1891	algebraic_boundary	algebraic_boundary	232	262		
+1896	algebraic_boundary	algebraic_boundary	45	45		
+1897	algebraic_boundary	algebraic_boundary	45	45		
+1898	algebraic_boundary	algebraic_boundary	45	45	88.422	129.567
+1899	algebraic_boundary	algebraic_boundary	45	45		
+1904	algebraic_boundary	algebraic_boundary	232	352		
+1905	algebraic_boundary	algebraic_boundary	202	292		
+1906	algebraic_boundary	algebraic_boundary	142	262		
+1907	algebraic_boundary	algebraic_boundary	142	232		
+1912	algebraic_boundary	algebraic_boundary	44	52		
+1913	algebraic_boundary	algebraic_boundary	52	52		
+1914	algebraic_boundary	algebraic_boundary	52	68		
+1915	algebraic_boundary	algebraic_boundary	158	248		
+1920	algebraic_boundary	algebraic_boundary	52	217	106.395	160.746
+1921	algebraic_boundary	algebraic_boundary	52	157		
+1922	algebraic_boundary	algebraic_boundary	52	52		
+1923	algebraic_boundary	algebraic_boundary	52	52		
+1928	algebraic_boundary	algebraic_boundary	45	53		
+1929	algebraic_boundary	algebraic_boundary	45	53		
+1930	algebraic_boundary	algebraic_boundary	53	53		
+1931	algebraic_boundary	algebraic_boundary	53	53		
+1936	algebraic_boundary	algebraic_boundary	38	203		
+1937	algebraic_boundary	algebraic_boundary	173	233		
+1938	algebraic_boundary	algebraic_boundary	173	233	48.534	67.928
+1939	algebraic_boundary	algebraic_boundary	203	263		
+1944	algebraic_boundary	algebraic_boundary	150	180		
+1945	algebraic_boundary	algebraic_boundary	150	180		
+1946	algebraic_boundary	algebraic_boundary	150	180		
+1947	algebraic_boundary	algebraic_boundary	150	210		
+1952	algebraic_boundary	algebraic_boundary	36	36		
+1953	algebraic_boundary	algebraic_boundary	36	36		
+1954	algebraic_boundary	algebraic_boundary	36	36		
+1955	algebraic_boundary	algebraic_boundary	36	36		
+1960	algebraic_boundary	algebraic_boundary	52	157	67.093	100.526
+1961	algebraic_boundary	algebraic_boundary	52	157		
+1962	algebraic_boundary	algebraic_boundary	52	52		
+1963	algebraic_boundary	algebraic_boundary	52	52		
+1968	algebraic_boundary	algebraic_boundary	112	142		
+1969	algebraic_boundary	algebraic_boundary	82	142		
+1970	algebraic_boundary	algebraic_boundary	82	142		
+1971	algebraic_boundary	algebraic_boundary	82	142		
+1976	algebraic_boundary	algebraic_boundary	203	323		
+1977	algebraic_boundary	algebraic_boundary	143	293		
+1978	algebraic_boundary	algebraic_boundary	143	293	51.404	71.761
+1979	algebraic_boundary	algebraic_boundary	203	293		
+1984	algebraic_boundary	algebraic_boundary	36	44		
+1985	algebraic_boundary	algebraic_boundary	36	44		
+1986	algebraic_boundary	algebraic_boundary	36	44		
+1987	algebraic_boundary	algebraic_boundary	36	44		
+1992	algebraic_boundary	algebraic_boundary	112	172		
+1993	algebraic_boundary	algebraic_boundary	112	172		
+1994	algebraic_boundary	algebraic_boundary	112	172		
+1995	algebraic_boundary	algebraic_boundary	142	172		
+2000	algebraic_boundary	algebraic_boundary	300	510	71.037	96.413
+2001	algebraic_boundary	algebraic_boundary	360	540		
+2002	algebraic_boundary	algebraic_boundary	300	420		
+2003	algebraic_boundary	algebraic_boundary	330	390		
+2008	algebraic_boundary	algebraic_boundary	210	300		
+2009	algebraic_boundary	algebraic_boundary	180	240		
+2010	algebraic_boundary	algebraic_boundary	180	240		
+2011	algebraic_boundary	algebraic_boundary	150	210		
+2016	algebraic_boundary	algebraic_boundary	36	36		
+2017	algebraic_boundary	algebraic_boundary	36	36		
+2018	algebraic_boundary	algebraic_boundary	36	36	113.545	166.666
+2019	algebraic_boundary	algebraic_boundary	28	36		
+2024	algebraic_boundary	algebraic_boundary	38	233		
+2025	algebraic_boundary	algebraic_boundary	38	233		
+2026	algebraic_boundary	algebraic_boundary	143	203		
+2027	algebraic_boundary	algebraic_boundary	143	203		
+2032	algebraic_boundary	algebraic_boundary	127	187		
+2033	algebraic_boundary	algebraic_boundary	127	187		
+2034	algebraic_boundary	algebraic_boundary	157	187		
+2035	algebraic_boundary	algebraic_boundary	157	247		
+2040	algebraic_boundary	algebraic_boundary	52	52	94.48	142.937
+2041	algebraic_boundary	algebraic_boundary	52	52		
+2042	algebraic_boundary	algebraic_boundary	52	217		
+2043	algebraic_boundary	algebraic_boundary	127	187		
+2048	algebraic_boundary	algebraic_boundary	232	262		
+2049	algebraic_boundary	algebraic_boundary	232	262		
+2050	algebraic_boundary	algebraic_boundary	262	292		
+2051	algebraic_boundary	algebraic_boundary	262	292		
+2056	algebraic_boundary	algebraic_boundary	82	112		
+2057	algebraic_boundary	algebraic_boundary	82	142		
+2058	algebraic_boundary	algebraic_boundary	82	112	64.462	92.924
+2059	algebraic_boundary	algebraic_boundary	112	112		
+2064	algebraic_boundary	algebraic_boundary	52	52		
+2065	algebraic_boundary	algebraic_boundary	52	52		
+2066	algebraic_boundary	algebraic_boundary	52	157		
+2067	algebraic_boundary	algebraic_boundary	52	187		
+2072	algebraic_boundary	algebraic_boundary	112	112		
+2073	algebraic_boundary	algebraic_boundary	112	112		
+2074	algebraic_boundary	algebraic_boundary	82	112		
+2075	algebraic_boundary	algebraic_boundary	82	112		
+2080	algebraic_boundary	algebraic_boundary	45	53	83.2	118.601
+2081	algebraic_boundary	algebraic_boundary	45	53		
+2082	algebraic_boundary	algebraic_boundary	45	53		
+2083	algebraic_boundary	algebraic_boundary	29	53		
+2088	algebraic_boundary	algebraic_boundary	187	277		
+2089	algebraic_boundary	algebraic_boundary	157	217		
+2090	algebraic_boundary	algebraic_boundary	52	157		
+2091	algebraic_boundary	algebraic_boundary	52	157		
+2096	algebraic_boundary	algebraic_boundary	76	106		
+2097	algebraic_boundary	algebraic_boundary	76	106		
+2098	algebraic_boundary	algebraic_boundary	76	106	287.466	409.948
+2099	algebraic_boundary	algebraic_boundary	60	106		
+2104	algebraic_boundary	algebraic_boundary	36	44		
+2105	algebraic_boundary	algebraic_boundary	36	44		
+2106	algebraic_boundary	algebraic_boundary	36	44		
+2107	algebraic_boundary	algebraic_boundary	36	44		
+2112	algebraic_boundary	algebraic_boundary	38	173		
+2113	algebraic_boundary	algebraic_boundary	38	233		
+2114	algebraic_boundary	algebraic_boundary	113	233		
+2115	algebraic_boundary	algebraic_boundary	143	293		
+2120	algebraic_boundary	algebraic_boundary	28	36	96.815	142.644
+2121	algebraic_boundary	algebraic_boundary	36	36		
+2122	algebraic_boundary	algebraic_boundary	36	36		
+2123	algebraic_boundary	algebraic_boundary	36	36		
+2128	algebraic_boundary	algebraic_boundary	82	172		
+2129	algebraic_boundary	algebraic_boundary	82	172		
+2130	algebraic_boundary	algebraic_boundary	82	142		
+2131	algebraic_boundary	algebraic_boundary	82	202		
+2136	algebraic_boundary	algebraic_boundary	28	36		
+2137	algebraic_boundary	algebraic_boundary	28	36		
+2138	algebraic_boundary	algebraic_boundary	28	36	69.17	101.452
+2139	algebraic_boundary	algebraic_boundary	28	36		
+2144	algebraic_boundary	algebraic_boundary	173	233		
+2145	algebraic_boundary	algebraic_boundary	173	203		
+2146	algebraic_boundary	algebraic_boundary	173	203		
+2147	algebraic_boundary	algebraic_boundary	143	203		
+2152	algebraic_boundary	algebraic_boundary	76	271		
+2153	algebraic_boundary	algebraic_boundary	195	225		
+2154	algebraic_boundary	algebraic_boundary	255	405		
+2155	algebraic_boundary	algebraic_boundary	420	540		
+2160	algebraic_boundary	algebraic_boundary	36	52	110.684	159.098
+2161	algebraic_boundary	algebraic_boundary	44	68		
+2162	algebraic_boundary	algebraic_boundary	180	218		
+2163	algebraic_boundary	algebraic_boundary	45	188		
+2168	algebraic_boundary	algebraic_boundary	120	180		
+2169	algebraic_boundary	algebraic_boundary	150	180		
+2170	algebraic_boundary	algebraic_boundary	150	150		
+2171	algebraic_boundary	algebraic_boundary	45	150		
+2176	algebraic_boundary	algebraic_boundary	164	254		
+2177	algebraic_boundary	algebraic_boundary	104	134		
+2178	algebraic_boundary	algebraic_boundary	90	90	104.496	155.875
+2179	algebraic_boundary	algebraic_boundary	149	209		
+2184	algebraic_boundary	algebraic_boundary	52	217		
+2185	algebraic_boundary	algebraic_boundary	52	187		
+2186	algebraic_boundary	algebraic_boundary	52	157		
+2187	algebraic_boundary	algebraic_boundary	52	52		
+2192	algebraic_boundary	algebraic_boundary	52	157		
+2193	algebraic_boundary	algebraic_boundary	52	52		
+2194	algebraic_boundary	algebraic_boundary	52	52		
+2195	algebraic_boundary	algebraic_boundary	52	52		
+2200	algebraic_boundary	algebraic_boundary	36	36	83.928	123.76
+2201	algebraic_boundary	algebraic_boundary	36	36		
+2202	algebraic_boundary	algebraic_boundary	36	36		
+2203	algebraic_boundary	algebraic_boundary	28	36		
+2208	algebraic_boundary	algebraic_boundary	263	293		
+2209	algebraic_boundary	algebraic_boundary	263	293		
+2210	algebraic_boundary	algebraic_boundary	263	293		
+2211	algebraic_boundary	algebraic_boundary	263	323		
+2216	algebraic_boundary	algebraic_boundary	52	195		
+2217	algebraic_boundary	algebraic_boundary	165	225		
+2218	algebraic_boundary	algebraic_boundary	165	225	71.229	106.148
+2219	algebraic_boundary	algebraic_boundary	270	330		
+2224	algebraic_boundary	algebraic_boundary	52	60		
+2225	algebraic_boundary	algebraic_boundary	52	60		
+2226	algebraic_boundary	algebraic_boundary	52	60		
+2227	algebraic_boundary	algebraic_boundary	52	60		
+2232	algebraic_boundary	algebraic_boundary	82	142		
+2233	algebraic_boundary	algebraic_boundary	82	142		
+2234	algebraic_boundary	algebraic_boundary	112	142		
+2235	algebraic_boundary	algebraic_boundary	112	142		
+2240	algebraic_boundary	algebraic_boundary	36	36	74.936	111.618
+2241	algebraic_boundary	algebraic_boundary	36	36		
+2242	algebraic_boundary	algebraic_boundary	36	36		
+2243	algebraic_boundary	algebraic_boundary	36	36		
+2248	algebraic_boundary	algebraic_boundary	180	270		
+2249	algebraic_boundary	algebraic_boundary	180	270		
+2250	algebraic_boundary	algebraic_boundary	210	240		
+2251	algebraic_boundary	algebraic_boundary	270	360		
+2256	algebraic_boundary	algebraic_boundary	52	60		
+2257	algebraic_boundary	algebraic_boundary	52	60		
+2258	algebraic_boundary	algebraic_boundary	52	60	60.163	90.978
+2259	algebraic_boundary	algebraic_boundary	52	60		
+2264	algebraic_boundary	algebraic_boundary	45	45		
+2265	algebraic_boundary	algebraic_boundary	45	45		
+2266	algebraic_boundary	algebraic_boundary	45	45		
+2267	algebraic_boundary	algebraic_boundary	29	45		
+2272	algebraic_boundary	algebraic_boundary	36	36		
+2273	algebraic_boundary	algebraic_boundary	36	36		
+2274	algebraic_boundary	algebraic_boundary	36	36		
+2275	algebraic_boundary	algebraic_boundary	36	36		
+2280	algebraic_boundary	algebraic_boundary	36	36	66.237	96.149
+2281	algebraic_boundary	algebraic_boundary	36	36		
+2282	algebraic_boundary	algebraic_boundary	36	36		
+2283	algebraic_boundary	algebraic_boundary	36	36		
+2288	algebraic_boundary	algebraic_boundary	113	263		
+2289	algebraic_boundary	algebraic_boundary	38	203		
+2290	algebraic_boundary	algebraic_boundary	38	173		
+2291	algebraic_boundary	algebraic_boundary	38	233		
+2296	algebraic_boundary	algebraic_boundary	105	167		
+2297	algebraic_boundary	algebraic_boundary	105	167		
+2298	algebraic_boundary	algebraic_boundary	105	167	97.047	138.873
+2299	algebraic_boundary	algebraic_boundary	105	151		
+2304	algebraic_boundary	algebraic_boundary	300	420		
+2305	algebraic_boundary	algebraic_boundary	270	360		
+2306	algebraic_boundary	algebraic_boundary	180	360		
+2307	algebraic_boundary	algebraic_boundary	210	360		
+2312	algebraic_boundary	algebraic_boundary	36	36		
+2313	algebraic_boundary	algebraic_boundary	36	36		
+2314	algebraic_boundary	algebraic_boundary	36	36		
+2315	algebraic_boundary	algebraic_boundary	36	36		
+2320	algebraic_boundary	algebraic_boundary	262	322	167.141	231.316
+2321	algebraic_boundary	algebraic_boundary	262	322		
+2322	algebraic_boundary	algebraic_boundary	262	322		
+2323	algebraic_boundary	algebraic_boundary	292	322		
+2328	algebraic_boundary	algebraic_boundary	52	187		
+2329	algebraic_boundary	algebraic_boundary	52	157		
+2330	algebraic_boundary	algebraic_boundary	36	157		
+2331	algebraic_boundary	algebraic_boundary	36	52		
+2336	algebraic_boundary	algebraic_boundary	120	180		
+2337	algebraic_boundary	algebraic_boundary	90	150		
+2338	algebraic_boundary	algebraic_boundary	120	120	50.219	71.49
+2339	algebraic_boundary	algebraic_boundary	120	120		
+2344	algebraic_boundary	algebraic_boundary	52	82		
+2345	algebraic_boundary	algebraic_boundary	82	82		
+2346	algebraic_boundary	algebraic_boundary	82	82		
+2347	algebraic_boundary	algebraic_boundary	82	82		
+2352	algebraic_boundary	algebraic_boundary	112	172		
+2353	algebraic_boundary	algebraic_boundary	112	142		
+2354	algebraic_boundary	algebraic_boundary	112	142		
+2355	algebraic_boundary	algebraic_boundary	142	142		
+2360	algebraic_boundary	algebraic_boundary	97	127	110.524	167.824
+2361	algebraic_boundary	algebraic_boundary	97	97		
+2362	algebraic_boundary	algebraic_boundary	97	97		
+2363	algebraic_boundary	algebraic_boundary	97	97		
+2368	algebraic_boundary	algebraic_boundary	180	270		
+2369	algebraic_boundary	algebraic_boundary	180	300		
+2370	algebraic_boundary	algebraic_boundary	210	270		
+2371	algebraic_boundary	algebraic_boundary	210	270		
+2376	algebraic_boundary	algebraic_boundary	150	188		
+2377	algebraic_boundary	algebraic_boundary	45	188		
+2378	algebraic_boundary	algebraic_boundary	45	188	83.074	120.808
+2379	algebraic_boundary	algebraic_boundary	45	188		
+2384	algebraic_boundary	algebraic_boundary	112	142		
+2385	algebraic_boundary	algebraic_boundary	112	112		
+2386	algebraic_boundary	algebraic_boundary	82	112		
+2387	algebraic_boundary	algebraic_boundary	82	112		
+2392	algebraic_boundary	algebraic_boundary	36	36		
+2393	algebraic_boundary	algebraic_boundary	36	36		
+2394	algebraic_boundary	algebraic_boundary	36	36		
+2395	algebraic_boundary	algebraic_boundary	36	36		
+2400	algebraic_boundary	algebraic_boundary	150	240	76.294	109.869
+2401	algebraic_boundary	algebraic_boundary	150	240		
+2402	algebraic_boundary	algebraic_boundary	150	240		
+2403	algebraic_boundary	algebraic_boundary	180	270		
+2408	algebraic_boundary	algebraic_boundary	112	202		
+2409	algebraic_boundary	algebraic_boundary	202	262		
+2410	algebraic_boundary	algebraic_boundary	82	202		
+2411	algebraic_boundary	algebraic_boundary	82	172		
+2416	algebraic_boundary	algebraic_boundary	89	157		
+2417	algebraic_boundary	algebraic_boundary	89	157		
+2418	algebraic_boundary	algebraic_boundary	89	127	58.305	85.573
+2419	algebraic_boundary	algebraic_boundary	89	127		
+2424	algebraic_boundary	algebraic_boundary	150	210		
+2425	algebraic_boundary	algebraic_boundary	150	210		
+2426	algebraic_boundary	algebraic_boundary	150	180		
+2427	algebraic_boundary	algebraic_boundary	150	210		
+2432	algebraic_boundary	algebraic_boundary	60	60		
+2433	algebraic_boundary	algebraic_boundary	60	60		
+2434	algebraic_boundary	algebraic_boundary	60	60		
+2435	algebraic_boundary	algebraic_boundary	60	60		
+2440	algebraic_boundary	algebraic_boundary	38	203	49.132	67.35
+2441	algebraic_boundary	algebraic_boundary	38	203		
+2442	algebraic_boundary	algebraic_boundary	38	203		
+2443	algebraic_boundary	algebraic_boundary	113	233		
+2448	algebraic_boundary	algebraic_boundary	36	36		
+2449	algebraic_boundary	algebraic_boundary	36	36		
+2450	algebraic_boundary	algebraic_boundary	36	36		
+2451	algebraic_boundary	algebraic_boundary	28	36		
+2456	algebraic_boundary	algebraic_boundary	36	44		
+2457	algebraic_boundary	algebraic_boundary	36	44		
+2458	algebraic_boundary	algebraic_boundary	36	44	71.145	105.465
+2459	algebraic_boundary	algebraic_boundary	36	44		
+2464	algebraic_boundary	algebraic_boundary	82	172		
+2465	algebraic_boundary	algebraic_boundary	82	172		
+2466	algebraic_boundary	algebraic_boundary	82	172		
+2467	algebraic_boundary	algebraic_boundary	293	413		
+2472	algebraic_boundary	algebraic_boundary	36	36		
+2473	algebraic_boundary	algebraic_boundary	36	36		
+2474	algebraic_boundary	algebraic_boundary	36	36		
+2475	algebraic_boundary	algebraic_boundary	28	36		
+2480	algebraic_boundary	algebraic_boundary	82	202	59.391	82.743
+2481	algebraic_boundary	algebraic_boundary	82	262		
+2482	algebraic_boundary	algebraic_boundary	263	353		
+2483	algebraic_boundary	algebraic_boundary	233	323		
+2488	algebraic_boundary	algebraic_boundary	44	44		
+2489	algebraic_boundary	algebraic_boundary	44	44		
+2490	algebraic_boundary	algebraic_boundary	44	44		
+2491	algebraic_boundary	algebraic_boundary	44	44		
+2496	algebraic_boundary	algebraic_boundary	120	240		
+2497	algebraic_boundary	algebraic_boundary	120	180		
+2498	algebraic_boundary	algebraic_boundary	120	180	53.214	72.139
+2499	algebraic_boundary	algebraic_boundary	90	180		
+2504	algebraic_boundary	algebraic_boundary	28	44		
+2505	algebraic_boundary	algebraic_boundary	36	44		
+2506	algebraic_boundary	algebraic_boundary	36	44		
+2507	algebraic_boundary	algebraic_boundary	36	44		
+2512	algebraic_boundary	algebraic_boundary	52	52		
+2513	algebraic_boundary	algebraic_boundary	52	52		
+2514	algebraic_boundary	algebraic_boundary	52	52		
+2515	algebraic_boundary	algebraic_boundary	52	52		
+2520	algebraic_boundary	algebraic_boundary	112	172	94.991	135.133
+2521	algebraic_boundary	algebraic_boundary	112	142		
+2522	algebraic_boundary	algebraic_boundary	82	142		
+2523	algebraic_boundary	algebraic_boundary	82	142		
+2528	algebraic_boundary	algebraic_boundary	262	322		
+2529	algebraic_boundary	algebraic_boundary	262	322		
+2530	algebraic_boundary	algebraic_boundary	262	322		
+2531	algebraic_boundary	algebraic_boundary	262	292		
+2536	algebraic_boundary	algebraic_boundary	210	270		
+2537	algebraic_boundary	algebraic_boundary	210	300		
+2538	algebraic_boundary	algebraic_boundary	180	330	48.988	69.385
+2539	algebraic_boundary	algebraic_boundary	180	330		
+2544	algebraic_boundary	algebraic_boundary	82	112		
+2545	algebraic_boundary	algebraic_boundary	82	142		
+2546	algebraic_boundary	algebraic_boundary	82	142		
+2547	algebraic_boundary	algebraic_boundary	82	142		
+2552	algebraic_boundary	algebraic_boundary	142	172		
+2553	algebraic_boundary	algebraic_boundary	172	202		
+2554	algebraic_boundary	algebraic_boundary	142	202		
+2555	algebraic_boundary	algebraic_boundary	142	172		
+2560	algebraic_boundary	algebraic_boundary	21	21	44.97	66.218
+2561	algebraic_boundary	algebraic_boundary	21	21		
+2562	algebraic_boundary	algebraic_boundary	21	21		
+2563	algebraic_boundary	algebraic_boundary	21	29		
+2568	algebraic_boundary	algebraic_boundary	217	247		
+2569	algebraic_boundary	algebraic_boundary	51	51		
+2570	algebraic_boundary	algebraic_boundary	35	51		
+2571	algebraic_boundary	algebraic_boundary	35	43		
+2576	algebraic_boundary	algebraic_boundary	21	29		
+2577	algebraic_boundary	algebraic_boundary	21	29		
+2578	algebraic_boundary	algebraic_boundary	21	29	48.004	68.53
+2579	algebraic_boundary	algebraic_boundary	21	29		
+2584	algebraic_boundary	algebraic_boundary	143	203		
+2585	algebraic_boundary	algebraic_boundary	37	53		
+2586	algebraic_boundary	algebraic_boundary	29	37		
+2587	algebraic_boundary	algebraic_boundary	21	37		
+2592	algebraic_boundary	algebraic_boundary	211	271		
+2593	algebraic_boundary	algebraic_boundary	241	301		
+2594	algebraic_boundary	algebraic_boundary	271	331		
+2595	algebraic_boundary	algebraic_boundary	361	421		
+2600	algebraic_boundary	algebraic_boundary	60	106	51.658	72.976
+2601	algebraic_boundary	algebraic_boundary	60	106		
+2602	algebraic_boundary	algebraic_boundary	60	106		
+2603	algebraic_boundary	algebraic_boundary	106	106		
+2608	algebraic_boundary	algebraic_boundary	142	202		
+2609	algebraic_boundary	algebraic_boundary	112	142		
+2610	algebraic_boundary	algebraic_boundary	352	532		
+2611	algebraic_boundary	algebraic_boundary	232	352		
+2616	algebraic_boundary	algebraic_boundary	29	29		
+2617	algebraic_boundary	algebraic_boundary	29	37		
+2618	algebraic_boundary	algebraic_boundary	29	37	136.998	192.919
+2619	algebraic_boundary	algebraic_boundary	29	37		
+2624	algebraic_boundary	algebraic_boundary	21	21		
+2625	algebraic_boundary	algebraic_boundary	21	21		
+2626	algebraic_boundary	algebraic_boundary	21	21		
+2627	algebraic_boundary	algebraic_boundary	21	21		
+2632	algebraic_boundary	algebraic_boundary	112	172		
+2633	algebraic_boundary	algebraic_boundary	67	143		
+2634	algebraic_boundary	algebraic_boundary	59	97		
+2635	algebraic_boundary	algebraic_boundary	21	21		
+2640	algebraic_boundary	algebraic_boundary	21	21	42.132	61.173
+2641	algebraic_boundary	algebraic_boundary	21	21		
+2642	algebraic_boundary	algebraic_boundary	21	21		
+2643	algebraic_boundary	algebraic_boundary	21	21		
+2648	algebraic_boundary	algebraic_boundary	135	345		
+2649	algebraic_boundary	algebraic_boundary	82	150		
+2650	algebraic_boundary	algebraic_boundary	82	142		
+2651	algebraic_boundary	algebraic_boundary	112	142		
+2656	algebraic_boundary	algebraic_boundary	217	277		
+2657	algebraic_boundary	algebraic_boundary	51	51		
+2658	algebraic_boundary	algebraic_boundary	51	51	67.714	105.963
+2659	algebraic_boundary	algebraic_boundary	35	51		
+2664	algebraic_boundary	algebraic_boundary	135	255		
+2665	algebraic_boundary	algebraic_boundary	195	405		
+2666	algebraic_boundary	algebraic_boundary	285	405		
+2667	algebraic_boundary	algebraic_boundary	165	345		
+2672	algebraic_boundary	algebraic_boundary	35	51		
+2673	algebraic_boundary	algebraic_boundary	35	51		
+2674	algebraic_boundary	algebraic_boundary	43	51		
+2675	algebraic_boundary	algebraic_boundary	51	51		
+2680	algebraic_boundary	algebraic_boundary	21	37	59.772	83.102
+2681	algebraic_boundary	algebraic_boundary	29	37		
+2682	algebraic_boundary	algebraic_boundary	21	37		
+2683	algebraic_boundary	algebraic_boundary	21	37		
+2688	algebraic_boundary	algebraic_boundary	51	51		
+2689	algebraic_boundary	algebraic_boundary	187	217		
+2690	algebraic_boundary	algebraic_boundary	52	217		
+2691	algebraic_boundary	algebraic_boundary	52	187		
+2696	algebraic_boundary	algebraic_boundary	52	112		
+2697	algebraic_boundary	algebraic_boundary	52	112		
+2698	algebraic_boundary	algebraic_boundary	172	262	56.311	79.076
+2699	algebraic_boundary	algebraic_boundary	82	172		
+2704	algebraic_boundary	algebraic_boundary	45	180		
+2705	algebraic_boundary	algebraic_boundary	240	270		
+2706	algebraic_boundary	algebraic_boundary	21	29		
+2707	algebraic_boundary	algebraic_boundary	21	29		
+2712	algebraic_boundary	algebraic_boundary	52	82		
+2713	algebraic_boundary	algebraic_boundary	59	97		
+2714	algebraic_boundary	algebraic_boundary	67	113		
+2715	algebraic_boundary	algebraic_boundary	83	218		
+2720	algebraic_boundary	algebraic_boundary	29	45	46.479	67.461
+2721	algebraic_boundary	algebraic_boundary	36	60		
+2722	algebraic_boundary	algebraic_boundary	180	240		
+2723	algebraic_boundary	algebraic_boundary	150	210		
+2728	algebraic_boundary	algebraic_boundary	37	37		
+2729	algebraic_boundary	algebraic_boundary	37	37		
+2730	algebraic_boundary	algebraic_boundary	37	53		
+2731	algebraic_boundary	algebraic_boundary	53	53		
+2736	algebraic_boundary	algebraic_boundary	21	29		
+2737	algebraic_boundary	algebraic_boundary	21	29		
+2738	algebraic_boundary	algebraic_boundary	21	29	44.155	63.293
+2739	algebraic_boundary	algebraic_boundary	36	36		
+2744	algebraic_boundary	algebraic_boundary	21	37		
+2745	algebraic_boundary	algebraic_boundary	21	37		
+2746	algebraic_boundary	algebraic_boundary	29	69		
+2747	algebraic_boundary	algebraic_boundary	203	383		
+2752	algebraic_boundary	algebraic_boundary	29	45		
+2753	algebraic_boundary	algebraic_boundary	45	180		
+2754	algebraic_boundary	algebraic_boundary	45	180		
+2755	algebraic_boundary	algebraic_boundary	28	36		
+2760	algebraic_boundary	algebraic_boundary	53	158	58.514	82.255
+2761	algebraic_boundary	algebraic_boundary	53	53		
+2762	algebraic_boundary	algebraic_boundary	53	53		
+2763	algebraic_boundary	algebraic_boundary	53	53		
+2768	algebraic_boundary	algebraic_boundary	35	51		
+2769	algebraic_boundary	algebraic_boundary	43	51		
+2770	algebraic_boundary	algebraic_boundary	277	337		
+2771	algebraic_boundary	algebraic_boundary	127	187		
+2776	algebraic_boundary	algebraic_boundary	217	277		
+2777	algebraic_boundary	algebraic_boundary	187	247		
+2778	algebraic_boundary	algebraic_boundary	157	217	67.074	100.876
+2779	algebraic_boundary	algebraic_boundary	52	217		
+2784	algebraic_boundary	algebraic_boundary	51	51		
+2785	algebraic_boundary	algebraic_boundary	51	51		
+2786	algebraic_boundary	algebraic_boundary	35	51		
+2787	algebraic_boundary	algebraic_boundary	35	51		
+2792	algebraic_boundary	algebraic_boundary	21	21		
+2793	algebraic_boundary	algebraic_boundary	28	28		
+2794	algebraic_boundary	algebraic_boundary	28	36		
+2795	algebraic_boundary	algebraic_boundary	36	36		
+2800	algebraic_boundary	algebraic_boundary	142	172	111.618	155.737
+2801	algebraic_boundary	algebraic_boundary	202	232		
+2802	algebraic_boundary	algebraic_boundary	172	262		
+2803	algebraic_boundary	algebraic_boundary	172	262		
+2808	algebraic_boundary	algebraic_boundary	203	293		
+2809	algebraic_boundary	algebraic_boundary	263	323		
+2810	algebraic_boundary	algebraic_boundary	263	383		
+2811	algebraic_boundary	algebraic_boundary	37	174		
+2816	algebraic_boundary	algebraic_boundary	36	36		
+2817	algebraic_boundary	algebraic_boundary	36	36		
+2818	algebraic_boundary	algebraic_boundary	28	28	111.584	165.266
+2819	algebraic_boundary	algebraic_boundary	21	21		
+2824	algebraic_boundary	algebraic_boundary	142	202		
+2825	algebraic_boundary	algebraic_boundary	142	262		
+2826	algebraic_boundary	algebraic_boundary	202	262		
+2827	algebraic_boundary	algebraic_boundary	412	592		
+2832	algebraic_boundary	algebraic_boundary	38	38		
+2833	algebraic_boundary	algebraic_boundary	38	143		
+2834	algebraic_boundary	algebraic_boundary	143	173		
+2835	algebraic_boundary	algebraic_boundary	21	21		
+2840	algebraic_boundary	algebraic_boundary	150	180	232.244	315.158
+2841	algebraic_boundary	algebraic_boundary	44	44		
+2842	algebraic_boundary	algebraic_boundary	29	29		
+2843	algebraic_boundary	algebraic_boundary	29	29		
+2848	algebraic_boundary	algebraic_boundary	173	293		
+2849	algebraic_boundary	algebraic_boundary	173	233		
+2850	algebraic_boundary	algebraic_boundary	173	233		
+2851	algebraic_boundary	algebraic_boundary	37	174		
+2856	algebraic_boundary	algebraic_boundary	28	28		
+2857	algebraic_boundary	algebraic_boundary	21	21		
+2858	algebraic_boundary	algebraic_boundary	21	21	43.961	64.371
+2859	algebraic_boundary	algebraic_boundary	21	21		
+2864	algebraic_boundary	algebraic_boundary	150	210		
+2865	algebraic_boundary	algebraic_boundary	29	29		
+2866	algebraic_boundary	algebraic_boundary	21	29		
+2867	algebraic_boundary	algebraic_boundary	21	29		
+2872	algebraic_boundary	algebraic_boundary	52	82		
+2873	algebraic_boundary	algebraic_boundary	82	142		
+2874	algebraic_boundary	algebraic_boundary	82	112		
+2875	algebraic_boundary	algebraic_boundary	82	112		
+2880	algebraic_boundary	algebraic_boundary	270	360	80.494	115.715
+2881	algebraic_boundary	algebraic_boundary	270	390		
+2882	algebraic_boundary	algebraic_boundary	210	300		
+2883	algebraic_boundary	algebraic_boundary	150	270		
+2888	algebraic_boundary	algebraic_boundary	29	29		
+2889	algebraic_boundary	algebraic_boundary	29	29		
+2890	algebraic_boundary	algebraic_boundary	29	37		
+2891	algebraic_boundary	algebraic_boundary	21	37		
+2896	algebraic_boundary	algebraic_boundary	51	51		
+2897	algebraic_boundary	algebraic_boundary	217	277		
+2898	algebraic_boundary	algebraic_boundary	127	217	77.42	115.905
+2899	algebraic_boundary	algebraic_boundary	52	187		
+2904	algebraic_boundary	algebraic_boundary	135	195		
+2905	algebraic_boundary	algebraic_boundary	135	225		
+2906	algebraic_boundary	algebraic_boundary	135	255		
+2907	algebraic_boundary	algebraic_boundary	90	166		
+2912	algebraic_boundary	algebraic_boundary	60	120		
+2913	algebraic_boundary	algebraic_boundary	90	120		
+2914	algebraic_boundary	algebraic_boundary	90	120		
+2915	algebraic_boundary	algebraic_boundary	180	210		
+2920	algebraic_boundary	algebraic_boundary	29	84	87.887	125.266
+2921	algebraic_boundary	algebraic_boundary	29	45		
+2922	algebraic_boundary	algebraic_boundary	29	45		
+2923	algebraic_boundary	algebraic_boundary	36	52		
+2928	algebraic_boundary	algebraic_boundary	52	52		
+2929	algebraic_boundary	algebraic_boundary	36	52		
+2930	algebraic_boundary	algebraic_boundary	36	36		
+2931	algebraic_boundary	algebraic_boundary	28	36		
+2936	algebraic_boundary	algebraic_boundary	90	106		
+2937	algebraic_boundary	algebraic_boundary	90	120		
+2938	algebraic_boundary	algebraic_boundary	90	150	66.975	96.35
+2939	algebraic_boundary	algebraic_boundary	90	180		
+2944	algebraic_boundary	algebraic_boundary	157	255		
+2945	algebraic_boundary	algebraic_boundary	59	75		
+2946	algebraic_boundary	algebraic_boundary	187	255		
+2947	algebraic_boundary	algebraic_boundary	157	225		
+2952	algebraic_boundary	algebraic_boundary	180	270		
+2953	algebraic_boundary	algebraic_boundary	90	270		
+2954	algebraic_boundary	algebraic_boundary	120	270		
+2955	algebraic_boundary	algebraic_boundary	120	210		
+2960	algebraic_boundary	algebraic_boundary	76	136	147.698	208.778
+2961	algebraic_boundary	algebraic_boundary	60	136		
+2962	algebraic_boundary	algebraic_boundary	76	136		
+2963	algebraic_boundary	algebraic_boundary	76	136		
+2968	algebraic_boundary	algebraic_boundary	44	44		
+2969	algebraic_boundary	algebraic_boundary	36	36		
+2970	algebraic_boundary	algebraic_boundary	29	29		
+2971	algebraic_boundary	algebraic_boundary	29	29		
+2976	algebraic_boundary	algebraic_boundary	28	28		
+2977	algebraic_boundary	algebraic_boundary	28	28		
+2978	algebraic_boundary	algebraic_boundary	28	36	72.881	107.814
+2979	algebraic_boundary	algebraic_boundary	28	36		
+2984	algebraic_boundary	algebraic_boundary	45	180		
+2985	algebraic_boundary	algebraic_boundary	21	29		
+2986	algebraic_boundary	algebraic_boundary	21	29		
+2987	algebraic_boundary	algebraic_boundary	21	21		
+2992	algebraic_boundary	algebraic_boundary	90	150		
+2993	algebraic_boundary	algebraic_boundary	60	90		
+2994	algebraic_boundary	algebraic_boundary	60	120		
+2995	algebraic_boundary	algebraic_boundary	90	120		
+3000	algebraic_boundary	algebraic_boundary	120	150	75.184	112.015
+3001	algebraic_boundary	algebraic_boundary	45	150		
+3002	algebraic_boundary	algebraic_boundary	45	180		
+3003	algebraic_boundary	algebraic_boundary	45	45		
+3008	algebraic_boundary	algebraic_boundary	21	21		
+3009	algebraic_boundary	algebraic_boundary	28	28		
+3010	algebraic_boundary	algebraic_boundary	28	28		
+3011	algebraic_boundary	algebraic_boundary	28	36		
+3016	algebraic_boundary	algebraic_boundary	225	345		
+3017	algebraic_boundary	algebraic_boundary	210	300		
+3018	algebraic_boundary	algebraic_boundary	210	270	54.752	77.493
+3019	algebraic_boundary	algebraic_boundary	210	240		
+3024	algebraic_boundary	algebraic_boundary	52	142		
+3025	algebraic_boundary	algebraic_boundary	82	112		
+3026	algebraic_boundary	algebraic_boundary	29	37		
+3027	algebraic_boundary	algebraic_boundary	29	37		
+3032	algebraic_boundary	algebraic_boundary	29	53		
+3033	algebraic_boundary	algebraic_boundary	173	293		
+3034	algebraic_boundary	algebraic_boundary	173	233		
+3035	algebraic_boundary	algebraic_boundary	173	233		
+3040	algebraic_boundary	algebraic_boundary	53	53	82.971	118.847
+3041	algebraic_boundary	algebraic_boundary	53	53		
+3042	algebraic_boundary	algebraic_boundary	53	204		
+3043	algebraic_boundary	algebraic_boundary	37	37		
+3048	algebraic_boundary	algebraic_boundary	21	21		
+3049	algebraic_boundary	algebraic_boundary	21	21		
+3050	algebraic_boundary	algebraic_boundary	28	28		
+3051	algebraic_boundary	algebraic_boundary	28	28		
+3056	algebraic_boundary	algebraic_boundary	29	37		
+3057	algebraic_boundary	algebraic_boundary	29	37		
+3058	algebraic_boundary	algebraic_boundary	37	37	50.106	71.611
+3059	algebraic_boundary	algebraic_boundary	82	172		
+3064	algebraic_boundary	algebraic_boundary	83	143		
+3065	algebraic_boundary	algebraic_boundary	83	113		
+3066	algebraic_boundary	algebraic_boundary	217	277		
+3067	algebraic_boundary	algebraic_boundary	187	187		
+3072	algebraic_boundary	algebraic_boundary	21	29		
+3073	algebraic_boundary	algebraic_boundary	21	29		
+3074	algebraic_boundary	algebraic_boundary	150	150		
+3075	algebraic_boundary	algebraic_boundary	45	45		
+3080	algebraic_boundary	algebraic_boundary	173	331	53.899	75.203
+3081	algebraic_boundary	algebraic_boundary	112	270		
+3082	algebraic_boundary	algebraic_boundary	29	61		
+3083	algebraic_boundary	algebraic_boundary	29	61		
+3088	algebraic_boundary	algebraic_boundary	127	217		
+3089	algebraic_boundary	algebraic_boundary	157	187		
+3090	algebraic_boundary	algebraic_boundary	157	187		
+3091	algebraic_boundary	algebraic_boundary	157	187		
+3096	algebraic_boundary	algebraic_boundary	90	166		
+3097	algebraic_boundary	algebraic_boundary	105	332		
+3098	algebraic_boundary	algebraic_boundary	225	375	102.826	145.524
+3099	algebraic_boundary	algebraic_boundary	150	286		
+3104	algebraic_boundary	algebraic_boundary	67	113		
+3105	algebraic_boundary	algebraic_boundary	83	143		
+3106	algebraic_boundary	algebraic_boundary	158	218		
+3107	algebraic_boundary	algebraic_boundary	127	277		
+3112	algebraic_boundary	algebraic_boundary	28	44		
+3113	algebraic_boundary	algebraic_boundary	28	44		
+3114	algebraic_boundary	algebraic_boundary	28	44		
+3115	algebraic_boundary	algebraic_boundary	36	44		
+3120	algebraic_boundary	algebraic_boundary	21	37	51.294	74.48
+3121	algebraic_boundary	algebraic_boundary	21	37		
+3122	algebraic_boundary	algebraic_boundary	21	37		
+3123	algebraic_boundary	algebraic_boundary	150	248		
+3128	algebraic_boundary	algebraic_boundary	21	21		
+3129	algebraic_boundary	algebraic_boundary	21	21		
+3130	algebraic_boundary	algebraic_boundary	21	21		
+3131	algebraic_boundary	algebraic_boundary	21	21		
+3136	algebraic_boundary	algebraic_boundary	28	28		
+3137	algebraic_boundary	algebraic_boundary	21	21		
+3138	algebraic_boundary	algebraic_boundary	21	21	41.011	60.85
+3139	algebraic_boundary	algebraic_boundary	21	21		
+3144	algebraic_boundary	algebraic_boundary	52	217		
+3145	algebraic_boundary	algebraic_boundary	157	217		
+3146	algebraic_boundary	algebraic_boundary	217	277		
+3147	algebraic_boundary	algebraic_boundary	51	51		
+3152	algebraic_boundary	algebraic_boundary	247	307		
+3153	algebraic_boundary	algebraic_boundary	51	51		
+3154	algebraic_boundary	algebraic_boundary	51	51		
+3155	algebraic_boundary	algebraic_boundary	51	51		
+3160	algebraic_boundary	algebraic_boundary	202	262	94.626	134.626
+3161	algebraic_boundary	algebraic_boundary	142	232		
+3162	algebraic_boundary	algebraic_boundary	142	172		
+3163	algebraic_boundary	algebraic_boundary	112	172		
+3168	algebraic_boundary	algebraic_boundary	106	106		
+3169	algebraic_boundary	algebraic_boundary	60	90		
+3170	algebraic_boundary	algebraic_boundary	60	90		
+3171	algebraic_boundary	algebraic_boundary	60	90		
+3176	algebraic_boundary	algebraic_boundary	35	43		
+3177	algebraic_boundary	algebraic_boundary	35	51		
+3178	algebraic_boundary	algebraic_boundary	51	51	76.263	119.619
+3179	algebraic_boundary	algebraic_boundary	217	277		
+3184	algebraic_boundary	algebraic_boundary	21	21		
+3185	algebraic_boundary	algebraic_boundary	21	21		
+3186	algebraic_boundary	algebraic_boundary	21	21		
+3187	algebraic_boundary	algebraic_boundary	21	21		
+3192	algebraic_boundary	algebraic_boundary	90	211		
+3193	algebraic_boundary	algebraic_boundary	60	90		
+3194	algebraic_boundary	algebraic_boundary	60	90		
+3195	algebraic_boundary	algebraic_boundary	90	90		
+3200	algebraic_boundary	algebraic_boundary	28	36	113.521	173.766
+3201	algebraic_boundary	algebraic_boundary	28	28		
+3202	algebraic_boundary	algebraic_boundary	21	21		
+3203	algebraic_boundary	algebraic_boundary	21	21		
+3208	algebraic_boundary	algebraic_boundary	29	29		
+3209	algebraic_boundary	algebraic_boundary	29	29		
+3210	algebraic_boundary	algebraic_boundary	29	37		
+3211	algebraic_boundary	algebraic_boundary	36	52		
+3216	algebraic_boundary	algebraic_boundary	143	263		
+3217	algebraic_boundary	algebraic_boundary	29	69		
+3218	algebraic_boundary	algebraic_boundary	29	37	49.668	68.847
+3219	algebraic_boundary	algebraic_boundary	29	37		
+3224	algebraic_boundary	algebraic_boundary	28	36		
+3225	algebraic_boundary	algebraic_boundary	21	29		
+3226	algebraic_boundary	algebraic_boundary	21	29		
+3227	algebraic_boundary	algebraic_boundary	21	29		
+3232	algebraic_boundary	algebraic_boundary	35	51		
+3233	algebraic_boundary	algebraic_boundary	35	51		
+3234	algebraic_boundary	algebraic_boundary	51	51		
+3235	algebraic_boundary	algebraic_boundary	51	51		
+3240	algebraic_boundary	algebraic_boundary	21	21	42.887	62.998
+3241	algebraic_boundary	algebraic_boundary	21	21		
+3242	algebraic_boundary	algebraic_boundary	21	21		
+3243	algebraic_boundary	algebraic_boundary	28	28		
+3248	algebraic_boundary	algebraic_boundary	112	172		
+3249	algebraic_boundary	algebraic_boundary	202	292		
+3250	algebraic_boundary	algebraic_boundary	82	202		
+3251	algebraic_boundary	algebraic_boundary	82	202		
+3256	algebraic_boundary	algebraic_boundary	225	255		
+3257	algebraic_boundary	algebraic_boundary	120	136		
+3258	algebraic_boundary	algebraic_boundary	106	166	113.466	157.446
+3259	algebraic_boundary	algebraic_boundary	106	106		
+3264	algebraic_boundary	algebraic_boundary	21	29		
+3265	algebraic_boundary	algebraic_boundary	28	36		
+3266	algebraic_boundary	algebraic_boundary	180	240		
+3267	algebraic_boundary	algebraic_boundary	45	180		
+3272	algebraic_boundary	algebraic_boundary	29	37		
+3273	algebraic_boundary	algebraic_boundary	21	37		
+3274	algebraic_boundary	algebraic_boundary	52	52		
+3275	algebraic_boundary	algebraic_boundary	158	218		
+3280	algebraic_boundary	algebraic_boundary	300	420	60.304	85.153
+3281	algebraic_boundary	algebraic_boundary	360	390		
+3282	algebraic_boundary	algebraic_boundary	180	286		
+3283	algebraic_boundary	algebraic_boundary	142	180		
+3288	algebraic_boundary	algebraic_boundary	391	481		
+3289	algebraic_boundary	algebraic_boundary	286	421		
+3290	algebraic_boundary	algebraic_boundary	151	332		
+3291	algebraic_boundary	algebraic_boundary	91	256		
+3296	algebraic_boundary	algebraic_boundary	51	51		
+3297	algebraic_boundary	algebraic_boundary	51	51		
+3298	algebraic_boundary	algebraic_boundary	217	247	86.894	132.773
+3299	algebraic_boundary	algebraic_boundary	157	217		
+3304	algebraic_boundary	algebraic_boundary	233	293		
+3305	algebraic_boundary	algebraic_boundary	29	53		
+3306	algebraic_boundary	algebraic_boundary	29	53		
+3307	algebraic_boundary	algebraic_boundary	29	53		
+3312	algebraic_boundary	algebraic_boundary	172	262		
+3313	algebraic_boundary	algebraic_boundary	262	322		
+3314	algebraic_boundary	algebraic_boundary	382	412		
+3315	algebraic_boundary	algebraic_boundary	202	322		
+3320	algebraic_boundary	algebraic_boundary	21	21	48.483	71.193
+3321	algebraic_boundary	algebraic_boundary	21	21		
+3322	algebraic_boundary	algebraic_boundary	28	28		
+3323	algebraic_boundary	algebraic_boundary	28	28		
+3328	algebraic_boundary	algebraic_boundary	21	29		
+3329	algebraic_boundary	algebraic_boundary	21	29		
+3330	algebraic_boundary	algebraic_boundary	28	36		
+3331	algebraic_boundary	algebraic_boundary	28	44		
+3336	algebraic_boundary	algebraic_boundary	52	90		
+3337	algebraic_boundary	algebraic_boundary	52	90		
+3338	algebraic_boundary	algebraic_boundary	52	90	48.408	71.605
+3339	algebraic_boundary	algebraic_boundary	52	90		
+3344	algebraic_boundary	algebraic_boundary	156	186		
+3345	algebraic_boundary	algebraic_boundary	277	337		
+3346	algebraic_boundary	algebraic_boundary	127	157		
+3347	algebraic_boundary	algebraic_boundary	21	21		
+3352	algebraic_boundary	algebraic_boundary	52	82		
+3353	algebraic_boundary	algebraic_boundary	52	82		
+3354	algebraic_boundary	algebraic_boundary	52	82		
+3355	algebraic_boundary	algebraic_boundary	52	82		
+3360	algebraic_boundary	algebraic_boundary	68	143	86.296	125.159
+3361	algebraic_boundary	algebraic_boundary	37	37		
+3362	algebraic_boundary	algebraic_boundary	37	37		
+3363	algebraic_boundary	algebraic_boundary	37	37		
+3368	algebraic_boundary	algebraic_boundary	28	28		
+3369	algebraic_boundary	algebraic_boundary	28	36		
+3370	algebraic_boundary	algebraic_boundary	36	36		
+3371	algebraic_boundary	algebraic_boundary	36	36		
+3376	algebraic_boundary	algebraic_boundary	66	112		
+3377	algebraic_boundary	algebraic_boundary	74	112		
+3378	algebraic_boundary	algebraic_boundary	82	112	155.941	235.252
+3379	algebraic_boundary	algebraic_boundary	218	308		
+3384	algebraic_boundary	algebraic_boundary	28	36		
+3385	algebraic_boundary	algebraic_boundary	28	36		
+3386	algebraic_boundary	algebraic_boundary	28	28		
+3387	algebraic_boundary	algebraic_boundary	28	28		
+3392	algebraic_boundary	algebraic_boundary	293	503		
+3393	algebraic_boundary	algebraic_boundary	29	69		
+3394	algebraic_boundary	algebraic_boundary	21	37		
+3395	algebraic_boundary	algebraic_boundary	21	37		
+3400	algebraic_boundary	algebraic_boundary	28	28	73.117	108.081
+3401	algebraic_boundary	algebraic_boundary	28	28		
+3402	algebraic_boundary	algebraic_boundary	28	36		
+3403	algebraic_boundary	algebraic_boundary	36	36		
+3408	algebraic_boundary	algebraic_boundary	180	270		
+3409	algebraic_boundary	algebraic_boundary	90	136		
+3410	algebraic_boundary	algebraic_boundary	90	120		
+3411	algebraic_boundary	algebraic_boundary	90	120		
+3416	algebraic_boundary	algebraic_boundary	142	172		
+3417	algebraic_boundary	algebraic_boundary	142	172		
+3418	algebraic_boundary	algebraic_boundary	97	157	445.032	628.056
+3419	algebraic_boundary	algebraic_boundary	82	112		
+3424	algebraic_boundary	algebraic_boundary	173	203		
+3425	algebraic_boundary	algebraic_boundary	173	233		
+3426	algebraic_boundary	algebraic_boundary	37	53		
+3427	algebraic_boundary	algebraic_boundary	29	53		
+3432	algebraic_boundary	algebraic_boundary	106	211		
+3433	algebraic_boundary	algebraic_boundary	136	241		
+3434	algebraic_boundary	algebraic_boundary	136	241		
+3435	algebraic_boundary	algebraic_boundary	211	271		
+3440	algebraic_boundary	algebraic_boundary	29	29	54.548	79.952
+3441	algebraic_boundary	algebraic_boundary	29	29		
+3442	algebraic_boundary	algebraic_boundary	29	29		
+3443	algebraic_boundary	algebraic_boundary	29	29		
+3448	algebraic_boundary	algebraic_boundary	45	45		
+3449	algebraic_boundary	algebraic_boundary	45	45		
+3450	algebraic_boundary	algebraic_boundary	45	45		
+3451	algebraic_boundary	algebraic_boundary	45	150		
+3456	algebraic_boundary	algebraic_boundary	187	247		
+3457	algebraic_boundary	algebraic_boundary	52	217		
+3458	algebraic_boundary	algebraic_boundary	52	52	70.886	108.299
+3459	algebraic_boundary	algebraic_boundary	52	157		
+3464	algebraic_boundary	algebraic_boundary	28	28		
+3465	algebraic_boundary	algebraic_boundary	21	21		
+3466	algebraic_boundary	algebraic_boundary	21	21		
+3467	algebraic_boundary	algebraic_boundary	21	21		
+3472	algebraic_boundary	algebraic_boundary	21	21		
+3473	algebraic_boundary	algebraic_boundary	21	21		
+3474	algebraic_boundary	algebraic_boundary	21	21		
+3475	algebraic_boundary	algebraic_boundary	21	21		
+3480	algebraic_boundary	algebraic_boundary	262	292	385.182	537.132
+3481	algebraic_boundary	algebraic_boundary	292	322		
+3482	algebraic_boundary	algebraic_boundary	112	172		
+3483	algebraic_boundary	algebraic_boundary	52	112		
+3488	algebraic_boundary	algebraic_boundary	75	105		
+3489	algebraic_boundary	algebraic_boundary	105	151		
+3490	algebraic_boundary	algebraic_boundary	112	180		
+3491	algebraic_boundary	algebraic_boundary	112	150		
+3496	algebraic_boundary	algebraic_boundary	28	36		
+3497	algebraic_boundary	algebraic_boundary	28	28		
+3498	algebraic_boundary	algebraic_boundary	21	21	43.774	63.983
+3499	algebraic_boundary	algebraic_boundary	21	21		
+3504	algebraic_boundary	algebraic_boundary	28	28		
+3505	algebraic_boundary	algebraic_boundary	28	44		
+3506	algebraic_boundary	algebraic_boundary	36	44		
+3507	algebraic_boundary	algebraic_boundary	36	44		
+3512	algebraic_boundary	algebraic_boundary	158	294		
+3513	algebraic_boundary	algebraic_boundary	188	278		
+3514	algebraic_boundary	algebraic_boundary	180	188		
+3515	algebraic_boundary	algebraic_boundary	180	188		
+3520	algebraic_boundary	algebraic_boundary	28	28	88.924	132.608
+3521	algebraic_boundary	algebraic_boundary	28	28		
+3522	algebraic_boundary	algebraic_boundary	28	28		
+3523	algebraic_boundary	algebraic_boundary	28	28		
+3528	algebraic_boundary	algebraic_boundary	210	270		
+3529	algebraic_boundary	algebraic_boundary	136	256		
+3530	algebraic_boundary	algebraic_boundary	142	232		
+3531	algebraic_boundary	algebraic_boundary	142	262		
+3536	algebraic_boundary	algebraic_boundary	397	615		
+3537	algebraic_boundary	algebraic_boundary	367	585		
+3538	algebraic_boundary	algebraic_boundary	345	495	73.215	109.941
+3539	algebraic_boundary	algebraic_boundary	405	495		
+3544	algebraic_boundary	algebraic_boundary	29	29		
+3545	algebraic_boundary	algebraic_boundary	29	29		
+3546	algebraic_boundary	algebraic_boundary	29	29		
+3547	algebraic_boundary	algebraic_boundary	29	29		
+3552	algebraic_boundary	algebraic_boundary	51	83		
+3553	algebraic_boundary	algebraic_boundary	157	217		
+3554	algebraic_boundary	algebraic_boundary	52	187		
+3555	algebraic_boundary	algebraic_boundary	52	157		
+3560	algebraic_boundary	algebraic_boundary	157	217	63.813	98.44
+3561	algebraic_boundary	algebraic_boundary	157	247		
+3562	algebraic_boundary	algebraic_boundary	187	247		
+3563	algebraic_boundary	algebraic_boundary	187	277		
+3568	algebraic_boundary	algebraic_boundary	90	90		
+3569	algebraic_boundary	algebraic_boundary	90	90		
+3570	algebraic_boundary	algebraic_boundary	90	90		
+3571	algebraic_boundary	algebraic_boundary	90	120		
+3576	algebraic_boundary	algebraic_boundary	21	29		
+3577	algebraic_boundary	algebraic_boundary	21	29		
+3578	algebraic_boundary	algebraic_boundary	21	29	49.247	72.541
+3579	algebraic_boundary	algebraic_boundary	21	29		
+3584	algebraic_boundary	algebraic_boundary	225	285		
+3585	algebraic_boundary	algebraic_boundary	315	495		
+3586	algebraic_boundary	algebraic_boundary	300	450		
+3587	algebraic_boundary	algebraic_boundary	300	450		
+3592	algebraic_boundary	algebraic_boundary	21	21		
+3593	algebraic_boundary	algebraic_boundary	28	28		
+3594	algebraic_boundary	algebraic_boundary	28	36		
+3595	algebraic_boundary	algebraic_boundary	36	36		
+3600	algebraic_boundary	algebraic_boundary	106	136	89.651	128.753
+3601	algebraic_boundary	algebraic_boundary	106	136		
+3602	algebraic_boundary	algebraic_boundary	106	271		
+3603	algebraic_boundary	algebraic_boundary	106	301		
+3608	algebraic_boundary	algebraic_boundary	45	45		
+3609	algebraic_boundary	algebraic_boundary	45	45		
+3610	algebraic_boundary	algebraic_boundary	45	45		
+3611	algebraic_boundary	algebraic_boundary	45	45		
+3616	algebraic_boundary	algebraic_boundary	120	180		
+3617	algebraic_boundary	algebraic_boundary	120	180		
+3618	algebraic_boundary	algebraic_boundary	180	240	63.262	87.18
+3619	algebraic_boundary	algebraic_boundary	106	271		
+3624	algebraic_boundary	algebraic_boundary	112	172		
+3625	algebraic_boundary	algebraic_boundary	82	142		
+3626	algebraic_boundary	algebraic_boundary	82	142		
+3627	algebraic_boundary	algebraic_boundary	82	142		
+3632	algebraic_boundary	algebraic_boundary	105	195		
+3633	algebraic_boundary	algebraic_boundary	165	195		
+3634	algebraic_boundary	algebraic_boundary	195	255		
+3635	algebraic_boundary	algebraic_boundary	90	150		
+3640	algebraic_boundary	algebraic_boundary	127	157	96.243	135.933
+3641	algebraic_boundary	algebraic_boundary	37	53		
+3642	algebraic_boundary	algebraic_boundary	37	37		
+3643	algebraic_boundary	algebraic_boundary	37	37		
+3648	algebraic_boundary	algebraic_boundary	44	52		
+3649	algebraic_boundary	algebraic_boundary	29	37		
+3650	algebraic_boundary	algebraic_boundary	29	37		
+3651	algebraic_boundary	algebraic_boundary	29	37		
+3656	algebraic_boundary	algebraic_boundary	338	578		
+3657	algebraic_boundary	algebraic_boundary	338	608		
+3658	algebraic_boundary	algebraic_boundary	323	698	85.717	125.128
+3659	algebraic_boundary	algebraic_boundary	473	938		
+3664	algebraic_boundary	algebraic_boundary	157	187		
+3665	algebraic_boundary	algebraic_boundary	187	217		
+3666	algebraic_boundary	algebraic_boundary	217	247		
+3667	algebraic_boundary	algebraic_boundary	51	51		
+3672	algebraic_boundary	algebraic_boundary	35	51		
+3673	algebraic_boundary	algebraic_boundary	43	51		
+3674	algebraic_boundary	algebraic_boundary	51	51		
+3675	algebraic_boundary	algebraic_boundary	187	247		
+3680	algebraic_boundary	algebraic_boundary	29	53	56.293	81.852
+3681	algebraic_boundary	algebraic_boundary	29	53		
+3682	algebraic_boundary	algebraic_boundary	37	53		
+3683	algebraic_boundary	algebraic_boundary	37	37		
+3688	algebraic_boundary	algebraic_boundary	21	37		
+3689	algebraic_boundary	algebraic_boundary	21	37		
+3690	algebraic_boundary	algebraic_boundary	29	53		
+3691	algebraic_boundary	algebraic_boundary	248	429		
+3696	algebraic_boundary	algebraic_boundary	29	29		
+3697	algebraic_boundary	algebraic_boundary	21	29		
+3698	algebraic_boundary	algebraic_boundary	21	29	45.79	66.69
+3699	algebraic_boundary	algebraic_boundary	21	29		
+3704	algebraic_boundary	algebraic_boundary	29	37		
+3705	algebraic_boundary	algebraic_boundary	37	37		
+3706	algebraic_boundary	algebraic_boundary	37	53		
+3707	algebraic_boundary	algebraic_boundary	53	53		
+3712	algebraic_boundary	algebraic_boundary	172	322		
+3713	algebraic_boundary	algebraic_boundary	262	442		
+3714	algebraic_boundary	algebraic_boundary	271	391		
+3715	algebraic_boundary	algebraic_boundary	271	331		
+3720	algebraic_boundary	algebraic_boundary	29	37	49.004	70.399
+3721	algebraic_boundary	algebraic_boundary	29	53		
+3722	algebraic_boundary	algebraic_boundary	29	53		
+3723	algebraic_boundary	algebraic_boundary	37	53		
+3728	algebraic_boundary	algebraic_boundary	35	51		
+3729	algebraic_boundary	algebraic_boundary	51	51		
+3730	algebraic_boundary	algebraic_boundary	51	51		
+3731	algebraic_boundary	algebraic_boundary	307	337		
+3736	algebraic_boundary	algebraic_boundary	29	29		
+3737	algebraic_boundary	algebraic_boundary	29	29		
+3738	algebraic_boundary	algebraic_boundary	29	29	42.849	61.761
+3739	algebraic_boundary	algebraic_boundary	29	29		
+3744	algebraic_boundary	algebraic_boundary	210	330		
+3745	algebraic_boundary	algebraic_boundary	105	195		
+3746	algebraic_boundary	algebraic_boundary	195	255		
+3747	algebraic_boundary	algebraic_boundary	90	90		
+3752	algebraic_boundary	algebraic_boundary	21	21		
+3753	algebraic_boundary	algebraic_boundary	21	21		
+3754	algebraic_boundary	algebraic_boundary	21	21		
+3755	algebraic_boundary	algebraic_boundary	21	21		
+3760	algebraic_boundary	algebraic_boundary	52	112	67.159	94.083
+3761	algebraic_boundary	algebraic_boundary	52	112		
+3762	algebraic_boundary	algebraic_boundary	52	112		
+3763	algebraic_boundary	algebraic_boundary	52	112		
+3768	algebraic_boundary	algebraic_boundary	104	240		
+3769	algebraic_boundary	algebraic_boundary	112	240		
+3770	algebraic_boundary	algebraic_boundary	112	240		
+3771	algebraic_boundary	algebraic_boundary	218	406		
+3776	algebraic_boundary	algebraic_boundary	75	195		
+3777	algebraic_boundary	algebraic_boundary	105	225		
+3778	algebraic_boundary	algebraic_boundary	135	255	52.608	72.246
+3779	algebraic_boundary	algebraic_boundary	165	405		
+3784	algebraic_boundary	algebraic_boundary	112	202		
+3785	algebraic_boundary	algebraic_boundary	82	142		
+3786	algebraic_boundary	algebraic_boundary	52	172		
+3787	algebraic_boundary	algebraic_boundary	52	112		
+3792	algebraic_boundary	algebraic_boundary	172	232		
+3793	algebraic_boundary	algebraic_boundary	142	172		
+3794	algebraic_boundary	algebraic_boundary	112	172		
+3795	algebraic_boundary	algebraic_boundary	112	142		
+3800	algebraic_boundary	algebraic_boundary	241	391	75.833	110.718
+3801	algebraic_boundary	algebraic_boundary	375	525		
+3802	algebraic_boundary	algebraic_boundary	375	555		
+3803	algebraic_boundary	algebraic_boundary	405	615		
+3808	algebraic_boundary	algebraic_boundary	35	51		
+3809	algebraic_boundary	algebraic_boundary	43	51		
+3810	algebraic_boundary	algebraic_boundary	43	51		
+3811	algebraic_boundary	algebraic_boundary	217	277		
+3816	algebraic_boundary	algebraic_boundary	315	495		
+3817	algebraic_boundary	algebraic_boundary	105	195		
+3818	algebraic_boundary	algebraic_boundary	112	150	47.828	67.924
+3819	algebraic_boundary	algebraic_boundary	82	120		
+3824	algebraic_boundary	algebraic_boundary	165	315		
+3825	algebraic_boundary	algebraic_boundary	180	256		
+3826	algebraic_boundary	algebraic_boundary	180	256		
+3827	algebraic_boundary	algebraic_boundary	142	240		
+3832	algebraic_boundary	algebraic_boundary	120	136		
+3833	algebraic_boundary	algebraic_boundary	120	150		
+3834	algebraic_boundary	algebraic_boundary	106	181		
+3835	algebraic_boundary	algebraic_boundary	76	106		
+3840	algebraic_boundary	algebraic_boundary	35	51	95.296	152.95
+3841	algebraic_boundary	algebraic_boundary	35	51		
+3842	algebraic_boundary	algebraic_boundary	43	51		
+3843	algebraic_boundary	algebraic_boundary	43	51		
+3848	algebraic_boundary	algebraic_boundary	35	43		
+3849	algebraic_boundary	algebraic_boundary	35	51		
+3850	algebraic_boundary	algebraic_boundary	35	51		
+3851	algebraic_boundary	algebraic_boundary	35	51		
+3856	algebraic_boundary	algebraic_boundary	29	29		
+3857	algebraic_boundary	algebraic_boundary	29	29		
+3858	algebraic_boundary	algebraic_boundary	29	29	76.083	110.139
+3859	algebraic_boundary	algebraic_boundary	29	29		
+3864	algebraic_boundary	algebraic_boundary	21	37		
+3865	algebraic_boundary	algebraic_boundary	21	37		
+3866	algebraic_boundary	algebraic_boundary	21	37		
+3867	algebraic_boundary	algebraic_boundary	21	37		
+3872	algebraic_boundary	algebraic_boundary	21	21		
+3873	algebraic_boundary	algebraic_boundary	21	21		
+3874	algebraic_boundary	algebraic_boundary	21	21		
+3875	algebraic_boundary	algebraic_boundary	21	21		
+3880	algebraic_boundary	algebraic_boundary	60	60	45.076	62.895
+3881	algebraic_boundary	algebraic_boundary	60	60		
+3882	algebraic_boundary	algebraic_boundary	60	60		
+3883	algebraic_boundary	algebraic_boundary	60	60		
+3888	algebraic_boundary	algebraic_boundary	82	172		
+3889	algebraic_boundary	algebraic_boundary	112	172		
+3890	algebraic_boundary	algebraic_boundary	112	142		
+3891	algebraic_boundary	algebraic_boundary	52	112		
+3896	algebraic_boundary	algebraic_boundary	29	29		
+3897	algebraic_boundary	algebraic_boundary	29	37		
+3898	algebraic_boundary	algebraic_boundary	29	37	116.58	168.424
+3899	algebraic_boundary	algebraic_boundary	29	37		
+3904	algebraic_boundary	algebraic_boundary	59	172		
+3905	algebraic_boundary	algebraic_boundary	59	202		
+3906	algebraic_boundary	algebraic_boundary	59	202		
+3907	algebraic_boundary	algebraic_boundary	67	202		
+3912	algebraic_boundary	algebraic_boundary	21	21		
+3913	algebraic_boundary	algebraic_boundary	21	21		
+3914	algebraic_boundary	algebraic_boundary	21	29		
+3915	algebraic_boundary	algebraic_boundary	21	29		
+3920	algebraic_boundary	algebraic_boundary	35	35	66.757	99.921
+3921	algebraic_boundary	algebraic_boundary	35	35		
+3922	algebraic_boundary	algebraic_boundary	35	35		
+3923	algebraic_boundary	algebraic_boundary	35	35		
+3928	algebraic_boundary	algebraic_boundary	60	90		
+3929	algebraic_boundary	algebraic_boundary	60	90		
+3930	algebraic_boundary	algebraic_boundary	60	90		
+3931	algebraic_boundary	algebraic_boundary	60	60		
+3936	algebraic_boundary	algebraic_boundary	21	21		
+3937	algebraic_boundary	algebraic_boundary	21	21		
+3938	algebraic_boundary	algebraic_boundary	21	21	47.725	71.936
+3939	algebraic_boundary	algebraic_boundary	21	21		
+3944	algebraic_boundary	algebraic_boundary	37	37		
+3945	algebraic_boundary	algebraic_boundary	37	37		
+3946	algebraic_boundary	algebraic_boundary	37	37		
+3947	algebraic_boundary	algebraic_boundary	37	37		
+3952	algebraic_boundary	algebraic_boundary	35	43		
+3953	algebraic_boundary	algebraic_boundary	35	43		
+3954	algebraic_boundary	algebraic_boundary	35	43		
+3955	algebraic_boundary	algebraic_boundary	35	43		
+3960	algebraic_boundary	algebraic_boundary	21	37	49.221	68.119
+3961	algebraic_boundary	algebraic_boundary	21	37		
+3962	algebraic_boundary	algebraic_boundary	21	37		
+3963	algebraic_boundary	algebraic_boundary	21	37		
+3968	algebraic_boundary	algebraic_boundary	35	35		
+3969	algebraic_boundary	algebraic_boundary	35	43		
+3970	algebraic_boundary	algebraic_boundary	35	43		
+3971	algebraic_boundary	algebraic_boundary	35	51		
+3976	algebraic_boundary	algebraic_boundary	21	37		
+3977	algebraic_boundary	algebraic_boundary	52	232		
+3978	algebraic_boundary	algebraic_boundary	52	172	48.955	67.632
+3979	algebraic_boundary	algebraic_boundary	82	142		
+3984	algebraic_boundary	algebraic_boundary	29	37		
+3985	algebraic_boundary	algebraic_boundary	37	37		
+3986	algebraic_boundary	algebraic_boundary	37	37		
+3987	algebraic_boundary	algebraic_boundary	37	37		
+3992	algebraic_boundary	algebraic_boundary	21	29		
+3993	algebraic_boundary	algebraic_boundary	29	29		
+3994	algebraic_boundary	algebraic_boundary	29	29		
+3995	algebraic_boundary	algebraic_boundary	45	45		
+4000	algebraic_boundary	algebraic_boundary	21	29	46.044	65.468
+4001	algebraic_boundary	algebraic_boundary	29	29		
+4002	algebraic_boundary	algebraic_boundary	29	29		
+4003	algebraic_boundary	algebraic_boundary	29	29		
+4008	algebraic_boundary	algebraic_boundary	37	53		
+4009	algebraic_boundary	algebraic_boundary	37	53		
+4010	algebraic_boundary	algebraic_boundary	37	53		
+4011	algebraic_boundary	algebraic_boundary	37	53		
+4016	algebraic_boundary	algebraic_boundary	21	21		
+4017	algebraic_boundary	algebraic_boundary	21	21		
+4018	algebraic_boundary	algebraic_boundary	21	21	44.499	63.99
+4019	algebraic_boundary	algebraic_boundary	21	29		
+4024	algebraic_boundary	algebraic_boundary	90	90		
+4025	algebraic_boundary	algebraic_boundary	90	90		
+4026	algebraic_boundary	algebraic_boundary	90	90		
+4027	algebraic_boundary	algebraic_boundary	90	90		
+4032	algebraic_boundary	algebraic_boundary	21	29		
+4033	algebraic_boundary	algebraic_boundary	21	29		
+4034	algebraic_boundary	algebraic_boundary	21	29		
+4035	algebraic_boundary	algebraic_boundary	21	29		
+4040	algebraic_boundary	algebraic_boundary	45	53	50.315	72.03
+4041	algebraic_boundary	algebraic_boundary	45	53		
+4042	algebraic_boundary	algebraic_boundary	45	53		
+4043	algebraic_boundary	algebraic_boundary	45	53		
+4048	algebraic_boundary	algebraic_boundary	21	21		
+4049	algebraic_boundary	algebraic_boundary	21	21		
+4050	algebraic_boundary	algebraic_boundary	21	21		
+4051	algebraic_boundary	algebraic_boundary	21	21		
+4056	algebraic_boundary	algebraic_boundary	120	263		
+4057	algebraic_boundary	algebraic_boundary	120	323		
+4058	algebraic_boundary	algebraic_boundary	90	293	60.918	93.97
+4059	algebraic_boundary	algebraic_boundary	90	263		
+4064	algebraic_boundary	algebraic_boundary	21	21		
+4065	algebraic_boundary	algebraic_boundary	21	21		
+4066	algebraic_boundary	algebraic_boundary	21	21		
+4067	algebraic_boundary	algebraic_boundary	21	21		
+4072	algebraic_boundary	algebraic_boundary	21	21		
+4073	algebraic_boundary	algebraic_boundary	21	21		
+4074	algebraic_boundary	algebraic_boundary	21	21		
+4075	algebraic_boundary	algebraic_boundary	21	21		
+4080	algebraic_boundary	algebraic_boundary	127	217	77.269	111.713
+4081	algebraic_boundary	algebraic_boundary	127	157		
+4082	algebraic_boundary	algebraic_boundary	157	277		
+4083	algebraic_boundary	algebraic_boundary	187	277		
+4088	algebraic_boundary	algebraic_boundary	37	53		
+4089	algebraic_boundary	algebraic_boundary	37	37		
+4090	algebraic_boundary	algebraic_boundary	37	37		
+4091	algebraic_boundary	algebraic_boundary	37	37		
+4096	algebraic_boundary	algebraic_boundary	21	21		
+4097	algebraic_boundary	algebraic_boundary	21	21		
+4098	algebraic_boundary	algebraic_boundary	21	21	46.475	67.632
+4099	algebraic_boundary	algebraic_boundary	21	21		
+4104	algebraic_boundary	algebraic_boundary	45	53		
+4105	algebraic_boundary	algebraic_boundary	45	53		
+4106	algebraic_boundary	algebraic_boundary	45	53		
+4107	algebraic_boundary	algebraic_boundary	45	53		
+4112	algebraic_boundary	algebraic_boundary	52	82		
+4113	algebraic_boundary	algebraic_boundary	52	82		
+4114	algebraic_boundary	algebraic_boundary	52	82		
+4115	algebraic_boundary	algebraic_boundary	52	82		
+4120	algebraic_boundary	algebraic_boundary	21	29	46.44	65.107
+4121	algebraic_boundary	algebraic_boundary	21	29		
+4122	algebraic_boundary	algebraic_boundary	21	29		
+4123	algebraic_boundary	algebraic_boundary	21	29		
+4128	algebraic_boundary	algebraic_boundary	52	90		
+4129	algebraic_boundary	algebraic_boundary	60	90		
+4130	algebraic_boundary	algebraic_boundary	60	90		
+4131	algebraic_boundary	algebraic_boundary	60	90		
+4136	algebraic_boundary	algebraic_boundary	35	35		
+4137	algebraic_boundary	algebraic_boundary	35	35		
+4138	algebraic_boundary	algebraic_boundary	35	43	61.005	94.324
+4139	algebraic_boundary	algebraic_boundary	35	51		
+4144	algebraic_boundary	algebraic_boundary	21	21		
+4145	algebraic_boundary	algebraic_boundary	21	21		
+4146	algebraic_boundary	algebraic_boundary	21	21		
+4147	algebraic_boundary	algebraic_boundary	21	21		
+4152	algebraic_boundary	algebraic_boundary	21	37		
+4153	algebraic_boundary	algebraic_boundary	21	37		
+4154	algebraic_boundary	algebraic_boundary	21	37		
+4155	algebraic_boundary	algebraic_boundary	21	37		
+4160	algebraic_boundary	algebraic_boundary	60	106	57.91	82.974
+4161	algebraic_boundary	algebraic_boundary	60	106		
+4162	algebraic_boundary	algebraic_boundary	60	106		
+4163	algebraic_boundary	algebraic_boundary	90	106		
+4168	algebraic_boundary	algebraic_boundary	37	53		
+4169	algebraic_boundary	algebraic_boundary	37	53		
+4170	algebraic_boundary	algebraic_boundary	37	69		
+4171	algebraic_boundary	algebraic_boundary	37	69		
+4176	algebraic_boundary	algebraic_boundary	35	51		
+4177	algebraic_boundary	algebraic_boundary	35	51		
+4178	algebraic_boundary	algebraic_boundary	35	43	64.225	98.711
+4179	algebraic_boundary	algebraic_boundary	35	35		
+4184	algebraic_boundary	algebraic_boundary	82	142		
+4185	algebraic_boundary	algebraic_boundary	82	112		
+4186	algebraic_boundary	algebraic_boundary	52	142		
+4187	algebraic_boundary	algebraic_boundary	52	142		
+4192	algebraic_boundary	algebraic_boundary	21	29		
+4193	algebraic_boundary	algebraic_boundary	29	29		
+4194	algebraic_boundary	algebraic_boundary	29	29		
+4195	algebraic_boundary	algebraic_boundary	29	29		
+4200	algebraic_boundary	algebraic_boundary	35	35	62.481	94.94
+4201	algebraic_boundary	algebraic_boundary	35	35		
+4202	algebraic_boundary	algebraic_boundary	35	51		
+4203	algebraic_boundary	algebraic_boundary	35	51		
+4208	algebraic_boundary	algebraic_boundary	43	43		
+4209	algebraic_boundary	algebraic_boundary	43	43		
+4210	algebraic_boundary	algebraic_boundary	43	51		
+4211	algebraic_boundary	algebraic_boundary	35	51		
+4216	algebraic_boundary	algebraic_boundary	142	210		
+4217	algebraic_boundary	algebraic_boundary	142	202		
+4218	algebraic_boundary	algebraic_boundary	112	210	48.402	68.722
+4219	algebraic_boundary	algebraic_boundary	112	172		
+4224	algebraic_boundary	algebraic_boundary	29	37		
+4225	algebraic_boundary	algebraic_boundary	29	37		
+4226	algebraic_boundary	algebraic_boundary	37	37		
+4227	algebraic_boundary	algebraic_boundary	37	37		
+4232	algebraic_boundary	algebraic_boundary	60	90		
+4233	algebraic_boundary	algebraic_boundary	60	90		
+4234	algebraic_boundary	algebraic_boundary	60	90		
+4235	algebraic_boundary	algebraic_boundary	60	90		
+4240	algebraic_boundary	algebraic_boundary	21	37	47.383	66.781
+4241	algebraic_boundary	algebraic_boundary	21	37		
+4242	algebraic_boundary	algebraic_boundary	21	29		
+4243	algebraic_boundary	algebraic_boundary	21	29		
+4248	algebraic_boundary	algebraic_boundary	74	120		
+4249	algebraic_boundary	algebraic_boundary	74	120		
+4250	algebraic_boundary	algebraic_boundary	74	120		
+4251	algebraic_boundary	algebraic_boundary	74	120		
+4256	algebraic_boundary	algebraic_boundary	21	21		
+4257	algebraic_boundary	algebraic_boundary	21	21		
+4258	algebraic_boundary	algebraic_boundary	21	21	132.962	187.039
+4259	algebraic_boundary	algebraic_boundary	21	21		
+4264	algebraic_boundary	algebraic_boundary	21	21		
+4265	algebraic_boundary	algebraic_boundary	21	21		
+4266	algebraic_boundary	algebraic_boundary	21	21		
+4267	algebraic_boundary	algebraic_boundary	21	21		
+4272	algebraic_boundary	algebraic_boundary	90	120		
+4273	algebraic_boundary	algebraic_boundary	60	120		
+4274	algebraic_boundary	algebraic_boundary	60	120		
+4275	algebraic_boundary	algebraic_boundary	60	90		
+4280	algebraic_boundary	algebraic_boundary	21	29	43.104	62.654
+4281	algebraic_boundary	algebraic_boundary	21	29		
+4282	algebraic_boundary	algebraic_boundary	21	29		
+4283	algebraic_boundary	algebraic_boundary	21	29		
+4288	algebraic_boundary	algebraic_boundary	21	21		
+4289	algebraic_boundary	algebraic_boundary	21	21		
+4290	algebraic_boundary	algebraic_boundary	21	21		
+4291	algebraic_boundary	algebraic_boundary	21	21		
+4296	algebraic_boundary	algebraic_boundary	83	308		
+4297	algebraic_boundary	algebraic_boundary	519	699		
+4298	algebraic_boundary	algebraic_boundary	339	549	54.94	76.989
+4299	algebraic_boundary	algebraic_boundary	369	489		
+4304	algebraic_boundary	algebraic_boundary	60	106		
+4305	algebraic_boundary	algebraic_boundary	60	106		
+4306	algebraic_boundary	algebraic_boundary	60	76		
+4307	algebraic_boundary	algebraic_boundary	60	76		
+4312	algebraic_boundary	algebraic_boundary	21	37		
+4313	algebraic_boundary	algebraic_boundary	21	37		
+4314	algebraic_boundary	algebraic_boundary	21	37		
+4315	algebraic_boundary	algebraic_boundary	21	37		
+4320	algebraic_boundary	algebraic_boundary	172	262	132.061	183.323
+4321	algebraic_boundary	algebraic_boundary	202	322		
+4322	algebraic_boundary	algebraic_boundary	172	202		
+4323	algebraic_boundary	algebraic_boundary	142	172		
+4328	algebraic_boundary	algebraic_boundary	21	21		
+4329	algebraic_boundary	algebraic_boundary	21	21		
+4330	algebraic_boundary	algebraic_boundary	21	21		
+4331	algebraic_boundary	algebraic_boundary	21	21		
+4336	algebraic_boundary	algebraic_boundary	29	53		
+4337	algebraic_boundary	algebraic_boundary	29	53		
+4338	algebraic_boundary	algebraic_boundary	29	53	117.089	168.397
+4339	algebraic_boundary	algebraic_boundary	29	53		
+4344	algebraic_boundary	algebraic_boundary	188	278		
+4345	algebraic_boundary	algebraic_boundary	188	278		
+4346	algebraic_boundary	algebraic_boundary	278	338		
+4347	algebraic_boundary	algebraic_boundary	157	277		
+4352	algebraic_boundary	algebraic_boundary	21	21		
+4353	algebraic_boundary	algebraic_boundary	21	21		
+4354	algebraic_boundary	algebraic_boundary	21	21		
+4355	algebraic_boundary	algebraic_boundary	21	21		
+4360	algebraic_boundary	algebraic_boundary	90	180	56.255	78.801
+4361	algebraic_boundary	algebraic_boundary	60	90		
+4362	algebraic_boundary	algebraic_boundary	60	90		
+4363	algebraic_boundary	algebraic_boundary	90	90		
+4368	algebraic_boundary	algebraic_boundary	292	382		
+4369	algebraic_boundary	algebraic_boundary	172	262		
+4370	algebraic_boundary	algebraic_boundary	142	202		
+4371	algebraic_boundary	algebraic_boundary	202	292		
+4376	algebraic_boundary	algebraic_boundary	60	60		
+4377	algebraic_boundary	algebraic_boundary	60	60		
+4378	algebraic_boundary	algebraic_boundary	60	60	54.915	77.791
+4379	algebraic_boundary	algebraic_boundary	60	60		
+4384	algebraic_boundary	algebraic_boundary	29	37		
+4385	algebraic_boundary	algebraic_boundary	29	37		
+4386	algebraic_boundary	algebraic_boundary	29	37		
+4387	algebraic_boundary	algebraic_boundary	29	37		
+4392	algebraic_boundary	algebraic_boundary	21	37		
+4393	algebraic_boundary	algebraic_boundary	21	37		
+4394	algebraic_boundary	algebraic_boundary	21	37		
+4395	algebraic_boundary	algebraic_boundary	21	37		
+4400	algebraic_boundary	algebraic_boundary	21	29	49.155	71.008
+4401	algebraic_boundary	algebraic_boundary	21	29		
+4402	algebraic_boundary	algebraic_boundary	21	29		
+4403	algebraic_boundary	algebraic_boundary	21	29		
+4408	algebraic_boundary	algebraic_boundary	21	21		
+4409	algebraic_boundary	algebraic_boundary	21	21		
+4410	algebraic_boundary	algebraic_boundary	21	21		
+4411	algebraic_boundary	algebraic_boundary	21	21		
+4416	algebraic_boundary	algebraic_boundary	21	21		
+4417	algebraic_boundary	algebraic_boundary	21	21		
+4418	algebraic_boundary	algebraic_boundary	21	21	41.469	61.744
+4419	algebraic_boundary	algebraic_boundary	21	21		
+4424	algebraic_boundary	algebraic_boundary	21	21		
+4425	algebraic_boundary	algebraic_boundary	21	21		
+4426	algebraic_boundary	algebraic_boundary	21	21		
+4427	algebraic_boundary	algebraic_boundary	21	21		
+4432	algebraic_boundary	algebraic_boundary	21	21		
+4433	algebraic_boundary	algebraic_boundary	21	21		
+4434	algebraic_boundary	algebraic_boundary	21	21		
+4435	algebraic_boundary	algebraic_boundary	21	21		
+4440	algebraic_boundary	algebraic_boundary	29	53	57.91	82.748
+4441	algebraic_boundary	algebraic_boundary	37	53		
+4442	algebraic_boundary	algebraic_boundary	37	53		
+4443	algebraic_boundary	algebraic_boundary	37	53		
+4448	algebraic_boundary	algebraic_boundary	37	37		
+4449	algebraic_boundary	algebraic_boundary	37	37		
+4450	algebraic_boundary	algebraic_boundary	21	37		
+4451	algebraic_boundary	algebraic_boundary	21	37		
+4456	algebraic_boundary	algebraic_boundary	21	21		
+4457	algebraic_boundary	algebraic_boundary	21	21		
+4458	algebraic_boundary	algebraic_boundary	21	21	42.676	63.33
+4459	algebraic_boundary	algebraic_boundary	21	21		
+4464	algebraic_boundary	algebraic_boundary	21	29		
+4465	algebraic_boundary	algebraic_boundary	21	29		
+4466	algebraic_boundary	algebraic_boundary	21	29		
+4467	algebraic_boundary	algebraic_boundary	21	29		
+4472	algebraic_boundary	algebraic_boundary	21	29		
+4473	algebraic_boundary	algebraic_boundary	21	29		
+4474	algebraic_boundary	algebraic_boundary	21	29		
+4475	algebraic_boundary	algebraic_boundary	21	29		
+4480	algebraic_boundary	algebraic_boundary	35	35	87.593	138.589
+4481	algebraic_boundary	algebraic_boundary	35	35		
+4482	algebraic_boundary	algebraic_boundary	35	35		
+4483	algebraic_boundary	algebraic_boundary	35	43		
+4488	algebraic_boundary	algebraic_boundary	29	37		
+4489	algebraic_boundary	algebraic_boundary	37	37		
+4490	algebraic_boundary	algebraic_boundary	29	53		
+4491	algebraic_boundary	algebraic_boundary	37	53		
+4496	algebraic_boundary	algebraic_boundary	82	82		
+4497	algebraic_boundary	algebraic_boundary	52	112		
+4498	algebraic_boundary	algebraic_boundary	52	82	47.899	66.26
+4499	algebraic_boundary	algebraic_boundary	52	112		
+4504	algebraic_boundary	algebraic_boundary	21	21		
+4505	algebraic_boundary	algebraic_boundary	21	29		
+4506	algebraic_boundary	algebraic_boundary	21	29		
+4507	algebraic_boundary	algebraic_boundary	21	29		
+4512	algebraic_boundary	algebraic_boundary	21	21		
+4513	algebraic_boundary	algebraic_boundary	21	21		
+4514	algebraic_boundary	algebraic_boundary	21	21		
+4515	algebraic_boundary	algebraic_boundary	21	21		
+4520	quadrupole	quadrupole	1	1	41.842	60.991
+4521	quadrupole	quadrupole	1	1		
+4522	algebraic_boundary	algebraic_boundary	21	21		
+4523	algebraic_boundary	algebraic_boundary	21	21		
+4528	algebraic_boundary	algebraic_boundary	352	540		
+4529	algebraic_boundary	algebraic_boundary	472	750		
+4530	algebraic_boundary	algebraic_boundary	382	480		
+4531	algebraic_boundary	algebraic_boundary	262	442		
+4536	algebraic_boundary	algebraic_boundary	29	37		
+4537	algebraic_boundary	algebraic_boundary	29	37		
+4538	algebraic_boundary	algebraic_boundary	29	37	47.974	67.395
+4539	algebraic_boundary	algebraic_boundary	29	37		
+4544	algebraic_boundary	algebraic_boundary	21	21		
+4545	algebraic_boundary	algebraic_boundary	21	29		
+4546	algebraic_boundary	algebraic_boundary	21	29		
+4547	algebraic_boundary	algebraic_boundary	21	29		
+4552	algebraic_boundary	algebraic_boundary	21	37		
+4553	algebraic_boundary	algebraic_boundary	21	37		
+4554	algebraic_boundary	algebraic_boundary	21	37		
+4555	algebraic_boundary	algebraic_boundary	21	37		
+4560	algebraic_boundary	algebraic_boundary	60	106	56.597	79.932
+4561	algebraic_boundary	algebraic_boundary	60	106		
+4562	algebraic_boundary	algebraic_boundary	106	106		
+4563	algebraic_boundary	algebraic_boundary	136	196		
+4568	algebraic_boundary	algebraic_boundary	158	204		
+4569	algebraic_boundary	algebraic_boundary	53	204		
+4570	algebraic_boundary	algebraic_boundary	53	69		
+4571	algebraic_boundary	algebraic_boundary	37	53		
+4576	algebraic_boundary	algebraic_boundary	21	21		
+4577	algebraic_boundary	algebraic_boundary	21	21		
+4578	algebraic_boundary	algebraic_boundary	21	21	50.561	74.531
+4579	algebraic_boundary	algebraic_boundary	21	21		
+4584	algebraic_boundary	algebraic_boundary	37	37		
+4585	algebraic_boundary	algebraic_boundary	29	37		
+4586	algebraic_boundary	algebraic_boundary	37	37		
+4587	algebraic_boundary	algebraic_boundary	37	37		
+4592	algebraic_boundary	algebraic_boundary	67	127		
+4593	algebraic_boundary	algebraic_boundary	67	83		
+4594	algebraic_boundary	algebraic_boundary	67	113		
+4595	algebraic_boundary	algebraic_boundary	83	83		
+4600	algebraic_boundary	algebraic_boundary	35	51	64.55	99.055
+4601	algebraic_boundary	algebraic_boundary	35	51		
+4602	algebraic_boundary	algebraic_boundary	35	35		
+4603	algebraic_boundary	algebraic_boundary	35	35		
+4608	algebraic_boundary	algebraic_boundary	29	37		
+4609	algebraic_boundary	algebraic_boundary	29	37		
+4610	algebraic_boundary	algebraic_boundary	29	37		
+4611	algebraic_boundary	algebraic_boundary	37	37		
+4616	algebraic_boundary	algebraic_boundary	21	29		
+4617	algebraic_boundary	algebraic_boundary	21	29		
+4618	algebraic_boundary	algebraic_boundary	21	29	50.425	73.418
+4619	algebraic_boundary	algebraic_boundary	29	29		
+4624	algebraic_boundary	algebraic_boundary	21	21		
+4625	algebraic_boundary	algebraic_boundary	21	21		
+4626	algebraic_boundary	algebraic_boundary	21	21		
+4627	algebraic_boundary	algebraic_boundary	21	21		
+4632	algebraic_boundary	algebraic_boundary	35	51		
+4633	algebraic_boundary	algebraic_boundary	35	35		
+4634	algebraic_boundary	algebraic_boundary	35	35		
+4635	algebraic_boundary	algebraic_boundary	35	35		
+4640	algebraic_boundary	algebraic_boundary	37	37	46.133	66.79
+4641	algebraic_boundary	algebraic_boundary	37	37		
+4642	algebraic_boundary	algebraic_boundary	37	37		
+4643	algebraic_boundary	algebraic_boundary	37	37		
+4648	algebraic_boundary	algebraic_boundary	21	21		
+4649	algebraic_boundary	algebraic_boundary	21	21		
+4650	algebraic_boundary	algebraic_boundary	21	21		
+4651	algebraic_boundary	algebraic_boundary	21	21		
+4656	algebraic_boundary	algebraic_boundary	21	21		
+4657	algebraic_boundary	algebraic_boundary	21	21		
+4658	algebraic_boundary	algebraic_boundary	21	21	43.813	64.377
+4659	algebraic_boundary	algebraic_boundary	21	21		
+4664	algebraic_boundary	algebraic_boundary	35	51		
+4665	algebraic_boundary	algebraic_boundary	35	51		
+4666	algebraic_boundary	algebraic_boundary	35	51		
+4667	algebraic_boundary	algebraic_boundary	35	43		
+4672	algebraic_boundary	algebraic_boundary	90	120		
+4673	algebraic_boundary	algebraic_boundary	90	120		
+4674	algebraic_boundary	algebraic_boundary	90	120		
+4675	algebraic_boundary	algebraic_boundary	52	120		
+4680	algebraic_boundary	algebraic_boundary	35	35	65.637	99.234
+4681	algebraic_boundary	algebraic_boundary	35	35		
+4682	algebraic_boundary	algebraic_boundary	35	43		
+4683	algebraic_boundary	algebraic_boundary	35	51		
+4688	algebraic_boundary	algebraic_boundary	29	37		
+4689	algebraic_boundary	algebraic_boundary	37	37		
+4690	algebraic_boundary	algebraic_boundary	37	37		
+4691	algebraic_boundary	algebraic_boundary	37	37		
+4696	algebraic_boundary	algebraic_boundary	21	29		
+4697	algebraic_boundary	algebraic_boundary	21	29		
+4698	algebraic_boundary	algebraic_boundary	21	29	44.194	64.744
+4699	algebraic_boundary	algebraic_boundary	21	29		
+4704	algebraic_boundary	algebraic_boundary	29	37		
+4705	algebraic_boundary	algebraic_boundary	37	37		
+4706	algebraic_boundary	algebraic_boundary	37	37		
+4707	algebraic_boundary	algebraic_boundary	37	37		
+4712	algebraic_boundary	algebraic_boundary	29	37		
+4713	algebraic_boundary	algebraic_boundary	29	37		
+4714	algebraic_boundary	algebraic_boundary	29	37		
+4715	algebraic_boundary	algebraic_boundary	29	53		
+4720	algebraic_boundary	algebraic_boundary	29	29	51.845	75.25
+4721	algebraic_boundary	algebraic_boundary	29	29		
+4722	algebraic_boundary	algebraic_boundary	29	29		
+4723	algebraic_boundary	algebraic_boundary	29	29		
+4728	algebraic_boundary	algebraic_boundary	21	21		
+4729	algebraic_boundary	algebraic_boundary	21	21		
+4730	algebraic_boundary	algebraic_boundary	21	21		
+4731	algebraic_boundary	algebraic_boundary	21	21		
+4736	algebraic_boundary	algebraic_boundary	66	82		
+4737	algebraic_boundary	algebraic_boundary	66	82		
+4738	algebraic_boundary	algebraic_boundary	66	82	63.273	98.704
+4739	algebraic_boundary	algebraic_boundary	66	74		
+4744	algebraic_boundary	algebraic_boundary	21	21		
+4745	algebraic_boundary	algebraic_boundary	21	21		
+4746	algebraic_boundary	algebraic_boundary	21	21		
+4747	algebraic_boundary	algebraic_boundary	21	21		
+4752	algebraic_boundary	algebraic_boundary	35	35		
+4753	algebraic_boundary	algebraic_boundary	35	35		
+4754	algebraic_boundary	algebraic_boundary	35	43		
+4755	algebraic_boundary	algebraic_boundary	35	51		
+4760	algebraic_boundary	algebraic_boundary	21	21	45.963	64.886
+4761	algebraic_boundary	algebraic_boundary	21	21		
+4762	algebraic_boundary	algebraic_boundary	21	21		
+4763	algebraic_boundary	algebraic_boundary	21	21		
+4768	algebraic_boundary	algebraic_boundary	60	90		
+4769	algebraic_boundary	algebraic_boundary	52	90		
+4770	algebraic_boundary	algebraic_boundary	52	90		
+4771	algebraic_boundary	algebraic_boundary	52	90		
+4776	algebraic_boundary	algebraic_boundary	21	21		
+4777	algebraic_boundary	algebraic_boundary	21	21		
+4778	algebraic_boundary	algebraic_boundary	21	21	67.351	95.235
+4779	algebraic_boundary	algebraic_boundary	21	21		
+4784	algebraic_boundary	algebraic_boundary	98	279		
+4785	algebraic_boundary	algebraic_boundary	90	144		
+4786	algebraic_boundary	algebraic_boundary	98	174		
+4787	algebraic_boundary	algebraic_boundary	128	204		
+4792	algebraic_boundary	algebraic_boundary	45	53		
+4793	algebraic_boundary	algebraic_boundary	45	53		
+4794	algebraic_boundary	algebraic_boundary	29	53		
+4795	algebraic_boundary	algebraic_boundary	53	158		
+4800	algebraic_boundary	algebraic_boundary	21	21	111.093	162.19
+4801	algebraic_boundary	algebraic_boundary	21	21		
+4802	algebraic_boundary	algebraic_boundary	21	21		
+4803	algebraic_boundary	algebraic_boundary	21	21		
+4808	algebraic_boundary	algebraic_boundary	150	188		
+4809	algebraic_boundary	algebraic_boundary	45	218		
+4810	algebraic_boundary	algebraic_boundary	150	248		
+4811	algebraic_boundary	algebraic_boundary	150	256		
+4816	algebraic_boundary	algebraic_boundary	37	37		
+4817	algebraic_boundary	algebraic_boundary	37	37		
+4818	algebraic_boundary	algebraic_boundary	29	37	148.879	213.048
+4819	algebraic_boundary	algebraic_boundary	29	37		
+4824	algebraic_boundary	algebraic_boundary	37	37		
+4825	algebraic_boundary	algebraic_boundary	29	37		
+4826	algebraic_boundary	algebraic_boundary	21	21		
+4827	algebraic_boundary	algebraic_boundary	21	29		
+4832	algebraic_boundary	algebraic_boundary	21	21		
+4833	algebraic_boundary	algebraic_boundary	21	21		
+4834	algebraic_boundary	algebraic_boundary	21	21		
+4835	algebraic_boundary	algebraic_boundary	21	21		
+4840	algebraic_boundary	algebraic_boundary	21	21	88.6	128.789
+4841	algebraic_boundary	algebraic_boundary	21	21		
+4842	algebraic_boundary	algebraic_boundary	21	21		
+4843	algebraic_boundary	algebraic_boundary	21	21		
+4848	algebraic_boundary	algebraic_boundary	60	90		
+4849	algebraic_boundary	algebraic_boundary	60	90		
+4850	algebraic_boundary	algebraic_boundary	60	90		
+4851	algebraic_boundary	algebraic_boundary	60	90		
+4856	algebraic_boundary	algebraic_boundary	43	59		
+4857	algebraic_boundary	algebraic_boundary	43	59		
+4858	algebraic_boundary	algebraic_boundary	43	59	193.995	297.231
+4859	algebraic_boundary	algebraic_boundary	51	59		
+4864	algebraic_boundary	algebraic_boundary	90	120		
+4865	algebraic_boundary	algebraic_boundary	120	150		
+4866	algebraic_boundary	algebraic_boundary	120	180		
+4867	algebraic_boundary	algebraic_boundary	128	256		
+4872	algebraic_boundary	algebraic_boundary	21	21		
+4873	algebraic_boundary	algebraic_boundary	21	21		
+4874	algebraic_boundary	algebraic_boundary	21	21		
+4875	algebraic_boundary	algebraic_boundary	21	21		
+4880	algebraic_boundary	algebraic_boundary	29	37	56.253	80.711
+4881	algebraic_boundary	algebraic_boundary	21	37		
+4882	algebraic_boundary	algebraic_boundary	21	37		
+4883	algebraic_boundary	algebraic_boundary	21	37		
+4888	algebraic_boundary	algebraic_boundary	21	29		
+4889	algebraic_boundary	algebraic_boundary	21	29		
+4890	algebraic_boundary	algebraic_boundary	21	29		
+4891	algebraic_boundary	algebraic_boundary	21	29		
+4896	algebraic_boundary	algebraic_boundary	60	90		
+4897	algebraic_boundary	algebraic_boundary	60	90		
+4898	algebraic_boundary	algebraic_boundary	60	90	51.273	70.758
+4899	algebraic_boundary	algebraic_boundary	60	106		
+4904	algebraic_boundary	algebraic_boundary	338	488		
+4905	algebraic_boundary	algebraic_boundary	248	308		
+4906	algebraic_boundary	algebraic_boundary	489	639		
+4907	algebraic_boundary	algebraic_boundary	204	429		
+4912	algebraic_boundary	algebraic_boundary	29	37		
+4913	algebraic_boundary	algebraic_boundary	37	37		
+4914	algebraic_boundary	algebraic_boundary	37	53		
+4915	algebraic_boundary	algebraic_boundary	37	53		
+4920	algebraic_boundary	algebraic_boundary	21	29	49.45	72.029
+4921	algebraic_boundary	algebraic_boundary	21	29		
+4922	algebraic_boundary	algebraic_boundary	21	29		
+4923	algebraic_boundary	algebraic_boundary	21	29		
+4928	algebraic_boundary	algebraic_boundary	106	241		
+4929	algebraic_boundary	algebraic_boundary	106	106		
+4930	algebraic_boundary	algebraic_boundary	106	106		
+4931	algebraic_boundary	algebraic_boundary	76	106		
+4936	algebraic_boundary	algebraic_boundary	59	83		
+4937	algebraic_boundary	algebraic_boundary	59	83		
+4938	algebraic_boundary	algebraic_boundary	51	83	62.141	94.221
+4939	algebraic_boundary	algebraic_boundary	51	83		
+4944	algebraic_boundary	algebraic_boundary	21	21		
+4945	algebraic_boundary	algebraic_boundary	21	21		
+4946	algebraic_boundary	algebraic_boundary	21	21		
+4947	algebraic_boundary	algebraic_boundary	21	21		
+4952	algebraic_boundary	algebraic_boundary	35	35		
+4953	algebraic_boundary	algebraic_boundary	35	51		
+4954	algebraic_boundary	algebraic_boundary	35	51		
+4955	algebraic_boundary	algebraic_boundary	43	51		
+4960	algebraic_boundary	algebraic_boundary	52	82	45.313	65.437
+4961	algebraic_boundary	algebraic_boundary	52	82		
+4962	algebraic_boundary	algebraic_boundary	52	82		
+4963	algebraic_boundary	algebraic_boundary	82	82		
+4968	algebraic_boundary	algebraic_boundary	52	52		
+4969	algebraic_boundary	algebraic_boundary	52	82		
+4970	algebraic_boundary	algebraic_boundary	52	82		
+4971	algebraic_boundary	algebraic_boundary	52	112		
+4976	algebraic_boundary	algebraic_boundary	21	29		
+4977	algebraic_boundary	algebraic_boundary	21	29		
+4978	algebraic_boundary	algebraic_boundary	21	29	47.322	67.853
+4979	algebraic_boundary	algebraic_boundary	21	29		
+4984	algebraic_boundary	algebraic_boundary	21	29		
+4985	algebraic_boundary	algebraic_boundary	21	29		
+4986	algebraic_boundary	algebraic_boundary	21	29		
+4987	algebraic_boundary	algebraic_boundary	21	29		
+4992	algebraic_boundary	algebraic_boundary	21	37		
+4993	algebraic_boundary	algebraic_boundary	21	37		
+4994	algebraic_boundary	algebraic_boundary	21	37		
+4995	algebraic_boundary	algebraic_boundary	21	37		
+5000	algebraic_boundary	algebraic_boundary	29	37	94.754	137.561
+5001	algebraic_boundary	algebraic_boundary	37	37		
+5002	algebraic_boundary	algebraic_boundary	37	37		
+5003	algebraic_boundary	algebraic_boundary	37	37		
+5008	algebraic_boundary	algebraic_boundary	21	21		
+5009	algebraic_boundary	algebraic_boundary	21	21		
+5010	algebraic_boundary	algebraic_boundary	21	21		
+5011	algebraic_boundary	algebraic_boundary	21	21		
+5016	algebraic_boundary	algebraic_boundary	29	29		
+5017	algebraic_boundary	algebraic_boundary	29	29		
+5018	algebraic_boundary	algebraic_boundary	29	29	43.038	63.405
+5019	algebraic_boundary	algebraic_boundary	29	29		
+5024	algebraic_boundary	algebraic_boundary	29	45		
+5025	algebraic_boundary	algebraic_boundary	29	53		
+5026	algebraic_boundary	algebraic_boundary	45	53		
+5027	algebraic_boundary	algebraic_boundary	29	53		
+5032	algebraic_boundary	algebraic_boundary	35	35		
+5033	algebraic_boundary	algebraic_boundary	35	35		
+5034	algebraic_boundary	algebraic_boundary	35	51		
+5035	algebraic_boundary	algebraic_boundary	35	51		
+5040	algebraic_boundary	algebraic_boundary	52	82	50.319	70.29
+5041	algebraic_boundary	algebraic_boundary	52	112		
+5042	algebraic_boundary	algebraic_boundary	52	142		
+5043	algebraic_boundary	algebraic_boundary	21	37		
+5048	algebraic_boundary	algebraic_boundary	21	29		
+5049	algebraic_boundary	algebraic_boundary	29	29		
+5050	algebraic_boundary	algebraic_boundary	29	29		
+5051	algebraic_boundary	algebraic_boundary	29	29		
+5056	algebraic_boundary	algebraic_boundary	52	90		
+5057	algebraic_boundary	algebraic_boundary	52	120		
+5058	algebraic_boundary	algebraic_boundary	52	112	52.021	72.298
+5059	algebraic_boundary	algebraic_boundary	52	112		
+5064	algebraic_boundary	algebraic_boundary	104	218		
+5065	algebraic_boundary	algebraic_boundary	134	248		
+5066	algebraic_boundary	algebraic_boundary	43	75		
+5067	algebraic_boundary	algebraic_boundary	43	75		
+5072	algebraic_boundary	algebraic_boundary	21	21		
+5073	algebraic_boundary	algebraic_boundary	21	21		
+5074	algebraic_boundary	algebraic_boundary	21	21		
+5075	algebraic_boundary	algebraic_boundary	21	21		
+5080	algebraic_boundary	algebraic_boundary	142	232	75.988	110.304
+5081	algebraic_boundary	algebraic_boundary	142	202		
+5082	algebraic_boundary	algebraic_boundary	142	202		
+5083	algebraic_boundary	algebraic_boundary	142	202		
+5088	algebraic_boundary	algebraic_boundary	21	29		
+5089	algebraic_boundary	algebraic_boundary	21	29		
+5090	algebraic_boundary	algebraic_boundary	21	21		
+5091	algebraic_boundary	algebraic_boundary	21	21		
+5096	algebraic_boundary	algebraic_boundary	82	120		
+5097	algebraic_boundary	algebraic_boundary	112	150		
+5098	algebraic_boundary	algebraic_boundary	82	150	47.588	67.341
+5099	algebraic_boundary	algebraic_boundary	82	120		
+5104	algebraic_boundary	algebraic_boundary	83	113		
+5105	algebraic_boundary	algebraic_boundary	83	143		
+5106	algebraic_boundary	algebraic_boundary	97	173		
+5107	algebraic_boundary	algebraic_boundary	157	323		
+5112	algebraic_boundary	algebraic_boundary	21	37		
+5113	algebraic_boundary	algebraic_boundary	21	37		
+5114	algebraic_boundary	algebraic_boundary	21	37		
+5115	algebraic_boundary	algebraic_boundary	21	37		
+5124	algebraic_boundary	algebraic_boundary	21	29	192.776	274.85
+5125	algebraic_boundary	algebraic_boundary	21	29		
+5126	algebraic_boundary	algebraic_boundary	21	29		
+5127	algebraic_boundary	algebraic_boundary	21	29		
+5132	algebraic_boundary	algebraic_boundary	35	43		
+5133	algebraic_boundary	algebraic_boundary	35	51		
+5134	algebraic_boundary	algebraic_boundary	35	51		
+5135	algebraic_boundary	algebraic_boundary	51	51		
+5140	algebraic_boundary	algebraic_boundary	35	75		
+5141	algebraic_boundary	algebraic_boundary	35	51		
+5142	algebraic_boundary	algebraic_boundary	35	51	63.213	91.935
+5143	algebraic_boundary	algebraic_boundary	35	51		
+5148	algebraic_boundary	algebraic_boundary	35	51		
+5149	algebraic_boundary	algebraic_boundary	35	35		
+5150	algebraic_boundary	algebraic_boundary	35	35		
+5151	algebraic_boundary	algebraic_boundary	35	35		
+5156	algebraic_boundary	algebraic_boundary	21	21		
+5157	algebraic_boundary	algebraic_boundary	21	21		
+5158	algebraic_boundary	algebraic_boundary	21	21		
+5159	algebraic_boundary	algebraic_boundary	21	21		
+5164	algebraic_boundary	algebraic_boundary	21	21	50.624	73.596
+5165	algebraic_boundary	algebraic_boundary	21	21		
+5166	algebraic_boundary	algebraic_boundary	21	21		
+5167	algebraic_boundary	algebraic_boundary	21	21		
+5172	algebraic_boundary	algebraic_boundary	35	35		
+5173	algebraic_boundary	algebraic_boundary	35	43		
+5174	algebraic_boundary	algebraic_boundary	35	51		
+5175	algebraic_boundary	algebraic_boundary	51	51		
+5180	algebraic_boundary	algebraic_boundary	52	82		
+5181	algebraic_boundary	algebraic_boundary	52	82		
+5182	algebraic_boundary	algebraic_boundary	52	82	47.342	70.719
+5183	algebraic_boundary	algebraic_boundary	52	82		
+5188	algebraic_boundary	algebraic_boundary	35	43		
+5189	algebraic_boundary	algebraic_boundary	35	35		
+5190	algebraic_boundary	algebraic_boundary	35	35		
+5191	algebraic_boundary	algebraic_boundary	35	35		
+5196	algebraic_boundary	algebraic_boundary	21	21		
+5197	algebraic_boundary	algebraic_boundary	21	21		
+5198	algebraic_boundary	algebraic_boundary	21	21		
+5199	algebraic_boundary	algebraic_boundary	21	21		
+5204	algebraic_boundary	algebraic_boundary	66	126	71.055	111.315
+5205	algebraic_boundary	algebraic_boundary	66	126		
+5206	algebraic_boundary	algebraic_boundary	66	134		
+5207	algebraic_boundary	algebraic_boundary	66	142		
+5212	algebraic_boundary	algebraic_boundary	35	51		
+5213	algebraic_boundary	algebraic_boundary	35	51		
+5214	algebraic_boundary	algebraic_boundary	35	51		
+5215	algebraic_boundary	algebraic_boundary	35	51		
+5220	algebraic_boundary	algebraic_boundary	21	21		
+5221	algebraic_boundary	algebraic_boundary	21	21		
+5222	algebraic_boundary	algebraic_boundary	21	21	48.098	70.079
+5223	algebraic_boundary	algebraic_boundary	21	21		
+5228	algebraic_boundary	algebraic_boundary	21	29		
+5229	algebraic_boundary	algebraic_boundary	21	29		
+5230	algebraic_boundary	algebraic_boundary	21	29		
+5231	algebraic_boundary	algebraic_boundary	21	29		
+5236	algebraic_boundary	algebraic_boundary	21	21		
+5237	algebraic_boundary	algebraic_boundary	21	21		
+5238	algebraic_boundary	algebraic_boundary	21	21		
+5239	algebraic_boundary	algebraic_boundary	21	21		
+5244	algebraic_boundary	algebraic_boundary	51	67	67.378	100.715
+5245	algebraic_boundary	algebraic_boundary	51	67		
+5246	algebraic_boundary	algebraic_boundary	51	67		
+5247	algebraic_boundary	algebraic_boundary	51	67		
+5252	algebraic_boundary	algebraic_boundary	21	21		
+5253	algebraic_boundary	algebraic_boundary	21	21		
+5254	algebraic_boundary	algebraic_boundary	21	21		
+5255	algebraic_boundary	algebraic_boundary	21	21		
+5260	algebraic_boundary	algebraic_boundary	43	75		
+5261	algebraic_boundary	algebraic_boundary	43	75		
+5262	algebraic_boundary	algebraic_boundary	43	75	91.36	140.301
+5263	algebraic_boundary	algebraic_boundary	43	75		
+5268	algebraic_boundary	algebraic_boundary	21	21		
+5269	algebraic_boundary	algebraic_boundary	21	21		
+5270	algebraic_boundary	algebraic_boundary	21	21		
+5271	algebraic_boundary	algebraic_boundary	21	21		
+5276	algebraic_boundary	algebraic_boundary	35	51		
+5277	algebraic_boundary	algebraic_boundary	35	51		
+5278	algebraic_boundary	algebraic_boundary	35	51		
+5279	algebraic_boundary	algebraic_boundary	35	51		
+5284	algebraic_boundary	algebraic_boundary	21	21	46.695	67.852
+5285	algebraic_boundary	algebraic_boundary	21	21		
+5286	algebraic_boundary	algebraic_boundary	21	21		
+5287	algebraic_boundary	algebraic_boundary	21	21		
+5292	algebraic_boundary	algebraic_boundary	21	21		
+5293	algebraic_boundary	algebraic_boundary	21	21		
+5294	algebraic_boundary	algebraic_boundary	21	21		
+5295	algebraic_boundary	algebraic_boundary	21	21		
+5300	algebraic_boundary	algebraic_boundary	52	172		
+5301	algebraic_boundary	algebraic_boundary	52	172		
+5302	algebraic_boundary	algebraic_boundary	52	172	45.514	66.721
+5303	algebraic_boundary	algebraic_boundary	52	172		
+5308	algebraic_boundary	algebraic_boundary	21	21		
+5309	algebraic_boundary	algebraic_boundary	21	21		
+5310	algebraic_boundary	algebraic_boundary	21	21		
+5311	quadrupole	quadrupole	1	1		
+5316	algebraic_boundary	algebraic_boundary	21	29		
+5317	algebraic_boundary	algebraic_boundary	21	29		
+5318	algebraic_boundary	algebraic_boundary	21	29		
+5319	algebraic_boundary	algebraic_boundary	21	29		
+5324	algebraic_boundary	algebraic_boundary	21	21	51.25	74.571
+5325	algebraic_boundary	algebraic_boundary	21	21		
+5326	algebraic_boundary	algebraic_boundary	21	21		
+5327	algebraic_boundary	algebraic_boundary	21	21		
+5332	algebraic_boundary	algebraic_boundary	21	21		
+5333	algebraic_boundary	algebraic_boundary	21	21		
+5334	algebraic_boundary	algebraic_boundary	21	21		
+5335	algebraic_boundary	algebraic_boundary	21	21		
+5340	algebraic_boundary	algebraic_boundary	35	43		
+5341	algebraic_boundary	algebraic_boundary	35	43		
+5342	algebraic_boundary	algebraic_boundary	35	43	60.666	94.637
+5343	algebraic_boundary	algebraic_boundary	35	43		
+5348	algebraic_boundary	algebraic_boundary	74	142		
+5349	algebraic_boundary	algebraic_boundary	66	142		
+5350	algebraic_boundary	algebraic_boundary	66	142		
+5351	algebraic_boundary	algebraic_boundary	66	134		
+5356	algebraic_boundary	algebraic_boundary	43	43		
+5357	algebraic_boundary	algebraic_boundary	43	51		
+5358	algebraic_boundary	algebraic_boundary	43	51		
+5359	algebraic_boundary	algebraic_boundary	43	51		
+5364	algebraic_boundary	algebraic_boundary	35	43	63.224	96.577
+5365	algebraic_boundary	algebraic_boundary	35	43		
+5366	algebraic_boundary	algebraic_boundary	35	51		
+5367	algebraic_boundary	algebraic_boundary	35	51		
+5372	algebraic_boundary	algebraic_boundary	29	37		
+5373	algebraic_boundary	algebraic_boundary	29	37		
+5374	algebraic_boundary	algebraic_boundary	29	37		
+5375	algebraic_boundary	algebraic_boundary	29	29		
+5380	algebraic_boundary	algebraic_boundary	21	29		
+5381	algebraic_boundary	algebraic_boundary	21	29		
+5382	algebraic_boundary	algebraic_boundary	21	29	62.462	89.773
+5383	algebraic_boundary	algebraic_boundary	29	29		
+5388	algebraic_boundary	algebraic_boundary	21	37		
+5389	algebraic_boundary	algebraic_boundary	21	37		
+5390	algebraic_boundary	algebraic_boundary	21	37		
+5391	algebraic_boundary	algebraic_boundary	21	29		
+5396	algebraic_boundary	algebraic_boundary	225	315		
+5397	algebraic_boundary	algebraic_boundary	285	465		
+5398	algebraic_boundary	algebraic_boundary	225	405		
+5399	algebraic_boundary	algebraic_boundary	195	315		
+5404	algebraic_boundary	algebraic_boundary	82	182	98.276	149.172
+5405	algebraic_boundary	algebraic_boundary	82	152		
+5406	algebraic_boundary	algebraic_boundary	82	182		
+5407	algebraic_boundary	algebraic_boundary	106	182		
+5412	algebraic_boundary	algebraic_boundary	29	29		
+5413	algebraic_boundary	algebraic_boundary	29	29		
+5414	algebraic_boundary	algebraic_boundary	29	29		
+5415	algebraic_boundary	algebraic_boundary	29	29		
+5420	algebraic_boundary	algebraic_boundary	142	202		
+5421	algebraic_boundary	algebraic_boundary	172	232		
+5422	algebraic_boundary	algebraic_boundary	172	232	72.487	105.191
+5423	algebraic_boundary	algebraic_boundary	172	232		
+5428	algebraic_boundary	algebraic_boundary	76	106		
+5429	algebraic_boundary	algebraic_boundary	90	106		
+5430	algebraic_boundary	algebraic_boundary	106	106		
+5431	algebraic_boundary	algebraic_boundary	90	106		
+5436	algebraic_boundary	algebraic_boundary	60	90		
+5437	algebraic_boundary	algebraic_boundary	60	90		
+5438	algebraic_boundary	algebraic_boundary	60	90		
+5439	algebraic_boundary	algebraic_boundary	60	90		
+5444	algebraic_boundary	algebraic_boundary	21	29	66.721	96.388
+5445	algebraic_boundary	algebraic_boundary	21	29		
+5446	algebraic_boundary	algebraic_boundary	21	29		
+5447	algebraic_boundary	algebraic_boundary	21	29		
+5452	algebraic_boundary	algebraic_boundary	60	106		
+5453	algebraic_boundary	algebraic_boundary	60	106		
+5454	algebraic_boundary	algebraic_boundary	60	136		
+5455	algebraic_boundary	algebraic_boundary	60	136		
+5460	algebraic_boundary	algebraic_boundary	60	106		
+5461	algebraic_boundary	algebraic_boundary	60	106		
+5462	algebraic_boundary	algebraic_boundary	60	106	51.812	72.038
+5463	algebraic_boundary	algebraic_boundary	60	106		
+5468	algebraic_boundary	algebraic_boundary	37	53		
+5469	algebraic_boundary	algebraic_boundary	53	53		
+5470	algebraic_boundary	algebraic_boundary	53	158		
+5471	algebraic_boundary	algebraic_boundary	53	158		
+5476	algebraic_boundary	algebraic_boundary	76	106		
+5477	algebraic_boundary	algebraic_boundary	76	106		
+5478	algebraic_boundary	algebraic_boundary	106	106		
+5479	algebraic_boundary	algebraic_boundary	90	106		
+5484	algebraic_boundary	algebraic_boundary	53	61	53.428	76.23
+5485	algebraic_boundary	algebraic_boundary	45	61		
+5486	algebraic_boundary	algebraic_boundary	45	158		
+5487	algebraic_boundary	algebraic_boundary	150	188		
+5492	algebraic_boundary	algebraic_boundary	60	106		
+5493	algebraic_boundary	algebraic_boundary	60	106		
+5494	algebraic_boundary	algebraic_boundary	60	106		
+5495	algebraic_boundary	algebraic_boundary	60	106		
+5500	algebraic_boundary	algebraic_boundary	60	60		
+5501	algebraic_boundary	algebraic_boundary	60	60		
+5502	algebraic_boundary	algebraic_boundary	60	90	46.663	67.822
+5503	algebraic_boundary	algebraic_boundary	60	90		
+5508	algebraic_boundary	algebraic_boundary	90	210		
+5509	algebraic_boundary	algebraic_boundary	158	248		
+5510	algebraic_boundary	algebraic_boundary	308	398		
+5511	algebraic_boundary	algebraic_boundary	67	127		
+5516	algebraic_boundary	algebraic_boundary	82	180		
+5517	algebraic_boundary	algebraic_boundary	82	142		
+5518	algebraic_boundary	algebraic_boundary	82	112		
+5519	algebraic_boundary	algebraic_boundary	82	82		
+5524	algebraic_boundary	algebraic_boundary	60	60	47.462	65.166
+5525	algebraic_boundary	algebraic_boundary	60	60		
+5526	algebraic_boundary	algebraic_boundary	52	90		
+5527	algebraic_boundary	algebraic_boundary	60	106		
+5528	algebraic_boundary	algebraic_boundary	21	29		
+5529	algebraic_boundary	algebraic_boundary	21	21		
+5530	algebraic_boundary	algebraic_boundary	21	21		
+5531	algebraic_boundary	algebraic_boundary	21	21		
+5536	algebraic_boundary	algebraic_boundary	21	21		
+5537	algebraic_boundary	algebraic_boundary	21	21		
+5538	algebraic_boundary	algebraic_boundary	21	21	46.554	68.373
+5539	algebraic_boundary	algebraic_boundary	21	21		
+5544	algebraic_boundary	algebraic_boundary	21	29		
+5545	algebraic_boundary	algebraic_boundary	21	29		
+5546	algebraic_boundary	algebraic_boundary	21	29		
+5547	algebraic_boundary	algebraic_boundary	21	29		
+5552	algebraic_boundary	algebraic_boundary	21	37		
+5553	algebraic_boundary	algebraic_boundary	21	37		
+5554	algebraic_boundary	algebraic_boundary	21	29		
+5555	algebraic_boundary	algebraic_boundary	21	29		
+5560	algebraic_boundary	algebraic_boundary	21	21	43.217	62.461
+5561	algebraic_boundary	algebraic_boundary	21	21		
+5562	algebraic_boundary	algebraic_boundary	21	21		
+5563	algebraic_boundary	algebraic_boundary	21	21		
+5568	algebraic_boundary	algebraic_boundary	45	53		
+5569	algebraic_boundary	algebraic_boundary	45	53		
+5570	algebraic_boundary	algebraic_boundary	29	53		
+5571	algebraic_boundary	algebraic_boundary	29	53		
+5576	algebraic_boundary	algebraic_boundary	67	113		
+5577	algebraic_boundary	algebraic_boundary	67	173		
+5578	algebraic_boundary	algebraic_boundary	83	113	51.161	74.597
+5579	algebraic_boundary	algebraic_boundary	83	248		
+5584	algebraic_boundary	algebraic_boundary	21	29		
+5585	algebraic_boundary	algebraic_boundary	21	29		
+5586	algebraic_boundary	algebraic_boundary	21	29		
+5587	algebraic_boundary	algebraic_boundary	21	29		
+5592	algebraic_boundary	algebraic_boundary	21	21		
+5593	algebraic_boundary	algebraic_boundary	21	21		
+5594	algebraic_boundary	algebraic_boundary	21	21		
+5595	algebraic_boundary	algebraic_boundary	21	21		
+5600	algebraic_boundary	algebraic_boundary	21	21	47.761	70.191
+5601	algebraic_boundary	algebraic_boundary	21	21		
+5602	algebraic_boundary	algebraic_boundary	21	21		
+5603	algebraic_boundary	algebraic_boundary	21	21		
+5608	algebraic_boundary	algebraic_boundary	35	35		
+5609	algebraic_boundary	algebraic_boundary	35	35		
+5610	algebraic_boundary	algebraic_boundary	35	35		
+5611	algebraic_boundary	algebraic_boundary	35	35		
+5616	algebraic_boundary	algebraic_boundary	52	82		
+5617	algebraic_boundary	algebraic_boundary	52	82		
+5618	algebraic_boundary	algebraic_boundary	52	82	47.948	67.727
+5619	algebraic_boundary	algebraic_boundary	52	82		
+5624	algebraic_boundary	algebraic_boundary	35	35		
+5625	algebraic_boundary	algebraic_boundary	35	35		
+5626	algebraic_boundary	algebraic_boundary	35	35		
+5627	algebraic_boundary	algebraic_boundary	35	35		
+5632	algebraic_boundary	algebraic_boundary	106	106		
+5633	algebraic_boundary	algebraic_boundary	106	106		
+5634	algebraic_boundary	algebraic_boundary	106	106		
+5635	algebraic_boundary	algebraic_boundary	90	106		
+5640	algebraic_boundary	algebraic_boundary	21	21	63.31	92.871
+5641	algebraic_boundary	algebraic_boundary	21	21		
+5642	algebraic_boundary	algebraic_boundary	21	21		
+5643	algebraic_boundary	algebraic_boundary	21	21		
+5648	algebraic_boundary	algebraic_boundary	21	37		
+5649	algebraic_boundary	algebraic_boundary	21	37		
+5650	algebraic_boundary	algebraic_boundary	21	37		
+5651	algebraic_boundary	algebraic_boundary	21	37		
+5656	algebraic_boundary	algebraic_boundary	21	21		
+5657	algebraic_boundary	algebraic_boundary	21	21		
+5658	algebraic_boundary	algebraic_boundary	21	21	56.279	82.009
+5659	algebraic_boundary	algebraic_boundary	21	21		
+5664	algebraic_boundary	algebraic_boundary	21	29		
+5665	algebraic_boundary	algebraic_boundary	21	29		
+5666	algebraic_boundary	algebraic_boundary	21	29		
+5667	algebraic_boundary	algebraic_boundary	21	29		
+5672	algebraic_boundary	algebraic_boundary	29	37		
+5673	algebraic_boundary	algebraic_boundary	29	37		
+5674	algebraic_boundary	algebraic_boundary	21	37		
+5675	algebraic_boundary	algebraic_boundary	21	37		
+5680	algebraic_boundary	algebraic_boundary	21	29	44.175	64.521
+5681	algebraic_boundary	algebraic_boundary	21	29		
+5682	algebraic_boundary	algebraic_boundary	21	29		
+5683	algebraic_boundary	algebraic_boundary	21	29		
+5688	algebraic_boundary	algebraic_boundary	21	29		
+5689	algebraic_boundary	algebraic_boundary	21	21		
+5690	algebraic_boundary	algebraic_boundary	21	21		
+5691	algebraic_boundary	algebraic_boundary	21	21		
+5696	algebraic_boundary	algebraic_boundary	29	37		
+5697	algebraic_boundary	algebraic_boundary	29	37		
+5698	algebraic_boundary	algebraic_boundary	29	37	43.77	63.499
+5699	algebraic_boundary	algebraic_boundary	29	53		
+5704	algebraic_boundary	algebraic_boundary	21	29		
+5705	algebraic_boundary	algebraic_boundary	21	29		
+5706	algebraic_boundary	algebraic_boundary	21	29		
+5707	algebraic_boundary	algebraic_boundary	21	21		
+5712	algebraic_boundary	algebraic_boundary	90	90		
+5713	algebraic_boundary	algebraic_boundary	90	90		
+5714	algebraic_boundary	algebraic_boundary	60	90		
+5715	algebraic_boundary	algebraic_boundary	60	90		
+5720	algebraic_boundary	algebraic_boundary	21	21	45.836	63.269
+5721	algebraic_boundary	algebraic_boundary	21	21		
+5722	algebraic_boundary	algebraic_boundary	21	21		
+5723	algebraic_boundary	algebraic_boundary	21	21		
+5728	algebraic_boundary	algebraic_boundary	210	248		
+5729	algebraic_boundary	algebraic_boundary	128	248		
+5730	algebraic_boundary	algebraic_boundary	158	218		
+5731	algebraic_boundary	algebraic_boundary	158	188		
+5736	algebraic_boundary	algebraic_boundary	35	43		
+5737	algebraic_boundary	algebraic_boundary	35	43		
+5738	algebraic_boundary	algebraic_boundary	35	43	59.576	92.618
+5739	algebraic_boundary	algebraic_boundary	35	43		
+5744	algebraic_boundary	algebraic_boundary	43	43		
+5745	algebraic_boundary	algebraic_boundary	43	43		
+5746	algebraic_boundary	algebraic_boundary	35	43		
+5747	algebraic_boundary	algebraic_boundary	35	43		
+5752	algebraic_boundary	algebraic_boundary	35	35		
+5753	algebraic_boundary	algebraic_boundary	35	35		
+5754	algebraic_boundary	algebraic_boundary	35	35		
+5755	algebraic_boundary	algebraic_boundary	35	35		
+5760	algebraic_boundary	algebraic_boundary	35	43	64.983	101.322
+5761	algebraic_boundary	algebraic_boundary	35	43		
+5762	algebraic_boundary	algebraic_boundary	35	43		
+5763	algebraic_boundary	algebraic_boundary	35	51		
+5768	algebraic_boundary	algebraic_boundary	82	172		
+5769	algebraic_boundary	algebraic_boundary	82	142		
+5770	algebraic_boundary	algebraic_boundary	82	142		
+5771	algebraic_boundary	algebraic_boundary	82	112		
+5776	algebraic_boundary	algebraic_boundary	52	82		
+5777	algebraic_boundary	algebraic_boundary	52	52		
+5778	algebraic_boundary	algebraic_boundary	52	82	44.628	63.99
+5779	algebraic_boundary	algebraic_boundary	52	82		
+5784	algebraic_boundary	algebraic_boundary	35	35		
+5785	algebraic_boundary	algebraic_boundary	35	35		
+5786	algebraic_boundary	algebraic_boundary	35	35		
+5787	algebraic_boundary	algebraic_boundary	35	35		
+5792	algebraic_boundary	algebraic_boundary	97	187		
+5793	algebraic_boundary	algebraic_boundary	97	157		
+5794	algebraic_boundary	algebraic_boundary	67	97		
+5795	algebraic_boundary	algebraic_boundary	67	67		
+5800	algebraic_boundary	algebraic_boundary	52	52	50.992	69.47
+5801	algebraic_boundary	algebraic_boundary	52	52		
+5802	algebraic_boundary	algebraic_boundary	52	52		
+5803	algebraic_boundary	algebraic_boundary	52	52		
+5808	algebraic_boundary	algebraic_boundary	21	29		
+5809	algebraic_boundary	algebraic_boundary	21	29		
+5810	algebraic_boundary	algebraic_boundary	21	29		
+5811	algebraic_boundary	algebraic_boundary	21	21		
+5816	algebraic_boundary	algebraic_boundary	21	29		
+5817	algebraic_boundary	algebraic_boundary	21	29		
+5818	algebraic_boundary	algebraic_boundary	21	29	48.007	66.247
+5819	algebraic_boundary	algebraic_boundary	21	29		
+5824	algebraic_boundary	algebraic_boundary	21	21		
+5825	algebraic_boundary	algebraic_boundary	21	21		
+5826	algebraic_boundary	algebraic_boundary	21	21		
+5827	algebraic_boundary	algebraic_boundary	21	21		
+5832	algebraic_boundary	algebraic_boundary	43	43		
+5833	algebraic_boundary	algebraic_boundary	43	43		
+5834	algebraic_boundary	algebraic_boundary	43	43		
+5835	algebraic_boundary	algebraic_boundary	43	43		
+5840	algebraic_boundary	algebraic_boundary	52	202	50.728	70.212
+5841	algebraic_boundary	algebraic_boundary	21	37		
+5842	algebraic_boundary	algebraic_boundary	21	37		
+5843	algebraic_boundary	algebraic_boundary	21	29		
+5848	algebraic_boundary	algebraic_boundary	37	37		
+5849	algebraic_boundary	algebraic_boundary	37	37		
+5850	algebraic_boundary	algebraic_boundary	29	37		
+5851	algebraic_boundary	algebraic_boundary	29	37		
+5856	algebraic_boundary	algebraic_boundary	29	29		
+5857	algebraic_boundary	algebraic_boundary	29	29		
+5858	algebraic_boundary	algebraic_boundary	29	29	50.321	72.378
+5859	algebraic_boundary	algebraic_boundary	29	29		
+5864	algebraic_boundary	algebraic_boundary	21	21		
+5865	algebraic_boundary	algebraic_boundary	21	21		
+5866	algebraic_boundary	algebraic_boundary	21	21		
+5867	algebraic_boundary	algebraic_boundary	21	21		
+5872	algebraic_boundary	algebraic_boundary	82	112		
+5873	algebraic_boundary	algebraic_boundary	82	82		
+5874	algebraic_boundary	algebraic_boundary	82	82		
+5875	algebraic_boundary	algebraic_boundary	82	112		
+5880	algebraic_boundary	algebraic_boundary	21	21	45.31	63.99
+5881	algebraic_boundary	algebraic_boundary	21	21		
+5882	algebraic_boundary	algebraic_boundary	21	21		
+5883	algebraic_boundary	algebraic_boundary	21	21		
+5888	algebraic_boundary	algebraic_boundary	21	29		
+5889	algebraic_boundary	algebraic_boundary	21	29		
+5890	algebraic_boundary	algebraic_boundary	21	29		
+5891	algebraic_boundary	algebraic_boundary	21	29		
+5896	algebraic_boundary	algebraic_boundary	21	21		
+5897	algebraic_boundary	algebraic_boundary	21	21		
+5898	algebraic_boundary	algebraic_boundary	21	21	45.0	65.981
+5899	algebraic_boundary	algebraic_boundary	21	21		
+5904	algebraic_boundary	algebraic_boundary	45	45		
+5905	algebraic_boundary	algebraic_boundary	45	45		
+5906	algebraic_boundary	algebraic_boundary	29	45		
+5907	algebraic_boundary	algebraic_boundary	29	45		
+5912	algebraic_boundary	algebraic_boundary	21	21		
+5913	algebraic_boundary	algebraic_boundary	21	21		
+5914	algebraic_boundary	algebraic_boundary	21	21		
+5915	algebraic_boundary	algebraic_boundary	21	21		
+5920	algebraic_boundary	algebraic_boundary	52	112	49.932	70.39
+5921	algebraic_boundary	algebraic_boundary	52	112		
+5922	algebraic_boundary	algebraic_boundary	82	142		
+5923	algebraic_boundary	algebraic_boundary	52	112		
+5928	algebraic_boundary	algebraic_boundary	21	29		
+5929	algebraic_boundary	algebraic_boundary	21	29		
+5930	algebraic_boundary	algebraic_boundary	21	29		
+5931	algebraic_boundary	algebraic_boundary	21	29		
+5936	algebraic_boundary	algebraic_boundary	43	43		
+5937	algebraic_boundary	algebraic_boundary	43	43		
+5938	algebraic_boundary	algebraic_boundary	43	43	56.667	85.773
+5939	algebraic_boundary	algebraic_boundary	43	43		
+5944	algebraic_boundary	algebraic_boundary	21	21		
+5945	algebraic_boundary	algebraic_boundary	21	21		
+5946	algebraic_boundary	algebraic_boundary	21	21		
+5947	algebraic_boundary	algebraic_boundary	21	21		
+5952	algebraic_boundary	algebraic_boundary	21	21		
+5953	algebraic_boundary	algebraic_boundary	21	21		
+5954	algebraic_boundary	algebraic_boundary	21	21		
+5955	algebraic_boundary	algebraic_boundary	21	21		
+5960	algebraic_boundary	algebraic_boundary	60	60	46.43	66.784
+5961	algebraic_boundary	algebraic_boundary	60	60		
+5962	algebraic_boundary	algebraic_boundary	60	90		
+5963	algebraic_boundary	algebraic_boundary	60	90		
+5968	algebraic_boundary	algebraic_boundary	21	21		
+5969	algebraic_boundary	algebraic_boundary	21	21		
+5970	algebraic_boundary	algebraic_boundary	21	21		
+5971	algebraic_boundary	algebraic_boundary	21	21		
+5976	algebraic_boundary	algebraic_boundary	35	35		
+5977	algebraic_boundary	algebraic_boundary	35	35		
+5978	algebraic_boundary	algebraic_boundary	35	35	66.133	101.861
+5979	algebraic_boundary	algebraic_boundary	35	35		
+5984	algebraic_boundary	algebraic_boundary	45	180		
+5985	algebraic_boundary	algebraic_boundary	45	180		
+5986	algebraic_boundary	algebraic_boundary	45	150		
+5987	algebraic_boundary	algebraic_boundary	45	150		
+5992	algebraic_boundary	algebraic_boundary	60	90		
+5993	algebraic_boundary	algebraic_boundary	60	90		
+5994	algebraic_boundary	algebraic_boundary	60	120		
+5995	algebraic_boundary	algebraic_boundary	90	120		
+6000	algebraic_boundary	algebraic_boundary	82	262	45.033	64.983
+6001	algebraic_boundary	algebraic_boundary	52	112		
+6002	algebraic_boundary	algebraic_boundary	52	82		
+6003	algebraic_boundary	algebraic_boundary	52	82		
+6008	algebraic_boundary	algebraic_boundary	21	37		
+6009	algebraic_boundary	algebraic_boundary	21	37		
+6010	algebraic_boundary	algebraic_boundary	21	37		
+6011	algebraic_boundary	algebraic_boundary	21	37		
+6016	algebraic_boundary	algebraic_boundary	35	35		
+6017	algebraic_boundary	algebraic_boundary	35	35		
+6018	algebraic_boundary	algebraic_boundary	35	35	64.719	98.996
+6019	algebraic_boundary	algebraic_boundary	35	35		
+6024	algebraic_boundary	algebraic_boundary	29	37		
+6025	algebraic_boundary	algebraic_boundary	29	37		
+6026	algebraic_boundary	algebraic_boundary	29	29		
+6027	algebraic_boundary	algebraic_boundary	29	29		
+6032	algebraic_boundary	algebraic_boundary	21	29		
+6033	algebraic_boundary	algebraic_boundary	21	29		
+6034	algebraic_boundary	algebraic_boundary	21	29		
+6035	algebraic_boundary	algebraic_boundary	21	29		
+6040	algebraic_boundary	algebraic_boundary	43	43	58.759	92.803
+6041	algebraic_boundary	algebraic_boundary	43	43		
+6042	algebraic_boundary	algebraic_boundary	43	43		
+6043	algebraic_boundary	algebraic_boundary	43	43		
+6048	algebraic_boundary	algebraic_boundary	60	90		
+6049	algebraic_boundary	algebraic_boundary	60	90		
+6050	algebraic_boundary	algebraic_boundary	60	90		
+6051	algebraic_boundary	algebraic_boundary	60	90		
+6056	algebraic_boundary	algebraic_boundary	29	37		
+6057	algebraic_boundary	algebraic_boundary	29	37		
+6058	algebraic_boundary	algebraic_boundary	29	37	43.253	62.901
+6059	algebraic_boundary	algebraic_boundary	29	37		
+6064	algebraic_boundary	algebraic_boundary	29	29		
+6065	algebraic_boundary	algebraic_boundary	21	29		
+6066	algebraic_boundary	algebraic_boundary	21	29		
+6067	algebraic_boundary	algebraic_boundary	21	29		
+6072	algebraic_boundary	algebraic_boundary	97	157		
+6073	algebraic_boundary	algebraic_boundary	97	127		
+6074	algebraic_boundary	algebraic_boundary	67	97		
+6075	algebraic_boundary	algebraic_boundary	67	67		
+6080	algebraic_boundary	algebraic_boundary	21	29	43.135	62.554
+6081	algebraic_boundary	algebraic_boundary	21	29		
+6082	algebraic_boundary	algebraic_boundary	21	29		
+6083	algebraic_boundary	algebraic_boundary	21	29		
+6088	algebraic_boundary	algebraic_boundary	21	29		
+6089	algebraic_boundary	algebraic_boundary	21	29		
+6090	algebraic_boundary	algebraic_boundary	21	29		
+6091	algebraic_boundary	algebraic_boundary	21	29		
+6096	algebraic_boundary	algebraic_boundary	21	21		
+6097	algebraic_boundary	algebraic_boundary	21	21		
+6098	algebraic_boundary	algebraic_boundary	21	21	43.579	63.488
+6099	algebraic_boundary	algebraic_boundary	21	21		
+6104	algebraic_boundary	algebraic_boundary	21	21		
+6105	algebraic_boundary	algebraic_boundary	21	21		
+6106	algebraic_boundary	algebraic_boundary	21	21		
+6107	algebraic_boundary	algebraic_boundary	21	21		
+6112	algebraic_boundary	algebraic_boundary	21	21		
+6113	algebraic_boundary	algebraic_boundary	21	21		
+6114	algebraic_boundary	algebraic_boundary	21	21		
+6115	algebraic_boundary	algebraic_boundary	21	21		
+6120	algebraic_boundary	algebraic_boundary	21	21	48.695	71.443
+6121	algebraic_boundary	algebraic_boundary	21	21		
+6122	algebraic_boundary	algebraic_boundary	21	21		
+6123	algebraic_boundary	algebraic_boundary	21	21		
+6128	algebraic_boundary	algebraic_boundary	112	172		
+6129	algebraic_boundary	algebraic_boundary	142	172		
+6130	algebraic_boundary	algebraic_boundary	172	202		
+6131	algebraic_boundary	algebraic_boundary	202	262		
+6136	algebraic_boundary	algebraic_boundary	21	37		
+6137	algebraic_boundary	algebraic_boundary	21	37		
+6138	algebraic_boundary	algebraic_boundary	21	37	53.467	76.313
+6139	algebraic_boundary	algebraic_boundary	29	37		
+6144	algebraic_boundary	algebraic_boundary	21	21		
+6145	algebraic_boundary	algebraic_boundary	21	21		
+6146	algebraic_boundary	algebraic_boundary	21	21		
+6147	algebraic_boundary	algebraic_boundary	21	21		
+6152	algebraic_boundary	algebraic_boundary	21	21		
+6153	algebraic_boundary	algebraic_boundary	21	21		
+6154	algebraic_boundary	algebraic_boundary	21	21		
+6155	algebraic_boundary	algebraic_boundary	21	21		
+6160	algebraic_boundary	algebraic_boundary	21	21	42.915	61.986
+6161	algebraic_boundary	algebraic_boundary	21	21		
+6162	algebraic_boundary	algebraic_boundary	21	21		
+6163	algebraic_boundary	algebraic_boundary	21	21		
+6168	algebraic_boundary	algebraic_boundary	35	35		
+6169	algebraic_boundary	algebraic_boundary	35	35		
+6170	algebraic_boundary	algebraic_boundary	35	35		
+6171	algebraic_boundary	algebraic_boundary	35	35		
+6176	algebraic_boundary	algebraic_boundary	29	29		
+6177	algebraic_boundary	algebraic_boundary	29	29		
+6178	algebraic_boundary	algebraic_boundary	29	37	43.213	63.861
+6179	algebraic_boundary	algebraic_boundary	29	37		
+6184	algebraic_boundary	algebraic_boundary	60	60		
+6185	algebraic_boundary	algebraic_boundary	60	60		
+6186	algebraic_boundary	algebraic_boundary	60	60		
+6187	algebraic_boundary	algebraic_boundary	60	60		
+6192	algebraic_boundary	algebraic_boundary	21	21		
+6193	algebraic_boundary	algebraic_boundary	21	21		
+6194	algebraic_boundary	algebraic_boundary	21	21		
+6195	algebraic_boundary	algebraic_boundary	21	21		
+6200	algebraic_boundary	algebraic_boundary	35	35	61.829	93.065
+6201	algebraic_boundary	algebraic_boundary	35	35		
+6202	algebraic_boundary	algebraic_boundary	35	35		
+6203	algebraic_boundary	algebraic_boundary	35	35		
+6208	algebraic_boundary	algebraic_boundary	35	35		
+6209	algebraic_boundary	algebraic_boundary	35	35		
+6210	algebraic_boundary	algebraic_boundary	35	35		
+6211	algebraic_boundary	algebraic_boundary	35	35		
+6216	algebraic_boundary	algebraic_boundary	352	472		
+6217	algebraic_boundary	algebraic_boundary	232	322		
+6218	algebraic_boundary	algebraic_boundary	172	262	54.286	77.982
+6219	algebraic_boundary	algebraic_boundary	142	232		
+6224	algebraic_boundary	algebraic_boundary	21	29		
+6225	algebraic_boundary	algebraic_boundary	21	37		
+6226	algebraic_boundary	algebraic_boundary	21	29		
+6227	algebraic_boundary	algebraic_boundary	21	29		
+6232	algebraic_boundary	algebraic_boundary	21	29		
+6233	algebraic_boundary	algebraic_boundary	21	29		
+6234	algebraic_boundary	algebraic_boundary	21	29		
+6235	algebraic_boundary	algebraic_boundary	21	29		
+6240	algebraic_boundary	algebraic_boundary	21	37	75.478	109.834
+6241	algebraic_boundary	algebraic_boundary	21	37		
+6242	algebraic_boundary	algebraic_boundary	21	37		
+6243	algebraic_boundary	algebraic_boundary	21	37		
+6248	algebraic_boundary	algebraic_boundary	60	90		
+6249	algebraic_boundary	algebraic_boundary	60	90		
+6250	algebraic_boundary	algebraic_boundary	52	90		
+6251	algebraic_boundary	algebraic_boundary	60	90		
+6256	algebraic_boundary	algebraic_boundary	37	37		
+6257	algebraic_boundary	algebraic_boundary	37	37		
+6258	algebraic_boundary	algebraic_boundary	37	37	47.727	68.02
+6259	algebraic_boundary	algebraic_boundary	37	37		
+6264	algebraic_boundary	algebraic_boundary	29	37		
+6265	algebraic_boundary	algebraic_boundary	29	37		
+6266	algebraic_boundary	algebraic_boundary	29	37		
+6267	algebraic_boundary	algebraic_boundary	29	37		
+6272	algebraic_boundary	algebraic_boundary	21	37		
+6273	algebraic_boundary	algebraic_boundary	21	37		
+6274	algebraic_boundary	algebraic_boundary	21	37		
+6275	algebraic_boundary	algebraic_boundary	21	37		
+6280	algebraic_boundary	algebraic_boundary	29	37	45.611	65.293
+6281	algebraic_boundary	algebraic_boundary	29	37		
+6282	algebraic_boundary	algebraic_boundary	29	29		
+6283	algebraic_boundary	algebraic_boundary	29	29		
+6288	algebraic_boundary	algebraic_boundary	21	21		
+6289	algebraic_boundary	algebraic_boundary	21	21		
+6290	algebraic_boundary	algebraic_boundary	21	21		
+6291	algebraic_boundary	algebraic_boundary	21	21		
+6296	algebraic_boundary	algebraic_boundary	21	29		
+6297	algebraic_boundary	algebraic_boundary	21	29		
+6298	algebraic_boundary	algebraic_boundary	21	29	41.47	61.265
+6299	algebraic_boundary	algebraic_boundary	21	29		
+6304	algebraic_boundary	algebraic_boundary	21	21		
+6305	algebraic_boundary	algebraic_boundary	21	21		
+6306	algebraic_boundary	algebraic_boundary	21	21		
+6307	algebraic_boundary	algebraic_boundary	21	21		
+6312	algebraic_boundary	algebraic_boundary	35	35		
+6313	algebraic_boundary	algebraic_boundary	35	35		
+6314	algebraic_boundary	algebraic_boundary	35	35		
+6315	algebraic_boundary	algebraic_boundary	35	35		
+6320	algebraic_boundary	algebraic_boundary	35	35	63.527	97.702
+6321	algebraic_boundary	algebraic_boundary	35	35		
+6322	algebraic_boundary	algebraic_boundary	35	35		
+6323	algebraic_boundary	algebraic_boundary	35	35		
+6328	algebraic_boundary	algebraic_boundary	353	683		
+6329	algebraic_boundary	algebraic_boundary	413	803		
+6330	algebraic_boundary	algebraic_boundary	353	473		
+6331	algebraic_boundary	algebraic_boundary	263	533		
+6336	algebraic_boundary	algebraic_boundary	21	21		
+6337	algebraic_boundary	algebraic_boundary	21	21		
+6338	algebraic_boundary	algebraic_boundary	21	21	46.952	66.763
+6339	algebraic_boundary	algebraic_boundary	21	21		
+6344	algebraic_boundary	algebraic_boundary	35	35		
+6345	algebraic_boundary	algebraic_boundary	35	35		
+6346	algebraic_boundary	algebraic_boundary	35	35		
+6347	algebraic_boundary	algebraic_boundary	35	35		
+6352	algebraic_boundary	algebraic_boundary	35	35		
+6353	algebraic_boundary	algebraic_boundary	35	35		
+6354	algebraic_boundary	algebraic_boundary	35	35		
+6355	algebraic_boundary	algebraic_boundary	35	35		
+6360	algebraic_boundary	algebraic_boundary	37	37	69.325	100.975
+6361	algebraic_boundary	algebraic_boundary	37	37		
+6362	algebraic_boundary	algebraic_boundary	37	37		
+6363	algebraic_boundary	algebraic_boundary	37	37		
+6368	algebraic_boundary	algebraic_boundary	21	21		
+6369	algebraic_boundary	algebraic_boundary	21	21		
+6370	algebraic_boundary	algebraic_boundary	21	21		
+6371	algebraic_boundary	algebraic_boundary	21	21		
+6376	algebraic_boundary	algebraic_boundary	21	29		
+6377	algebraic_boundary	algebraic_boundary	21	29		
+6378	algebraic_boundary	algebraic_boundary	21	37	50.489	71.83
+6379	algebraic_boundary	algebraic_boundary	21	37		
+6384	algebraic_boundary	algebraic_boundary	35	43		
+6385	algebraic_boundary	algebraic_boundary	96	126		
+6386	algebraic_boundary	algebraic_boundary	66	96		
+6387	algebraic_boundary	algebraic_boundary	66	96		
+6392	algebraic_boundary	algebraic_boundary	37	37		
+6393	algebraic_boundary	algebraic_boundary	37	37		
+6394	algebraic_boundary	algebraic_boundary	37	37		
+6395	algebraic_boundary	algebraic_boundary	37	37		
+6400	algebraic_boundary	algebraic_boundary	60	150	44.734	64.989
+6401	algebraic_boundary	algebraic_boundary	60	180		
+6402	algebraic_boundary	algebraic_boundary	60	120		
+6403	algebraic_boundary	algebraic_boundary	60	120		
+6408	algebraic_boundary	algebraic_boundary	172	202		
+6409	algebraic_boundary	algebraic_boundary	142	172		
+6410	algebraic_boundary	algebraic_boundary	82	142		
+6411	algebraic_boundary	algebraic_boundary	82	112		
+6416	algebraic_boundary	algebraic_boundary	21	21		
+6417	algebraic_boundary	algebraic_boundary	21	21		
+6418	algebraic_boundary	algebraic_boundary	21	21	44.646	64.419
+6419	algebraic_boundary	algebraic_boundary	21	21		
+6424	algebraic_boundary	algebraic_boundary	35	35		
+6425	algebraic_boundary	algebraic_boundary	35	35		
+6426	algebraic_boundary	algebraic_boundary	35	35		
+6427	algebraic_boundary	algebraic_boundary	35	35		
+6432	algebraic_boundary	algebraic_boundary	21	21		
+6433	algebraic_boundary	algebraic_boundary	21	21		
+6434	algebraic_boundary	algebraic_boundary	21	21		
+6435	algebraic_boundary	algebraic_boundary	21	21		
+6440	algebraic_boundary	algebraic_boundary	21	21	51.498	76.226
+6441	algebraic_boundary	algebraic_boundary	21	21		
+6442	algebraic_boundary	algebraic_boundary	21	21		
+6443	algebraic_boundary	algebraic_boundary	21	21		
+6448	algebraic_boundary	algebraic_boundary	35	35		
+6449	algebraic_boundary	algebraic_boundary	35	35		
+6450	algebraic_boundary	algebraic_boundary	35	35		
+6451	algebraic_boundary	algebraic_boundary	35	35		
+6456	algebraic_boundary	algebraic_boundary	29	37		
+6457	algebraic_boundary	algebraic_boundary	21	37		
+6458	algebraic_boundary	algebraic_boundary	21	37	80.408	115.941
+6459	algebraic_boundary	algebraic_boundary	21	37		
+6464	algebraic_boundary	algebraic_boundary	21	21		
+6465	algebraic_boundary	algebraic_boundary	21	21		
+6466	algebraic_boundary	algebraic_boundary	21	21		
+6467	algebraic_boundary	algebraic_boundary	21	21		
+6472	algebraic_boundary	algebraic_boundary	29	29		
+6473	algebraic_boundary	algebraic_boundary	29	29		
+6474	algebraic_boundary	algebraic_boundary	29	29		
+6475	algebraic_boundary	algebraic_boundary	29	29		
+6480	algebraic_boundary	algebraic_boundary	67	97	61.039	89.077
+6481	algebraic_boundary	algebraic_boundary	67	127		
+6482	algebraic_boundary	algebraic_boundary	97	127		
+6483	algebraic_boundary	algebraic_boundary	157	187		
+6488	algebraic_boundary	algebraic_boundary	21	21		
+6489	algebraic_boundary	algebraic_boundary	21	21		
+6490	algebraic_boundary	algebraic_boundary	21	21		
+6491	algebraic_boundary	algebraic_boundary	21	21		
+6496	algebraic_boundary	algebraic_boundary	37	69		
+6497	algebraic_boundary	algebraic_boundary	37	69		
+6498	algebraic_boundary	algebraic_boundary	53	53	54.312	78.893
+6499	algebraic_boundary	algebraic_boundary	53	53		
+6504	algebraic_boundary	algebraic_boundary	21	21		
+6505	algebraic_boundary	algebraic_boundary	21	21		
+6506	algebraic_boundary	algebraic_boundary	21	29		
+6507	algebraic_boundary	algebraic_boundary	21	29		
+6512	algebraic_boundary	algebraic_boundary	37	37		
+6513	algebraic_boundary	algebraic_boundary	37	37		
+6514	algebraic_boundary	algebraic_boundary	37	37		
+6515	algebraic_boundary	algebraic_boundary	37	37		
+6520	algebraic_boundary	algebraic_boundary	21	21	42.91	64.57
+6521	algebraic_boundary	algebraic_boundary	21	21		
+6522	algebraic_boundary	algebraic_boundary	21	21		
+6523	algebraic_boundary	algebraic_boundary	21	21		
+6528	algebraic_boundary	algebraic_boundary	35	43		
+6529	algebraic_boundary	algebraic_boundary	35	35		
+6530	algebraic_boundary	algebraic_boundary	35	35		
+6531	algebraic_boundary	algebraic_boundary	35	35		
+6536	algebraic_boundary	algebraic_boundary	29	29		
+6537	algebraic_boundary	algebraic_boundary	29	29		
+6538	algebraic_boundary	algebraic_boundary	82	112	47.094	65.952
+6539	algebraic_boundary	algebraic_boundary	52	82		
+6544	algebraic_boundary	algebraic_boundary	35	43		
+6545	algebraic_boundary	algebraic_boundary	35	43		
+6546	algebraic_boundary	algebraic_boundary	35	43		
+6547	algebraic_boundary	algebraic_boundary	35	43		
+6552	algebraic_boundary	algebraic_boundary	60	106		
+6553	algebraic_boundary	algebraic_boundary	60	90		
+6554	algebraic_boundary	algebraic_boundary	60	106		
+6555	algebraic_boundary	algebraic_boundary	60	90		
+6560	algebraic_boundary	algebraic_boundary	35	35	58.631	91.664
+6561	algebraic_boundary	algebraic_boundary	35	35		
+6562	algebraic_boundary	algebraic_boundary	35	35		
+6563	algebraic_boundary	algebraic_boundary	35	35		
+6568	algebraic_boundary	algebraic_boundary	21	37		
+6569	algebraic_boundary	algebraic_boundary	21	37		
+6570	algebraic_boundary	algebraic_boundary	21	37		
+6571	algebraic_boundary	algebraic_boundary	21	37		
+6576	algebraic_boundary	algebraic_boundary	21	21		
+6577	algebraic_boundary	algebraic_boundary	21	21		
+6578	algebraic_boundary	algebraic_boundary	21	21	45.543	66.038
+6579	algebraic_boundary	algebraic_boundary	21	21		
+6584	algebraic_boundary	algebraic_boundary	60	60		
+6585	algebraic_boundary	algebraic_boundary	60	60		
+6586	algebraic_boundary	algebraic_boundary	60	60		
+6587	algebraic_boundary	algebraic_boundary	60	60		
+6592	algebraic_boundary	algebraic_boundary	29	37		
+6593	algebraic_boundary	algebraic_boundary	29	37		
+6594	algebraic_boundary	algebraic_boundary	21	37		
+6595	algebraic_boundary	algebraic_boundary	29	37		
+6600	algebraic_boundary	algebraic_boundary	113	218	61.619	88.952
+6601	algebraic_boundary	algebraic_boundary	113	248		
+6602	algebraic_boundary	algebraic_boundary	97	203		
+6603	algebraic_boundary	algebraic_boundary	458	534		
+6608	algebraic_boundary	algebraic_boundary	29	29		
+6609	algebraic_boundary	algebraic_boundary	29	29		
+6610	algebraic_boundary	algebraic_boundary	29	29		
+6611	algebraic_boundary	algebraic_boundary	29	29		
+6616	algebraic_boundary	algebraic_boundary	21	37		
+6617	algebraic_boundary	algebraic_boundary	21	37		
+6618	algebraic_boundary	algebraic_boundary	21	37	44.969	65.702
+6619	algebraic_boundary	algebraic_boundary	21	37		
+6624	algebraic_boundary	algebraic_boundary	21	29		
+6625	algebraic_boundary	algebraic_boundary	21	29		
+6626	algebraic_boundary	algebraic_boundary	21	29		
+6627	algebraic_boundary	algebraic_boundary	21	29		
+6632	algebraic_boundary	algebraic_boundary	21	21		
+6633	algebraic_boundary	algebraic_boundary	21	21		
+6634	algebraic_boundary	algebraic_boundary	21	21		
+6635	algebraic_boundary	algebraic_boundary	21	21		
+6640	algebraic_boundary	algebraic_boundary	21	21	50.693	74.458
+6641	algebraic_boundary	algebraic_boundary	21	21		
+6642	algebraic_boundary	algebraic_boundary	21	21		
+6643	algebraic_boundary	algebraic_boundary	21	21		
+6648	algebraic_boundary	algebraic_boundary	90	106		
+6649	algebraic_boundary	algebraic_boundary	90	106		
+6650	algebraic_boundary	algebraic_boundary	90	106		
+6651	algebraic_boundary	algebraic_boundary	90	136		
+6656	algebraic_boundary	algebraic_boundary	52	112		
+6657	algebraic_boundary	algebraic_boundary	52	82		
+6658	algebraic_boundary	algebraic_boundary	52	52	44.049	63.838
+6659	algebraic_boundary	algebraic_boundary	52	52		
+6664	algebraic_boundary	algebraic_boundary	29	29		
+6665	algebraic_boundary	algebraic_boundary	29	29		
+6666	algebraic_boundary	algebraic_boundary	29	29		
+6667	algebraic_boundary	algebraic_boundary	29	29		
+6672	algebraic_boundary	algebraic_boundary	21	29		
+6673	algebraic_boundary	algebraic_boundary	21	29		
+6674	algebraic_boundary	algebraic_boundary	21	37		
+6675	algebraic_boundary	algebraic_boundary	21	37		
+6680	algebraic_boundary	algebraic_boundary	21	29	43.019	63.58
+6681	algebraic_boundary	algebraic_boundary	21	37		
+6682	algebraic_boundary	algebraic_boundary	21	37		
+6683	algebraic_boundary	algebraic_boundary	21	37		
+6688	algebraic_boundary	algebraic_boundary	29	37		
+6689	algebraic_boundary	algebraic_boundary	29	37		
+6690	algebraic_boundary	algebraic_boundary	29	37		
+6691	algebraic_boundary	algebraic_boundary	29	37		
+6696	algebraic_boundary	algebraic_boundary	35	35		
+6697	algebraic_boundary	algebraic_boundary	35	35		
+6698	algebraic_boundary	algebraic_boundary	35	35	72.262	108.178
+6699	algebraic_boundary	algebraic_boundary	35	35		
+6704	algebraic_boundary	algebraic_boundary	21	37		
+6705	algebraic_boundary	algebraic_boundary	21	37		
+6706	algebraic_boundary	algebraic_boundary	21	37		
+6707	algebraic_boundary	algebraic_boundary	21	37		
+6712	algebraic_boundary	algebraic_boundary	52	52		
+6713	algebraic_boundary	algebraic_boundary	52	52		
+6714	algebraic_boundary	algebraic_boundary	52	52		
+6715	algebraic_boundary	algebraic_boundary	52	52		
+6720	algebraic_boundary	algebraic_boundary	21	21	46.243	67.378
+6721	algebraic_boundary	algebraic_boundary	21	21		
+6722	algebraic_boundary	algebraic_boundary	21	21		
+6723	algebraic_boundary	algebraic_boundary	21	21		
+6728	algebraic_boundary	algebraic_boundary	60	90		
+6729	algebraic_boundary	algebraic_boundary	60	90		
+6730	algebraic_boundary	algebraic_boundary	60	90		
+6731	algebraic_boundary	algebraic_boundary	60	90		
+6736	algebraic_boundary	algebraic_boundary	21	29		
+6737	algebraic_boundary	algebraic_boundary	21	29		
+6738	algebraic_boundary	algebraic_boundary	21	29	47.746	67.476
+6739	algebraic_boundary	algebraic_boundary	21	29		
+6744	algebraic_boundary	algebraic_boundary	29	37		
+6745	algebraic_boundary	algebraic_boundary	29	37		
+6746	algebraic_boundary	algebraic_boundary	29	37		
+6747	algebraic_boundary	algebraic_boundary	29	37		
+6752	algebraic_boundary	algebraic_boundary	21	37		
+6753	algebraic_boundary	algebraic_boundary	21	37		
+6754	algebraic_boundary	algebraic_boundary	21	37		
+6755	algebraic_boundary	algebraic_boundary	21	37		
+6760	algebraic_boundary	algebraic_boundary	21	21	42.067	62.665
+6761	algebraic_boundary	algebraic_boundary	21	21		
+6762	algebraic_boundary	algebraic_boundary	21	21		
+6763	algebraic_boundary	algebraic_boundary	21	21		
+6768	algebraic_boundary	algebraic_boundary	29	53		
+6769	algebraic_boundary	algebraic_boundary	29	53		
+6770	algebraic_boundary	algebraic_boundary	29	53		
+6771	algebraic_boundary	algebraic_boundary	29	53		
+6776	algebraic_boundary	algebraic_boundary	35	43		
+6777	algebraic_boundary	algebraic_boundary	35	43		
+6778	algebraic_boundary	algebraic_boundary	35	43	57.661	89.764
+6779	algebraic_boundary	algebraic_boundary	35	43		
+6784	algebraic_boundary	algebraic_boundary	60	60		
+6785	algebraic_boundary	algebraic_boundary	60	76		
+6786	algebraic_boundary	algebraic_boundary	60	76		
+6787	algebraic_boundary	algebraic_boundary	60	76		
+6792	algebraic_boundary	algebraic_boundary	112	172		
+6793	algebraic_boundary	algebraic_boundary	112	172		
+6794	algebraic_boundary	algebraic_boundary	112	142		
+6795	algebraic_boundary	algebraic_boundary	82	142		
+6800	algebraic_boundary	algebraic_boundary	29	37	45.267	64.131
+6801	algebraic_boundary	algebraic_boundary	29	29		
+6802	algebraic_boundary	algebraic_boundary	29	29		
+6803	algebraic_boundary	algebraic_boundary	29	29		
+6812	algebraic_boundary	algebraic_boundary	21	21		
+6813	algebraic_boundary	algebraic_boundary	21	21		
+6814	algebraic_boundary	algebraic_boundary	21	21		
+6815	algebraic_boundary	algebraic_boundary	21	21		
+6820	algebraic_boundary	algebraic_boundary	21	21		
+6821	algebraic_boundary	algebraic_boundary	21	90		
+6822	algebraic_boundary	algebraic_boundary	21	21	132.699	191.546
+6823	algebraic_boundary	algebraic_boundary	21	21		
+6828	algebraic_boundary	algebraic_boundary	21	21		
+6829	algebraic_boundary	algebraic_boundary	21	21		
+6830	algebraic_boundary	algebraic_boundary	21	21		
+6831	algebraic_boundary	algebraic_boundary	21	21		
+6836	algebraic_boundary	algebraic_boundary	21	21		
+6837	algebraic_boundary	algebraic_boundary	21	21		
+6838	algebraic_boundary	algebraic_boundary	21	21		
+6839	algebraic_boundary	algebraic_boundary	21	21		
+6844	algebraic_boundary	algebraic_boundary	21	21	81.698	118.363
+6845	algebraic_boundary	algebraic_boundary	21	21		
+6846	algebraic_boundary	algebraic_boundary	21	21		
+6847	algebraic_boundary	algebraic_boundary	21	21		
+6852	algebraic_boundary	algebraic_boundary	21	21		
+6853	algebraic_boundary	algebraic_boundary	21	21		
+6854	algebraic_boundary	algebraic_boundary	21	21		
+6855	algebraic_boundary	algebraic_boundary	21	21		
+6860	algebraic_boundary	algebraic_boundary	35	35		
+6861	algebraic_boundary	algebraic_boundary	35	35		
+6862	algebraic_boundary	algebraic_boundary	35	35	80.572	126.785
+6863	algebraic_boundary	algebraic_boundary	35	35		
+6868	algebraic_boundary	algebraic_boundary	52	52		
+6869	algebraic_boundary	algebraic_boundary	52	52		
+6870	algebraic_boundary	algebraic_boundary	52	52		
+6871	algebraic_boundary	algebraic_boundary	52	82		
+6876	algebraic_boundary	algebraic_boundary	21	21		
+6877	algebraic_boundary	algebraic_boundary	21	21		
+6878	algebraic_boundary	algebraic_boundary	21	21		
+6879	algebraic_boundary	algebraic_boundary	21	21		
+6884	algebraic_boundary	algebraic_boundary	52	82	68.526	101.905
+6885	algebraic_boundary	algebraic_boundary	52	82		
+6886	algebraic_boundary	algebraic_boundary	52	112		
+6887	algebraic_boundary	algebraic_boundary	52	112		
+6892	algebraic_boundary	algebraic_boundary	21	29		
+6893	algebraic_boundary	algebraic_boundary	21	29		
+6894	algebraic_boundary	algebraic_boundary	21	29		
+6895	algebraic_boundary	algebraic_boundary	21	29		
+6900	algebraic_boundary	algebraic_boundary	21	21		
+6901	algebraic_boundary	algebraic_boundary	21	21		
+6902	algebraic_boundary	algebraic_boundary	21	21	41.25	62.715
+6903	algebraic_boundary	algebraic_boundary	21	21		
+6908	algebraic_boundary	algebraic_boundary	21	21		
+6909	algebraic_boundary	algebraic_boundary	21	21		
+6910	algebraic_boundary	algebraic_boundary	21	21		
+6911	algebraic_boundary	algebraic_boundary	21	21		
+6916	algebraic_boundary	algebraic_boundary	128	309		
+6917	algebraic_boundary	algebraic_boundary	98	339		
+6918	algebraic_boundary	algebraic_boundary	67	196		
+6919	algebraic_boundary	algebraic_boundary	67	196		
+6924	algebraic_boundary	algebraic_boundary	21	21	49.623	73.197
+6925	algebraic_boundary	algebraic_boundary	21	21		
+6926	algebraic_boundary	algebraic_boundary	21	21		
+6927	algebraic_boundary	algebraic_boundary	21	21		
+6932	algebraic_boundary	algebraic_boundary	43	67		
+6933	algebraic_boundary	algebraic_boundary	43	67		
+6934	algebraic_boundary	algebraic_boundary	43	67		
+6935	algebraic_boundary	algebraic_boundary	43	51		
+6940	algebraic_boundary	algebraic_boundary	35	35		
+6941	algebraic_boundary	algebraic_boundary	35	35		
+6942	algebraic_boundary	algebraic_boundary	35	35	63.36	101.626
+6943	algebraic_boundary	algebraic_boundary	35	35		
+6948	algebraic_boundary	algebraic_boundary	194	240		
+6949	algebraic_boundary	algebraic_boundary	194	240		
+6950	algebraic_boundary	algebraic_boundary	194	300		
+6951	algebraic_boundary	algebraic_boundary	164	270		
+6956	algebraic_boundary	algebraic_boundary	35	43		
+6957	algebraic_boundary	algebraic_boundary	43	43		
+6958	algebraic_boundary	algebraic_boundary	43	43		
+6959	algebraic_boundary	algebraic_boundary	43	43		
+6964	algebraic_boundary	algebraic_boundary	35	43	62.047	95.783
+6965	algebraic_boundary	algebraic_boundary	35	43		
+6966	algebraic_boundary	algebraic_boundary	35	43		
+6967	algebraic_boundary	algebraic_boundary	35	43		
+6972	algebraic_boundary	algebraic_boundary	52	142		
+6973	algebraic_boundary	algebraic_boundary	52	112		
+6974	algebraic_boundary	algebraic_boundary	52	112		
+6975	algebraic_boundary	algebraic_boundary	52	112		
+6980	algebraic_boundary	algebraic_boundary	66	96		
+6981	algebraic_boundary	algebraic_boundary	66	96		
+6982	algebraic_boundary	algebraic_boundary	66	96	85.128	131.114
+6983	algebraic_boundary	algebraic_boundary	66	96		
+6988	algebraic_boundary	algebraic_boundary	21	21		
+6989	algebraic_boundary	algebraic_boundary	21	21		
+6990	algebraic_boundary	algebraic_boundary	21	21		
+6991	algebraic_boundary	algebraic_boundary	21	21		
+6996	algebraic_boundary	algebraic_boundary	52	112		
+6997	algebraic_boundary	algebraic_boundary	52	112		
+6998	algebraic_boundary	algebraic_boundary	52	112		
+6999	algebraic_boundary	algebraic_boundary	52	112		
+7004	algebraic_boundary	algebraic_boundary	82	166	128.313	196.654
+7005	algebraic_boundary	algebraic_boundary	82	166		
+7006	algebraic_boundary	algebraic_boundary	98	166		
+7007	algebraic_boundary	algebraic_boundary	98	166		
+7012	algebraic_boundary	algebraic_boundary	21	21		
+7013	algebraic_boundary	algebraic_boundary	21	21		
+7014	algebraic_boundary	algebraic_boundary	21	21		
+7015	algebraic_boundary	algebraic_boundary	21	21		
+7020	algebraic_boundary	algebraic_boundary	21	29		
+7021	algebraic_boundary	algebraic_boundary	21	29		
+7022	algebraic_boundary	algebraic_boundary	21	29	46.516	67.732
+7023	algebraic_boundary	algebraic_boundary	21	29		
+7028	algebraic_boundary	algebraic_boundary	21	21		
+7029	algebraic_boundary	algebraic_boundary	21	21		
+7030	algebraic_boundary	algebraic_boundary	21	21		
+7031	algebraic_boundary	algebraic_boundary	21	21		
+7036	algebraic_boundary	algebraic_boundary	21	29		
+7037	algebraic_boundary	algebraic_boundary	21	29		
+7038	algebraic_boundary	algebraic_boundary	21	21		
+7039	algebraic_boundary	algebraic_boundary	21	21		
+7044	algebraic_boundary	algebraic_boundary	74	74	57.291	88.896
+7045	algebraic_boundary	algebraic_boundary	74	74		
+7046	algebraic_boundary	algebraic_boundary	74	74		
+7047	algebraic_boundary	algebraic_boundary	74	74		
+7052	algebraic_boundary	algebraic_boundary	66	96		
+7053	algebraic_boundary	algebraic_boundary	66	96		
+7054	algebraic_boundary	algebraic_boundary	66	96		
+7055	algebraic_boundary	algebraic_boundary	66	96		
+7060	algebraic_boundary	algebraic_boundary	21	29		
+7061	algebraic_boundary	algebraic_boundary	21	29		
+7062	algebraic_boundary	algebraic_boundary	21	29	65.679	94.434
+7063	algebraic_boundary	algebraic_boundary	21	29		
+7068	algebraic_boundary	algebraic_boundary	21	29		
+7069	algebraic_boundary	algebraic_boundary	21	29		
+7070	algebraic_boundary	algebraic_boundary	21	29		
+7071	algebraic_boundary	algebraic_boundary	21	29		
+7076	algebraic_boundary	algebraic_boundary	21	29		
+7077	algebraic_boundary	algebraic_boundary	21	29		
+7078	algebraic_boundary	algebraic_boundary	21	29		
+7079	algebraic_boundary	algebraic_boundary	21	29		
+7084	algebraic_boundary	algebraic_boundary	90	226	78.411	121.397
+7085	algebraic_boundary	algebraic_boundary	90	166		
+7086	algebraic_boundary	algebraic_boundary	74	136		
+7087	algebraic_boundary	algebraic_boundary	74	136		
+7092	algebraic_boundary	algebraic_boundary	21	21		
+7093	algebraic_boundary	algebraic_boundary	21	21		
+7094	algebraic_boundary	algebraic_boundary	21	21		
+7095	algebraic_boundary	algebraic_boundary	21	21		
+7100	algebraic_boundary	algebraic_boundary	21	29		
+7101	algebraic_boundary	algebraic_boundary	21	29		
+7102	algebraic_boundary	algebraic_boundary	21	29	47.125	67.904
+7103	algebraic_boundary	algebraic_boundary	21	29		
+7108	algebraic_boundary	algebraic_boundary	43	67		
+7109	algebraic_boundary	algebraic_boundary	43	75		
+7110	algebraic_boundary	algebraic_boundary	43	75		
+7111	algebraic_boundary	algebraic_boundary	59	75		
+7116	algebraic_boundary	algebraic_boundary	29	45		
+7117	algebraic_boundary	algebraic_boundary	29	61		
+7118	algebraic_boundary	algebraic_boundary	29	61		
+7119	algebraic_boundary	algebraic_boundary	29	61		
+7124	algebraic_boundary	algebraic_boundary	21	37	51.763	75.12
+7125	algebraic_boundary	algebraic_boundary	29	29		
+7126	algebraic_boundary	algebraic_boundary	29	29		
+7127	algebraic_boundary	algebraic_boundary	29	29		
+7132	algebraic_boundary	algebraic_boundary	21	29		
+7133	algebraic_boundary	algebraic_boundary	21	29		
+7134	algebraic_boundary	algebraic_boundary	21	29		
+7135	algebraic_boundary	algebraic_boundary	21	29		
+7140	algebraic_boundary	algebraic_boundary	29	61		
+7141	algebraic_boundary	algebraic_boundary	29	61		
+7142	algebraic_boundary	algebraic_boundary	45	61	60.085	85.34
+7143	algebraic_boundary	algebraic_boundary	45	61		
+7148	algebraic_boundary	algebraic_boundary	60	60		
+7149	algebraic_boundary	algebraic_boundary	60	60		
+7150	algebraic_boundary	algebraic_boundary	60	60		
+7151	algebraic_boundary	algebraic_boundary	60	60		
+7156	algebraic_boundary	algebraic_boundary	37	53		
+7157	algebraic_boundary	algebraic_boundary	37	53		
+7158	algebraic_boundary	algebraic_boundary	29	53		
+7159	algebraic_boundary	algebraic_boundary	45	53		
+7164	algebraic_boundary	algebraic_boundary	142	262	53.824	78.08
+7165	algebraic_boundary	algebraic_boundary	142	202		
+7166	algebraic_boundary	algebraic_boundary	142	172		
+7167	algebraic_boundary	algebraic_boundary	112	172		
+7172	algebraic_boundary	algebraic_boundary	60	60		
+7173	algebraic_boundary	algebraic_boundary	60	60		
+7174	algebraic_boundary	algebraic_boundary	60	60		
+7175	algebraic_boundary	algebraic_boundary	60	60		
+7180	algebraic_boundary	algebraic_boundary	29	61		
+7181	algebraic_boundary	algebraic_boundary	29	61		
+7182	algebraic_boundary	algebraic_boundary	29	61	50.711	71.786
+7183	algebraic_boundary	algebraic_boundary	29	53		
+7188	algebraic_boundary	algebraic_boundary	21	29		
+7189	algebraic_boundary	algebraic_boundary	21	29		
+7190	algebraic_boundary	algebraic_boundary	21	29		
+7191	algebraic_boundary	algebraic_boundary	21	37		
+7196	algebraic_boundary	algebraic_boundary	29	37		
+7197	algebraic_boundary	algebraic_boundary	37	37		
+7198	algebraic_boundary	algebraic_boundary	37	37		
+7199	algebraic_boundary	algebraic_boundary	37	37		
+7204	algebraic_boundary	algebraic_boundary	60	120	46.238	64.735
+7205	algebraic_boundary	algebraic_boundary	60	120		
+7206	algebraic_boundary	algebraic_boundary	60	120		
+7207	algebraic_boundary	algebraic_boundary	60	120		
+7212	algebraic_boundary	algebraic_boundary	60	60		
+7213	algebraic_boundary	algebraic_boundary	60	60		
+7214	algebraic_boundary	algebraic_boundary	60	60		
+7215	algebraic_boundary	algebraic_boundary	60	60		

@@ -1,0 +1,583 @@
+diff --git a/docs/numerical-methods.md b/docs/numerical-methods.md
+index be98f4a1..e21c48da 100644
+--- a/docs/numerical-methods.md
++++ b/docs/numerical-methods.md
+@@ -13,7 +13,15 @@ and calibration data.
+ ## Finite-source fast paths
+ 
+ Binary and triple finite-source evaluations first test whether the point-source
+-solution is safe. Away from caustics, the next approximation is the
++solution is safe. On the native binary angular path, an accepted local solution
++can include the signed quadrupole correction. For a circular orbit with varying
++projected separation, or a Kepler orbit, a rejected local solution goes directly
++to angular integration. This applies to uniform and linear limb darkening, with
++or without gradients. Static lenses and face-on circular rotation retain the
++caustic-distance and multipole selector because the lens geometry can be shared
++across epochs.
++
++When the multipole selector is active, away from caustics it tries the
+ hexadecapole expansion. It evaluates the source centre plus 12 samples on the
+ source disk: four axial samples at radius `rho`, four at `rho/2`, and four
+ diagonal samples at `rho`.
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index ea8ff90b..bd0e6901 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -668,6 +668,7 @@ bool same_finite_source_settings(
+         lhs.max_source_bins == rhs.max_source_bins &&
+         lhs.finite_source_tol == rhs.finite_source_tol &&
+         lhs.finite_source_reltol == rhs.finite_source_reltol &&
++        lhs.varying_projected_separation == rhs.varying_projected_separation &&
+         lhs.binary_integration_chart == rhs.binary_integration_chart;
+ }
+ 
+@@ -693,7 +694,8 @@ cached_binding_finite_source_magnifier(
+ 
+ py::dict compute_algebraic_boundary_value_gradient(
+     const lcbinint::lc::LightCurve& lc, const TimesArray& times,
+-    const lcbi_params& params, AlgebraicCurveArrays* compact, BinaryIntegrationChart chart)
++    const lcbi_params& params, AlgebraicCurveArrays* compact, BinaryIntegrationChart chart,
++    bool audit_angular_gradient)
+ {
+     using Method = lcbinint::magnification::FiniteSourceMethod;
+     const auto tv = times_from_array(times);
+@@ -701,6 +703,8 @@ py::dict compute_algebraic_boundary_value_gradient(
+     const auto resolved_params = lc.apply_coords(params);
+     const auto geometry = lc.finite_source_geometry(tv, params);
+     auto settings = finite_source_settings_from(params, lc.options());
++    settings.varying_projected_separation = lcbinint::model::projected_separation_varies(
++        lcbinint::model::from_c_params(resolved_params));
+     settings.binary_integration_chart = chart;
+     if (!geometry.empty()) {
+         settings.limb_darkening_c = geometry.front().limb_darkening_c;
+@@ -767,6 +771,7 @@ py::dict compute_algebraic_boundary_value_gradient(
+             lcbinint::magnification::AlgebraicBoundarySettings ad_settings;
+             ad_settings.absolute_tolerance = absolute_tolerance;
+             ad_settings.relative_tolerance = relative_tolerance;
++            ad_settings.audit_angular_gradient = audit_angular_gradient;
+ 
+             lcbinint::magnification::FiniteSourceResult value;
+             double point_magnification = std::numeric_limits<double>::quiet_NaN();
+@@ -2718,7 +2723,7 @@ LightCurves with a ground Site apply the terrestrial correction.)")
+                     return compute_algebraic_boundary_diagnostic(lc, times, params, atol, rtol, false, &out, selected);
+                 if (triple)
+                     return triple_algebraic_gradient(lc, times, params, atol, rtol, &out);
+-                return compute_algebraic_boundary_value_gradient(lc, times, params, &out, selected);
++                return compute_algebraic_boundary_value_gradient(lc, times, params, &out, selected, false);
+             }, py::arg("times"), py::arg("params"), py::arg("mu_atol"), py::arg("mu_rtol"),
+                py::arg("with_gradient"), py::arg("binary_integration_chart") = py::none(),
+                py::arg("concrete_only") = false)
+@@ -2733,7 +2738,7 @@ LightCurves with a ground Site apply the terrestrial correction.)")
+                 }
+                 if (with_gradient) {
+                     return compute_algebraic_boundary_value_gradient(
+-                        lc, times, params, nullptr, selected);
++                        lc, times, params, nullptr, selected, with_diagnostics);
+                 }
+                 return compute_algebraic_boundary_diagnostic(
+                     lc, times, params, mu_atol, mu_rtol, with_diagnostics, nullptr, selected);
+diff --git a/python/lcbinint/__init__.py b/python/lcbinint/__init__.py
+index 3919b404..4e995bf9 100644
+--- a/python/lcbinint/__init__.py
++++ b/python/lcbinint/__init__.py
+@@ -1561,7 +1561,9 @@ class LightCurve:
+         include detailed backend diagnostics. Both modes use the same selector and value tolerances.
+         The gradient mode returns the fused integral and its tangent together. The gradient array keeps the computed candidate at each
+         epoch; ``gradient_valid`` separately reports whether that candidate
+-        passed the backend's reliability checks. The derivative implementation
++        passed the backend's reliability checks. A binary angular integral whose
++        caustic-contact check was skipped reports False. Request diagnostics
++        to run this additional check. The derivative implementation
+         follows the selected backend. The algebraic_boundary backend returns
+         (t0, u0, tE, alpha, rho, q, s) for static curves. Dynamic curves append
+         additional supplied parameters; inspect gradient_parameters.
+diff --git a/src/lcbinint/magnification/algebraic_boundary.hpp b/src/lcbinint/magnification/algebraic_boundary.hpp
+index e4f6472d..1c56ae12 100644
+--- a/src/lcbinint/magnification/algebraic_boundary.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary.hpp
+@@ -4,6 +4,7 @@ namespace lcbinint::magnification {
+ struct AlgebraicBoundarySettings {
+     double absolute_tolerance = 1.0e-8;
+     double relative_tolerance = 1.0e-6;
++    bool audit_angular_gradient = true;
+ };
+ struct AlgebraicBoundaryDiagnostics {
+     int root_solve_count = 0;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+index 152221ea..51639950 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+@@ -254,7 +254,10 @@ public:
+             for(int k=1;k<(1<<lev);++k) {
+                 const int slot=k<<(8-lev);
+                 auto mapped=weighted_?FoldRadialMap{map_.a,map_.b,false,false}(rule.x[k-1]):map_(rule.x[k-1]);
+-                if(!Gradient && rule.x[k-1]==0)mapped[0]=map_.a+(map_.b-map_.a)*.5;
++                // Only symmetric maps put the central quadrature node at the
++                // interval midpoint. A single fold maps it to 1/4 or 3/4.
++                if(!Gradient && rule.x[k-1]==0 && (weighted_ || map_.left==map_.right))
++                    mapped[0]=map_.a+(map_.b-map_.a)*.5;
+                 const double shape=(1-rule.x[k-1])*(1+rule.x[k-1]);
+                 const double scale0=weighted_?1/std::sqrt(shape):1;
+                 const double scaleh=weighted_?1/shape:1;
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 8229d33d..2e11883e 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -7888,7 +7888,7 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
+     auto value = binary_mag_in_frame(separation, mass_ratio, source, source_radius,
+         point_mu, nullptr, true, &point, true,
+         algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance,
+-        barycentric_frame, false, &jacobian, &image_stencil);
++        barycentric_frame, false, &jacobian, &image_stencil, algebraic_settings.audit_angular_gradient);
+     const std::array<double, 5> params{
+         source.x, source.y, source_radius, std::abs(mass_ratio), std::abs(separation)};
+     autodiff::FrozenLensBranch branch;
+@@ -8095,7 +8095,7 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
+                 components[i-1]=e;
+             }
+             jac.grad_error=*std::max_element(components.begin(),components.end());
+-            if(result.converged) {
++            if(algebraic_settings.audit_angular_gradient && result.converged) {
+                 const double contact_margin=1.e-3*source_radius;
+                 if(clear_disk() || (accepted!=Pass::exact &&
+                     detail::angular_binary_caustic_trees().exact.clearance(
+@@ -9534,7 +9534,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
+     bool barycentric_frame,
+     bool multipole_only_probe,
+     autodiff::AlgebraicBoundaryJacobian* jacobian_out,
+-    std::array<std::vector<BinaryImage>, 13>* image_stencil) const
++    std::array<std::vector<BinaryImage>, 13>* image_stencil,
++    bool audit_angular_gradient) const
+ {
+     if (binary_separation_seen_ && separation != binary_last_separation_)
+         binary_separation_changes_ = true;
+@@ -9701,6 +9702,34 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
+         }
+     }
+ 
++    // Reuse the centre roots only when the chosen route needs image seeds.
++    std::vector<SourcePosition> deferred_center_images;
++    const auto prepare_center_images = [&] {
++        if (center_image_seeds == nullptr) {
++            const auto images = point_magnifier.binary_images(separation, mass_ratio, source);
++            deferred_center_images.reserve(images.size());
++            for (const auto& image : images) deferred_center_images.push_back(image.position);
++            center_image_seeds = &deferred_center_images;
++        }
++    };
++    const auto integrate_boundary = [&] {
++        prepare_center_images();
++        AlgebraicBoundarySettings algebraic_settings;
++        algebraic_settings.audit_angular_gradient = audit_angular_gradient;
++        algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
++        algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
++        auto result = algebraic_boundary_deep_solve(
++            point_magnifier, separation, mass_ratio, source, source_radius,
++            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
++        return cache_and_return(std::move(result));
++    };
++    // A changing projected separation prevents amortizing the distance and
++    // hexadecapole selector over the curve. Keep the local point/quad gate.
++    if (settings_.varying_projected_separation && use_algebraic_boundary &&
++        barycentric_frame && !multipole_only_probe &&
++        settings_.binary_integration_chart == BinaryIntegrationChart::angular)
++        return integrate_boundary();
++
+     double refined_dist=0.0;
+     bool topology_certified=false;
+     // A single sampled caustic vertex inside the hex exclusion radius is
+@@ -9980,26 +10009,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
+         return route;
+     }
+ 
+-    // Smooth routes never consume image seeds. Materialize the centre image
+-    // positions only now, reusing the root set retained by the centre safety
+-    // evaluation (the batched hexadecapole probes do not overwrite it).
+-    std::vector<SourcePosition> deferred_center_images;
+-    if (center_image_seeds == nullptr) {
+-        const auto images = point_magnifier.binary_images(separation, mass_ratio, source);
+-        deferred_center_images.reserve(images.size());
+-        for (const auto& image : images) deferred_center_images.push_back(image.position);
+-        center_image_seeds = &deferred_center_images;
+-    }
+-
+-    if (use_algebraic_boundary) {
+-        AlgebraicBoundarySettings algebraic_settings;
+-        algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
+-        algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
+-        auto result = algebraic_boundary_deep_solve(
+-            point_magnifier, separation, mass_ratio, source, source_radius,
+-            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
+-        return cache_and_return(std::move(result));
+-    }
++    if (use_algebraic_boundary) return integrate_boundary();
++    prepare_center_images();
+ 
+     // Only the legacy inverse-ray path consumes the empirical automatic-nbin
+     // calibration. The algebraic-boundary route above uses its requested
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.hpp b/src/lcbinint/magnification/finite_source_magnifier.hpp
+index a235bc5a..60d491af 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.hpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.hpp
+@@ -61,6 +61,7 @@ struct FiniteSourceSettings {
+     double limb_darkening_c = 0.0;
+     double limb_darkening_d = 0.0;
+     bool automatic_source_bins = true;
++    bool varying_projected_separation = false;
+     int max_source_bins = 400;
+     double finite_source_tol = 0.0;
+     double finite_source_reltol = 0.0;
+@@ -373,7 +374,8 @@ private:
+         bool barycentric_frame,
+         bool multipole_only_probe,
+         autodiff::AlgebraicBoundaryJacobian* jacobian_out,
+-        std::array<std::vector<BinaryImage>, 13>* image_stencil) const;
++        std::array<std::vector<BinaryImage>, 13>* image_stencil,
++        bool audit_angular_gradient = true) const;
+     autodiff::AlgebraicBoundaryJacobian algebraic_boundary_binary_jacobian_in_frame(
+         double separation,
+         double mass_ratio,
+diff --git a/src/lcbinint/magnification/point_source_magnifier.cpp b/src/lcbinint/magnification/point_source_magnifier.cpp
+index 0c790882..90251c94 100644
+--- a/src/lcbinint/magnification/point_source_magnifier.cpp
++++ b/src/lcbinint/magnification/point_source_magnifier.cpp
+@@ -370,8 +370,8 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
+     *physical_cache = selection.physical;
+     PointSourceSafetyDiagnostic result;
+     const ::complex a(geometry.a, 0.0);
+-    const ::complex m1(geometry.m1, 0.0);
+-    const ::complex m2(geometry.m2, 0.0);
++    const double m1 = geometry.m1;
++    const double m2 = geometry.m2;
+     const ::complex source_conjugate(geometry.y.re, -geometry.y.im);
+ 
+     for (std::size_t i = 0; i < roots.size(); ++i) {
+@@ -384,11 +384,12 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
+         const ::complex inv_z = 1.0 / z;
+         const ::complex inv_a2 = inv_a * inv_a;
+         const ::complex inv_z2 = inv_z * inv_z;
+-        const ::complex f1 = m1 * inv_a2 + m2 * inv_z2;
+-        const ::complex f2 = -2.0 * (m1 * inv_a2 * inv_a + m2 * inv_z2 * inv_z);
++        const ::complex shear_a = m1 * inv_a2, shear_z = m2 * inv_z2;
++        const ::complex f1 = shear_a + shear_z;
++        const ::complex f2 = -2.0 * (shear_a * inv_a + shear_z * inv_z);
+         const ::complex f1c = conj(f1);
+         (*derivative_cache)[i] = {f1c.re, f1c.im};
+-        const double jacobian = (1.0 - f1 * f1c).re;
++        const double jacobian = 1.0 - abs2(f1);
+         if (jacobian == 0.0 || !std::isfinite(jacobian)) {
+             if (selection.physical[i]) {
+                 result.quadrupole_indicator = std::numeric_limits<double>::infinity();
+@@ -403,7 +404,7 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
+             result.magnification += 1.0 / std::abs(jacobian);
+             ++result.image_count;
+ 
+-            const ::complex f3 = 6.0 * (m1 * inv_a2 * inv_a2 + m2 * inv_z2 * inv_z2);
++            const ::complex f3 = 6.0 * (shear_a * inv_a2 + shear_z * inv_z2);
+             const double jacobian2 = jacobian * jacobian;
+             const ::complex f1c2 = f1c * f1c;
+             const ::complex f2_term = f2 * f2 * f1c2 * f1c;
+@@ -975,7 +976,8 @@ bool polynomial_roots_are_usable(
+ template <std::size_t CoefficientCount, std::size_t Degree>
+ bool polynomial_roots_are_usable(
+     const std::array<::complex, CoefficientCount>& coefficients,
+-    const std::array<::complex, Degree>& roots)
++    const std::array<::complex, Degree>& roots,
++    unsigned floor_passed = 0)
+ {
+     static_assert(CoefficientCount == Degree + 1);
+     // Same residual and complete-set/Vieta guards as the generic validator.
+@@ -983,25 +985,42 @@ bool polynomial_roots_are_usable(
+     // multiplying the monic coefficient test by the leading coefficient.
+     // This removes repeated hypot and complex division from every epoch/probe.
+     const auto norm2 = [](FastComplex z) { return z.re*z.re + z.im*z.im; };
+-    std::array<double, CoefficientCount> magnitudes;
++    // The normalized tolerance is at least the absolute floor. For ordinary
++    // quintics whose scale cannot overflow, a residual below that floor
++    // already passes. Form the full scale only for the remaining roots.
++    std::array<double, CoefficientCount> squares;
++    bool bounded = Degree <= 5;
+     for (std::size_t k = 0; k < CoefficientCount; ++k) {
+-        const auto c = sg_to_fast(coefficients[k]);
+-        if (!std::isfinite(c.re) || !std::isfinite(c.im)) return false;
+-        magnitudes[k] = std::sqrt(norm2(c));
++        squares[k] = norm2(sg_to_fast(coefficients[k]));
++        if (!std::isfinite(squares[k])) return false;
++        bounded = bounded && squares[k] <= 1.e80;
+     }
+-    for (const auto root : roots) {
+-        const auto z = sg_to_fast(root);
+-        if (!std::isfinite(z.re) || !std::isfinite(z.im)) return false;
++    std::array<double, CoefficientCount> magnitudes;
++    bool have_magnitudes = false;
++    for (std::size_t i = 0; i < Degree; ++i) {
++        const auto z = sg_to_fast(roots[i]);
++        const bool bounded_scale = bounded && norm2(z) <= 1.e80;
++        if (bounded_scale && (floor_passed & (1u << i))) continue;
+         FastComplex value {};
+-        double scale = 0.0;
+-        const double radius = std::sqrt(norm2(z));
+-        for (std::size_t k = CoefficientCount; k-- > 0;) {
++        for (std::size_t k = CoefficientCount; k-- > 0;)
+             value = value*z + sg_to_fast(coefficients[k]);
+-            scale = scale*radius + magnitudes[k];
++        const double residual = norm2(value);
++        if (!std::isfinite(residual)) return false;
++        const double radius_squared = norm2(z);
++        constexpr double tolerance = 1.0e-8;
++        if (bounded_scale && residual <= tolerance*tolerance)
++            continue;
++        if (!have_magnitudes) {
++            for (std::size_t k = 0; k < CoefficientCount; ++k)
++                magnitudes[k] = std::sqrt(squares[k]);
++            have_magnitudes = true;
+         }
+-        const double allowance = 1.0e-8*std::max(scale, 1.0);
+-        if (!std::isfinite(scale) || !std::isfinite(norm2(value)) ||
+-            norm2(value) > allowance*allowance) return false;
++        const double radius = std::sqrt(radius_squared);
++        double scale = 0.0;
++        for (std::size_t k = CoefficientCount; k-- > 0;)
++            scale = scale*radius + magnitudes[k];
++        const double allowance = tolerance*std::max(scale, 1.0);
++        if (!std::isfinite(scale) || residual > allowance*allowance) return false;
+     }
+     std::array<FastComplex, CoefficientCount> reconstructed {};
+     reconstructed[0] = {1.0, 0.0};
+@@ -1028,7 +1047,7 @@ bool polynomial_roots_are_usable(
+ // cmplx_newton_spec. A fixed degree lets the compiler unroll the common
+ // five-term Horner sweep; retain SG itself for unusual/failed iterations.
+ bool polish_binary_root_fixed_degree(
+-    const std::array<::complex, 6>& coefficients, ::complex& root)
++    const std::array<::complex, 6>& coefficients, ::complex& root, bool& floor_passed)
+ {
+     constexpr std::array<double, 10> fractions {
+         0.64109297, 0.91577881, 0.25921289, 0.50487203, 0.08177045,
+@@ -1054,16 +1073,22 @@ bool polish_binary_root_fixed_degree(
+             }
+         }
+         const double residual = abs2(p);
+-        if (residual == 0.0) return true;
++        // Save the residual only if we return this exact iterate. A final
++        // Newton update still needs validation at the new position.
++        const auto accept_current = [&] {
++            floor_passed = residual <= 1.e-8 * 1.e-8;
++            return true;
++        };
++        if (residual == 0.0) return accept_current();
+         const bool near_root = residual < stopping_squared;
+         if (near_root && (derivative == ::complex{} ||
+-                          residual < 0.01*stopping_squared)) return true;
++                          residual < 0.01*stopping_squared)) return accept_current();
+         // The SG zero-derivative rescue is rare for continuation. Leave it
+         // to the original routine, together with nonfinite iterates.
+         if (derivative == ::complex{} || !std::isfinite(residual)) return false;
+         const ::complex delta = p / derivative;
+         const ::complex next = root - delta;
+-        if (next == root) return true;
++        if (next == root) return accept_current();
+         if (near_root) { root = next; return true; }
+         root = iteration % 10 == 0
+             ? root - fractions[(iteration/10-1)%10]*delta : next;
+@@ -1072,15 +1097,21 @@ bool polish_binary_root_fixed_degree(
+ }
+ 
+ bool polish_binary_root_set(
+-    std::array<::complex, 6>& coefficients, std::array<::complex, 5>& roots)
++    std::array<::complex, 6>& coefficients, std::array<::complex, 5>& roots, unsigned& floor_passed)
+ {
+     // With five retained roots there is no reason to deflate/re-factor the
+     // polynomial just to update each source sample. Polish independently,
+     // then require the same residual and complete-set/Vieta validation as
+     // before. A coalesced/missing root or failed Newton step retries cold.
+-    for (auto& root : roots) {
++    floor_passed = 0;
++    for (std::size_t i = 0; i < roots.size(); ++i) {
++        auto& root = roots[i];
+         const auto starting_root = root;
+-        if (polish_binary_root_fixed_degree(coefficients, root)) continue;
++        bool passed = false;
++        if (polish_binary_root_fixed_degree(coefficients, root, passed)) {
++            if (passed) floor_passed |= 1u << i;
++            continue;
++        }
+         root = starting_root;
+         int iterations = 0;
+         bool succeeded = false;
+@@ -1350,8 +1381,9 @@ PointSourceResult PointSourceMagnifier::binary_mag0_impl(
+             roots,
+             root_cache_safety_valid_ ? &root_cache_physical_ : nullptr,
+             root_cache_safety_valid_ ? &root_cache_image_derivative_ : nullptr);
+-        const bool polynomial_valid = polish_binary_root_set(coefficients, roots) &&
+-            polynomial_roots_are_usable(coefficients, roots);
++        unsigned floor_passed;
++        const bool polynomial_valid = polish_binary_root_set(coefficients, roots, floor_passed) &&
++            polynomial_roots_are_usable(coefficients, roots, floor_passed);
+         if (polynomial_valid) {
+             selection = select_physical_roots(geometry, roots);
+             selection_valid = selection.max_residual_squared <= 1.0e-18;
+@@ -1436,8 +1468,9 @@ void PointSourceMagnifier::binary_mag0_batch(
+         bool usable = false;
+         if (warm && binary_root_step_is_local(previous_geometry, geometry)) {
+             apply_binary_image_predictor(previous_geometry, geometry, roots, &selected.physical);
+-            if (polish_binary_root_set(coefficients, roots) &&
+-                polynomial_roots_are_usable(coefficients, roots)) {
++            unsigned floor_passed;
++            if (polish_binary_root_set(coefficients, roots, floor_passed) &&
++                polynomial_roots_are_usable(coefficients, roots, floor_passed)) {
+                 selected = select_physical_roots(geometry, roots);
+                 usable = selected.max_residual_squared <= 1.0e-18;
+             }
+@@ -1540,8 +1573,9 @@ std::vector<BinaryImageCandidate> PointSourceMagnifier::binary_image_candidates(
+             roots,
+             root_cache_safety_valid_ ? &root_cache_physical_ : nullptr,
+             root_cache_safety_valid_ ? &root_cache_image_derivative_ : nullptr);
+-        if (!polish_binary_root_set(coefficients, roots) ||
+-            !polynomial_roots_are_usable(coefficients, roots) ||
++        unsigned floor_passed;
++        if (!polish_binary_root_set(coefficients, roots, floor_passed) ||
++            !polynomial_roots_are_usable(coefficients, roots, floor_passed) ||
+             max_physical_residual_squared(geometry, roots) > 1.0e-18) {
+             cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
+         }
+diff --git a/src/lcbinint/model/lens_model.cpp b/src/lcbinint/model/lens_model.cpp
+index 4ed17ea5..92ef1d59 100644
+--- a/src/lcbinint/model/lens_model.cpp
++++ b/src/lcbinint/model/lens_model.cpp
+@@ -107,6 +107,7 @@ magnification::FiniteSourceSettings finite_source_settings(
+     settings.max_source_bins = options.max_source_bins;
+     settings.finite_source_tol = options.finite_source_tol;
+     settings.finite_source_reltol = options.finite_source_reltol;
++    settings.varying_projected_separation = projected_separation_varies(params);
+     settings.binary_integration_chart = options.binary_integration_chart;
+     return settings;
+ }
+@@ -141,6 +142,7 @@ bool same_finite_source_settings(
+         lhs.max_source_bins == rhs.max_source_bins &&
+         lhs.finite_source_tol == rhs.finite_source_tol &&
+         lhs.finite_source_reltol == rhs.finite_source_reltol &&
++        lhs.varying_projected_separation == rhs.varying_projected_separation &&
+         lhs.binary_integration_chart == rhs.binary_integration_chart;
+ }
+ 
+diff --git a/src/lcbinint/model/orbital_motion.cpp b/src/lcbinint/model/orbital_motion.cpp
+index 397df73a..1a4f218c 100644
+--- a/src/lcbinint/model/orbital_motion.cpp
++++ b/src/lcbinint/model/orbital_motion.cpp
+@@ -179,7 +179,8 @@ OrbitalState circular_orbital_motion_3d(
+     const double den = std::sqrt(c_phi * c_phi + c_inc * c_inc * s_phi * s_phi);
+ 
+     OrbitalState state;
+-    state.separation = s_true * den;
++    // Preserve the exact caustic-cache key for a face-on rotation.
++    state.separation = w13 > kBranchEps ? s_true * den : separation;
+     const double sin_angle = (c_phi * s_om + c_inc * s_phi * c_om) / den;
+     const double cos_angle = (c_phi * c_om - c_inc * s_phi * s_om) / den;
+     state.angle = std::atan2(sin_angle, cos_angle);
+@@ -262,6 +263,13 @@ OrbitalState kepler_orbital_motion_3d(
+     return state;
+ }
+ 
++bool projected_separation_varies(const LensParameters& params)
++{
++    if (params.orbital_motion_mode == LCBI_ORBIT_CIRCULAR)
++        return std::hypot(params.g1, params.g3) > kBranchEps;
++    return params.orbital_motion_mode == LCBI_ORBIT_KEPLER;
++}
++
+ OrbitalState orbital_state(const LensParameters& params, double time)
+ {
+     const double reference_time = orbital_reference_time(params);
+diff --git a/src/lcbinint/model/orbital_motion.hpp b/src/lcbinint/model/orbital_motion.hpp
+index 96dea7c8..04c3e90e 100644
+--- a/src/lcbinint/model/orbital_motion.hpp
++++ b/src/lcbinint/model/orbital_motion.hpp
+@@ -38,6 +38,8 @@ bool kepler_orbit_is_valid(
+     double szs,
+     double ar);
+ 
++bool projected_separation_varies(const LensParameters& params);
++
+ OrbitalState orbital_state(const LensParameters& params, double time);
+ SourcePosition rotate_source_to_orbital_frame(SourcePosition source, double angle_delta);
+ 
+diff --git a/tests/regression/test_algebraic_boundary_orbit.py b/tests/regression/test_algebraic_boundary_orbit.py
+index 6ab08384..6973891c 100644
+--- a/tests/regression/test_algebraic_boundary_orbit.py
++++ b/tests/regression/test_algebraic_boundary_orbit.py
+@@ -207,3 +207,26 @@ def test_zero_reference_matches_native_t0_sentinel(orbit):
+     fd=(model(times, dict(p,t0=p["t0"]+step)).magnifications-
+         model(times, dict(p,t0=p["t0"]-step)).magnifications)/(2*step)
+     np.testing.assert_allclose(native.gradients[:,0],fd,rtol=2e-3,atol=2e-5)
++
++
++@pytest.mark.parametrize("orbit", ["static", "face_on", "circular", "kepler"])
++def test_binary_angular_route_depends_on_projected_orbit(orbit):
++    model = curve("circular" if orbit == "face_on" else orbit, limb=.5, tol=1e-3)
++    p = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.001, s=1.)
++    if orbit != "static":
++        p.update(g1=.2, g2=.03, g3=.04)
++    if orbit == "face_on":
++        p.update(g1=0., g3=0.)
++    if orbit == "kepler":
++        p.update(lom_szs=.7, lom_ar=1.3)
++    times = np.linspace(-.35, .65, 101)
++    if orbit == "face_on":
++        np.testing.assert_array_equal(model.finite_source_geometry(times, p).separation,
++                                      np.full(times.shape, p["s"]))
++    for gradient in (False, True):
++        result = model(times, p, with_gradient=gradient, with_diagnostics=True)
++        methods = set(result.diagnostics["finite_source_method_name"])
++        assert "quadrupole" in methods
++        assert "algebraic_boundary" in methods
++        assert ("hexadecapole" in methods) == (orbit in ("static", "face_on"))
++        assert np.all(result.value_converged)
+diff --git a/tests/regression/test_binary_integration_chart.py b/tests/regression/test_binary_integration_chart.py
+index 3b30fbc8..0b523754 100644
+--- a/tests/regression/test_binary_integration_chart.py
++++ b/tests/regression/test_binary_integration_chart.py
+@@ -168,7 +168,10 @@ def test_hex_flux_convergence_can_require_a_finer_gradient(ld):
+     grad = curve(times, params, with_gradient=True)
+     strict = reference(times, params, with_gradient=True)
+     assert scalar.finite_source_method_name == ["hexadecapole"] * len(times)
+-    assert np.all(grad.gradient_valid) and np.all(strict.gradient_valid)
++    audited = curve(times, params, with_gradient=True, with_diagnostics=True)
++    assert not np.any(grad.gradient_valid)
++    assert np.all(audited.gradient_valid) and np.all(strict.gradient_valid)
++    np.testing.assert_allclose(grad.gradients, audited.gradients, rtol=1e-8, atol=1e-8)
+     np.testing.assert_allclose(grad.magnifications, scalar.magnifications, rtol=1e-4)
+     assert np.max(np.abs(grad.gradients - strict.gradients) /
+                   np.maximum(1., np.abs(strict.gradients))) < 1e-4
+@@ -276,7 +279,11 @@ def test_parallax_checks_angular_gradient_in_fitted_coordinates(ld):
+     assert "angular_gradient_within_budget" in a.gradient_stop
+     assert np.all(a.gradient_valid)
+     np.testing.assert_array_equal(a.gradient_valid, a.diagnostics["gradient_valid"])
+-    np.testing.assert_array_equal(curve(times, params, with_gradient=True).gradient_valid, a.gradient_valid)
++    ordinary = curve(times, params, with_gradient=True)
++    np.testing.assert_allclose(ordinary.gradients, a.gradients, rtol=1e-8, atol=1e-8)
++    np.testing.assert_allclose(ordinary.magnifications, a.magnifications, rtol=1e-10)
++    np.testing.assert_array_equal(ordinary.gradient_valid,
++                                  a.gradient_valid & ~np.isin(a.gradient_stop, ["angular_gradient_within_budget"]))
+     np.testing.assert_allclose(a.gradients, strict(times, params, with_gradient=True).gradients,
+                                rtol=1e-5, atol=1e-5)
+ 
+diff --git a/tests/triple_algebraic/test_panel.cpp b/tests/triple_algebraic/test_panel.cpp
+index 0434a9c8..8a83ab0a 100644
+--- a/tests/triple_algebraic/test_panel.cpp
++++ b/tests/triple_algebraic/test_panel.cpp
+@@ -27,6 +27,15 @@ int main() {
+         }
+     }
+     Geometry p{.1,.15,.15,.2,.08,1.,-.4,.6};
++    // A one-sided child of a bisected fold panel retains a nonlinear map.
++    // Its centre node must be evaluated at the radius used by its Jacobian.
++    for(bool left:{false,true}) {
++        auto cache=std::make_shared<SharedRadiusCache<false>>();
++        RadialPanel<> child(p,.89,.90,left,!left,{},cache);
++        check(child.refine(2,3),"one-sided fold panel");
++        const double expected=left?.89+(.90-.89)*.25:.90-(.90-.89)*.25;
++        check(cache->radii.count(expected)==1,"mapped central radius");
++    }
+     // Interior panel: no moving radial boundary is being differentiated.
+     RadialPanel<> v(p,.89,.90);
+     RadialPanel<true> g(p,.89,.90);

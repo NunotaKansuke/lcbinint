@@ -27,3 +27,14 @@ venv/
 /experiments/algebraic_boundary/
 /experiments/seeded-boundary-events/build-seeded-events/
 matplotlib-cache/
+
+# Keep sampler state local alongside the tracked fit summaries and plots.
+/data/events/*/emcee*/chain.h5
+/data/events/*/emcee*/chain.npz
+/data/events/*/emcee*/interim/*/chain_snapshot.npz
+/data/events/*/emcee*/sampler.log
+/data/events/*/emcee*/warmup_report.pkl
+
+# Recalibration runs generate local caches and console logs.
+/figures/recal2026/*/cache/
+/figures/recal2026/*/*.log

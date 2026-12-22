@@ -1,0 +1,249 @@
+diff --git a/docs/numerical-methods.md b/docs/numerical-methods.md
+index be98f4a1..e21c48da 100644
+--- a/docs/numerical-methods.md
++++ b/docs/numerical-methods.md
+@@ -13,7 +13,15 @@ and calibration data.
+ ## Finite-source fast paths
+ 
+ Binary and triple finite-source evaluations first test whether the point-source
+-solution is safe. Away from caustics, the next approximation is the
++solution is safe. On the native binary angular path, an accepted local solution
++can include the signed quadrupole correction. For a circular orbit with varying
++projected separation, or a Kepler orbit, a rejected local solution goes directly
++to angular integration. This applies to uniform and linear limb darkening, with
++or without gradients. Static lenses and face-on circular rotation retain the
++caustic-distance and multipole selector because the lens geometry can be shared
++across epochs.
++
++When the multipole selector is active, away from caustics it tries the
+ hexadecapole expansion. It evaluates the source centre plus 12 samples on the
+ source disk: four axial samples at radius `rho`, four at `rho/2`, and four
+ diagonal samples at `rho`.
+diff --git a/python/bind_lc.cpp b/python/bind_lc.cpp
+index ea8ff90b..0d9b82ed 100644
+--- a/python/bind_lc.cpp
++++ b/python/bind_lc.cpp
+@@ -668,6 +668,7 @@ bool same_finite_source_settings(
+         lhs.max_source_bins == rhs.max_source_bins &&
+         lhs.finite_source_tol == rhs.finite_source_tol &&
+         lhs.finite_source_reltol == rhs.finite_source_reltol &&
++        lhs.varying_projected_separation == rhs.varying_projected_separation &&
+         lhs.binary_integration_chart == rhs.binary_integration_chart;
+ }
+ 
+@@ -701,6 +702,8 @@ py::dict compute_algebraic_boundary_value_gradient(
+     const auto resolved_params = lc.apply_coords(params);
+     const auto geometry = lc.finite_source_geometry(tv, params);
+     auto settings = finite_source_settings_from(params, lc.options());
++    settings.varying_projected_separation = lcbinint::model::projected_separation_varies(
++        lcbinint::model::from_c_params(resolved_params));
+     settings.binary_integration_chart = chart;
+     if (!geometry.empty()) {
+         settings.limb_darkening_c = geometry.front().limb_darkening_c;
+diff --git a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+index 152221ea..51639950 100644
+--- a/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
++++ b/src/lcbinint/magnification/algebraic_boundary/triple/radial_panel.hpp
+@@ -254,7 +254,10 @@ public:
+             for(int k=1;k<(1<<lev);++k) {
+                 const int slot=k<<(8-lev);
+                 auto mapped=weighted_?FoldRadialMap{map_.a,map_.b,false,false}(rule.x[k-1]):map_(rule.x[k-1]);
+-                if(!Gradient && rule.x[k-1]==0)mapped[0]=map_.a+(map_.b-map_.a)*.5;
++                // Only symmetric maps put the central quadrature node at the
++                // interval midpoint. A single fold maps it to 1/4 or 3/4.
++                if(!Gradient && rule.x[k-1]==0 && (weighted_ || map_.left==map_.right))
++                    mapped[0]=map_.a+(map_.b-map_.a)*.5;
+                 const double shape=(1-rule.x[k-1])*(1+rule.x[k-1]);
+                 const double scale0=weighted_?1/std::sqrt(shape):1;
+                 const double scaleh=weighted_?1/shape:1;
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.cpp b/src/lcbinint/magnification/finite_source_magnifier.cpp
+index 8229d33d..240b4f67 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.cpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.cpp
+@@ -9701,6 +9701,33 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
+         }
+     }
+ 
++    // Reuse the centre roots only when the chosen route needs image seeds.
++    std::vector<SourcePosition> deferred_center_images;
++    const auto prepare_center_images = [&] {
++        if (center_image_seeds == nullptr) {
++            const auto images = point_magnifier.binary_images(separation, mass_ratio, source);
++            deferred_center_images.reserve(images.size());
++            for (const auto& image : images) deferred_center_images.push_back(image.position);
++            center_image_seeds = &deferred_center_images;
++        }
++    };
++    const auto integrate_boundary = [&] {
++        prepare_center_images();
++        AlgebraicBoundarySettings algebraic_settings;
++        algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
++        algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
++        auto result = algebraic_boundary_deep_solve(
++            point_magnifier, separation, mass_ratio, source, source_radius,
++            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
++        return cache_and_return(std::move(result));
++    };
++    // A changing projected separation prevents amortizing the distance and
++    // hexadecapole selector over the curve. Keep the local point/quad gate.
++    if (settings_.varying_projected_separation && use_algebraic_boundary &&
++        barycentric_frame && !multipole_only_probe &&
++        settings_.binary_integration_chart == BinaryIntegrationChart::angular)
++        return integrate_boundary();
++
+     double refined_dist=0.0;
+     bool topology_certified=false;
+     // A single sampled caustic vertex inside the hex exclusion radius is
+@@ -9980,26 +10007,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
+         return route;
+     }
+ 
+-    // Smooth routes never consume image seeds. Materialize the centre image
+-    // positions only now, reusing the root set retained by the centre safety
+-    // evaluation (the batched hexadecapole probes do not overwrite it).
+-    std::vector<SourcePosition> deferred_center_images;
+-    if (center_image_seeds == nullptr) {
+-        const auto images = point_magnifier.binary_images(separation, mass_ratio, source);
+-        deferred_center_images.reserve(images.size());
+-        for (const auto& image : images) deferred_center_images.push_back(image.position);
+-        center_image_seeds = &deferred_center_images;
+-    }
+-
+-    if (use_algebraic_boundary) {
+-        AlgebraicBoundarySettings algebraic_settings;
+-        algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
+-        algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
+-        auto result = algebraic_boundary_deep_solve(
+-            point_magnifier, separation, mass_ratio, source, source_radius,
+-            *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
+-        return cache_and_return(std::move(result));
+-    }
++    if (use_algebraic_boundary) return integrate_boundary();
++    prepare_center_images();
+ 
+     // Only the legacy inverse-ray path consumes the empirical automatic-nbin
+     // calibration. The algebraic-boundary route above uses its requested
+diff --git a/src/lcbinint/magnification/finite_source_magnifier.hpp b/src/lcbinint/magnification/finite_source_magnifier.hpp
+index a235bc5a..5478a4ac 100644
+--- a/src/lcbinint/magnification/finite_source_magnifier.hpp
++++ b/src/lcbinint/magnification/finite_source_magnifier.hpp
+@@ -61,6 +61,7 @@ struct FiniteSourceSettings {
+     double limb_darkening_c = 0.0;
+     double limb_darkening_d = 0.0;
+     bool automatic_source_bins = true;
++    bool varying_projected_separation = false;
+     int max_source_bins = 400;
+     double finite_source_tol = 0.0;
+     double finite_source_reltol = 0.0;
+diff --git a/src/lcbinint/model/lens_model.cpp b/src/lcbinint/model/lens_model.cpp
+index 4ed17ea5..92ef1d59 100644
+--- a/src/lcbinint/model/lens_model.cpp
++++ b/src/lcbinint/model/lens_model.cpp
+@@ -107,6 +107,7 @@ magnification::FiniteSourceSettings finite_source_settings(
+     settings.max_source_bins = options.max_source_bins;
+     settings.finite_source_tol = options.finite_source_tol;
+     settings.finite_source_reltol = options.finite_source_reltol;
++    settings.varying_projected_separation = projected_separation_varies(params);
+     settings.binary_integration_chart = options.binary_integration_chart;
+     return settings;
+ }
+@@ -141,6 +142,7 @@ bool same_finite_source_settings(
+         lhs.max_source_bins == rhs.max_source_bins &&
+         lhs.finite_source_tol == rhs.finite_source_tol &&
+         lhs.finite_source_reltol == rhs.finite_source_reltol &&
++        lhs.varying_projected_separation == rhs.varying_projected_separation &&
+         lhs.binary_integration_chart == rhs.binary_integration_chart;
+ }
+ 
+diff --git a/src/lcbinint/model/orbital_motion.cpp b/src/lcbinint/model/orbital_motion.cpp
+index 397df73a..1a4f218c 100644
+--- a/src/lcbinint/model/orbital_motion.cpp
++++ b/src/lcbinint/model/orbital_motion.cpp
+@@ -179,7 +179,8 @@ OrbitalState circular_orbital_motion_3d(
+     const double den = std::sqrt(c_phi * c_phi + c_inc * c_inc * s_phi * s_phi);
+ 
+     OrbitalState state;
+-    state.separation = s_true * den;
++    // Preserve the exact caustic-cache key for a face-on rotation.
++    state.separation = w13 > kBranchEps ? s_true * den : separation;
+     const double sin_angle = (c_phi * s_om + c_inc * s_phi * c_om) / den;
+     const double cos_angle = (c_phi * c_om - c_inc * s_phi * s_om) / den;
+     state.angle = std::atan2(sin_angle, cos_angle);
+@@ -262,6 +263,13 @@ OrbitalState kepler_orbital_motion_3d(
+     return state;
+ }
+ 
++bool projected_separation_varies(const LensParameters& params)
++{
++    if (params.orbital_motion_mode == LCBI_ORBIT_CIRCULAR)
++        return std::hypot(params.g1, params.g3) > kBranchEps;
++    return params.orbital_motion_mode == LCBI_ORBIT_KEPLER;
++}
++
+ OrbitalState orbital_state(const LensParameters& params, double time)
+ {
+     const double reference_time = orbital_reference_time(params);
+diff --git a/src/lcbinint/model/orbital_motion.hpp b/src/lcbinint/model/orbital_motion.hpp
+index 96dea7c8..04c3e90e 100644
+--- a/src/lcbinint/model/orbital_motion.hpp
++++ b/src/lcbinint/model/orbital_motion.hpp
+@@ -38,6 +38,8 @@ bool kepler_orbit_is_valid(
+     double szs,
+     double ar);
+ 
++bool projected_separation_varies(const LensParameters& params);
++
+ OrbitalState orbital_state(const LensParameters& params, double time);
+ SourcePosition rotate_source_to_orbital_frame(SourcePosition source, double angle_delta);
+ 
+diff --git a/tests/regression/test_algebraic_boundary_orbit.py b/tests/regression/test_algebraic_boundary_orbit.py
+index 6ab08384..6973891c 100644
+--- a/tests/regression/test_algebraic_boundary_orbit.py
++++ b/tests/regression/test_algebraic_boundary_orbit.py
+@@ -207,3 +207,26 @@ def test_zero_reference_matches_native_t0_sentinel(orbit):
+     fd=(model(times, dict(p,t0=p["t0"]+step)).magnifications-
+         model(times, dict(p,t0=p["t0"]-step)).magnifications)/(2*step)
+     np.testing.assert_allclose(native.gradients[:,0],fd,rtol=2e-3,atol=2e-5)
++
++
++@pytest.mark.parametrize("orbit", ["static", "face_on", "circular", "kepler"])
++def test_binary_angular_route_depends_on_projected_orbit(orbit):
++    model = curve("circular" if orbit == "face_on" else orbit, limb=.5, tol=1e-3)
++    p = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.001, s=1.)
++    if orbit != "static":
++        p.update(g1=.2, g2=.03, g3=.04)
++    if orbit == "face_on":
++        p.update(g1=0., g3=0.)
++    if orbit == "kepler":
++        p.update(lom_szs=.7, lom_ar=1.3)
++    times = np.linspace(-.35, .65, 101)
++    if orbit == "face_on":
++        np.testing.assert_array_equal(model.finite_source_geometry(times, p).separation,
++                                      np.full(times.shape, p["s"]))
++    for gradient in (False, True):
++        result = model(times, p, with_gradient=gradient, with_diagnostics=True)
++        methods = set(result.diagnostics["finite_source_method_name"])
++        assert "quadrupole" in methods
++        assert "algebraic_boundary" in methods
++        assert ("hexadecapole" in methods) == (orbit in ("static", "face_on"))
++        assert np.all(result.value_converged)
+diff --git a/tests/triple_algebraic/test_panel.cpp b/tests/triple_algebraic/test_panel.cpp
+index 0434a9c8..8a83ab0a 100644
+--- a/tests/triple_algebraic/test_panel.cpp
++++ b/tests/triple_algebraic/test_panel.cpp
+@@ -27,6 +27,15 @@ int main() {
+         }
+     }
+     Geometry p{.1,.15,.15,.2,.08,1.,-.4,.6};
++    // A one-sided child of a bisected fold panel retains a nonlinear map.
++    // Its centre node must be evaluated at the radius used by its Jacobian.
++    for(bool left:{false,true}) {
++        auto cache=std::make_shared<SharedRadiusCache<false>>();
++        RadialPanel<> child(p,.89,.90,left,!left,{},cache);
++        check(child.refine(2,3),"one-sided fold panel");
++        const double expected=left?.89+(.90-.89)*.25:.90-(.90-.89)*.25;
++        check(cache->radii.count(expected)==1,"mapped central radius");
++    }
+     // Interior panel: no moving radial boundary is being differentiated.
+     RadialPanel<> v(p,.89,.90);
+     RadialPanel<true> g(p,.89,.90);

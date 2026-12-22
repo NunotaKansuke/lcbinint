@@ -1,0 +1,4 @@
+# Empty final columns in measurement tables leave a trailing tab.
+*.tsv -text whitespace=-blank-at-eol,cr-at-eol
+# Preserve the hashed patches, including the space on blank context lines.
+*.patch -text whitespace=-blank-at-eol
