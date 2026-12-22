@@ -370,8 +370,8 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
     *physical_cache = selection.physical;
     PointSourceSafetyDiagnostic result;
     const ::complex a(geometry.a, 0.0);
-    const ::complex m1(geometry.m1, 0.0);
-    const ::complex m2(geometry.m2, 0.0);
+    const double m1 = geometry.m1;
+    const double m2 = geometry.m2;
     const ::complex source_conjugate(geometry.y.re, -geometry.y.im);
 
     for (std::size_t i = 0; i < roots.size(); ++i) {
@@ -384,11 +384,12 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
         const ::complex inv_z = 1.0 / z;
         const ::complex inv_a2 = inv_a * inv_a;
         const ::complex inv_z2 = inv_z * inv_z;
-        const ::complex f1 = m1 * inv_a2 + m2 * inv_z2;
-        const ::complex f2 = -2.0 * (m1 * inv_a2 * inv_a + m2 * inv_z2 * inv_z);
+        const ::complex shear_a = m1 * inv_a2, shear_z = m2 * inv_z2;
+        const ::complex f1 = shear_a + shear_z;
+        const ::complex f2 = -2.0 * (shear_a * inv_a + shear_z * inv_z);
         const ::complex f1c = conj(f1);
         (*derivative_cache)[i] = {f1c.re, f1c.im};
-        const double jacobian = (1.0 - f1 * f1c).re;
+        const double jacobian = 1.0 - abs2(f1);
         if (jacobian == 0.0 || !std::isfinite(jacobian)) {
             if (selection.physical[i]) {
                 result.quadrupole_indicator = std::numeric_limits<double>::infinity();
@@ -403,7 +404,7 @@ PointSourceSafetyDiagnostic safety_diagnostic_from_roots(
             result.magnification += 1.0 / std::abs(jacobian);
             ++result.image_count;
 
-            const ::complex f3 = 6.0 * (m1 * inv_a2 * inv_a2 + m2 * inv_z2 * inv_z2);
+            const ::complex f3 = 6.0 * (shear_a * inv_a2 + shear_z * inv_z2);
             const double jacobian2 = jacobian * jacobian;
             const ::complex f1c2 = f1c * f1c;
             const ::complex f2_term = f2 * f2 * f1c2 * f1c;
@@ -975,7 +976,8 @@ bool polynomial_roots_are_usable(
 template <std::size_t CoefficientCount, std::size_t Degree>
 bool polynomial_roots_are_usable(
     const std::array<::complex, CoefficientCount>& coefficients,
-    const std::array<::complex, Degree>& roots)
+    const std::array<::complex, Degree>& roots,
+    unsigned floor_passed = 0)
 {
     static_assert(CoefficientCount == Degree + 1);
     // Same residual and complete-set/Vieta guards as the generic validator.
@@ -983,25 +985,42 @@ bool polynomial_roots_are_usable(
     // multiplying the monic coefficient test by the leading coefficient.
     // This removes repeated hypot and complex division from every epoch/probe.
     const auto norm2 = [](FastComplex z) { return z.re*z.re + z.im*z.im; };
-    std::array<double, CoefficientCount> magnitudes;
+    // The normalized tolerance is at least the absolute floor. For ordinary
+    // quintics whose scale cannot overflow, a residual below that floor
+    // already passes. Form the full scale only for the remaining roots.
+    std::array<double, CoefficientCount> squares;
+    bool bounded = Degree <= 5;
     for (std::size_t k = 0; k < CoefficientCount; ++k) {
-        const auto c = sg_to_fast(coefficients[k]);
-        if (!std::isfinite(c.re) || !std::isfinite(c.im)) return false;
-        magnitudes[k] = std::sqrt(norm2(c));
+        squares[k] = norm2(sg_to_fast(coefficients[k]));
+        if (!std::isfinite(squares[k])) return false;
+        bounded = bounded && squares[k] <= 1.e80;
     }
-    for (const auto root : roots) {
-        const auto z = sg_to_fast(root);
-        if (!std::isfinite(z.re) || !std::isfinite(z.im)) return false;
+    std::array<double, CoefficientCount> magnitudes;
+    bool have_magnitudes = false;
+    for (std::size_t i = 0; i < Degree; ++i) {
+        const auto z = sg_to_fast(roots[i]);
+        const bool bounded_scale = bounded && norm2(z) <= 1.e80;
+        if (bounded_scale && (floor_passed & (1u << i))) continue;
         FastComplex value {};
-        double scale = 0.0;
-        const double radius = std::sqrt(norm2(z));
-        for (std::size_t k = CoefficientCount; k-- > 0;) {
+        for (std::size_t k = CoefficientCount; k-- > 0;)
             value = value*z + sg_to_fast(coefficients[k]);
-            scale = scale*radius + magnitudes[k];
+        const double residual = norm2(value);
+        if (!std::isfinite(residual)) return false;
+        const double radius_squared = norm2(z);
+        constexpr double tolerance = 1.0e-8;
+        if (bounded_scale && residual <= tolerance*tolerance)
+            continue;
+        if (!have_magnitudes) {
+            for (std::size_t k = 0; k < CoefficientCount; ++k)
+                magnitudes[k] = std::sqrt(squares[k]);
+            have_magnitudes = true;
         }
-        const double allowance = 1.0e-8*std::max(scale, 1.0);
-        if (!std::isfinite(scale) || !std::isfinite(norm2(value)) ||
-            norm2(value) > allowance*allowance) return false;
+        const double radius = std::sqrt(radius_squared);
+        double scale = 0.0;
+        for (std::size_t k = CoefficientCount; k-- > 0;)
+            scale = scale*radius + magnitudes[k];
+        const double allowance = tolerance*std::max(scale, 1.0);
+        if (!std::isfinite(scale) || residual > allowance*allowance) return false;
     }
     std::array<FastComplex, CoefficientCount> reconstructed {};
     reconstructed[0] = {1.0, 0.0};
@@ -1028,7 +1047,7 @@ bool polynomial_roots_are_usable(
 // cmplx_newton_spec. A fixed degree lets the compiler unroll the common
 // five-term Horner sweep; retain SG itself for unusual/failed iterations.
 bool polish_binary_root_fixed_degree(
-    const std::array<::complex, 6>& coefficients, ::complex& root)
+    const std::array<::complex, 6>& coefficients, ::complex& root, bool& floor_passed)
 {
     constexpr std::array<double, 10> fractions {
         0.64109297, 0.91577881, 0.25921289, 0.50487203, 0.08177045,
@@ -1054,16 +1073,22 @@ bool polish_binary_root_fixed_degree(
             }
         }
         const double residual = abs2(p);
-        if (residual == 0.0) return true;
+        // Save the residual only if we return this exact iterate. A final
+        // Newton update still needs validation at the new position.
+        const auto accept_current = [&] {
+            floor_passed = residual <= 1.e-8 * 1.e-8;
+            return true;
+        };
+        if (residual == 0.0) return accept_current();
         const bool near_root = residual < stopping_squared;
         if (near_root && (derivative == ::complex{} ||
-                          residual < 0.01*stopping_squared)) return true;
+                          residual < 0.01*stopping_squared)) return accept_current();
         // The SG zero-derivative rescue is rare for continuation. Leave it
         // to the original routine, together with nonfinite iterates.
         if (derivative == ::complex{} || !std::isfinite(residual)) return false;
         const ::complex delta = p / derivative;
         const ::complex next = root - delta;
-        if (next == root) return true;
+        if (next == root) return accept_current();
         if (near_root) { root = next; return true; }
         root = iteration % 10 == 0
             ? root - fractions[(iteration/10-1)%10]*delta : next;
@@ -1072,15 +1097,21 @@ bool polish_binary_root_fixed_degree(
 }
 
 bool polish_binary_root_set(
-    std::array<::complex, 6>& coefficients, std::array<::complex, 5>& roots)
+    std::array<::complex, 6>& coefficients, std::array<::complex, 5>& roots, unsigned& floor_passed)
 {
     // With five retained roots there is no reason to deflate/re-factor the
     // polynomial just to update each source sample. Polish independently,
     // then require the same residual and complete-set/Vieta validation as
     // before. A coalesced/missing root or failed Newton step retries cold.
-    for (auto& root : roots) {
+    floor_passed = 0;
+    for (std::size_t i = 0; i < roots.size(); ++i) {
+        auto& root = roots[i];
         const auto starting_root = root;
-        if (polish_binary_root_fixed_degree(coefficients, root)) continue;
+        bool passed = false;
+        if (polish_binary_root_fixed_degree(coefficients, root, passed)) {
+            if (passed) floor_passed |= 1u << i;
+            continue;
+        }
         root = starting_root;
         int iterations = 0;
         bool succeeded = false;
@@ -1350,8 +1381,9 @@ PointSourceResult PointSourceMagnifier::binary_mag0_impl(
             roots,
             root_cache_safety_valid_ ? &root_cache_physical_ : nullptr,
             root_cache_safety_valid_ ? &root_cache_image_derivative_ : nullptr);
-        const bool polynomial_valid = polish_binary_root_set(coefficients, roots) &&
-            polynomial_roots_are_usable(coefficients, roots);
+        unsigned floor_passed;
+        const bool polynomial_valid = polish_binary_root_set(coefficients, roots, floor_passed) &&
+            polynomial_roots_are_usable(coefficients, roots, floor_passed);
         if (polynomial_valid) {
             selection = select_physical_roots(geometry, roots);
             selection_valid = selection.max_residual_squared <= 1.0e-18;
@@ -1436,8 +1468,9 @@ void PointSourceMagnifier::binary_mag0_batch(
         bool usable = false;
         if (warm && binary_root_step_is_local(previous_geometry, geometry)) {
             apply_binary_image_predictor(previous_geometry, geometry, roots, &selected.physical);
-            if (polish_binary_root_set(coefficients, roots) &&
-                polynomial_roots_are_usable(coefficients, roots)) {
+            unsigned floor_passed;
+            if (polish_binary_root_set(coefficients, roots, floor_passed) &&
+                polynomial_roots_are_usable(coefficients, roots, floor_passed)) {
                 selected = select_physical_roots(geometry, roots);
                 usable = selected.max_residual_squared <= 1.0e-18;
             }
@@ -1540,8 +1573,9 @@ std::vector<BinaryImageCandidate> PointSourceMagnifier::binary_image_candidates(
             roots,
             root_cache_safety_valid_ ? &root_cache_physical_ : nullptr,
             root_cache_safety_valid_ ? &root_cache_image_derivative_ : nullptr);
-        if (!polish_binary_root_set(coefficients, roots) ||
-            !polynomial_roots_are_usable(coefficients, roots) ||
+        unsigned floor_passed;
+        if (!polish_binary_root_set(coefficients, roots, floor_passed) ||
+            !polynomial_roots_are_usable(coefficients, roots, floor_passed) ||
             max_physical_residual_squared(geometry, roots) > 1.0e-18) {
             cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
         }

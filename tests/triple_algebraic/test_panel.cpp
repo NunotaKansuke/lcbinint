@@ -27,6 +27,15 @@ int main() {
         }
     }
     Geometry p{.1,.15,.15,.2,.08,1.,-.4,.6};
+    // A one-sided child of a bisected fold panel retains a nonlinear map.
+    // Its centre node must be evaluated at the radius used by its Jacobian.
+    for(bool left:{false,true}) {
+        auto cache=std::make_shared<SharedRadiusCache<false>>();
+        RadialPanel<> child(p,.89,.90,left,!left,{},cache);
+        check(child.refine(2,3),"one-sided fold panel");
+        const double expected=left?.89+(.90-.89)*.25:.90-(.90-.89)*.25;
+        check(cache->radii.count(expected)==1,"mapped central radius");
+    }
     // Interior panel: no moving radial boundary is being differentiated.
     RadialPanel<> v(p,.89,.90);
     RadialPanel<true> g(p,.89,.90);

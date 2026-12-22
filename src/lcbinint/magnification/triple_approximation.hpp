@@ -31,20 +31,23 @@ template<bool Gradient> PointPacket<Gradient> point(
             }
             const double det=1-std::norm(k);
             if(!std::isfinite(det)||det==0){out.gradient_valid=false;continue;}
-            for(int j=0;j<11;++j) {
-                if(j==2)continue;
-                C b{},dk{};
-                if(j<2)b=j==0?C(1,0):C(0,1);
-                else if(j==3||j==4) {
-                    const int lens=j-2;b=v[lens]-v[0];dk=v2[lens]-v2[0];
-                } else {
-                    const int lens=(j-5)/2;const C dl=(j-5)%2?C(0,-1):C(1,0);
-                    b=geometry.masses[lens]*dl*v2[lens];
-                    dk=2.*geometry.masses[lens]*dl*v3[lens];
-                }
-                const C dz=(b-k*std::conj(b))/det;
-                dk-=2.*third*std::conj(dz);
-                out.gradient[j]+=2*std::copysign(1.,det)*std::real(std::conj(k)*dk)/(det*det);
+            // Pull the scalar flux sensitivity through the symmetric inverse
+            // image Jacobian once, then contract with each parameter's forcing.
+            const C weight=-2.*std::conj(k)*third;
+            const C source_weight=(weight-k*std::conj(weight))/det;
+            const auto accumulate=[&](int j,C forcing,C direct) {
+                const double change=source_weight.real()*forcing.real()+source_weight.imag()*forcing.imag()
+                    +k.real()*direct.real()+k.imag()*direct.imag();
+                out.gradient[j]+=2*std::copysign(1.,det)*change/(det*det);
+            };
+            accumulate(0,{1,0},{});
+            accumulate(1,{0,1},{});
+            for(int lens=0;lens<3;++lens) {
+                if(lens>0)accumulate(2+lens,v[lens]-v[0],v2[lens]-v2[0]);
+                const C forcing=geometry.masses[lens]*v2[lens];
+                const C direct=2.*geometry.masses[lens]*v3[lens];
+                accumulate(5+2*lens,forcing,direct);
+                accumulate(6+2*lens,{forcing.imag(),-forcing.real()},{direct.imag(),-direct.real()});
             }
         }
     }

@@ -254,7 +254,10 @@ public:
             for(int k=1;k<(1<<lev);++k) {
                 const int slot=k<<(8-lev);
                 auto mapped=weighted_?FoldRadialMap{map_.a,map_.b,false,false}(rule.x[k-1]):map_(rule.x[k-1]);
-                if(!Gradient && rule.x[k-1]==0)mapped[0]=map_.a+(map_.b-map_.a)*.5;
+                // Only symmetric maps put the central quadrature node at the
+                // interval midpoint. A single fold maps it to 1/4 or 3/4.
+                if(!Gradient && rule.x[k-1]==0 && (weighted_ || map_.left==map_.right))
+                    mapped[0]=map_.a+(map_.b-map_.a)*.5;
                 const double shape=(1-rule.x[k-1])*(1+rule.x[k-1]);
                 const double scale0=weighted_?1/std::sqrt(shape):1;
                 const double scaleh=weighted_?1/shape:1;
