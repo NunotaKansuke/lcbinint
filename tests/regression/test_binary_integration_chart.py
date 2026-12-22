@@ -322,3 +322,58 @@ def test_angular_caustic_vertex_cache_tracks_lens_changes():
         again = curve(epoch, params, with_diagnostics=True)
         assert again.integrator_used[0]
         np.testing.assert_allclose(again.magnifications, near.magnifications, rtol=1e-10)
+
+
+# recal2026 geometry 1277. Both embedded angular rules missed the same
+# feature and returned 1.905583989 with an estimated error of 9.6e-6.
+@pytest.fixture
+def narrow_panel():
+    p = dict(s=.7296074878696753, q=.09131764263689368, rho=.19705631355871048,
+             u0=.5203300547025245, t0=0., tE=1., alpha=0.)
+    return np.array([.6355750509428532]), p
+
+
+def narrow_panel_curve(chart, rtol, ld=.5):
+    return lc.LightCurve(lens="binary", ld_c=ld, options=options(
+        chart, finite_source_tol=1.e-12, finite_source_reltol=rtol))
+
+
+def test_linear_limb_narrow_panel_does_not_falsely_converge(narrow_panel):
+    t, p = narrow_panel
+    angular = narrow_panel_curve("angular", 1.e-5)
+    scalar = angular(t, p, with_diagnostics=True)
+    gradient = angular(t, p, with_gradient=True)
+    radial = narrow_panel_curve("radial", 1.e-7)(t, p)
+    assert scalar.value_converged[0] and radial.value_converged[0]
+    assert gradient.value_converged[0] and gradient.gradient_valid[0]
+    assert abs(scalar[0] - radial[0]) <= scalar.error_estimate[0] + 1.e-7 * radial[0]
+    np.testing.assert_allclose([scalar[0], gradient[0]], radial[0], rtol=1.e-6)
+    np.testing.assert_allclose(angular(t, p)[0], scalar[0], rtol=1.e-12)
+
+    strict = narrow_panel_curve("angular", 1.e-7)
+    for step in (1.e-5, 3.e-6, 1.e-6):
+        differences = []
+        for key in gradient.gradient_parameters:
+            plus = strict(t, {**p, key: p[key] + step})
+            minus = strict(t, {**p, key: p[key] - step})
+            assert plus.value_converged[0] and minus.value_converged[0]
+            differences.append((plus[0] - minus[0]) / (2 * step))
+        np.testing.assert_allclose(gradient.gradients[0], differences, rtol=1.e-6, atol=1.e-7)
+
+
+@pytest.mark.parametrize("ld", [0., .25, .5, .75, 1.])
+def test_narrow_panel_neighbourhood(narrow_panel, ld):
+    t, p = narrow_panel
+    scalar = narrow_panel_curve("angular", 1.e-5, ld)
+    strict = narrow_panel_curve("angular", 1.e-7, ld)
+    for key in ("time", "u0", "rho"):
+        for offset in np.linspace(-.002, .002, 161):
+            if offset == 0.:
+                continue
+            epoch = t + offset if key == "time" else t
+            params = p if key == "time" else {**p, key: p[key] + offset}
+            value = scalar(epoch, params)
+            # The tangents force extra angular refinement around the peak.
+            reference = strict(epoch, params, with_gradient=True)
+            assert value.value_converged[0] and reference.value_converged[0]
+            assert value[0] == pytest.approx(reference[0], rel=1.e-5), (key, offset)

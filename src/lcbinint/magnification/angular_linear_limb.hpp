@@ -25,6 +25,8 @@ struct PairResult { Moments integral{},error{}; };
 template<class Real> class RadialPairArithmetic {
     using Z=std::complex<Real>;
     Real lo_,hi_,width_,m_,n_,rho_,dm_,a_;
+    // Constant across every sample and refinement of the radial pair.
+    Real m_lo_,m_hi_,m_both_;
     Z e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_;
     double X_,Y_,q_;
     static Z reciprocal(Z v) {
@@ -38,11 +40,11 @@ template<class Real> class RadialPairArithmetic {
     // T can be one scalar or a pack of independent radial samples.
     template<class T>
     [[gnu::always_inline]] inline void surface(const T& ir,const T& vr,const T& vi,T& weight) const {
-        const T lr=(1+m_*ir/lo_)+(lo_pole_.real()*vr-lo_pole_.imag()*vi);
+        const T lr=(1+m_lo_*ir)+(lo_pole_.real()*vr-lo_pole_.imag()*vi);
         const T li=lo_pole_.real()*vi+lo_pole_.imag()*vr;
-        const T hr=(1+m_*ir/hi_)+(hi_pole_.real()*vr-hi_pole_.imag()*vi);
+        const T hr=(1+m_hi_*ir)+(hi_pole_.real()*vr-hi_pole_.imag()*vi);
         const T hi=hi_pole_.real()*vi+hi_pole_.imag()*vr;
-        const T lhr=-m_*ir/(lo_*hi_)-(both_poles_.real()*vr-both_poles_.imag()*vi);
+        const T lhr=-m_both_*ir-(both_poles_.real()*vr-both_poles_.imag()*vi);
         const T lhi=-(both_poles_.real()*vi+both_poles_.imag()*vr);
         weight=(lr*hr+li*hi)+(end_offsets_.real()*lhr+end_offsets_.imag()*lhi);
     }
@@ -128,9 +130,10 @@ public:
     RadialPairArithmetic(double lo,double hi,Complex e,double a,double m,double q,double rho,
                double X,double Y):
         lo_(lo),hi_(hi),width_((Real(hi)-lo_)*Real(.5)),m_(m),n_(1-m_),rho_(rho),dm_(Real(1)/((1+Real(q))*(1+Real(q)))),
-        a_(a),e_(e),pole_(a_*e_),z_(Z(X,Y)*std::conj(e_)),X_(X),Y_(Y),q_(q) {
+        a_(a),m_lo_(m_/lo_),m_hi_(m_/hi_),m_both_(m_lo_/hi_),
+        e_(e),pole_(a_*e_),z_(Z(X,Y)*std::conj(e_)),X_(X),Y_(Y),q_(q) {
         const Z inv_lo=reciprocal(lo_-pole_),inv_hi=reciprocal(hi_-pole_);
-        end_offsets_=(lo_-m_/lo_)+(hi_-m_/hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_;
+        end_offsets_=(lo_-m_lo_)+(hi_-m_hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_;
         lo_pole_=n_*inv_lo;
         hi_pole_=n_*inv_hi;
         both_poles_=lo_pole_*inv_hi;

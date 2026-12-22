@@ -61,7 +61,7 @@ struct Solver {
     size_t num_center_images=0;
     Solver(const Solver&)=delete;
     Solver& operator=(const Solver&)=delete;
-    gsl_poly_complex_workspace* work = gsl_poly_complex_workspace_alloc(7);
+    gsl_poly_complex_workspace* work = nullptr;
     gsl_poly_complex_workspace* stationary_work = nullptr;
     Solver(double separation,double ratio,double radius,double x,double y):
         a(separation),q(ratio),rho(radius),m(q/(1+q)),X(x+(1-m)*a),Y(y) {}
@@ -258,6 +258,7 @@ struct Solver {
         double c[7]{},root[12];
         for (int k=0;k<4;++k)for (int j=0;j<4;++j)c[j+k]+=dot(N[k],N[j]);
         for (int k=0;k<3;++k)for (int j=0;j<3;++j)c[j+k]-=rho*rho*dot(D[k],D[j]);
+        if (!work) work=gsl_poly_complex_workspace_alloc(7);
         if (!work || !std::all_of(c,c+7,[](double v) {return std::isfinite(v);}) || !(c[6]>0))
             throw std::runtime_error("nonfinite ray polynomial");
         if (gsl_poly_complex_solve(c,7,work,root)) return recover_roots(theta,expected);
@@ -319,6 +320,9 @@ struct Solver {
                     }
                     return true;
                 }
+                // A fixed point with the wrong crossing orientation cannot
+                // change under further iterations on this same ray.
+                if(r==old)return false;
             }
             return false;
         }
@@ -334,6 +338,7 @@ struct Solver {
                 const double l=left-dl,r=right-dh;
                 const bool cl=std::abs(dl)<4e-14*(1+l) && low.slope<0;
                 const bool cr=std::abs(dh)<4e-14*(1+r) && high.slope>0;
+                if((l==left && !cl) || (r==right && !cr))return false;
                 if(cl && points)points[0]=l==left ? low:at(l);
                 if(cr && points)points[1]=r==right ? high:at(r);
                 left=l;right=r;
@@ -718,7 +723,7 @@ struct Solver {
         found.angle=midpoint;
         const auto try_pair=[&](double r) {
             double lo,hi;
-            if(!projected_pair(e,r,lo,hi) || !ray.polish(lo,-1) || !ray.polish(hi,1))return;
+            if(!projected_pair(e,r,lo,hi) || !ray.polish_pair(lo,hi,nullptr))return;
             // Distinct intervals need separation beyond the root tolerance.
             const double guard=4e-13*(1+hi);
             if(!(hi-lo>guard))return;
@@ -944,6 +949,24 @@ struct Solver {
                 nodes[i+7]=mapped_node(.5*pi+.5*pi*(i<0?-1.:1.)*K::abscissa()[std::abs(i)]);
             return nodes;
         }();
+        // An embedded 7/15 difference can cancel across a narrow feature.
+        // Test both parities of the high Legendre moments on the same nodes.
+        // K15 is exact through degree 23, so for polynomials through degree
+        // ten both moments vanish by orthogonality.
+        static const auto tail=[] {
+            std::array<std::array<double,2>,15> terms{};
+            for(int i=-7;i<=7;++i) {
+                const double x=(i<0?-1.:1.)*K::abscissa()[std::abs(i)];
+                double p=1.,q=x;
+                for(int n=2;n<=13;++n) {
+                    const double next=((2*n-1)*x*q-(n-1)*p)/n;
+                    p=q;
+                    q=next;
+                }
+                terms[i+7]={p,q};
+            }
+            return terms;
+        }();
         Vec val{};
         Vec errors{};
         // Cancellation in the lens map is amplified when its offset is
@@ -1016,6 +1039,7 @@ struct Solver {
             const auto step=[&](auto&& self,double lo,double hi,int depth)->void {
                 const double mid=.5*(lo+hi),half=.5*(hi-lo);
                 std::array<double,components> high{},low{},absolute{},inner_error{};
+                double even=0.,odd=0.;
                 double radius_error=0.;
                 for (int i=-7;i<=7;++i) {
                     const int k=std::abs(i);
@@ -1031,6 +1055,8 @@ struct Solver {
                         for(size_t axis=0;axis<motion.size();++axis)
                             v[axis+1]+=v[0]*(right[axis]-left[axis])/length;
                     const double weight=w*K::weights()[k];
+                    even+=weight*v[0]*tail[i+7][0];
+                    odd+=weight*v[0]*tail[i+7][1];
                     radius_error+=weight*radial_area_error;
                     if(limb_c!=0.) {
                         for(int h=0;h<components;++h)
@@ -1056,7 +1082,10 @@ struct Solver {
                                 std::abs(v[0]*(right[axis]-left[axis])/length));
                     }
                 }
-                bool split=false;
+                // These moments detect unresolved variation, not a direct
+                // error estimate. Allow smooth tails above the local target.
+                bool split=std::max(std::abs(even),std::abs(odd))>
+                    16*tol*(.001+half+std::abs(high[0]));
                 for (int h=0;h<components;++h) {
                     if (!std::isfinite(high[h]) || !std::isfinite(low[h]))
                         throw std::runtime_error("nonfinite angular ray quadrature");
