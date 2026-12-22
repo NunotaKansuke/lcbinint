@@ -317,11 +317,15 @@ bool kepler_projection(const OrbitJet& dt, const OrbitJet& motion, const OrbitJe
 
 py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
                                  const TimesArray& epochs, const TimesArray& input,
-                                 const TimesArray& local, const std::optional<py::dict>& budget)
+                                 const TimesArray& local, const std::optional<py::dict>& budget,
+                                 const std::optional<TimesArray>& parallax_basis)
 {
     using Jet = OrbitJet;
     const bool kepler = curve.orbital_motion() == LCBI_ORBIT_KEPLER;
-    const int columns = kepler ? 12 : 10;
+    const int columns = kepler || parallax_basis ? 12 : 10;
+    if (parallax_basis && (kepler || parallax_basis->ndim() != 2 ||
+        parallax_basis->shape(0) != epochs.size() || parallax_basis->shape(1) != 4))
+        throw std::invalid_argument("unexpected circular parallax basis shape");
     if (input.ndim() != 1 || input.size() != columns || epochs.ndim() != 1 ||
         local.ndim() != 2 || local.shape(0) != epochs.size() || local.shape(1) != 5)
         throw std::invalid_argument("unexpected orbital trajectory gradient shape");
@@ -396,10 +400,22 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
         if (!(norm.value > 1.e-8)) return py::none();
         const Jet cosine = (ca*x - sa*y)/norm;
         const Jet sine = (sa*x + ca*y)/norm;
-        const Jet tau = (epochs.data()[i] - t0)/timescale;
+        Jet tau = (epochs.data()[i] - t0)/timescale;
+        Jet beta = impact;
+        if (parallax_basis) {
+            // North/east displacements and their reference-epoch derivatives.
+            const double* basis = parallax_basis->data(i,0);
+            Jet north(basis[0]), east(basis[1]);
+            north.derivative[0] = basis[2];
+            east.derivative[0] = basis[3];
+            const Jet& pi_en = p[10];
+            const Jet& pi_ee = p[11];
+            tau = tau + pi_en*north + pi_ee*east;
+            beta = beta + pi_en*east - pi_ee*north;
+        }
         const Jet separation = sep * norm;
-        Jet sx = tau*cosine + (vbm ? -impact : impact)*sine;
-        const Jet sy = impact*cosine + (vbm ? tau : -tau)*sine;
+        Jet sx = tau*cosine + (vbm ? -beta : beta)*sine;
+        const Jet sy = beta*cosine + (vbm ? tau : -tau)*sine;
         // At the origin switch use the same one-sided branch as the element model.
         if (wide_offset && std::abs(separation.value - 1.) < 8.*std::numeric_limits<double>::epsilon())
             return py::none();
@@ -2834,7 +2850,7 @@ LightCurves with a ground Site apply the terrestrial correction.)")
             py::arg("times"), py::arg("params"), py::arg("methods"),
             py::arg("resolutions"))
         .def("_orbital_gradient_rows", &orbital_gradient_rows, py::arg("epochs"), py::arg("input"),
-             py::arg("local"), py::arg("budget") = py::none())
+             py::arg("local"), py::arg("budget") = py::none(), py::arg("parallax_basis") = py::none())
         .def("_compact_algebraic_boundary",
             [keys = py::make_tuple("magnifications", "status", "value_converged",
                  "support_certified", "seed_support_proven", "frontier_discovery_completed",

@@ -57,6 +57,17 @@ def test_constant_vector_separation_uses_scalar_route():
     for left, right in zip(scalar, broadcast):
         np.testing.assert_array_equal(left, right)
 
+    # Matching values alone did not detect the old uncertified radial route.
+    for sep in (s, jnp.full_like(x, s), jnp.array([s, s + 1e-5])):
+        result = call(x, y, sep, 128.91306496585582, .0026539089695669887,
+                      limb_c=.55845, absolute_tolerance=1e-4, relative_tolerance=1e-4,
+                      return_info=True)
+        assert np.all(result.support_required)
+        assert np.all(result.support_certified)
+        assert np.all(result.value_converged)
+        budget = 1e-4 * np.maximum(1., np.abs(result.magnification))
+        assert np.all((result.value_error >= 0) & (result.value_error <= budget))
+
 
 def test_moving_extreme_mass_ratio_retains_finite_gradient():
     jax = pytest.importorskip("jax")

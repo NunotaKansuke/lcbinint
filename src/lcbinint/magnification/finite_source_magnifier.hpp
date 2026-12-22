@@ -374,7 +374,8 @@ private:
         bool barycentric_frame,
         bool multipole_only_probe,
         autodiff::AlgebraicBoundaryJacobian* jacobian_out,
-        std::array<std::vector<BinaryImage>, 13>* image_stencil) const;
+        std::array<std::vector<BinaryImage>, 13>* image_stencil,
+        bool audit_angular_gradient = true) const;
     autodiff::AlgebraicBoundaryJacobian algebraic_boundary_binary_jacobian_in_frame(
         double separation,
         double mass_ratio,

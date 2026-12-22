@@ -1211,12 +1211,34 @@ class LightCurve:
         if orbit == "kepler":
             orbital += ("lom_szs", "lom_ar")
             defaults += (0., 1.)
-        if (not unsupported and not self._native.model.parallax and orbit in ("circular", "kepler")
+        circular_parallax = self.parallax and orbit == "circular" and self._native.model.xallarap == "none"
+        if circular_parallax:
+            orbital += ("piEN", "piEE")
+            defaults += (0., 0.)
+        if (not unsupported and (not self.parallax or circular_parallax) and orbit in ("circular", "kepler")
                 and all(k in orbital for k in names)):
             packed = initial if names == orbital else np.asarray(
                 (*initial[:len(core)], *(parameters.get(k, default)
                   for k, default in zip(orbital[len(core):], defaults))), dtype=np.float64)
-            native = self._native._orbital_gradient_rows(epochs, packed, local, budget)
+            basis = None
+            if circular_parallax:
+                projection = getattr(self, "_orbital_parallax_basis", None)
+                if projection is None:
+                    from .jax_backend import _higher_order_offsets
+
+                    def offsets(t0, epochs):
+                        params = {"t0": t0, "piEN": 1., "piEE": 0.}
+                        north, east, _ = _higher_order_offsets(self._native, self._options, epochs, params)
+                        return north, east
+
+                    @jax.jit
+                    def projection(t0, epochs):
+                        values, rates = jax.jvp(lambda ref: offsets(ref, epochs), (t0,), (jnp.ones_like(t0),))
+                        return jnp.stack((*values, *rates), axis=-1)
+
+                    self._orbital_parallax_basis = projection
+                basis = np.asarray(projection(packed[0], epochs))
+            native = self._native._orbital_gradient_rows(epochs, packed, local, budget, basis)
             if native is not None:
                 if budget is None:
                     mapped = native
@@ -1597,7 +1619,8 @@ class LightCurve:
         include detailed backend diagnostics. Both modes use the same selector and value tolerances.
         The gradient mode returns the fused integral and its tangent together. The gradient array keeps the computed candidate at each
         epoch; ``gradient_valid`` separately reports whether that candidate
-        passed the backend's reliability checks. The derivative implementation
+        passed the backend's reliability checks. Native binary angular gradients use the
+        same caustic-contact checks with or without detailed diagnostics. The derivative implementation
         follows the selected backend. The algebraic_boundary backend returns
         (t0, u0, tE, alpha, rho, q, s) for static curves. Dynamic curves append
         additional supplied parameters; inspect gradient_parameters.

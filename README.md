@@ -13,14 +13,14 @@ lightweight, reusable callables for repeated model evaluation.
 
 ## Algebraic-boundary route
 
-Single-source binary curves, including circular and Kepler lens orbits, use one
-shared C++ controller for values and optional gradients: the common point/hex
-selector followed by caustic-aware seeded radial-frontier / nested-Fejer
-integration. Gradient mode retains the normalized source-disk coordinate repair
-for smooth cancellation-prone disks. It does not switch to the legacy image-boundary
-integrator or a separate gradient extension. The supported LD laws are uniform
-and linear; numerical convergence, support coverage and gradient usability are
-reported separately.
+Single-source binary curves, including circular and Kepler lens orbits, use
+a shared C++ controller for values and optional gradients. It checks whether
+local approximations meet the requested accuracy before integrating the
+images of the source disk. Static geometries can reuse caustic information
+for the hexadecapole test. With varying projected separation, the angular
+route goes directly from the local point and quadrupole checks to integration.
+Uniform and linear limb darkening are supported. The result reports numerical
+convergence, support coverage and gradient usability separately.
 
 The implementation lives in `src/lcbinint/magnification/algebraic_boundary/`;
 its private `tangent/` kernel is compiled directly, without generated source
@@ -139,11 +139,11 @@ outside that backend's supported scope keep the standard router. To request
 the standard router explicitly for a supported binary, set
 `finite_source_backend="default"` in `Options`.
 
-For native binary models in VBM or center-of-mass coordinates, set
-`binary_integration_chart="angular"` in `Options` to try fixed-angle
-integration for both values and gradients. It supports uniform and linear
-limb darkening. The standard chart is radial. For caustic contacts inspect
-`value_converged` and `gradient_valid` separately.
+Native single-source binary models in VBM or center-of-mass coordinates
+default to fixed-angle integration for both values and gradients. Set
+`binary_integration_chart="radial"` in `Options` to select the radial solver.
+For caustic contacts inspect `value_converged` and `gradient_valid` separately.
+The native angular gradient checks run with or without `with_diagnostics=True`.
 [Angular integration and diagnostics](experiments/binary-boundary-gradient/README.md)
 
 Request values and gradients through the same call. The result always carries

@@ -168,7 +168,10 @@ def test_hex_flux_convergence_can_require_a_finer_gradient(ld):
     grad = curve(times, params, with_gradient=True)
     strict = reference(times, params, with_gradient=True)
     assert scalar.finite_source_method_name == ["hexadecapole"] * len(times)
-    assert np.all(grad.gradient_valid) and np.all(strict.gradient_valid)
+    audited = curve(times, params, with_gradient=True, with_diagnostics=True)
+    np.testing.assert_array_equal(grad.gradient_valid, audited.gradient_valid)
+    assert np.all(audited.gradient_valid) and np.all(strict.gradient_valid)
+    np.testing.assert_allclose(grad.gradients, audited.gradients, rtol=1e-8, atol=1e-8)
     np.testing.assert_allclose(grad.magnifications, scalar.magnifications, rtol=1e-4)
     assert np.max(np.abs(grad.gradients - strict.gradients) /
                   np.maximum(1., np.abs(strict.gradients))) < 1e-4
@@ -276,7 +279,10 @@ def test_parallax_checks_angular_gradient_in_fitted_coordinates(ld):
     assert "angular_gradient_within_budget" in a.gradient_stop
     assert np.all(a.gradient_valid)
     np.testing.assert_array_equal(a.gradient_valid, a.diagnostics["gradient_valid"])
-    np.testing.assert_array_equal(curve(times, params, with_gradient=True).gradient_valid, a.gradient_valid)
+    ordinary = curve(times, params, with_gradient=True)
+    np.testing.assert_allclose(ordinary.gradients, a.gradients, rtol=1e-8, atol=1e-8)
+    np.testing.assert_allclose(ordinary.magnifications, a.magnifications, rtol=1e-10)
+    np.testing.assert_array_equal(ordinary.gradient_valid, a.gradient_valid)
     np.testing.assert_allclose(a.gradients, strict(times, params, with_gradient=True).gradients,
                                rtol=1e-5, atol=1e-5)
 
@@ -289,9 +295,13 @@ def test_parallax_keeps_unverified_caustic_contact_invalid():
                           options=options("angular", coordinates="center_of_mass"))
     params = dict(t0=6842., tE=1., u0=center.imag, alpha=0., s=1., q=1., rho=rho,
                   piEN=0., piEE=0.)
-    a = curve([6842. + center.real], params, with_gradient=True, with_diagnostics=True)
+    times = np.array([6842. + center.real])
+    a = curve(times, params, with_gradient=True, with_diagnostics=True)
+    ordinary = curve(times, params, with_gradient=True)
     assert a.value_converged[0]
     assert not a.gradient_valid[0]
+    np.testing.assert_array_equal(ordinary.gradient_valid, a.gradient_valid)
+    np.testing.assert_allclose(ordinary.gradients, a.gradients, rtol=1e-8, atol=1e-8)
 
 
 def test_angular_caustic_vertex_cache_tracks_lens_changes():

@@ -7916,7 +7916,7 @@ FiniteSourceMagnifier::algebraic_boundary_binary_jacobian_in_frame(
     auto value = binary_mag_in_frame(separation, mass_ratio, source, source_radius,
         point_mu, nullptr, true, &point, true,
         algebraic_settings.absolute_tolerance, algebraic_settings.relative_tolerance,
-        barycentric_frame, false, &jacobian, &image_stencil);
+        barycentric_frame, false, &jacobian, &image_stencil, algebraic_settings.audit_angular_gradient);
     const std::array<double, 5> params{
         source.x, source.y, source_radius, std::abs(mass_ratio), std::abs(separation)};
     autodiff::FrozenLensBranch branch;
@@ -8123,7 +8123,7 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
                 components[i-1]=e;
             }
             jac.grad_error=*std::max_element(components.begin(),components.end());
-            if(result.converged) {
+            if(algebraic_settings.audit_angular_gradient && result.converged) {
                 const double contact_margin=1.e-3*source_radius;
                 // Certify several nearby orbital separations in one phase cover.
                 // On a miss the narrow disk and limb tests retain their budgets.
@@ -9578,7 +9578,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
     bool barycentric_frame,
     bool multipole_only_probe,
     autodiff::AlgebraicBoundaryJacobian* jacobian_out,
-    std::array<std::vector<BinaryImage>, 13>* image_stencil) const
+    std::array<std::vector<BinaryImage>, 13>* image_stencil,
+    bool audit_angular_gradient) const
 {
     if (binary_separation_seen_ && separation != binary_last_separation_)
         binary_separation_changes_ = true;
@@ -9758,6 +9759,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
     const auto integrate_boundary = [&] {
         prepare_center_images();
         AlgebraicBoundarySettings algebraic_settings;
+        algebraic_settings.audit_angular_gradient = audit_angular_gradient;
         algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
         algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
         auto result = algebraic_boundary_deep_solve(

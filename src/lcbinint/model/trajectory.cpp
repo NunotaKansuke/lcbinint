@@ -196,13 +196,22 @@ EarthState interpolate_earth_state(double time)
                 std::numeric_limits<double>::quiet_NaN()}};
     }
 
-    const auto upper = std::upper_bound(
-        states.begin(), states.end(), time, [](double value, const EarthState& state) {
-            return value < state.time;
-        });
-    const auto hi = upper == states.begin()
-        ? states.begin() + 1
-        : (upper == states.end() ? states.end() - 1 : upper);
+    // Predict a bracket on the daily table, checking both ends before use.
+    // An irregular ephemeris uses exactly the same upper-bound convention.
+    auto hi = states.end();
+    const double cadence = states[1].time - states[0].time;
+    const double index = cadence > 0 ? (time - states.front().time) / cadence : -1.;
+    if (index >= 0 && index < static_cast<double>(states.size() - 1)) {
+        const auto candidate = states.begin() + static_cast<std::size_t>(index) + 1;
+        if ((candidate - 1)->time <= time && time < candidate->time) hi = candidate;
+    }
+    if (hi == states.end()) {
+        const auto upper = std::upper_bound(
+            states.begin(), states.end(), time, [](double value, const EarthState& state) {
+                return value < state.time;
+            });
+        hi = std::clamp(upper, states.begin() + 1, states.end() - 1);
+    }
     const auto lo = hi - 1;
     const double dt = hi->time - lo->time;
     if (dt == 0.0) {
@@ -252,8 +261,7 @@ public:
         , sky_east_(sky_east(ra_degrees, dec_degrees))
         , event_unit_(sky_event_unit(ra_degrees, dec_degrees))
     {
-        const double reference_emit_time = light_time_corrected_time(ephemeris_reference_time_);
-        reference_state_ = project(interpolate_earth_state(reference_emit_time));
+        reference_state_ = project(light_time_corrected_state(ephemeris_reference_time_));
     }
 
     SkyVector offset(double time, double pi_north, double pi_east) const
@@ -269,8 +277,7 @@ private:
     SkyVector displacement(double time) const
     {
         const double ephemeris_time = time + time_offset_;
-        const double emit_time = light_time_corrected_time(ephemeris_time);
-        const auto state = project(interpolate_earth_state(emit_time));
+        const auto state = project(light_time_corrected_state(ephemeris_time));
         const double dt = ephemeris_time - ephemeris_reference_time_;
         return {
             state.position.north - reference_state_.position.north -
@@ -280,15 +287,17 @@ private:
         };
     }
 
-    double light_time_corrected_time(double observation_time) const
+    EarthState light_time_corrected_state(double observation_time) const
     {
         double emit_time = observation_time;
         for (int i = 0; i < 5; ++i) {
             const auto state = interpolate_earth_state(emit_time);
             const double light_time = dot(state.position, event_unit_) * kAuLightTravelDays;
-            emit_time = observation_time - light_time;
+            const double next = observation_time - light_time;
+            if (next == emit_time) return state;
+            emit_time = next;
         }
-        return emit_time;
+        return interpolate_earth_state(emit_time);
     }
 
     ProjectedEarthState project(const EarthState& state) const

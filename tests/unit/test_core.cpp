@@ -1777,6 +1777,32 @@ int main()
         if(boundary::fused_gradient::gaussian_panel_pieces(panel).size()!=1)return 220;
     }
     {
+        // A C++ caller may omit the angular contact audit. The numerical
+        // candidate must survive, but its error certificate must not be reused.
+        using namespace lcbinint::magnification;
+        FiniteSourceSettings settings;
+        settings.binary_integration_chart = lcbinint::BinaryIntegrationChart::angular;
+        settings.limb_darkening_c = .55845;
+        FiniteSourceMagnifier magnifier(settings);
+        AlgebraicBoundarySettings accuracy{1e-4, 1e-4};
+        const auto evaluate = [&]() {
+            return magnifier.algebraic_boundary_binary_jacobian(
+                .5293689772540676, 128.91306496585582,
+                {.013734066219337121, .002045400548530131}, .0026539089695669887,
+                accuracy, nullptr, nullptr, true);
+        };
+        const auto checked = evaluate();
+        accuracy.audit_angular_gradient = false;
+        const auto candidate = evaluate();
+        if (!checked.success || !checked.angular_gradient_errors || !candidate.success ||
+            candidate.angular_gradient_errors || candidate.grad_reliable)
+            throw std::runtime_error("angular contact audit state");
+        for (int i = 0; i < 5; ++i)
+            if (!(std::abs(candidate.jacobian[i] - checked.jacobian[i]) <=
+                  1e-8 * std::max(1., std::abs(checked.jacobian[i]))))
+                throw std::runtime_error("angular contact audit changed the tangent");
+    }
+    {
         // Smooth disks that previously used source-plane gradient repair.
         // References are independent five-point scalar differences, with a
         // two-step uncertainty sweep (source_disk_removal_20261028).

@@ -109,10 +109,11 @@ def test_vector_separation_shape_and_scalar_reverse_reduction():
 
 
 @pytest.mark.parametrize("coordinates", ["vbm", "center_of_mass", "lcbinint"])
-def test_parallax_and_kepler_geometry_chain(coordinates):
-    p = dict(parameters("kepler"), t0=10063.8, piEN=.018, piEE=.042)
+@pytest.mark.parametrize("orbit,reference", [("kepler", 10063.7), ("circular", 0.), ("circular", 10063.7)])
+def test_parallax_and_orbital_geometry_chain(coordinates, orbit, reference):
+    p = dict(parameters(orbit), t0=10063.8, piEN=.018, piEE=.042)
     times = np.array([10062., 10063.5, 10064., 10065.])
-    model = lc.LightCurve(orbital_motion="kepler", parallax=True, t_ref=10063.7,
+    model = lc.LightCurve(orbital_motion=orbit, parallax=True, t_ref=reference,
         sky=lc.obs.SkyCoord(269.4084583, -28.6412583),
         options=lc.Options(coordinates=coordinates, tol=1e-6, reltol=1e-6))
     ordinary = model(times, p)
@@ -121,7 +122,7 @@ def test_parallax_and_kepler_geometry_chain(coordinates):
     jax_values = magnification(model._native, model.options, jnp.array(times), p,
                               finite_source_backend="algebraic_boundary")
     np.testing.assert_allclose(jax_values, ordinary.magnifications, rtol=2e-8, atol=2e-8)
-    for name in ("piEN", "piEE", "g1"):
+    for name in ("piEN", "piEE", "g1", "t0"):
         step = 1e-5
         plus = model(times, dict(p, **{name: p[name]+step})).magnifications
         minus = model(times, dict(p, **{name: p[name]-step})).magnifications
