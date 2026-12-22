@@ -8654,8 +8654,8 @@ template<bool Gradient> auto triple_algebraic_epoch(
     } else {
         out.value.center_image_count=point.triple_mag0(geometry,source).image_count;
     }
-    // Reframing an inconclusive clearance query can cost more than the
-    // integral. Reserve extended proofs for recovery after an integral refusal.
+    // Run the canonical query first. Reserve extended proof budgets
+    // for recovery after an integral refusal.
     const double hex_distance=std::max(5.,finite.hex_threshold)*rho;
     const auto clear=triple_caustic_clearance(geometry,source,canonical.geometry,hex_distance,prepared);
     const auto accept_hex = [&](const std::pair<double,int>& clearance) {
@@ -8673,6 +8673,15 @@ template<bool Gradient> auto triple_algebraic_epoch(
     };
     out.value.caustic_distance=clear.first;
     if(accept_hex(clear)) return out;
+    // With a dominant companion the canonical critical curve tree can
+    // refuse even well-separated disks. Try the same certified clearance
+    // in a companion frame before paying for a full radial event search.
+    // The flux and its derivatives still use the original physical lens.
+    if (finite.adaptive_hex_threshold>0 && clear.first<=hex_distance &&
+        std::max(geometry.masses[1],geometry.masses[2])>.5 &&
+        !prepared.encloses_critical_point(canonical.geometry,hex_distance) &&
+        accept_hex(triple_alternate_caustic_clearance(geometry,source,rho,hex_distance)))
+        return out;
     {
         // A full-disk range scales linearly in rho. Try this inexpensive
         // enclosure for small disks before building the radial support plan.

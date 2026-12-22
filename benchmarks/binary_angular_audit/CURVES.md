@@ -60,8 +60,8 @@ It does not certify absolute errors or derivatives.
 
 Both Release builds used GCC 11.5, IPO off, JAX FFI on, Python 3.10,
 NumPy 2.2.6, and the same Xeon Gold 6530 host. VBM was version 5.5.
-The public value-only calls used prebuilt inputs and models on logical
-CPU 49. Each fresh process warmed up once per case and timed five calls
+The public value-only calls used prebuilt inputs and models on one logical
+CPU. Each fresh process warmed up once per case and timed five calls
 with a monotonic wall clock. The native median pools five processes
 (25 calls per case). VBM used one process (five calls per case).
 Gradients were collected outside the timing interval. Native module
@@ -70,7 +70,8 @@ SHA-256 digests were
 and `023d269197e4553c1193ece82101d2a16ba13002f6a801ea997a93bc6b7aa8ef`.
 
 Set BASE and BUILD to the respective CMake Python build directories
-and OUT to a fresh output directory. Run from this checkout.
+and OUT to a fresh output directory. Set `CPU` to an available logical CPU.
+Run from this checkout.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -82,9 +83,9 @@ do
         build*) set -- --build "$BUILD" ;;
         vbm) set -- --vbm ;;
     esac
-    taskset -c 49 python3 "$bench/curves.py" "$OUT/$id.npz" "$@"
+    taskset -c "$CPU" python3 "$bench/curves.py" "$OUT/$id.npz" "$@"
 done
-taskset -c 49 python3 "$bench/compare_curves.py" \
+taskset -c "$CPU" python3 "$bench/compare_curves.py" \
     --baseline "$OUT"/base[1-5].npz --candidate "$OUT"/build[1-5].npz \
     --vbm "$OUT/vbm.npz" --annulus "$OUT/annulus.csv" > "$OUT/curves.csv"
 ```

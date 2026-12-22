@@ -168,6 +168,18 @@ def test_critical_loop_values(case,gradient):
     for j,reference in case["references"].items():
         assert abs(result.magnifications[int(j)]/reference-1)<=case["rtol"]
 
+@pytest.mark.parametrize("case_id", [467, 515])
+@pytest.mark.parametrize("gradient", [False, True])
+def test_dominant_companion_clearance_on_full_track(case_id, gradient):
+    case = next(c for c in CASES if c["case"] == case_id)
+    result = curve(case).info(case["epochs"], case["params"], with_gradient=gradient)
+    assert result.value_converged.all()
+    assert set(result.diagnostics["stop"]) == {"triple hexadecapole and certified caustic clearance"}
+    if gradient:
+        assert result.gradient_valid.all()
+        assert np.isfinite(result.gradients).all()
+
+
 @pytest.mark.parametrize("case",CASES,ids=lambda c:str(c["case"]))
 def test_cold_and_retained_caustic_proof_agree(case):
     m=curve(case)

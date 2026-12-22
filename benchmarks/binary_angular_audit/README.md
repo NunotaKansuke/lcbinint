@@ -1,12 +1,15 @@
 # Binary angular audit
 
-For the subsequent 119-case comparison against VBMicrolensing and
+The [binary and triple comparison](LENS_MATRIX.md) reports the overhead
+of gradients and matched public API timings against VBMicrolensing.
+
+For the earlier 119-case comparison against VBMicrolensing and
 `3f42f351`, see the [full light-curve benchmark](CURVES.md).
 The [gradient benchmark](GRADIENTS.md) times magnification and all seven
 parameter derivatives together against `6e39bff9`.
 The [host comparison](HOSTS.md) separates CPU dispatch from libm costs
 and includes commands for testing another machine.
-The [rogue1 tuning audit](TUNING.md) measures the next changes on
+The [SIMD tuning audit](TUNING.md) measures the next changes on
 AVX-512 and AVX2 and documents the GCC profile-guided build experiment.
 
 The two native builds use GCC 11.5, CMake Release, IPO off, JAX FFI on,
@@ -18,14 +21,15 @@ and `359745cd1557c8136bca781f232ce0301b609b2ab68ec6726373c214b38f0ce8`.
 
 ## Reproduction
 
-Pass a CMake build directory containing the Python package and the external
-`figures/recal2026` archive from the parent checkout. The regression tests
-contain the failing geometry and do not require the archive.
+Set `BUILD` to the CMake directory containing the Python package, `ARCHIVE`
+to the external caustic data directory and `OUT` to an empty output directory.
+Set `CPU` to an available logical CPU. The regression tests include the
+failing geometry and can run without the archive.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-taskset -c 49 python3 benchmarks/binary_angular_audit/measure.py "$BUILD" "$ARCHIVE" --save "$OUT/values.npz"
-taskset -c 49 python3 benchmarks/binary_angular_audit/measure.py "$BUILD" "$ARCHIVE" --rtol 1e-6 --save "$OUT/strict.npz"
+taskset -c "$CPU" python3 benchmarks/binary_angular_audit/measure.py "$BUILD" "$ARCHIVE" --save "$OUT/values.npz"
+taskset -c "$CPU" python3 benchmarks/binary_angular_audit/measure.py "$BUILD" "$ARCHIVE" --rtol 1e-6 --save "$OUT/strict.npz"
 ```
 
 The script reports the hashes of both TSV files and applies the three
@@ -59,8 +63,8 @@ establish an absolute accuracy guarantee.
 
 ## Timing
 
-Each row of [timing.csv](timing.csv) is a fresh process on logical CPU 49
-of an Intel Xeon Gold 6530. Each group times 3,608 public single-epoch
+Each row of [timing.csv](timing.csv) is a fresh process pinned to one logical CPU
+on an Intel Xeon Gold 6530. Each group times 3,608 public single-epoch
 calls including Python dispatch and result construction, after 32 warmups.
 Input preparation, model construction and result analysis are excluded.
 The table gives median CPU milliseconds across eight runs per build at

@@ -1,4 +1,4 @@
-# Binary angular performance on rogue1
+# Binary angular performance
 
 Baseline `8b6767f3`, candidate in this commit. GCC 11.5, Release
 (`-O3 -DNDEBUG`), IPO off, JAX FFI on, Xeon Gold 6530. The default
@@ -28,15 +28,15 @@ faster on all four. The equal-mass uniform-source value case went from
 
 For the AVX2 check we forced the AVX-512F capability test to false in
 the projection, limb and binary point solvers in both scratch builds,
-as in [the host audit](HOSTS.md). Both ran on rogue1. These numbers
-do not measure a MOAO host.
+as in [the host audit](HOSTS.md). Both builds ran on the same Xeon Gold 6530.
 
 Run the following from the checkout with the two Python build directories
-set in the environment. For the AVX2 check we used CPU 23 and two rounds.
+set in the environment. Set `CPU` to an available logical CPU. The AVX2
+check used two rounds on a second logical CPU.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-taskset -c 21 python3 benchmarks/binary_angular_audit/paired.py \
+taskset -c "$CPU" python3 benchmarks/binary_angular_audit/paired.py \
   "$BASE" "$CANDIDATE" --rounds 6 --reps 5
 ```
 
@@ -90,7 +90,7 @@ The candidate has zero such calls. This matters when the compiler chooses
 different inlining across CPU-specific functions.
 
 The following **native kernel** times cover six tracks of 257 epochs,
-with five native derivatives in gradient mode. CPU 30, four alternating
+with five native derivatives in gradient mode. One pinned CPU, four alternating
 rounds, median of 11 calls after one warm-up, then median across rounds
 and sum across tracks. PGO used these tracks for training, so its results
 here diagnose the slowdown on the training workload.
@@ -111,7 +111,7 @@ with `-fprofile-use=$PROFILE -fprofile-partial-training -Werror=missing-profile`
 in place of the generation flag and relinked the benchmark and Python
 module. We used separate empty profile directories for the two revisions.
 
-In a separate 119-case run on CPU 21 (four rounds of five, logging
+In a separate 119-case run on one logical CPU (four rounds of five, logging
 differences instead of aborting), the original Release build and the
 PGO candidate took 284.31 vs 275.58 ms for value, and 464.54 vs
 448.12 ms for gradient. This comparison combines source and build

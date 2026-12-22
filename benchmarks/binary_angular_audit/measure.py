@@ -1,4 +1,4 @@
-"""Audit prebuilt native packages against the archived recal2026 binary cases."""
+"""Audit prebuilt native packages against archived binary caustic cases."""
 import argparse
 import csv
 import hashlib
@@ -22,7 +22,7 @@ def rows(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
-    parser.add_argument("archive", type=Path, help="path to figures/recal2026")
+    parser.add_argument("archive", type=Path, help="directory containing the caustic inputs and reference corrections")
     parser.add_argument("--rtol", type=float, default=1e-4)
     parser.add_argument("--save", type=Path, help="store per-case results as npz")
     args = parser.parse_args()

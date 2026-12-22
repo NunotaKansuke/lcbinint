@@ -428,30 +428,42 @@ struct Solver {
                 }
                 result.radii[i]=r;
         }
-        for(int i=0;i<result.count;i+=2) {
+        bool packed=false;
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+        // Four or six crossings on a single ray are independent once
+        // the slope predictions have been made. Duplicate the first pair
+        // into unused lanes and commit only an ordered, complete batch.
+        if(result.count>=4 && projection::fast_vector_filter_available()) {
+            const ScalarRay rays[]{scalar,scalar,scalar,scalar};
+            double radii[8];
+            for(int i=0;i<8;++i)radii[i]=result.radii[i<result.count ? i : i%2];
+            packed=polish_four(rays,radii);
+            for(int i=2;i<result.count && packed;i+=2)packed=radii[i-1]<radii[i];
+            if(packed)for(int i=0;i<result.count;++i) {
+                result.radii[i]=radii[i];
+                points[i]=scalar.at(radii[i]);
+            }
+        }
+#endif
+        for(int i=0;i<result.count && !packed;i+=2) {
             auto& lo=result.radii[i];auto& hi=result.radii[i+1];
-            const auto refine = [&]() {
-                if constexpr(WithGradient) return scalar.polish_pair(lo,hi,&points[i]);
-                else {
-                    if(!scalar.polish_pair(lo,hi,&points[i]))return false;
-                    for(int j=i;j<i+2;++j) {
-                        const auto& p=points[j];
-                        const double tx=scalar.sx-scalar.lx*p.radial_real+scalar.ly*p.radial_imag;
-                        const double ty=scalar.sy-scalar.lx*p.radial_imag-scalar.ly*p.radial_real;
-                        result.slope[j]=(p.gx*ty-p.gy*tx)/p.slope;
-                    }
-                    return true;
-                }
-            };
-            ok=refine();
+            ok=scalar.polish_pair(lo,hi,&points[i]);
             // Near a fold the roots move together and their individual slope
             // predictors can overshoot. Project the last interval's center
             // onto this ray and retry both physical endpoints.
             if(!ok && projected_pair(e,.5*(anchor.radii[i]+anchor.radii[i+1]),lo,hi))
-                ok=refine();
+                ok=scalar.polish_pair(lo,hi,&points[i]);
             if(!ok || !(lo<hi) || (i && !(result.radii[i-1]<lo))){ok=false;break;}
         }
-        result.have_slope=!WithGradient;
+        if constexpr(!WithGradient)if(ok) {
+            for(int j=0;j<result.count;++j) {
+                const auto& p=points[j];
+                const double tx=scalar.sx-scalar.lx*p.radial_real+scalar.ly*p.radial_imag;
+                const double ty=scalar.sy-scalar.lx*p.radial_imag-scalar.ly*p.radial_real;
+                result.slope[j]=(p.gx*ty-p.gy*tx)/p.slope;
+            }
+            result.have_slope=true;
+        }
         if(!ok) {
             result=cold_anchor(t,roots(t,anchor.count));
             if constexpr(WithGradient)
@@ -923,7 +935,7 @@ struct Solver {
         for(int n=4;n<=limit;n*=2) {
             const int stride=limit/n;
             // Each refinement adds 2, 4, 8 or 16 independent rays. Sum
-            // them in the original order, including the scalar first pair.
+            // them in the original order.
             const int count=std::min(n/2,4);
             for(int start=stride;start<limit;start+=8*stride) {
                 ScalarRay rays[4];
@@ -940,7 +952,13 @@ struct Solver {
                 }
                 bool packed=false;
 #if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
-                packed=count==4 && projection::fast_vector_filter_available() && polish_four(rays,radii);
+                if(projection::fast_vector_filter_available()) {
+                    if(count==2) {
+                        rays[2]=rays[0];rays[3]=rays[1];
+                        std::copy_n(radii,4,radii+4);
+                    }
+                    packed=polish_four(rays,radii);
+                }
 #endif
                 for(int j=0;j<count;++j) {
                     const int i=start+2*j*stride;

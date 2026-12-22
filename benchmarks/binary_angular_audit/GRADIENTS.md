@@ -49,8 +49,9 @@ were `023d269197e4553c1193ece82101d2a16ba13002f6a801ea997a93bc6b7aa8ef`
 and `26448ab8f2218379fe246df481344824fc1b72935fb099b8b90c4283984b315a`.
 
 Set BASE and BUILD to the respective CMake Python build directories and
-OUT to an empty output directory. Each process constructs the models and
-inputs outside the timing interval. After one warmup per configuration,
+OUT to an empty output directory. Set `CPU` to an available logical CPU.
+Each process constructs the models and inputs outside the timing interval.
+After one warmup per configuration,
 five calls are timed using a monotonic wall clock. The per-case median
 pools 25 calls per build. The extra scalar call runs outside the timer.
 
@@ -63,9 +64,9 @@ do
         base*) root="$BASE" ;;
         build*) root="$BUILD" ;;
     esac
-    taskset -c 49 python3 "$bench/curves.py" "$OUT/$id.npz" --build "$root" --gradient
+    taskset -c "$CPU" python3 "$bench/curves.py" "$OUT/$id.npz" --build "$root" --gradient
 done
-taskset -c 49 python3 "$bench/compare_curves.py" --gradient \
+taskset -c "$CPU" python3 "$bench/compare_curves.py" --gradient \
     --baseline "$OUT"/base[1-5].npz --candidate "$OUT"/build[1-5].npz \
     > "$OUT/gradients.csv"
 ```

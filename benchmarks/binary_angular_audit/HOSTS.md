@@ -1,8 +1,8 @@
 # Binary angular solver on CPUs without AVX-512
 
-All measurements below ran on **rogue1**, Xeon Gold 6530, pinned to logical
-CPU 49. They isolate software paths on one CPU. They do not measure MOAO
-hardware, glibc 2.12 or the separate historical pure_cpp build.
+All measurements ran on one logical CPU of a Xeon Gold 6530. They
+isolate software paths on that processor. Results for other processors,
+glibc 2.12 and earlier standalone builds remain unmeasured.
 
 The baseline is `a6777fbb`. To exercise dispatch as on AVX2 hardware, both
 builds used scratch copies in which the check for AVX-512F was set to
@@ -96,7 +96,6 @@ one available logical CPU and OUT to an existing results directory.
 
 ```sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-hostname
 getconf GNU_LIBC_VERSION
 grep -m1 'model name' /proc/cpuinfo
 cmake -S . -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DLCBININT_BUILD_PYTHON=OFF -DLCBININT_BUILD_TESTS=OFF

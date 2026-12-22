@@ -36,7 +36,7 @@ template<class Real> class RadialPairArithmetic {
         explicit Components(Z v):re(v.real()),im(v.imag()) {}
         Z complex() const {return {re,im};}
     };
-    Components e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_;
+    Components e_,pole_,z_,end_offsets_,lo_pole_,hi_pole_,both_poles_,inv_lo_;
     double X_,Y_,q_;
     static Z reciprocal(Z v) {
         const Real d=std::norm(v);
@@ -84,7 +84,7 @@ template<class Real> class RadialPairArithmetic {
     template<bool Gradient>
     Moments at(double cosine,double sine2,const Motion& motion) const {
         const Real r=lo_+width_*(Real(1)+Real(cosine)),ir=1/r;
-        const Z iv=reciprocal(r-pole_.complex());
+        const Z iv=cosine==-1. ? inv_lo_.complex() : reciprocal(r-pole_.complex());
         Real weight;
         surface(ir,iv.real(),iv.imag(),weight);
         if(!(weight>0.) || !std::isfinite(weight))
@@ -171,6 +171,7 @@ public:
         a_(a),m_lo_(m_/lo_),m_hi_(m_/hi_),m_both_(m_lo_/hi_),
         e_(Z(e)),pole_(a_*Z(e)),z_(Z(X,Y)*std::conj(Z(e))),X_(X),Y_(Y),q_(q) {
         const Z inv_lo=reciprocal(lo_-pole_.complex()),inv_hi=reciprocal(hi_-pole_.complex());
+        inv_lo_=Components(inv_lo);
         end_offsets_=Components((lo_-m_lo_)+(hi_-m_hi_)-n_*(inv_lo+inv_hi)-Real(2)*z_.complex());
         lo_pole_=Components(n_*inv_lo);
         hi_pole_=Components(n_*inv_hi);

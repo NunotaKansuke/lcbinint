@@ -829,8 +829,11 @@ static SourcePosition polish_triple_image_root_high_precision(
         const long double det = j00 * j11 - j01 * j01;
         const long double abs_det = det < 0.0L ? -det : det;
         if (abs_det < 1.0e-35L) { break; }
-        zx -= (j11 * fx - j01 * fy) / det;
-        zy -= (j00 * fy - j01 * fx) / det;
+        const auto nx=zx-(j11*fx-j01*fy)/det;
+        const auto ny=zy-(j00*fy-j01*fx)/det;
+        if (nx==zx && ny==zy) break;
+        zx=nx;
+        zy=ny;
     }
     return {static_cast<double>(zx), static_cast<double>(zy)};
 }
@@ -845,15 +848,20 @@ static bool polish_triple_image_root_local(
 {
     using C = std::complex<long double>;
     const auto pole = geometry.lens_positions[owner];
+    const C offset_source(static_cast<long double>(pole.x)-source.x,
+                          static_cast<long double>(pole.y)-source.y);
+    std::array<C,3> separation;
+    for (std::size_t j=0;j<3;++j) {
+        const auto lens=geometry.lens_positions[j];
+        separation[j]={static_cast<long double>(pole.x)-lens.x,
+                       static_cast<long double>(pole.y)-lens.y};
+    }
     const auto evaluate = [&](C delta) {
-        C residual = C(static_cast<long double>(pole.x) - source.x,
-                       static_cast<long double>(pole.y) - source.y) + delta;
+        C residual = offset_source + delta;
         C shear {};
-        for (std::size_t j = 0; j < geometry.masses.size(); ++j) {
-            const auto lens = geometry.lens_positions[j];
-            const C separation(static_cast<long double>(pole.x) - lens.x,
-                               static_cast<long double>(pole.y) - lens.y);
-            const C inverse = 1.0L / std::conj(separation + delta);
+        for (std::size_t j = 0; j < 3; ++j) {
+            const auto z=separation[j]+delta;
+            const C inverse=1.0L/std::conj(z);
             const long double mass = geometry.masses[j];
             residual -= mass * inverse;
             shear += mass * inverse * inverse;
@@ -864,15 +872,18 @@ static bool polish_triple_image_root_local(
     for (int iteration = 0; iteration < 32; ++iteration) {
         const auto [residual, shear] = evaluate(delta);
         const long double determinant = 1.0L - std::norm(shear);
-        if (!std::isfinite(std::abs(residual)) || !std::isfinite(determinant) ||
+        if (!std::isfinite(residual.real()) || !std::isfinite(residual.imag()) || !std::isfinite(determinant) ||
             determinant == 0.0L) { return false; }
         const C step = (residual - shear * std::conj(residual)) / determinant;
-        if (!std::isfinite(std::abs(step))) { return false; }
+        if (!std::isfinite(step.real()) || !std::isfinite(step.imag())) { return false; }
         const C next = delta - step;
         const bool stationary = next == delta;
         delta = next;
-        if (stationary || std::abs(step) <=
-            16 * std::numeric_limits<long double>::epsilon() * std::abs(delta)) { break; }
+        if (stationary) break;
+        constexpr auto tol=16*std::numeric_limits<long double>::epsilon();
+        const auto scale=std::norm(delta)*tol*tol;
+        if (std::isnormal(scale) ? std::norm(step)<=scale :
+                std::abs(step)<=tol*std::abs(delta)) break;
     }
     // Validate the actual retained double displacement, not a more precise
     // transient Newton iterate or its rounded global-position projection.

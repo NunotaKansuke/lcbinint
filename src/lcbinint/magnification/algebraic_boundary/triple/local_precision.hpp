@@ -85,20 +85,24 @@ public:
     Gradient evaluate(Q theta) const {
         Q sn,cs;sincosq(theta,&sn,&cs);
         const C unit{cs,sn},z{radius_*cs,radius_*sn},zb=coefficient_detail::conj(z);
-        C g{radial_*cs-source_.re,radial_*sn-source_.im},shear{};
-        std::array<C,2> inv{},square{};
+        const C radial{radial_*cs,radial_*sn};
+        C g=radial-source_,shear{};
+        std::array<C,2> inv{},weighted{};
         for(int j=0;j<2;++j) {
             inv[j]=inverse(zb-coefficient_detail::conj(lenses_[j]));
-            square[j]=inv[j]*inv[j];
+            // The shear and the three lens-position partials use exactly
+            // the same mass-weighted squares in software binary128.
+            const C square=inv[j]*inv[j];
+            weighted[j]={masses_[j]*square.re,masses_[j]*square.im};
             g.re-=masses_[j]*inv[j].re;g.im-=masses_[j]*inv[j].im;
-            shear.re+=masses_[j]*square[j].re;shear.im+=masses_[j]*square[j].im;
+            shear=shear+weighted[j];
         }
         // One adjoint of phi supplies all first-order directions. Preserve
         // the original division in phi itself to avoid cancellation changes.
         const C adjoint{derivative_scale_*g.re,derivative_scale_*g.im};
         const auto derivative=[&](C dg){return adjoint.re*dg.re+adjoint.im*dg.im;};
         const C secondary=zb*shear;
-        const C angular{radial_*cs-secondary.re,radial_*sn-secondary.im};
+        const C angular=radial-secondary;
         Gradient out;const Q n=norm(g);out.phi=1-n/rho2_;
         out.dtheta=derivative(C{-angular.im,angular.re});
         out.dR=derivative(C{radial_derivative_*cs+inverse_radius_*secondary.re,
@@ -106,9 +110,9 @@ public:
         const C primary{inverse_radius_*unit.re,inverse_radius_*unit.im};
         out.dp={-adjoint.re,-adjoint.im,Q(2)*n/(rho2_*rho_),
             derivative(primary-inv[0]),derivative(primary-inv[1]),
-            derivative(C{-masses_[0]*square[0].re,-masses_[0]*square[0].im}),
-            derivative(C{-masses_[1]*square[1].re,-masses_[1]*square[1].im}),
-            derivative(C{-masses_[1]*square[1].im,masses_[1]*square[1].re})};
+            derivative(C{-weighted[0].re,-weighted[0].im}),
+            derivative(C{-weighted[1].re,-weighted[1].im}),
+            derivative(C{-weighted[1].im,weighted[1].re})};
         return out;
     }
 };
