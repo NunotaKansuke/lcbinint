@@ -236,6 +236,34 @@ def test_hex_flux_convergence_can_require_a_finer_gradient(ld):
                   np.maximum(1., np.abs(strict.gradients))) < 1e-4
 
 
+def test_close_peak_gradient_check_on_both_sides_of_hex_cutoff():
+    # The disk rule accepts four hex derivatives and sends two epochs
+    # to angular integration. Check both decisions against scalar fluxes.
+    params = dict(s=.45, q=.001, rho=.0003, u0=.001, alpha=.1, tE=10., t0=0.)
+    times = 10. * np.linspace(-.01, .01, 161)[[34, 36, 38, 100, 101, 104]]
+    model = lc.LightCurve(lens="binary", ld_c=.5, options=options("angular"))
+    strict = lc.LightCurve(lens="binary", ld_c=.5, options=options(
+        "angular", finite_source_tol=1.e-9, finite_source_reltol=1.e-9))
+    result = model(times, params, with_gradient=True, with_diagnostics=True)
+    assert result.value_converged.all() and result.gradient_valid.all()
+    assert result.finite_source_method_name == [
+        "hexadecapole", "hexadecapole", "algebraic_boundary",
+        "algebraic_boundary", "hexadecapole", "hexadecapole"]
+    scales = dict(t0=.003, tE=10., rho=.0003, q=.001, s=.1, alpha=1., u0=.0003)
+    for j, key in enumerate(result.gradient_parameters):
+        for step in (1.e-3, 3.e-4):
+            h = step * scales[key]
+
+            def at(i):
+                value = strict(times, {**params, key: params[key] + i*h})
+                assert value.value_converged.all()
+                return value.magnifications
+
+            reference = (at(-2) - at(2) + 8*(at(1) - at(-1))) / (12*h)
+            error = np.abs(result.gradients[:, j] - reference) / np.maximum(1., np.abs(reference))
+            assert np.max(error) < 1.e-4
+
+
 def test_gradient_check_keeps_accurate_small_disk_hex():
     times = [-.012517378773663247, -.012515227799392828, -.01251307682512241]
     params = dict(s=3.1510731588524283, q=.004535631073712478, rho=2.688717838023867e-5,

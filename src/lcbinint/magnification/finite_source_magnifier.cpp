@@ -2003,6 +2003,66 @@ HexResult hexadecapole_binary(
     return {magnification, rel_err, fourth_order_scale, quad_corr};
 }
 
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+// Continue the three centre images over a disk already proved clear of
+// caustics. Work on eight source positions at a time in the same frame
+// as binary_mag0_batch. No intermediate step can establish completeness.
+__attribute__((target("avx512f,avx512dq,fma")))
+bool continue_hex_check_images(double separation, double q, const std::vector<BinaryImage>& center,
+                               const std::array<SourcePosition,24>& samples,
+                               std::array<std::vector<BinaryImage>,24>& images,
+                               std::array<double,24>& values)
+{
+    using V=__m512d;
+    const double a=q<1. ? -std::abs(separation) : std::abs(separation);
+    const double ratio=q<1. ? q : 1./q, m=1./(1.+ratio), n=ratio*m;
+    for(std::size_t first=0;first<samples.size();first+=8) {
+        V u{},v{};
+        for(int j=0;j<8;++j) {
+            u[j]=samples[first+j].x+a*m;
+            v[j]=samples[first+j].y;
+            images[first+j].resize(3);
+            values[first+j]=0.;
+        }
+        for(int k=0;k<3;++k) {
+            V x=_mm512_set1_pd(center[k].position.x), y=_mm512_set1_pd(center[k].position.y);
+            // Invert the real two-dimensional lens Jacobian. Require both
+            // a small residual and a small Newton correction at the same root.
+            for(int step=0;;++step) {
+                const V xa=x-a, yy=y*y;
+                const V ia=1./(xa*xa+yy), ib=1./(x*x+yy);
+                const V ma=m*ia, nb=n*ib;
+                const V rx=(u-x)+ma*xa+nb*x, ry=(v-y)+(ma+nb)*y;
+                const V kr=(ma*ia)*(xa*xa-yy)+(nb*ib)*(x*x-yy);
+                const V ki=(2.*y)*(ma*ia*xa+nb*ib*x);
+                const V det=1.-(kr*kr+ki*ki);
+                const V dx=((1.-kr)*rx-ki*ry)/det, dy=((1.+kr)*ry-ki*rx)/det;
+                if(step>=2 && _mm512_cmp_pd_mask(dx*dx+dy*dy,_mm512_set1_pd(1.e-24),_CMP_LE_OQ)==255 &&
+                   _mm512_cmp_pd_mask(rx*rx+ry*ry,_mm512_set1_pd(1.e-26),_CMP_LE_OQ)==255) {
+                    // Preserve image parity and reject near-critical or
+                    // duplicate roots before using the three-image count.
+                    for(int j=0;j<8;++j) {
+                        if(!(std::abs(det[j])>1.e-4) ||
+                           (det[j]>0.)!=(center[k].jacobian_determinant>0.))return false;
+                        auto& group=images[first+j];
+                        for(int i=0;i<k;++i) {
+                            const double sx=x[j]-group[i].position.x,sy=y[j]-group[i].position.y;
+                            if(!(sx*sx+sy*sy>1.e-12))return false;
+                        }
+                        group[k]={{x[j],y[j]},det[j]};
+                        values[first+j]+=1./std::abs(det[j]);
+                    }
+                    break;
+                }
+                if(step==9)return false;
+                x+=dx;y+=dy;
+            }
+        }
+    }
+    return true;
+}
+#endif
+
 // Compare the five native partials against a positive disk rule whose nodes
 // are independent of the hex stencil. Two Gaussian radii in u=(r/rho)^2
 // integrate its first four moments exactly, including linear limb darkening.
@@ -2026,7 +2086,6 @@ bool check_hex_gradient(const PointSourceMagnifier& point, double separation, do
     auto hex = autodiff::algebraic_boundary_multipole_jacobian(params,branch,c,0.,
         true,mu,&stencil);
     if (!hex.success) return false;
-    std::array<double,5> integral{};
     constexpr int angles = 12;
     static const auto directions=[] {
         std::array<SourcePosition,angles> unit{};
@@ -2038,31 +2097,60 @@ bool check_hex_gradient(const PointSourceMagnifier& point, double separation, do
     }();
     // Separate scratch from the hex stencil being checked. Every batch
     // replaces its images, retaining only the per-thread allocation.
-    thread_local std::array<std::vector<BinaryImage>,angles> images;
+    constexpr int count=2*angles;
+    thread_local std::array<std::vector<BinaryImage>,count> images;
+    std::array<SourcePosition,count> offsets, samples;
+    std::array<double,count> values;
     for (int ring=0; ring<2; ++ring) {
         const double radius=std::sqrt(u[ring]);
-        const double weight=(ring==1 ? outer_weight : 1.0-outer_weight)/angles;
-        std::array<SourcePosition,angles> offsets, samples;
-        for (int i=0; i<angles; ++i) {
-            offsets[i]={radius*directions[i].x,radius*directions[i].y};
+        for(int j=0;j<angles;++j) {
+            const int i=ring*angles+j;
+            offsets[i]={radius*directions[j].x,radius*directions[j].y};
             samples[i]={source.x+rho*offsets[i].x,source.y+rho*offsets[i].y};
         }
-        std::array<double,angles> values;
-        point.binary_mag0_batch(separation,q,samples.data(),values.data(),angles,images.data(),&source);
-        for (int i=0; i<angles; ++i) {
-            if (images[i].size()!=stencil[0].size()) return false;
-            auto local=params;
-            local[0]=samples[i].x;
-            local[1]=samples[i].y;
-            auto g = autodiff::point_jacobian_from_images(local, branch, images[i], values[i]);
-            if (!g.success) return false;
-            g.jacobian[2]=offsets[i].x*g.jacobian[0]+offsets[i].y*g.jacobian[1];
-            for (std::size_t k=0; k<integral.size(); ++k) integral[k]+=weight*g.jacobian[k];
-        }
     }
-    for (std::size_t k=0; k<integral.size(); ++k) {
-        const double budget=std::max(atol,rtol*std::max(1.0,std::abs(integral[k])));
-        if (!(std::abs(integral[k]-hex.jacobian[k]) <= 0.5*budget)) return false;
+    bool continued = false;
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+    // A sampled distance alone cannot rule out an extra image pair. The
+    // continuous phase cover must clear the entire disk before continuation.
+    if (rtol >= 1.e-5 && stencil[0].size() == 3 &&
+        ray_experiment::projection::fast_vector_filter_available() &&
+        detail::angular_binary_caustic_trees().exact.clearance(separation,q,source,rho,0.) > rho)
+        continued = continue_hex_check_images(separation, q, stencil[0], samples, images, values);
+#endif
+    for (;;) {
+        std::array<double,5> integral{};
+        for (int ring=0; ring<2; ++ring) {
+            const double weight = (ring==1 ? outer_weight : 1.0-outer_weight)/angles;
+            const int base = ring*angles;
+            if (!continued)
+                point.binary_mag0_batch(separation, q, samples.data()+base, values.data()+base,
+                    angles, images.data()+base, &source);
+            for (int i=base; i<base+angles; ++i) {
+                if (images[i].size()!=stencil[0].size()) return false;
+                auto local=params;
+                local[0]=samples[i].x;
+                local[1]=samples[i].y;
+                auto g = autodiff::point_jacobian_from_images(local, branch, images[i], values[i]);
+                if (!g.success) return false;
+                g.jacobian[2]=offsets[i].x*g.jacobian[0]+offsets[i].y*g.jacobian[1];
+                for (std::size_t k=0; k<integral.size(); ++k) integral[k]+=weight*g.jacobian[k];
+            }
+        }
+        bool pass=true, borderline=false;
+        for (std::size_t k=0; k<integral.size(); ++k) {
+            const double budget=std::max(atol,rtol*std::max(1.0,std::abs(integral[k])));
+            const double difference=std::abs(integral[k]-hex.jacobian[k]);
+            if (!(difference <= 0.5*budget)) pass=false;
+            if (difference >= 0.45*budget && difference <= 0.55*budget) borderline=true;
+        }
+        // Resolve marginal decisions with the original quintic solves.
+        if (continued && borderline) {
+            continued=false;
+            continue;
+        }
+        if (!pass) return false;
+        break;
     }
     accepted = std::move(hex);
     return true;

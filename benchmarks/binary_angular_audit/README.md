@@ -1,5 +1,8 @@
 # Binary angular audit
 
+The [close peak audit](CLOSE_PEAK.md) checks the binary hexadecapole
+gradient selector against tighter scalar differences.
+
 The [peak gradient audit](PEAKS.md) measures narrow planetary images
 and continued folds, with scalar difference checks for changed derivatives.
 
