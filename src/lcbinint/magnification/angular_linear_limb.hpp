@@ -112,12 +112,41 @@ template<class Real> class RadialPairArithmetic {
         for(int k=0;k<(Gradient?6:1);++k)_mm512_storeu_pd(out[k].data(),values[k]);
         return true;
     }
+
+    // Two groups of four preserve the same nodes and reduction order as
+    // the eight-wide path. Recompute the entire rule if either group fails.
+    template<bool Gradient>
+    __attribute__((target("avx2"),optimize("fp-contract=off")))
+    bool packed_samples_avx2(const Nodes& nodes,const Motion& motion,Samples<Gradient>& out) const {
+        using V=__m256d;
+        const V largest=_mm256_set1_pd(std::numeric_limits<double>::max());
+        const V smallest=_mm256_set1_pd(std::numeric_limits<double>::min());
+        for(int i=0;i<8;i+=4) {
+            const V cosine=_mm256_loadu_pd(nodes.cosine.data()+i);
+            const V sine2=_mm256_loadu_pd(nodes.sine2.data()+i);
+            const V r=lo_+width_*(1.+cosine),ir=1./r,u=r-pole_.real();
+            const V d=u*u+pole_.imag()*pole_.imag();
+            if(_mm256_movemask_pd(_mm256_and_pd(_mm256_cmp_pd(d,smallest,_CMP_GE_OQ),
+                                                _mm256_cmp_pd(d,largest,_CMP_LE_OQ)))!=15)return false;
+            const V vr=u/d,vi=pole_.imag()/d;
+            V surf;
+            surface(ir,vr,vi,surf);
+            if(_mm256_movemask_pd(_mm256_and_pd(_mm256_cmp_pd(surf,_mm256_setzero_pd(),_CMP_GT_OQ),
+                                                _mm256_cmp_pd(surf,largest,_CMP_LE_OQ)))!=15)return false;
+            V values[Gradient?6:1];
+            moments<Gradient>(r,ir,vr,vi,sine2,_mm256_sqrt_pd(surf),motion,values);
+            for(int k=0;k<(Gradient?6:1);++k)_mm256_storeu_pd(out[k].data()+i,values[k]);
+        }
+        return true;
+    }
 #endif
     template<bool Gradient>
     void samples(const Nodes& nodes,const Motion& motion,Samples<Gradient>& out) const {
 #if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__)
         if constexpr(std::is_same_v<Real,double>) {
-            if(__builtin_cpu_supports("avx512f") && packed_samples<Gradient>(nodes,motion,out))return;
+            if(__builtin_cpu_supports("avx512f")) {
+                if(packed_samples<Gradient>(nodes,motion,out))return;
+            } else if(__builtin_cpu_supports("avx2") && packed_samples_avx2<Gradient>(nodes,motion,out))return;
         }
 #endif
         for(int i=0;i<8;++i) {

@@ -4,6 +4,8 @@ For the subsequent 119-case comparison against VBMicrolensing and
 `3f42f351`, see the [full light-curve benchmark](CURVES.md).
 The [gradient benchmark](GRADIENTS.md) times magnification and all seven
 parameter derivatives together against `6e39bff9`.
+The [host comparison](HOSTS.md) separates CPU dispatch from libm costs
+and includes commands for testing another machine.
 
 The two native builds use GCC 11.5, CMake Release, IPO off, JAX FFI on,
 Python 3.10 and NumPy 2.2.6. The baseline is `0e436fa0`. The patched

@@ -945,15 +945,24 @@ struct Solver {
     Vec adapt(const std::vector<double>& c,double tol,const std::vector<int>& proven_counts={}) {
         using K=boost::math::quadrature::gauss_kronrod<double,15>;
         using G=boost::math::quadrature::gauss<double,7>;
-        // Every unsplit sector uses the same regularized quadrature nodes.
+        // Every sector starts on [0,pi] in the regularized coordinate.
+        // Reuse the first five levels of dyadic panels, including both
+        // sine evaluations. Construct midpoints in the same order as step().
         const auto mapped_node=[](double x) {
             const double u=std::sin(.5*x);
             return std::array<double,2>{u*u,std::sin(x)};
         };
-        static const auto full_nodes=[&] {
-            std::array<std::array<double,2>,15> nodes{};
-            for(int i=-7;i<=7;++i)
-                nodes[i+7]=mapped_node(.5*pi+.5*pi*(i<0?-1.:1.)*K::abscissa()[std::abs(i)]);
+        static const auto panel_nodes=[&] {
+            std::array<std::array<std::array<double,2>,15>,31> nodes{};
+            const auto fill=[&](auto&& self,double lo,double hi,size_t panel)->void {
+                if(panel>=nodes.size())return;
+                const double mid=.5*(lo+hi),half=.5*(hi-lo);
+                for(int i=-7;i<=7;++i)
+                    nodes[panel][i+7]=mapped_node(mid+half*(i<0?-1.:1.)*K::abscissa()[std::abs(i)]);
+                self(self,lo,mid,2*panel+1);
+                self(self,mid,hi,2*panel+2);
+            };
+            fill(fill,0.,pi,0);
             return nodes;
         }();
         // An embedded 7/15 difference can cancel across a narrow feature.
@@ -1049,7 +1058,7 @@ struct Solver {
                 stretch[axis]=std::abs(span[axis]/length);
             }
             const double uniform=limb_c==0.?1.:std::abs((1.-limb_c)/(1.-limb_c/3.));
-            const auto step=[&](auto&& self,double lo,double hi,int depth)->void {
+            const auto step=[&](auto&& self,double lo,double hi,int depth,size_t panel)->void {
                 const double mid=.5*(lo+hi),half=.5*(hi-lo);
                 std::array<double,components> high{},low{},absolute{},inner_error{};
                 double even=0.,odd=0.;
@@ -1057,7 +1066,7 @@ struct Solver {
                 for (int i=-7;i<=7;++i) {
                     const int k=std::abs(i);
                     const double x=mid+half*(i<0?-1.:1.)*K::abscissa()[k];
-                    const auto node=depth==0?full_nodes[i+7]:mapped_node(x);
+                    const auto node=panel<panel_nodes.size()?panel_nodes[panel][i+7]:mapped_node(x);
                     const double w=half*.5*length*node[1]/(pi*rho*rho);
                     Motion motion{};
                     if constexpr(WithGradient)
@@ -1114,7 +1123,10 @@ struct Solver {
                     if(defect>target && !noise_limited)split=true;
                 }
                 if (split && depth==16) throw std::runtime_error("angular refinement exhausted");
-                if (split) {self(self,lo,mid,depth+1);self(self,mid,hi,depth+1);}
+                if (split) {
+                    self(self,lo,mid,depth+1,2*panel+1);
+                    self(self,mid,hi,depth+1,2*panel+2);
+                }
                 else {
                     for (int h=0;h<components;++h) {
                         val[h]+=high[h];
@@ -1131,7 +1143,7 @@ struct Solver {
                         errors[3]+=2*(map_roundoff*absolute[0]+inner_error[0]+radius_error)/rho;
                 }
             };
-            step(step,0,pi,0);
+            step(step,0,pi,0,0);
         }
         if constexpr(WithGradient) {
             val[3]-=2*val[0]/rho;

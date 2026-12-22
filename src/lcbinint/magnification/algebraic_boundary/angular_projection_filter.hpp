@@ -375,16 +375,26 @@ inline bool fast_vector_filter_available() {
     return false;
 #endif
 }
+// Dispatch before entering any target-specific code. Both vector widths
+// use the same enclosures and may decline in favour of the scalar filter.
+inline std::optional<int> vector_count(double a,double m,double X,double Y,double rho,
+                                       std::vector<AngularRootBox>* roots=nullptr) {
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+    if(fast_vector_filter_available())
+        return filter_detail::vector_filter::count(a,m,X,Y,rho,roots);
+    if(__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma"))
+        return filter_detail::avx2_filter::count(a,m,X,Y,rho,roots);
+#endif
+    return std::nullopt;
+}
 inline std::optional<std::vector<AngularRootBox>> angular_root_boxes(
     double a,double m,double X,double Y,double rho,bool wider) {
     using namespace filter_detail;
     std::vector<AngularRootBox> roots;
-#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
-    if(!wider && fast_vector_filter_available()) {
-        if(vector_filter::count(a,m,X,Y,rho,&roots))return roots;
+    if(!wider) {
+        if(vector_count(a,m,X,Y,rho,&roots))return roots;
         roots.clear();
     }
-#endif
     const auto complete=wider?Filter<Wide>::count(a,m,X,Y,rho,&roots):
                               Filter<Narrow>::count(a,m,X,Y,rho,&roots);
     if(!complete)return std::nullopt;
@@ -396,12 +406,8 @@ inline std::optional<std::vector<AngularRootBox>> angular_root_boxes(
 inline std::optional<int> angular_root_upper_bound(
     double a,double m,double X,double Y,double rho,bool wider=false) {
     using namespace filter_detail;
-#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
-    if(!wider && fast_vector_filter_available()) {
-        if(auto bound=vector_filter::count(a,m,X,Y,rho))return bound;
-    }
-#endif
     if(wider)return Filter<Wide>::count(a,m,X,Y,rho);
+    if(auto bound=vector_count(a,m,X,Y,rho))return bound;
     return Filter<Narrow>::count(a,m,X,Y,rho);
 }
 }

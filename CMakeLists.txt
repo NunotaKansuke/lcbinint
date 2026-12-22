@@ -118,6 +118,17 @@ endif()
 add_executable(benchmark_point_hex EXCLUDE_FROM_ALL tests/diagnostics/benchmark_point_hex.cpp)
 target_link_libraries(benchmark_point_hex PRIVATE lcbinint_lightcurve)
 
+add_executable(benchmark_binary_host EXCLUDE_FROM_ALL benchmarks/binary_angular_audit/host.cpp)
+target_link_libraries(benchmark_binary_host PRIVATE lcbinint_magnification lcbinint_lightcurve)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_executable(benchmark_binary_libm EXCLUDE_FROM_ALL
+        benchmarks/binary_angular_audit/host.cpp benchmarks/binary_angular_audit/host_math.cpp)
+    target_compile_definitions(benchmark_binary_libm PRIVATE LCBININT_TRACE_LIBM)
+    target_link_options(benchmark_binary_libm PRIVATE
+        -Wl,--wrap=sin -Wl,--wrap=cos -Wl,--wrap=sincos -Wl,--wrap=sincosl -Wl,--wrap=hypot)
+    target_link_libraries(benchmark_binary_libm PRIVATE lcbinint_magnification lcbinint_lightcurve)
+endif()
+
 # The same optional tangent kernel is used by native C++ and Python.
 add_library(lcbinint_fused_gradient STATIC
     src/lcbinint/magnification/algebraic_boundary/fused_gradient.cpp)

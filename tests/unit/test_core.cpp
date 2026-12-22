@@ -1188,6 +1188,41 @@ int main()
     if(lcbinint::magnification::detail::binary_local_image_seeds(
         1.2,0.01,{NAN,0.0},0.001).completed)return 108;
 
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+    // Exercise four lanes even on a host which normally dispatches to eight.
+    // The last tile has one live coefficient in both implementations.
+    if(__builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma")) {
+        namespace projection = lcbinint::ray_experiment::projection;
+        namespace detail = projection::filter_detail;
+        int resolved=0;
+        for(double s:{.6,1.,1.8})for(double m:{.001,.2,.5})
+        for(double y:{0.,.017,.3})for(double rho:{1.e-5,.01,.1}) {
+            std::vector<projection::AngularRootBox> boxes;
+            const auto result=detail::avx2_filter::count(s,m,.15,y,rho,&boxes);
+            const auto bound=detail::avx2_filter::count(s,m,.15,y,rho);
+            if(result) {
+                ++resolved;
+                if(!bound || *bound<int(boxes.size()))
+                    throw std::runtime_error("AVX2 projection root bound");
+                for(const auto& box:boxes)
+                    if(!(box.lo<=box.seed && box.seed<=box.hi))
+                        throw std::runtime_error("AVX2 projection seed outside bracket");
+            }
+            if(!projection::fast_vector_filter_available())continue;
+            std::vector<projection::AngularRootBox> wide;
+            if(detail::vector_filter::count(s,m,.15,y,rho,&wide)!=result ||
+               detail::vector_filter::count(s,m,.15,y,rho)!=bound ||
+               wide.size()!=boxes.size())
+                throw std::runtime_error("projection count depends on vector width");
+            for(std::size_t i=0;i<wide.size();++i)
+                if(wide[i].lo!=boxes[i].lo || wide[i].hi!=boxes[i].hi ||
+                   wide[i].seed!=boxes[i].seed)
+                    throw std::runtime_error("projection bracket depends on vector width");
+        }
+        if(!resolved || detail::avx2_filter::count(1.,.1,.2,.3,0.))
+            throw std::runtime_error("AVX2 projection acceptance");
+    }
+#endif
     namespace exact = lcbinint::algebraic_boundary::exact_support_detail;
     auto exact_roots_match = [](const std::array<exact::Dyadic, 5>& p,
                                const std::vector<double>& expected) {
