@@ -2,13 +2,20 @@
 set -euo pipefail
 export TMPDIR="$PWD/build-seeded-events"
 mkdir -p "$TMPDIR/fused-gradient"
-bash benchmarks/holonomic/build_seeded_image_seeds.sh
+# Compile the seed provider and all consumers against this checkout's
+# FiniteSourceMagnifier layout. Archived seed-provider objects have a
+# different spatial index and must not be mixed with the current headers.
+NATIVE_BUILD=build-seeded-events/native
+GSL_PREFIX=$(gsl-config --prefix)
+cmake -S . -B "$NATIVE_BUILD" -DCMAKE_BUILD_TYPE=Release \
+  -DLCBININT_BUILD_PYTHON=OFF -DCMAKE_PREFIX_PATH="$GSL_PREFIX"
+cmake --build "$NATIVE_BUILD" --target lcbinint_lightcurve
 COMMON=(-std=c++17 -O3 -DNDEBUG -march=native -fext-numeric-literals)
-INCLUDES=(-I/rogue1_8/nunota/lcbinint/src -Isrc -I/rogue1_8/nunota/lcbinint/include)
-BACKEND=(build-seeded-events/seed_indexed_v30.o -Wl,--start-group
-  build-standard-current/liblcbinint_magnification.a build-standard-current/liblcbinint_lightcurve.a
-  -Wl,--end-group -L/home/nunota/.miniconda3/envs/myenv/lib
-  -Wl,-rpath,/home/nunota/.miniconda3/envs/myenv/lib -lgsl -lgslcblas -lquadmath -fopenmp)
+INCLUDES=(-Isrc -Iinclude)
+BACKEND=(-Wl,--start-group
+  "$NATIVE_BUILD/liblcbinint_magnification.a" "$NATIVE_BUILD/liblcbinint_lightcurve.a"
+  -Wl,--end-group -L"$GSL_PREFIX/lib" -Wl,-rpath,"$GSL_PREFIX/lib"
+  -lgsl -lgslcblas -lquadmath -fopenmp)
 g++ "${COMMON[@]}" "${INCLUDES[@]}" benchmarks/holonomic/fused_gradient/bench.cpp \
   "${BACKEND[@]}" -o build-seeded-events/fused-gradient/baseline
 python benchmarks/holonomic/fused_gradient/build_material_overlay.py
