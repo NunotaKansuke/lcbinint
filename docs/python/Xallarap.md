@@ -133,7 +133,11 @@ plt.show()
 ### Keplerian elements
 
 The API name for the eccentric-elements form is `orbital_elements`. Add
-`ecc_xa` and `peri_xa` to the circular-elements state, then evaluate it.
+`ecc_xa` and `peri_xa` to the circular-elements state. Here `peri_xa` is the
+mean anomaly at the reference epoch in radians. Both elements modes remove
+the reference position and a linear drift estimated over the next
+`1e-7` of a period. The solver computes this displacement in orbital phase
+to avoid losing the small time step at large Julian dates.
 
 ```python
 kepler_parameters = dict(parameters, ecc_xa=0.2, peri_xa=0.4)

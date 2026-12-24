@@ -5,6 +5,10 @@
 
 namespace lcbinint::model {
 
+// Eccentric anomaly increment modulo a full turn, with b=e cos(E0)
+// and c=e sin(E0). Returns NaN for invalid or unresolved orbits.
+double kepler_increment(double mean, double b, double c);
+
 struct OrbitalState {
     double separation = 1.0;
     double angle = 0.0;

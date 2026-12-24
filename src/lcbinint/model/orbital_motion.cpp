@@ -10,126 +10,80 @@ namespace {
 
 constexpr double kBranchEps = 1.0e-8;
 
-double safe_sqrt(double value)
-{
-    return std::sqrt(std::max(0.0, value));
-}
-
-double dot(std::array<double, 3> lhs, std::array<double, 3> rhs)
-{
-    return lhs[0] * rhs[0] + lhs[1] * rhs[1] + lhs[2] * rhs[2];
-}
-
-std::array<double, 3> scale(std::array<double, 3> value, double factor)
-{
-    return {value[0] * factor, value[1] * factor, value[2] * factor};
-}
-
-std::array<double, 3> cross(std::array<double, 3> lhs, std::array<double, 3> rhs)
-{
-    return {
-        lhs[1] * rhs[2] - lhs[2] * rhs[1],
-        lhs[2] * rhs[0] - lhs[0] * rhs[2],
-        lhs[0] * rhs[1] - lhs[1] * rhs[0],
-    };
-}
-
-std::array<double, 3> normalize(std::array<double, 3> value)
-{
-    const double norm = safe_sqrt(dot(value, value));
-    if (norm == 0.0 || !std::isfinite(norm)) {
-        const double nan = std::numeric_limits<double>::quiet_NaN();
-        return {nan, nan, nan};
-    }
-    return scale(value, 1.0 / norm);
-}
-
-double solve_kepler_newton(double mean_anomaly, double eccentricity)
-{
-    double eccentric_anomaly = mean_anomaly + eccentricity * std::sin(mean_anomaly);
-    for (int i = 0; i < 10; ++i) {
-        const double f = eccentric_anomaly - eccentricity * std::sin(eccentric_anomaly) -
-                         mean_anomaly;
-        const double fp = 1.0 - eccentricity * std::cos(eccentric_anomaly);
-        const double delta = f / fp;
-        eccentric_anomaly -= delta;
-        if (std::abs(delta) <= 1.0e-13) {
-            break;
-        }
-    }
-    return eccentric_anomaly;
-}
-
 double orbital_reference_time(const LensParameters& params)
 {
     return params.tfix != 0.0 ? params.tfix : params.t0;
 }
 
 struct KeplerGeometry {
-    double ar = std::numeric_limits<double>::quiet_NaN();
-    double smix = std::numeric_limits<double>::quiet_NaN();
-    double sqsmix = std::numeric_limits<double>::quiet_NaN();
-    double w11 = std::numeric_limits<double>::quiet_NaN();
-    double w22 = std::numeric_limits<double>::quiet_NaN();
-    double w33 = std::numeric_limits<double>::quiet_NaN();
-    double w12 = std::numeric_limits<double>::quiet_NaN();
-    double wt2 = std::numeric_limits<double>::quiet_NaN();
-    double arm1 = std::numeric_limits<double>::quiet_NaN();
-    double arm2 = std::numeric_limits<double>::quiet_NaN();
-    double mean_motion = std::numeric_limits<double>::quiet_NaN();
-    std::array<double, 3> z_axis{};
-    std::array<double, 3> x_axis{};
-    double x_norm = std::numeric_limits<double>::quiet_NaN();
-    double eccentricity = std::numeric_limits<double>::quiet_NaN();
+    double ar = 0., motion = 0., b = 0., c = 0.;
     bool valid = false;
 };
 
 KeplerGeometry make_kepler_geometry(
     double w1, double w2, double w3, double szs, double ar)
 {
-    KeplerGeometry out;
-    if (!std::isfinite(w1) || !std::isfinite(w2) || !std::isfinite(w3)
-        || !std::isfinite(szs) || !std::isfinite(ar) || ar <= 0.5) {
-        return out;
-    }
+    if (!(ar > 0.5) || !std::isfinite(ar)) return {};
+    ar += kBranchEps;
+    const double r2 = 1. + szs*szs;
+    const double speed2 = (w1*w1 + w3*w3) + w2*w2;
+    const double motion = std::sqrt(speed2 / ((2.*ar-1.)*r2)) / ar;
+    if (!(motion > 0.) || !std::isfinite(motion)) return {};
 
-    out.ar = ar + kBranchEps;
-    out.smix = 1.0 + szs * szs;
-    out.sqsmix = std::sqrt(out.smix);
-    out.w11 = w1 * w1;
-    out.w22 = w2 * w2;
-    out.w33 = w3 * w3;
-    out.w12 = out.w11 + out.w22;
-    out.wt2 = out.w12 + out.w33;
-    out.arm1 = out.ar - 1.0;
-    out.arm2 = 2.0 * out.ar - 1.0;
-    if (!std::isfinite(out.wt2) || out.wt2 <= 0.0
-        || !std::isfinite(out.smix) || !std::isfinite(out.arm2)
-        || out.arm2 <= 0.0) {
-        return out;
-    }
-
-    out.mean_motion = std::sqrt(out.wt2 / out.arm2 / out.smix) / out.ar;
-    out.z_axis = normalize({-szs * w2, szs * w1 - w3, w2});
-    out.x_axis = {
-        -out.ar * out.w11 + out.arm1 * out.w22
-            - out.arm2 * szs * w1 * w3 + out.arm1 * out.w33,
-        -out.arm2 * w2 * (w1 + szs * w3),
-        out.arm1 * szs * out.w12 - out.arm2 * w1 * w3
-            - out.ar * szs * out.w33,
-    };
-    out.x_norm = safe_sqrt(dot(out.x_axis, out.x_axis));
-    out.eccentricity = out.x_norm / (out.ar * out.sqsmix * out.wt2);
-    out.valid = std::isfinite(out.mean_motion) && out.mean_motion > 0.0
-        && std::isfinite(out.z_axis[0]) && std::isfinite(out.z_axis[1])
-        && std::isfinite(out.z_axis[2])
-        && std::isfinite(out.x_norm) && out.x_norm > 0.0
-        && std::isfinite(out.eccentricity)
-        && out.eccentricity >= 0.0 && out.eccentricity < 1.0;
-    return out;
+    // Express the reference phase directly in terms of radius and
+    // radial velocity. Neither an apsis nor a circle needs a special axis.
+    const double b = 1. - 1./ar;
+    const double c = (w1 + szs*w3)/(motion*ar*ar*r2);
+    const bool angular_momentum = w2 != 0. || szs*w1 != w3;
+    return {ar, motion, b, c, angular_momentum && b*b+c*c < 1.};
 }
 
 } // namespace
+
+double kepler_increment(double mean, double b, double c)
+{
+    // D - b sin(D) + c (1-cos(D)) = mean. Its derivative is at
+    // least 1-e > 0 and the periodic correction is bounded by 2e.
+    constexpr double turn = 6.28318530717958647693;
+    constexpr double eps = 4.*std::numeric_limits<double>::epsilon();
+    constexpr double invalid = std::numeric_limits<double>::quiet_NaN();
+    if (!std::isfinite(mean) || !(b*b + c*c < 1.)) return invalid;
+    if (std::abs(mean) > .5*turn) mean = std::remainder(mean, turn);
+    if (mean == 0.) return 0.;
+    double lo = mean-2., hi = mean+2., d = mean;
+    for (int i=0; i<96; ++i) {
+        const double half = std::sin(.5*d), ch = std::cos(.5*d);
+        const double sn = 2.*half*ch, versine = 2.*half*half, cs = 1.-versine;
+        double residual = (d-mean) - b*sn + c*versine;
+        double slope = (1.-b*cs) + c*sn;
+        // Near periapsis D-sin(D) can be much smaller than D.
+        if (b > .9 && std::abs(d) < .125) {
+            const double u = d*d;
+            const double cubic = d*u*(1./6.-u*(1./120.-u*(1./5040.-u*(1./362880.-u/39916800.))));
+            residual = ((1.-b)*d + b*cubic) + c*versine - mean;
+            slope = ((1.-b) + b*versine) + c*sn;
+        }
+        if (residual == 0.) return d;
+        if (residual > 0.) hi=d;
+        else lo=d;
+        const double mid = .5*(lo+hi);
+        if (mid == lo || mid == hi) return mid;
+        if (i < 12 && slope > 0.) {
+            // A Halley step normally converges cubically. Accept it only
+            // inside the bracket; bisection also handles a singular step.
+            const double denom = slope*slope - .5*residual*(b*sn + c*cs);
+            const double next = denom > 0. ? d - residual*slope/denom : mid;
+            if (next == d) return d;
+            if (next > lo && next < hi) {
+                if (std::abs(next-d) <= eps*std::abs(d)) return next;
+                d = next;
+                continue;
+            }
+        }
+        d = mid;
+    }
+    return invalid;
+}
 
 bool kepler_orbit_is_valid(
     double w1, double w2, double w3, double szs, double ar)
@@ -199,67 +153,28 @@ OrbitalState kepler_orbital_motion_3d(
     double ar,
     double reference_time)
 {
-    struct PreparedOrbit {
-        std::array<double, 7> key{};
-        bool initialized = false;
-        bool valid = false;
-        double mean_motion = 0.0, eccentricity = 0.0, t_peri = 0.0;
-        double semi_major_axis = 0.0, minor_axis_factor = 0.0;
-        std::array<double, 3> x_axis{}, y_axis{};
-    };
-    // Only the anomaly changes with time. Exact keys avoid reusing geometry
-    // across model proposals; thread-local storage keeps callers independent.
-    thread_local PreparedOrbit prepared;
-    const std::array<double, 7> key{w1, w2, w3, szs, ar, separation, reference_time};
-    if (!prepared.initialized || prepared.key != key) {
-        const auto geometry = make_kepler_geometry(w1, w2, w3, szs, ar);
-        prepared = PreparedOrbit{};
-        prepared.initialized = true;
-        prepared.key = key;
-        prepared.valid = geometry.valid;
-        if (geometry.valid) {
-            prepared.mean_motion = geometry.mean_motion;
-            prepared.eccentricity = geometry.eccentricity;
-            prepared.x_axis = scale(geometry.x_axis, 1.0 / geometry.x_norm);
-            prepared.y_axis = cross(geometry.z_axis, prepared.x_axis);
-            const double conu = (prepared.x_axis[0] + prepared.x_axis[2]*szs) / geometry.sqsmix;
-            const double cos_e0 = std::clamp((conu + geometry.eccentricity) /
-                (1.0 + geometry.eccentricity*conu), -1.0, 1.0);
-            const double sign = (prepared.y_axis[0] + prepared.y_axis[2]*szs) > 0.0 ? 1.0 : -1.0;
-            const double e0 = std::acos(cos_e0)*sign;
-            const double sin_e0 = safe_sqrt(1.0-cos_e0*cos_e0)*sign;
-            prepared.t_peri = reference_time -
-                (e0-geometry.eccentricity*sin_e0)/geometry.mean_motion;
-            prepared.semi_major_axis = geometry.ar*separation*geometry.sqsmix;
-            prepared.minor_axis_factor = safe_sqrt(1.0-geometry.eccentricity*geometry.eccentricity);
-        }
+    // Reuse only the time-independent reference state.
+    thread_local KeplerGeometry orbit;
+    thread_local std::array<double,5> previous{};
+    const std::array<double,5> key{w1,w2,w3,szs,ar};
+    if (previous != key) {
+        orbit = make_kepler_geometry(w1,w2,w3,szs,ar);
+        previous = key;
     }
-    if (!prepared.valid) {
+    if (!orbit.valid) {
         const double nan = std::numeric_limits<double>::quiet_NaN();
         return {nan, nan, nan};
     }
-    const double mean_motion = prepared.mean_motion;
-    const double eccentricity = prepared.eccentricity;
-    const double t_peri = prepared.t_peri;
-    const double semi_major_axis = prepared.semi_major_axis;
-    const auto& x_axis = prepared.x_axis;
-    const auto& y_axis = prepared.y_axis;
-
-    const double mean_anomaly = mean_motion * (time - t_peri);
-    const double eccentric_anomaly = solve_kepler_newton(mean_anomaly, eccentricity);
-    const double cos_e = std::cos(eccentric_anomaly);
-    const double sin_e = std::sin(eccentric_anomaly);
-    const double r0 = semi_major_axis * (cos_e - eccentricity);
-    const double r1 = semi_major_axis * prepared.minor_axis_factor * sin_e;
-
-    const double x0 = r0 * x_axis[0] + r1 * y_axis[0];
-    const double x1 = r0 * x_axis[1] + r1 * y_axis[1];
-    const double x2 = r0 * x_axis[2] + r1 * y_axis[2];
-
+    const double d = kepler_increment(orbit.motion*(time-reference_time), orbit.b, orbit.c);
+    const double half = std::sin(.5*d), versine = 2.*half*half;
+    // Lagrange f and g propagate the initial 3-D position and velocity.
+    const double f = 1. - orbit.ar*versine;
+    const double g = ((1.-orbit.b)*std::sin(d) + orbit.c*versine)/orbit.motion;
+    const double x = f + w1*g, y = w2*g;
     OrbitalState state;
-    state.separation = std::sqrt(x0 * x0 + x1 * x1);
-    state.angle = angle + std::atan2(x1, x0);
-    state.line_of_sight_separation = x2;
+    state.separation = separation*std::sqrt(x*x+y*y);
+    state.angle = angle + std::atan2(y,x);
+    state.line_of_sight_separation = separation*(szs*f+w3*g);
     return state;
 }
 

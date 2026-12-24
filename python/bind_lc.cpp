@@ -289,30 +289,24 @@ bool kepler_projection(const OrbitJet& dt, const OrbitJet& motion, const OrbitJe
                        const OrbitJet& g2, OrbitJet& x, OrbitJet& y)
 {
     const OrbitJet mean = motion * dt;
-    double anomaly = mean.value;
-    for (int iteration = 0; iteration < 16; ++iteration) {
-        const double sn = std::sin(anomaly), cs = std::cos(anomaly);
-        const double half = std::sin(.5 * anomaly), one_minus_cos = 2.*half*half;
-        const double slope = 1. - b.value*cs + c.value*sn;
-        const double step = ((anomaly - mean.value) - b.value*sn + c.value*one_minus_cos)/slope;
-        if (std::abs(step) <= 4.e-15 * std::max(1., std::abs(anomaly))) {
-            OrbitJet delta(anomaly);
-            for (size_t j = 0; j < delta.derivative.size(); ++j)
-                delta.derivative[j] = (mean.derivative[j] + sn*b.derivative[j]
-                                      - one_minus_cos*c.derivative[j])/slope;
-            const OrbitJet half_sine = scalar_sin(.5 * delta);
-            const OrbitJet versine = 2.*half_sine*half_sine;
-            // Lagrange f,g coefficients propagate the reference position
-            // and velocity directly, including through a full revolution.
-            const OrbitJet f = 1. - ar*versine;
-            const OrbitJet g = ((1.-b)*scalar_sin(delta) + c*versine)/motion;
-            x = f + g*g1;
-            y = g*g2;
-            return true;
-        }
-        anomaly -= step;
-    }
-    return false;
+    const double anomaly = lcbinint::model::kepler_increment(mean.value, b.value, c.value);
+    if (!std::isfinite(anomaly)) return false;
+    const double sn = std::sin(anomaly), cs = std::cos(anomaly);
+    const double half = std::sin(.5 * anomaly), one_minus_cos = 2.*half*half;
+    const double slope = (b.value > .9 ? (1.-b.value) + b.value*one_minus_cos
+                                       : 1.-b.value*cs) + c.value*sn;
+    if (!(slope > 0.)) return false;
+    OrbitJet delta(anomaly);
+    for (size_t j = 0; j < delta.derivative.size(); ++j)
+        delta.derivative[j] = (mean.derivative[j] + sn*b.derivative[j]
+                              - one_minus_cos*c.derivative[j])/slope;
+    const OrbitJet half_sine = scalar_sin(.5 * delta);
+    const OrbitJet versine = 2.*half_sine*half_sine;
+    const OrbitJet f = 1. - ar*versine;
+    const OrbitJet g = ((1.-b)*scalar_sin(delta) + c*versine)/motion;
+    x = f + g*g1;
+    y = g*g2;
+    return true;
 }
 
 py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
@@ -342,9 +336,8 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
         frequency = scalar_sqrt((transverse + g2*g2) / ((2.*ar-1.)*r2))/ar;
         b = 1. - 1./ar;
         c = (g1 + sz*g3)/(frequency*ar*ar*r2);
-        // The element-based primal becomes ill-conditioned at apsis or e=1.
-        if (!(std::abs(c.value) > 1.e-7 && std::hypot(b.value,c.value) < .95))
-            return py::none();
+        if (!lcbinint::model::kepler_orbit_is_valid(
+                g1.value, g2.value, g3.value, sz.value, axis.value)) return py::none();
     } else {
         // The clamped inclination convention uses a different initial velocity.
         if (inclined && g3.value <= 1.e-8) return py::none();

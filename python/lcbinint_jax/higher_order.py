@@ -82,15 +82,61 @@ def _normalize(value):
     return value / jnp.where(norm > 0.0, norm, jnp.nan)
 
 
+@jax.custom_jvp
+def _kepler_increment(mean, b, c):
+    """Solve the monotone relative Kepler equation on one turn."""
+    dtype = jnp.result_type(mean, b, c, 1.0)
+    mean, b, c = jnp.broadcast_arrays(*(jnp.asarray(x, dtype=dtype) for x in (mean, b, c)))
+    turn = 2.0 * _PI
+    mean = mean - turn * jnp.rint(mean / turn)
+    eps = 4.0 * jnp.finfo(mean.dtype).eps
+    valid = jnp.isfinite(mean) & (b*b + c*c < 1.0)
+
+    def pending(state):
+        i, _, _, _, active = state
+        return (i < 96) & jnp.any(active)
+
+    def step(state):
+        i, lo, hi, d, active = state
+        sn, cs = jnp.sin(d), jnp.cos(d)
+        versine = 2.0 * jnp.sin(0.5*d)**2
+        # Avoid loss of the cubic term close to periapsis.
+        u = d*d
+        cubic = d*u*(1/6 - u*(1/120 - u*(1/5040 - u*(1/362880 - u/39916800))))
+        small = (b > 0.9) & (jnp.abs(d) < 0.125)
+        residual = jnp.where(small, (1-b)*d + b*cubic + c*versine - mean,
+                             (d-mean) - b*sn + c*versine)
+        slope = jnp.where(small, (1-b) + b*versine, 1-b*cs) + c*sn
+        lo = jnp.where(residual < 0, d, lo)
+        hi = jnp.where(residual > 0, d, hi)
+        mid = 0.5*(lo+hi)
+        denom = slope*slope - 0.5*residual*(b*sn + c*cs)
+        trial = d - residual*slope / jnp.where(denom > 0, denom, 1.0)
+        halley = (i < 12) & (slope > 0) & (denom > 0) & (trial >= lo) & (trial <= hi)
+        done = ((residual == 0) | (mid == lo) | (mid == hi)
+                | (halley & (jnp.abs(trial-d) <= eps*jnp.abs(d))))
+        update = jnp.where(halley, trial, mid)
+        d = jnp.where(active & (residual != 0), update, d)
+        return i+1, lo, hi, d, active & ~done
+
+    initial = (0, mean-2., mean+2., mean, valid & (mean != 0))
+    _, _, _, result, unresolved = jax.lax.while_loop(pending, step, initial)
+    return jnp.where(valid & ~unresolved, result, jnp.nan)
+
+
+@_kepler_increment.defjvp
+def _kepler_increment_jvp(primals, tangents):
+    mean, b, c = primals
+    dmean, db, dc = tangents
+    d = _kepler_increment(mean, b, c)
+    sn = jnp.sin(d)
+    versine = 2.0 * jnp.sin(0.5*d)**2
+    slope = jnp.where(b > 0.9, (1-b) + b*versine, 1-b*jnp.cos(d)) + c*sn
+    return d, (dmean + sn*db - versine*dc) / slope
+
+
 def _solve_kepler(mean_anomaly, eccentricity):
-    eccentric_anomaly = mean_anomaly + eccentricity * jnp.sin(mean_anomaly)
-
-    def iteration(_, current):
-        residual = current - eccentricity * jnp.sin(current) - mean_anomaly
-        derivative = 1.0 - eccentricity * jnp.cos(current)
-        return current - residual / derivative
-
-    return jax.lax.fori_loop(0, 10, iteration, eccentric_anomaly)
+    return _kepler_increment(mean_anomaly, eccentricity, 0.0)
 
 
 def circular_orbital_motion(
@@ -193,67 +239,25 @@ def kepler_orbital_motion(
     time = jnp.asarray(time)
     ar = semimajor_axis_ratio + _BRANCH_EPS
     szs = line_of_sight_ratio
-    smix = 1.0 + szs * szs
-    sqsmix = _safe_sqrt(smix)
-    w11 = w1 * w1
-    w22 = w2 * w2
-    w33 = w3 * w3
-    w12 = w11 + w22
-    wt2 = w12 + w33
-    arm1 = ar - 1.0
-    arm2 = 2.0 * ar - 1.0
-    mean_motion = _safe_sqrt(wt2 / arm2 / smix) / ar
-
-    z_axis = _normalize(jnp.asarray((-szs * w2, szs * w1 - w3, w2)))
-    x_axis_unscaled = jnp.asarray(
-        (
-            -ar * w11 + arm1 * w22 - arm2 * szs * w1 * w3 + arm1 * w33,
-            -arm2 * w2 * (w1 + szs * w3),
-            arm1 * szs * w12 - arm2 * w1 * w3 - ar * szs * w33,
-        )
-    )
-    x_norm = _safe_sqrt(jnp.sum(x_axis_unscaled * x_axis_unscaled))
-    x_axis = x_axis_unscaled / x_norm
-    eccentricity = x_norm / (ar * sqsmix * wt2)
-    y_axis = jnp.cross(z_axis, x_axis)
-
-    conu = (x_axis[0] + x_axis[2] * szs) / sqsmix
-    cos_e0 = jnp.clip(
-        (conu + eccentricity) / (1.0 + eccentricity * conu),
-        -1.0,
-        1.0,
-    )
-    sign = jnp.where(y_axis[0] + y_axis[2] * szs > 0.0, 1.0, -1.0)
-    e0 = jnp.arccos(cos_e0) * sign
-    sin_e0 = _safe_sqrt(1.0 - cos_e0 * cos_e0) * sign
-    time_periapsis = reference_time - (
-        e0 - eccentricity * sin_e0
-    ) / mean_motion
-    semimajor_axis = ar * separation * sqsmix
-
-    mean_anomaly = mean_motion * (time - time_periapsis)
-    eccentric_anomaly = _solve_kepler(mean_anomaly, eccentricity)
-    r0 = semimajor_axis * (jnp.cos(eccentric_anomaly) - eccentricity)
-    r1 = (
-        semimajor_axis
-        * _safe_sqrt(1.0 - eccentricity * eccentricity)
-        * jnp.sin(eccentric_anomaly)
-    )
-    position = r0[..., None] * x_axis + r1[..., None] * y_axis
-    projected_separation = _safe_sqrt(
-        position[..., 0] * position[..., 0]
-        + position[..., 1] * position[..., 1]
-    )
-    projected_angle = angle + jnp.arctan2(position[..., 1], position[..., 0])
+    r2 = 1.0 + szs*szs
+    speed2 = (w1*w1 + w3*w3) + w2*w2
+    mean_motion = _safe_sqrt(speed2 / ((2.0*ar-1.0)*r2)) / ar
+    # e*cos(E0), e*sin(E0) stay smooth at both apsides and at e=0.
+    b = 1.0 - 1.0/ar
+    c = (w1 + szs*w3) / (mean_motion*ar*ar*r2)
+    d = _kepler_increment(mean_motion*(time-reference_time), b, c)
+    versine = 2.0 * jnp.sin(0.5*d)**2
+    f = 1.0 - ar*versine
+    g = ((1.0-b)*jnp.sin(d) + c*versine) / mean_motion
+    x, y = f + w1*g, w2*g
+    projected_separation = separation * _safe_sqrt(x*x + y*y)
+    projected_angle = angle + jnp.arctan2(y, x)
+    line_of_sight = separation * (szs*f + w3*g)
     valid_geometry = (
         jnp.isfinite(mean_motion)
         & (mean_motion > 0.0)
-        & jnp.all(jnp.isfinite(z_axis))
-        & jnp.isfinite(x_norm)
-        & (x_norm > 0.0)
-        & jnp.isfinite(eccentricity)
-        & (eccentricity >= 0.0)
-        & (eccentricity < 1.0)
+        & ((w2 != 0.0) | (szs*w1 != w3))
+        & (b*b + c*c < 1.0)
         & (semimajor_axis_ratio > 0.5)
     )
     valid = (
@@ -265,7 +269,7 @@ def kepler_orbital_motion(
     return OrbitalState(
         jnp.where(valid, projected_separation, jnp.nan),
         jnp.where(valid, projected_angle, jnp.nan),
-        jnp.where(valid, position[..., 2], jnp.nan),
+        jnp.where(valid, line_of_sight, jnp.nan),
         valid,
     )
 
@@ -550,17 +554,22 @@ def space_parallax_offsets(
     return jnp.where(valid, tau, jnp.nan), jnp.where(valid, beta, jnp.nan)
 
 
-def _keplerian_position(time, reference_time, period, eccentricity, periapsis):
-    mean_anomaly = 2.0 * _PI / period * (time - reference_time) + periapsis
-    eccentric_anomaly = _solve_kepler(mean_anomaly, eccentricity)
-    return jnp.stack(
-        (
-            jnp.cos(eccentric_anomaly) - eccentricity,
-            _safe_sqrt(1.0 - eccentricity * eccentricity)
-            * jnp.sin(eccentric_anomaly),
-        ),
-        axis=-1,
-    )
+def _keplerian_deviation(cycles, eccentricity, periapsis):
+    e0 = _solve_kepler(periapsis, eccentricity)
+    b = eccentricity * jnp.cos(e0)
+    c = eccentricity * jnp.sin(e0)
+    minor = _safe_sqrt((1.0 - eccentricity) * (1.0 + eccentricity))
+
+    def offset(dt):
+        half = 0.5 * _kepler_increment(2.0 * _PI * dt, b, c)
+        chord = 2.0 * jnp.sin(half)
+        return -chord * jnp.sin(e0 + half), minor * chord * jnp.cos(e0 + half)
+
+    # Keep the native forward secant independent of the absolute date.
+    step = 1.e-7
+    dx, dy = offset(cycles)
+    sx, sy = offset(step)
+    return dx - (cycles / step) * sx, dy - (cycles / step) * sy
 
 
 def xallarap_offsets(
@@ -587,34 +596,10 @@ def xallarap_offsets(
         active_eccentricity = (
             0.0 if mode == "circular_elements" else eccentricity
         )
-        position = _keplerian_position(
-            time,
-            reference_time,
-            period,
-            active_eccentricity,
-            periapsis,
+        dx, displacement1 = _keplerian_deviation(
+            (time - reference_time) / period, active_eccentricity, periapsis
         )
-        position0 = _keplerian_position(
-            reference_time,
-            reference_time,
-            period,
-            active_eccentricity,
-            periapsis,
-        )
-        small_step = period * 1.0e-7
-        position_step = _keplerian_position(
-            reference_time + small_step,
-            reference_time,
-            period,
-            active_eccentricity,
-            periapsis,
-        )
-        velocity0 = (position_step - position0) / small_step
-        deviation = (
-            position - position0 - (time - reference_time)[..., None] * velocity0
-        )
-        displacement0 = jnp.sin(inclination) * deviation[..., 0]
-        displacement1 = deviation[..., 1]
+        displacement0 = jnp.sin(inclination) * dx
         return (
             xi_1 * displacement0 + xi_2 * displacement1,
             xi_2 * displacement0 - xi_1 * displacement1,

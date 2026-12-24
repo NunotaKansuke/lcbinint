@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <cstdlib>
 #include <fstream>
 #include <limits>
@@ -317,54 +318,41 @@ private:
     ProjectedEarthState reference_state_ = {};
 };
 
-double solve_kepler(double mean_anomaly, double eccentricity)
-{
-    double E = mean_anomaly + eccentricity * std::sin(mean_anomaly);
-    for (int i = 0; i < 10; ++i) {
-        const double f = E - eccentricity * std::sin(E) - mean_anomaly;
-        const double fp = 1.0 - eccentricity * std::cos(E);
-        const double delta = f / fp;
-        E -= delta;
-        if (std::abs(delta) < 1.0e-13) {
-            break;
-        }
+// Displacement on the unit ellipse from the reference eccentric anomaly.
+// Use the difference identities even for the short forward velocity step.
+struct SourceOrbit {
+    double anomaly, b, c, minor;
+    std::array<double, 2> step;
+
+    std::array<double, 2> offset(double cycles) const
+    {
+        const double half = .5 * kepler_increment(2. * kPi * cycles, b, c);
+        const double chord = 2. * std::sin(half);
+        return {-chord * std::sin(anomaly + half),
+                minor * chord * std::cos(anomaly + half)};
     }
-    return E;
-}
+};
 
-// Returns the orbital position (x, y) in the orbital plane at time t,
-// normalized to semi-major axis = 1. The mean anomaly at t=t0 is peri_xa.
-std::array<double, 2> keplerian_position(
-    double time, double t0, double period, double ecc, double peri)
-{
-    const double mean_anom = 2.0 * kPi / period * (time - t0) + peri;
-    const double E = solve_kepler(mean_anom, ecc);
-    const double cos_E = std::cos(E);
-    const double sin_E = std::sin(E);
-    const double r = 1.0 - ecc * cos_E;
-    const double sqrt_1me2 = std::sqrt(std::max(0.0, 1.0 - ecc * ecc));
-    const double cos_f = (cos_E - ecc) / r;
-    const double sin_f = sqrt_1me2 * sin_E / r;
-    return {r * cos_f, r * sin_f};
-}
-
-// Deviation of the Keplerian position at `time` from the linear trajectory
-// extrapolated from the velocity at `tref` (the same secular-trend removal
-// used by both xallarap *_ELEMENTS modes, which differ only in eccentricity).
 std::array<double, 2> keplerian_deviation_from_linear(
     double time, double tref, double period, double ecc, double peri)
 {
-    const auto pos_t = keplerian_position(time, tref, period, ecc, peri);
-    const auto pos_0 = keplerian_position(tref, tref, period, ecc, peri);
-    const double dt_small = period * 1.0e-7;
-    const auto pos_dt = keplerian_position(tref + dt_small, tref, period, ecc, peri);
-    const double vel_x0 = (pos_dt[0] - pos_0[0]) / dt_small;
-    const double vel_y0 = (pos_dt[1] - pos_0[1]) / dt_small;
-    const double elapsed = time - tref;
-    return {
-        pos_t[0] - pos_0[0] - vel_x0 * elapsed,
-        pos_t[1] - pos_0[1] - vel_y0 * elapsed,
-    };
+    // Preserve the 1e-7 period secant convention without adding a tiny
+    // time step to a large Julian date. Cache only dimensionless quantities.
+    constexpr double step = 1.e-7;
+    thread_local SourceOrbit orbit{};
+    thread_local std::optional<std::array<double, 2>> previous;
+    const std::array<double, 2> key{ecc, peri};
+    if (!previous || *previous != key) {
+        const double e0 = kepler_increment(peri, ecc, 0.);
+        orbit = {e0, ecc * std::cos(e0), ecc * std::sin(e0),
+                 std::sqrt((1. - ecc) * (1. + ecc)), {}};
+        orbit.step = orbit.offset(step);
+        previous = key;
+    }
+    const double cycles = (time - tref) / period;
+    const auto delta = orbit.offset(cycles);
+    return {delta[0] - (cycles / step) * orbit.step[0],
+            delta[1] - (cycles / step) * orbit.step[1]};
 }
 
 void apply_xallarap_deviation_to_tau_beta(
