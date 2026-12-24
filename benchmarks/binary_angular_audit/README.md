@@ -1,5 +1,19 @@
 # Binary angular audit
 
+Run `python moving.py --build BUILD_DIR --repeats 7` from this directory
+against each native build to compare circular and Keplerian binary orbits.
+The CSV reports median times for a public light-curve call with diagnostics
+after one warm-up. Both modes use the same epochs and absolute and relative
+tolerances of `1e-3`. The gradient time includes the value.
+
+The ten curves cover sparse and dense sampling, close and wide binaries,
+and a low mass ratio. The audit rejects unconverged values and missing
+required image support. It compares both value paths with a same-build
+`1e-7` run. The gradient difference is scaled by
+`max(1, abs(reference))` per component on epochs marked valid in the
+ordinary precision run. The tighter run can flag derivatives too, so this
+is a sensitivity check. It does not certify the derivative error.
+
 The [close peak audit](CLOSE_PEAK.md) checks the binary hexadecapole
 gradient selector against tighter scalar differences.
 

@@ -116,7 +116,29 @@ kepler_magnifications = kepler_curve(t, kepler_params)
 ```
 
 `g1`, `g2`, and `g3` remain the instantaneous orbital state at `t_ref`. The
-Keplerian mode additionally requires `lom_szs` and `lom_ar` in `params` to
-specify the line-of-sight separation and acceleration.
+additional parameter `lom_szs` is the signed line-of-sight separation divided
+by the projected separation. `lom_ar` is the semimajor axis divided by the
+three-dimensional separation at that epoch. The bound-orbit model requires
+`lom_ar > 0.5`, nonzero angular momentum and eccentricity below one. The
+calculation retains the historical offset of `1e-8` in the axis ratio.
+
+The solver propagates the reference position and velocity directly. A
+bracketed solve for the change in eccentric anomaly works at periapsis,
+apoapsis and on a circular orbit. The native and JAX derivatives follow
+from implicit differentiation of the same equation.
+
+When comparing orbital light curves with VBMicrolensing, verify the
+epoch at which the returned separation equals the input `s`. In a
+zero-parallax check with VBMicrolensing 5.5, the Keplerian orbit used
+`t0` even with a separate fixed `t0_par`. Set `t_ref=t0` for that comparison,
+or project the orbit at each epoch and compare static binaries.
+
+For a binary with changing projected separation, the angular integrator
+can share a caustic enclosure across nearby separations. Each source still
+needs its own clearance check before the hexadecapole approximation is
+eligible. If the enclosure cannot establish that clearance, the integrator
+uses the boundary calculation. Read `support_certified` where
+`support_required` is true, and check `value_converged` and `gradient_valid`
+separately.
 
 [Previous: Parallax](Parallax.md) · [Documentation home](readme.md) · [Next: Binary sources](BinarySources.md)

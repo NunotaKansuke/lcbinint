@@ -9722,6 +9722,9 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
     std::array<std::vector<BinaryImage>, 13>* image_stencil,
     bool audit_angular_gradient) const
 {
+    const double separation_step = binary_separation_seen_
+        ? std::abs(separation - binary_last_separation_)
+        : std::numeric_limits<double>::infinity();
     if (binary_separation_seen_ && separation != binary_last_separation_)
         binary_separation_changes_ = true;
     binary_separation_seen_ = true;
@@ -9756,6 +9759,9 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         return result_cache_;
     }
 
+    const bool moving_angular = settings_.varying_projected_separation &&
+        use_algebraic_boundary && barycentric_frame && !multipole_only_probe &&
+        settings_.binary_integration_chart == BinaryIntegrationChart::angular;
     PointSourceSafetyEvaluation point_safety;
     bool point_safety_available = false;
     double caustic_distance_out = std::numeric_limits<double>::infinity();
@@ -9864,10 +9870,16 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             (point_safety.diagnostic.quadrupole_indicator +
                 point_safety.diagnostic.cusp_indicator) *
             source_radius * source_radius;
-        constexpr double kPreflightPointSafety = 30.0;
         const double derivative_relative_error = estimated_error /
             std::max(std::abs(point_source_magnification), 1.0e-10);
-        if (kPreflightPointSafety * derivative_relative_error <= requested_relative &&
+        // Estimate the omitted fourth-order term as A*(delta A/A)^2.
+        // Its radius derivative scales as 4/rho. Reserve an empirical
+        // margin for large A/rho without penalizing wide, faint wings.
+        constexpr double radius_safety = 64.;
+        const bool radius_safe = !moving_angular ||
+            4.*radius_safety*estimated_error*derivative_relative_error <=
+                requested_relative*source_radius;
+        if (radius_safe && 30.*derivative_relative_error <= requested_relative &&
             (point_safety.topology_safe() || binary_point_topology_clearance(
                 separation, mass_ratio, source, source_radius))) {
             FiniteSourceDecision decision {
@@ -9908,19 +9920,24 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             *center_image_seeds, algebraic_settings, barycentric_frame, jacobian_out);
         return cache_and_return(std::move(result));
     };
-    // A changing projected separation prevents amortizing the distance and
-    // hexadecapole selector over the curve. Keep the local point/quad gate.
-    if (settings_.varying_projected_separation && use_algebraic_boundary &&
-        barycentric_frame && !multipole_only_probe &&
-        settings_.binary_integration_chart == BinaryIntegrationChart::angular)
-        return integrate_boundary();
-
     double refined_dist=0.0;
     bool topology_certified=false;
+    if (moving_angular) {
+        // Only try a phase cover if several epochs can share its separation
+        // interval. The step is a cost heuristic, never a clearance estimate.
+        const double width = std::min(.002*separation, 4.*source_radius);
+        if (separation_step > .25*width) return integrate_boundary();
+        const double required = std::max(3., settings_.hex_threshold)*source_radius;
+        refined_dist = detail::angular_orbital_caustic_tree().clearance(
+            separation, mass_ratio, source, required, width);
+        if (!(refined_dist > required)) return integrate_boundary();
+        topology_certified = true;
+    }
+
     // A single sampled caustic vertex inside the hex exclusion radius is
     // sufficient to select the deep solver. A miss cannot establish clearance.
     bool near_vertex = false;
-    if (use_algebraic_boundary && barycentric_frame &&
+    if (!topology_certified && use_algebraic_boundary && barycentric_frame &&
         settings_.binary_integration_chart == BinaryIntegrationChart::angular &&
         !(caustic_geometry_.bins > 0 && caustic_geometry_.separation == separation &&
           caustic_geometry_.mass_ratio == mass_ratio)) {
@@ -9967,7 +9984,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             cache.points.insert(cache.points.end(), points.begin(), points.end());
         }
     }
-    if (!near_vertex && use_algebraic_boundary && binary_separation_changes_ &&
+    if (!topology_certified && !near_vertex && use_algebraic_boundary && binary_separation_changes_ &&
         !has_binary_caustic_geometry(separation,mass_ratio)) {
         // Prove only the clearance needed to enter the hexadecapole branch.
         // A smaller lower bound makes its distance-based error test stricter.
@@ -9976,7 +9993,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             separation,mass_ratio,source,required,source_radius);
         topology_certified=refined_dist>required;
         if(!topology_certified)refined_dist=0.0;
-    } else if (!near_vertex) {
+    } else if (!topology_certified && !near_vertex) {
         const double bbox_margin = settings_.kinji_threshold * source_radius;
         constexpr bool adaptive_ir_requested = false;
         const double adaptive_bbox_margin = adaptive_ir_requested
@@ -10057,8 +10074,9 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         refined_dist >= kMeasuredTopologyReleaseDistance * source_radius;
     const bool effective_topology_safe =
         point_safety.topology_safe() || measured_topology_safe || topology_certified;
+    // For moving lenses only the strict preflight may release a point.
     const bool effective_point_source_safe =
-        point_safety.quadrupole_cusp_safe && effective_topology_safe;
+        !moving_angular && point_safety.quadrupole_cusp_safe && effective_topology_safe;
     const double hex_dist_threshold = settings_.hex_threshold * source_radius;
     const bool near_caustic = refined_dist < hex_dist_threshold;
     double rejected_hex_magnification = std::numeric_limits<double>::quiet_NaN();
@@ -10134,7 +10152,9 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             hex_threshold = std::min(hex_threshold, requested_relative / hex_safety);
         }
         bool gradient_budget_met = true;
-        if (hex.relative_error <= hex_threshold && jacobian_out &&
+        // Check the omitted term on the value path too for moving lenses.
+        // A successful caustic exclusion alone does not bound flux error.
+        if (hex.relative_error <= hex_threshold && (jacobian_out || moving_angular) &&
             settings_.binary_integration_chart == BinaryIntegrationChart::angular) {
             // The first omitted term scales as rho^6. Differentiation with
             // respect to rho multiplies it by 6/rho. Use the distance to the
@@ -10155,7 +10175,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
                 effective_algebraic_boundary_rtol * std::max(source_radius,
                     2.0 * std::abs(hex.quadratic_correction)));
             gradient_budget_met = next_derivative <= budget;
-            if (!gradient_budget_met && image_stencil &&
+            if (!gradient_budget_met && jacobian_out && image_stencil &&
                 settings_.limb_darkening_d == 0.) {
                 gradient_budget_met = check_hex_gradient(point_magnifier, separation, mass_ratio,
                     source, source_radius, settings_.limb_darkening_c, hex.magnification,

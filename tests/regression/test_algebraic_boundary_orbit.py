@@ -296,3 +296,48 @@ def test_sparse_orbital_errors_match_full_trajectory_jacobian(orbit):
     expected = np.einsum("ni,nip->np", local_error, np.abs(jacobian[rows, :, :-1]))
     np.testing.assert_allclose(bounds[:, [ordered.index(k) for k in names]], expected,
                                rtol=1e-10, atol=1e-16)
+
+
+@pytest.mark.parametrize("orbit", ["circular", "kepler"])
+def test_dense_moving_caustic_uses_certified_clearance(orbit):
+    p = dict(t0=0., u0=.03, tE=1., alpha=-.08, rho=.003, q=.001,
+             s=1., g1=.2, g2=.03, g3=.04)
+    if orbit == "kepler":
+        p.update(lom_szs=.7, lom_ar=1.3)
+    times = np.linspace(-.35, .65, 601)
+
+    def evaluate(tol):
+        return curve(orbit, limb=.5, tol=tol)(
+            times, p, with_gradient=True, with_diagnostics=True)
+
+    fast, reference = evaluate(1.e-3), evaluate(1.e-7)
+    methods = np.asarray(fast.diagnostics["finite_source_method_name"])
+    direct = np.asarray(reference.diagnostics["finite_source_method_name"]) == "algebraic_boundary"
+    check = (methods == "hexadecapole") & direct
+    assert np.any(check) and np.any(methods == "algebraic_boundary")
+    assert np.all(fast.value_converged & reference.value_converged)
+    for result in (fast, reference):
+        assert np.all(result.support_certified[result.support_required])
+    np.testing.assert_allclose(fast.magnifications, reference.magnifications, rtol=1.e-5)
+    assert np.all(fast.gradient_valid[check])
+    np.testing.assert_allclose(fast.gradients[check], reference.gradients[check],
+                               rtol=1.e-3, atol=1.e-3)
+
+
+def test_moving_planet_checks_omitted_terms_without_requesting_derivatives():
+    # Outside the caustic an accepted topology test can still leave a
+    # measurable sixth-order flux error, or a poor derivative in rho.
+    p = dict(t0=0., u0=.01, tE=1., alpha=-.08, rho=.001, q=.0001,
+             s=.95, g1=.03, g2=.03, g3=.04, lom_szs=.7, lom_ar=1.3)
+    times = np.linspace(-.35, .65, 1001)
+    model = curve("kepler", limb=.5, tol=1.e-3)
+    ordinary = model(times, p)
+    fused = model(times, p, with_gradient=True, with_diagnostics=True)
+    reference = curve("kepler", limb=.5, tol=1.e-7)(times, p, with_gradient=True)
+    for values in (ordinary.magnifications, fused.magnifications):
+        np.testing.assert_allclose(values, reference.magnifications, rtol=1.e-5)
+    j = fused.gradient_parameters.index("rho")
+    valid = fused.gradient_valid
+    assert np.count_nonzero(valid) > .99 * len(times)
+    np.testing.assert_allclose(fused.gradients[valid, j], reference.gradients[valid, j],
+                               atol=1.e-3, rtol=1.e-3)
