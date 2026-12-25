@@ -1,5 +1,7 @@
 """Compare disk and angular flux, centroid and every local first derivative."""
 
+import argparse
+
 import numpy as np
 
 import lcbinint as lc
@@ -51,25 +53,36 @@ def batches():
                 yield seed, triple, c, geometries(rng, triple, tracks=False)
 
 
-def audit():
+def audit(moment_order=1):
     print(lc._native.__file__)
     evaluate = lc._native._astrometry
     for seed, triple, c, x in batches():
-        ref, _, status = evaluate(x, c, 1e-5, True, True)
+        if triple and moment_order == 2:
+            continue
+        ref, _, status = evaluate(x, c, 1e-5, True, True, moment_order)
         if not status[:, 1].all():
             raise RuntimeError(f"unresolved reference at {x[status[:, 1] == 0]}")
         for partials in (False, True):
-            y, _, info = evaluate(x, c, 1e-4, partials, False)
+            y, _, info = evaluate(x, c, 1e-4, partials, False, moment_order)
             if not info[:, int(partials)].all():
                 raise RuntimeError(f"unresolved at {x[info[:, int(partials)] == 0]}")
             target = ref[:, :y.shape[1]]
             delta = np.abs(y - target)
             worst = np.max(delta / (1 + np.abs(target)))
-            centroid = np.max(delta[:, 0, 1:])
+            centroid = np.max(delta[:, 0, 1:3])
+            extra = ""
+            if moment_order == 2:
+                cov = y[:, 0, [3, 4, 4, 5]].reshape(-1, 2, 2)
+                if np.linalg.eigvalsh(cov).min() < -1e-12:
+                    raise RuntimeError("image covariance is not positive semidefinite")
+                extra = f" max_covariance={np.max(delta[:, 0, 3:]):.6g}"
             print(f"seed={seed} lenses={2+triple} c={c} n={len(x)} partials={partials} "
-                  f"max_scaled={worst:.6g} max_centroid={centroid:.6g}")
+                  f"max_scaled={worst:.6g} max_centroid={centroid:.6g}{extra}")
             np.testing.assert_allclose(y, target, atol=1e-4, rtol=1e-4, equal_nan=False)
 
 
 if __name__ == "__main__":
-    audit()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--covariance", action="store_true",
+                        help="include second moments on the binary configurations")
+    audit(2 if parser.parse_args().covariance else 1)

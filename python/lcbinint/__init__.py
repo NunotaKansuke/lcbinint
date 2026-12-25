@@ -1668,15 +1668,18 @@ class LightCurve:
         return tuple(names), gradients, valid
 
     def astrometry(self, times, params=None, *, with_gradient=False, tol=None,
-                   exact=False, **kwargs):
+                   exact=False, moment_order=1, **kwargs):
         """Compute flux, image centroid and centroid minus source in lens coordinates.
+
+        For a binary lens, moment_order=2 also returns the flux-normalized
+        central image covariance in squared Einstein-radius units.
 
         Set exact=True to bypass smooth-disk shortcuts. The integration remains
         numerical. The limb coefficient is fixed when taking derivatives.
         """
         from .astrometry import astrometry
         return astrometry(self, times, self._merge_params(params, **kwargs),
-                          with_gradient, tol, exact)
+                          with_gradient, tol, exact, moment_order)
 
     def __call__(
         self, times, params=None, *, with_gradient=False,

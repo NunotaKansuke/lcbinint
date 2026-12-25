@@ -14,10 +14,12 @@ namespace lcbinint::astrometry {
 using Z=std::complex<double>;
 constexpr double pi=3.14159265358979323846;
 
-// Rows hold normalized flux and the two uncentred first moments. The
-// remaining triples are derivatives in the same order as the input vector.
-template<int N> struct Packet {
-    std::array<double,3*(N+1)> v{},error{};
+// The value row holds flux, x, y and optionally xx, xy, yy. Derivative
+// rows follow in input order. D is fixed at compile time so the default
+// kernel allocates and refines only first moments.
+template<int N,int D=3> struct Packet {
+    static_assert(D==3 || D==6);
+    std::array<double,D*(N+1)> v{},error{};
     double& operator[](int i){return v[i];}
     void add(const Packet& b,double w=1.) {
         for(size_t i=0;i<v.size();++i) {
@@ -26,17 +28,28 @@ template<int N> struct Packet {
         }
     }
     void set(int row,double flux,Z moment) {
-        v[3*row]=flux;v[3*row+1]=moment.real();v[3*row+2]=moment.imag();
+        v[D*row]=flux;v[D*row+1]=moment.real();v[D*row+2]=moment.imag();
     }
-    Z moment(int row) const {return {v[3*row+1],v[3*row+2]};}
+    Z moment(int row) const {return {v[D*row+1],v[D*row+2]};}
 };
 
 enum class Method { point, disk, angular };
+
+// A batch owns its seeds. Only a verified centre can seed a neighbouring
+// finite-source solve with the same binary geometry.
+struct BinarySeeds {
+    int count=0;
+    double q=0.,s=0.;
+    Z source{};
+    Z image[5],shear[5];
+    double inverse_det[5];
+};
 
 struct Work {
     int nodes=0;
     bool regular=true;
     Method method=Method::point;
+    BinarySeeds* seeds=nullptr;
     void count(int n=1) {
         if((nodes+=n)>500000)throw std::runtime_error("astrometric quadrature budget exhausted");
     }
@@ -44,8 +57,8 @@ struct Work {
 
 // Evaluate flux, moment and tangent together. An outer panel inherits
 // radial/angular errors from its inner rule with positive weights.
-template<int N,class Function>
-Packet<N> integrate(Function&& f,double tol,Work& work,double a=0.,double b=pi,int depth=0) {
+template<int N,int D=3,class Function>
+Packet<N,D> integrate(Function&& f,double tol,Work& work,double a=0.,double b=pi,int depth=0) {
     // Triple tangents benefit from a single ordered sweep through all
     // continued arcs. Other packets can extend K15 in place to 31 nodes.
     constexpr int order=N==8?10:7;
@@ -53,7 +66,7 @@ Packet<N> integrate(Function&& f,double tol,Work& work,double a=0.,double b=pi,i
     using G=boost::math::quadrature::gauss<double,order>;
     const double mid=.5*(a+b),half=.5*(b-a);
     using E=ray_experiment::ExtendedAngularRule;
-    Packet<N> hi,lo,ext;
+    Packet<N,D> hi,lo,ext;
     for(int i=-order;i<=order;++i) {
         work.count();
         const int j=std::abs(i);
@@ -87,30 +100,52 @@ Packet<N> integrate(Function&& f,double tol,Work& work,double a=0.,double b=pi,i
         }
         if(!split)return ext;
     }
-    auto result=integrate<N>(f,tol,work,a,mid,depth+1);
-    result.add(integrate<N>(f,tol,work,mid,b,depth+1));
+    auto result=integrate<N,D>(f,tol,work,a,mid,depth+1);
+    result.add(integrate<N,D>(f,tol,work,mid,b,depth+1));
     return result;
 }
 
 // Keep the moment in the local lens frame until the quotient is formed.
-template<int N> void normalize(Packet<N>& p) {
+template<bool Propagate=true,int N,int D> void normalize(Packet<N,D>& p) {
     const double mu=p[0];
     if(!(mu>0.) || !std::isfinite(mu))throw std::runtime_error("invalid astrometric flux");
     const Z center=p.moment(0)/mu;
     p.set(0,mu,center);
     const double lower=std::max(mu-p.error[0],std::numeric_limits<double>::min());
-    for(int k=1;k<=2;++k)p.error[k]=(p.error[k]+std::abs(p[k])*p.error[0])/lower;
+    if constexpr(Propagate)for(int k=1;k<=2;++k)p.error[k]=(p.error[k]+std::abs(p[k])*p.error[0])/lower;
     for(int j=1;j<=N;++j) {
-        const int i=3*j;
+        const int i=D*j;
         const double d=p[i];
         p.set(j,d,(p.moment(j)-center*d)/mu);
-        for(int k=1;k<=2;++k)
+        if constexpr(Propagate)for(int k=1;k<=2;++k)
             p.error[i+k]=(p.error[i+k]+std::abs(p[k])*p.error[i]+
                 (std::abs(d)+p.error[i])*p.error[k]+std::abs(p[i+k])*p.error[0])/lower;
     }
+    if constexpr(D==6) {
+        // Normalize the raw second moments before subtracting C_i C_j.
+        // The error of a product includes the product of the two errors.
+        auto product_error=[&](int a,int b) {
+            return std::abs(p[a])*p.error[b]+(std::abs(p[b])+p.error[b])*p.error[a];
+        };
+        for(int k=3;k<6;++k) {
+            const int a=k==5?2:1,b=k==3?1:2;
+            const double raw=p[k]/mu;
+            const double err=(p.error[k]+std::abs(raw)*p.error[0])/lower;
+            for(int j=1;j<=N;++j) {
+                const int i=D*j;
+                const double derivative=(p[i+k]-raw*p[i])/mu;
+                if constexpr(Propagate)p.error[i+k]=(p.error[i+k]+std::abs(raw)*p.error[i]+
+                    (std::abs(p[i])+p.error[i])*err+std::abs(derivative)*p.error[0])/lower+
+                    product_error(i+a,b)+product_error(a,i+b);
+                p[i+k]=derivative-p[i+a]*p[b]-p[a]*p[i+b];
+            }
+            if constexpr(Propagate)p.error[k]=err+product_error(a,b);
+            p[k]=raw-p[a]*p[b];
+        }
+    }
 }
 
-template<int N,int L> Packet<N> evaluate(const double*,double,double,Work&,bool);
-template<int N> Packet<N> binary_disk(const double*,double,double,Work&);
+template<int N,int L,int D=3> Packet<N,D> evaluate(const double*,double,double,Work&,bool);
+template<int N,int D=3> Packet<N,D> binary_disk(const double*,double,double,Work&);
 template<int N> Packet<N> triple_disk(const double*,double,double,Work&);
 } // namespace lcbinint::astrometry

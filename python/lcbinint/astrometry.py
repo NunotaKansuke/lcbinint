@@ -33,6 +33,10 @@ class AstrometryResult:
     shift_gradients: object = None
     gradient_valid: object = None
     gradient_parameters: tuple = ()
+    covariance: object = None
+    covariance_gradients: object = None
+    covariance_error: object = None
+    covariance_gradient_error: object = None
 
 
 _CORE = ("t0", "u0", "tE", "alpha", "rho", "q", "s")
@@ -119,18 +123,22 @@ def _static_jacobian(curve, t, p, frame, vbm, triple):
 
 
 @lru_cache(32)
-def _jax_kernel(limb, tol, exact, explicit):
+def _jax_kernel(limb, tol, exact, explicit, moment_order):
     import jax
     import jax.numpy as jnp
 
+    width = 6 if moment_order == 2 else 3
+    full_error = moment_order == 2 and explicit
+
     def callback(x, grad):
-        data, errors, info = _native._astrometry(x, limb, tol, grad, exact)
-        return data, errors[:, 0].copy(), info
+        data, errors, info = _native._astrometry(x, limb, tol, grad, exact, moment_order)
+        return data, errors if full_error else errors[:, 0].copy(), info
 
     def run(x, grad):
         n, k = x.shape
-        signature = (jax.ShapeDtypeStruct((n, 1 + k * grad, 3), jnp.float64),
-                     jax.ShapeDtypeStruct((n, 3), jnp.float64),
+        shape = (n, 1 + k * grad, width)
+        signature = (jax.ShapeDtypeStruct(shape, jnp.float64),
+                     jax.ShapeDtypeStruct(shape if full_error else (n, width), jnp.float64),
                      jax.ShapeDtypeStruct((n, 4), jnp.int32))
         return jax.pure_callback(lambda y: callback(y, grad), signature, x,
                                  vmap_method="sequential")
@@ -156,14 +164,26 @@ def _jax_kernel(limb, tol, exact, explicit):
 def _register_result():
     import jax
     jax.tree_util.register_dataclass(
-        AstrometryResult, data_fields=[f.name for f in fields(AstrometryResult)[:-1]],
+        AstrometryResult, data_fields=[f.name for f in fields(AstrometryResult)
+                                       if f.name != "gradient_parameters"],
         meta_fields=["gradient_parameters"])
 
 
-def astrometry(curve, times, params, with_gradient, tol, exact):
+def _symmetric(xp, components):
+    """Expand the native xx, xy, yy columns, preserving a final parameter axis."""
+    xx, xy, yy = (components[:, j] for j in range(3))
+    return xp.stack((xp.stack((xx, xy), axis=1), xp.stack((xy, yy), axis=1)), axis=1)
+
+
+def astrometry(curve, times, params, with_gradient, tol, exact, moment_order=1):
     native, options = curve._native, curve.options
     if native.source != "single" or native.lens not in ("binary", "triple"):
         raise NotImplementedError("astrometry requires one source and a binary or triple lens")
+    if (not isinstance(moment_order, (int, np.integer)) or isinstance(moment_order, bool)
+            or moment_order not in (1, 2)):
+        raise ValueError("moment_order must be 1 or 2")
+    if moment_order == 2 and native.lens != "binary":
+        raise NotImplementedError("moment_order=2 requires a binary lens")
     if options.param_type not in ("vbm", "vbm_center_of_mass", "center_of_mass"):
         raise NotImplementedError("astrometry requires VBM or center_of_mass coordinates")
     curve._validate_time_limit(times)
@@ -223,14 +243,16 @@ def astrometry(curve, times, params, with_gradient, tol, exact):
             mask = mask & (p["sep2"] > 0) & (geom[:, 3] + geom[:, 4] < 1.)
         safe = xp.array([1., 1., 0., .1, .1, 1., 0., 1.] if triple
                         else [1., 1., 0., .1, 1.])
-        data, error, info = _jax_kernel(float(c), tol, exact, with_gradient)(
+        data, error, info = _jax_kernel(float(c), tol, exact, with_gradient, moment_order)(
             xp.where(mask[:, None], geom, safe))
+        if moment_order == 2 and with_gradient:
+            errors, error = error, error[:, 0]
         data = xp.where(mask[:, None, None], data, xp.nan)
     else:
         xp = np
         mask = True
         source, origin, rotation = map(np.asarray, (source, origin, rotation))
-        data, errors, info = _native._astrometry(geom, c, tol, with_gradient, exact)
+        data, errors, info = _native._astrometry(geom, c, tol, with_gradient, exact, moment_order)
         error = errors[:, 0]
 
     def xy(z):
@@ -243,7 +265,7 @@ def astrometry(curve, times, params, with_gradient, tol, exact):
         err = xp.abs(rotation.real) * finite + xp.abs(rotation.imag) * finite[:, ::-1]
         err = xp.where((info[:, 2] >= 0)[:, None], err, xp.inf)
     else:
-        err = error[:, 1:]
+        err = error[:, 1:3]
     method, flux_error = info[:, 2], error[:, 0]
     if options.jax:
         method = xp.where(mask, method, -1)
@@ -260,6 +282,23 @@ def astrometry(curve, times, params, with_gradient, tol, exact):
         extra = dict(gradients=values[:, 0], centroid_gradients=grads,
                      shift_gradients=xy(dc - dw).swapaxes(1, 2),
                      gradient_valid=ok, gradient_parameters=names)
+    if moment_order == 2:
+        # Binary coordinates differ by translation and R = +/- identity.
+        # Thus R Q R^T = Q, including when the separation varies with time.
+        cov_error = error[:, 3:]
+        if options.jax:
+            cov_error = xp.where(mask[:, None], cov_error, xp.inf)
+        extra.update(covariance=_symmetric(xp, data[:, 0, 3:]),
+                     covariance_error=_symmetric(xp, cov_error))
+        if with_gradient:
+            # Propagate the local absolute errors through the same Jacobian.
+            usable = xp.isfinite(errors[:, 1:, 3:])
+            local_errors = xp.where(usable, errors[:, 1:, 3:], 0.)
+            grad_error = xp.einsum("nki,nkp->nip", local_errors, xp.abs(transform))
+            grad_error = xp.where((ok & xp.all(usable, axis=(1, 2)))[:, None, None],
+                                  grad_error, xp.inf)
+            extra.update(covariance_gradients=_symmetric(xp, values[:, 3:]),
+                         covariance_gradient_error=_symmetric(xp, grad_error))
     return AstrometryResult(xp.asarray(t), data[:, 0, 0], xy(source), xy(center),
                             xy(center - source), (info[:, 0] != 0) & mask,
                             method, info[:, 3], err, flux_error, **extra)

@@ -32,7 +32,36 @@ fixed limb coefficients and nominal tolerances of 1e-4. Their error estimators
 and stopping criteria differ. Cross-library differences measure agreement
 and do not establish an absolute error bound.
 
-## Example measurement
+## Binary image covariance
+
+Run `"$BUILD/astro"` and `"$BUILD/astro" --covariance` to time first and second
+moments respectively. The second command runs only the binary tracks. Each
+pass starts with empty image seeds. Nearby epochs at fixed lens geometry
+can reuse the previous images after clearance and root checks. The benefit
+depends on the ordering and spacing of the source positions.
+
+The table gives µs per epoch for 129 epochs per track. Each entry is the
+median of 17 interleaved runs of the nine-pass protocol on one pinned core
+with GCC 11, `-O3`, AVX-512 and no link-time optimization. The baseline uses
+the benchmark and library from `84243fef`. Both current columns include
+flux and centroid. The second order column also includes all three independent
+covariance components. Rows with partials include the five local derivatives
+of every output.
+
+| Binary track | Partials | Baseline | First order | Second order |
+|---|---|---:|---:|---:|
+| Smooth | No | 1.489 | 0.763 | 0.838 |
+| Smooth | Yes | 1.769 | 1.092 | 1.267 |
+| Peak | No | 6.183 | 4.968 | 5.428 |
+| Peak | Yes | 8.037 | 7.508 | 8.125 |
+| Linear limb | No | 6.328 | 5.853 | 6.006 |
+| Linear limb | Yes | 9.564 | 8.793 | 10.269 |
+
+Adding covariance to the current first order calculation costs 2.6–9.8%
+for values and 8.2–16.8% when already computing derivatives. Adding
+derivatives to the second order calculation costs 50–71% on these tracks.
+
+## Earlier first order comparison with VBM at `84243fef`
 
 All runs used the same pinned CPU core, GCC 11, `-O3`, and no link-time
 optimization. AVX-512 was available. No worker threads were added. Each
@@ -80,3 +109,14 @@ for values alone and 8.81e-8 with derivatives. The two routes share code,
 especially near caustics. This checks consistency on a finite sample.
 The regression suite also compares analytic derivatives with central
 differences and checks finite-source centroids against VBM reference values.
+
+Run `python benchmarks/audit_astrometry.py --covariance` for the 8,649
+binary configurations in the same batches. The script checks all six
+outputs and their local derivatives against the tighter angular calculation.
+It also checks that the smallest covariance eigenvalue is at least
+−1e-12 in squared Einstein radii. Both scalar and AVX-512 runs passed.
+The largest absolute covariance component difference was below 1.60e-6
+in squared Einstein radii for values alone and 7.16e-8 with partials.
+The largest scaled difference across all outputs and partials was below
+7.01e-5. Independent regression checks use a source disk quadrature and
+a grid in the image plane.

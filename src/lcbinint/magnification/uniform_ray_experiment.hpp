@@ -550,15 +550,16 @@ struct Solver {
         auto& anchor=intersections<WithGradient>(t,e,points);
         return sample_at_roots<WithGradient>(e,motion,tolerance,anchor,points.data());
     }
-    template<bool WithGradient,bool IncludeLimb=true,bool FirstMoment=false>
+    template<bool WithGradient,bool IncludeLimb=true,int Order=0>
     Vec sample_at_roots(C e,const Motion& motion,double tolerance,Anchor& anchor,
-                        const RadialPoint* points, Vec* moment=nullptr) {
+                        const RadialPoint* points, Vec* moment=nullptr, Vec* second=nullptr) {
         Vec v{};
         radial_area_error=0.;
         for(int i=0;i<anchor.count;i+=2) {
             const double lo=anchor.radii[i],hi=anchor.radii[i+1];
             v[0]+=(hi-lo)*(.5*hi+.5*lo);
-            if constexpr(FirstMoment)(*moment)[0]+=(hi-lo)*(hi*hi+hi*lo+lo*lo)/3.;
+            if constexpr(Order>=1)(*moment)[0]+=(hi-lo)*(hi*hi+hi*lo+lo*lo)/3.;
+            if constexpr(Order==2)(*second)[0]+=(hi-lo)*(hi+lo)*(hi*hi+lo*lo)*.25;
             if constexpr(!WithGradient)radial_area_error+=scalar_pair_uncertainty(lo,hi,e);
         }
         if constexpr(WithGradient) {
@@ -586,7 +587,8 @@ struct Solver {
                 const double change=angular_term*motion[j];
                 v[j+1]+=change;
                 v[j+1]+=fixed[j];
-                if constexpr(FirstMoment)(*moment)[j+1]+=r*(fixed[j]+change);
+                if constexpr(Order>=1)(*moment)[j+1]+=r*(fixed[j]+change);
+                if constexpr(Order==2)(*second)[j+1]+=r*r*(fixed[j]+change);
                 tangent_absolute[j]+=std::abs(change)+std::abs(fixed[j]);
             }
           }

@@ -145,6 +145,11 @@ shift = astro.shift[astro.value_converged]
 d_shift = astro.shift_gradients[astro.gradient_valid]
 ```
 
+For a binary lens, add `moment_order=2` to include the
+[image covariance](docs/python/BinaryLenses.md#binary-image-covariance)
+in squared Einstein-radius units. With gradients enabled, use
+`astro.covariance_gradients` for its parameter derivatives.
+
 A single-source binary `LightCurve` uses the
 algebraic-boundary backend by default, with or without gradients. Models
 outside that backend's supported scope keep the standard router. To request

@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <stdexcept>
 
 #ifdef BENCH_VBM
@@ -23,7 +24,7 @@ struct Case {
 
 constexpr double tol = 1e-4;
 
-template<int L, int N>
+template<int L, int N, int D=3>
 void measure(const Case& event, bool dump) {
     constexpr int n = L == 2 ? 129 : 41;
     constexpr double q = .1, q2 = .02, s = 1.1;
@@ -52,8 +53,11 @@ void measure(const Case& event, bool dump) {
         vbm.SetLensGeometry(3,lens);
     }
 #endif
-    std::array<std::array<double,3*(N+1)>,n> output;
+    std::array<std::array<double,D*(N+1)>,n> output;
     auto run = [&] {
+#ifndef BENCH_VBM
+        lcbinint::astrometry::BinarySeeds seeds;
+#endif
         for (int j = 0; j < n; ++j) {
             const auto& x = geometry[j];
 #ifdef BENCH_VBM
@@ -62,7 +66,8 @@ void measure(const Case& event, bool dump) {
             output[j] = {mag,vbm.astrox1,vbm.astrox2};
 #else
             lcbinint::astrometry::Work work;
-            const auto r = lcbinint::astrometry::evaluate<N,L>(x.data(),event.limb,tol,work,false);
+            if constexpr(L==2)work.seeds=&seeds;
+            const auto r = lcbinint::astrometry::evaluate<N,L,D>(x.data(),event.limb,tol,work,false);
             output[j] = r.v;
 #endif
         }
@@ -89,12 +94,22 @@ void measure(const Case& event, bool dump) {
 }
 }
 
-int main(int argc, char**) {
-    const bool dump = argc > 1;
+int main(int argc, char** argv) {
+    const bool dump = argc > 1 && std::strcmp(argv[1],"--values")==0;
+#ifndef BENCH_VBM
+    const bool covariance = argc > 1 && std::strcmp(argv[1],"--covariance")==0;
+#endif
     std::puts(dump ? "lenses,case,partials,epoch,flux,x,y" : "lenses,case,partials,epochs,us_per_epoch");
     for (const Case& event : {Case{"smooth",.45,.002,1.,0.},
                               Case{"peak",.045,.01,.27,0.},
                               Case{"limb",.045,.01,.27,.45}}) {
+#ifndef BENCH_VBM
+        if (covariance) {
+            measure<2,0,6>(event,false);
+            measure<2,5,6>(event,false);
+            continue;
+        }
+#endif
         measure<2,0>(event,dump);
         measure<3,0>(event,dump);
 #ifndef BENCH_VBM

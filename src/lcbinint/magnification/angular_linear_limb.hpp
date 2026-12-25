@@ -19,7 +19,11 @@ using Moments = std::array<double,6>;
 using Motion = std::array<double,5>;
 
 struct PairResult { Moments integral{},error{}; };
-struct PairFirstMoment { std::array<double,12> integral{},error{}; };
+template<int Order> struct PairMoments {
+    static_assert(Order==1 || Order==2);
+    std::array<double,6*(Order+1)> integral{},error{};
+};
+template<int Order> using RadialResult=std::conditional_t<Order==0,PairResult,PairMoments<Order>>;
 
 // Precompute everything shared by the radial samples of one occupied interval.
 // In ray coordinates the source offset is g(r)=r-m/r-(1-m)/(r-a*e)-Z/e.
@@ -205,13 +209,13 @@ public:
         both_poles_=Components(lo_pole_.complex()*inv_hi);
     }
 
-    template<bool Gradient, bool FirstMoment=false>
-    std::conditional_t<FirstMoment,PairFirstMoment,PairResult> integrate(const Motion& motion,double tol) const {
+    template<bool Gradient, int Order=0>
+    RadialResult<Order> integrate(const Motion& motion,double tol) const {
         if constexpr(Gradient && std::is_same_v<Real,double> &&
                      std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
             const auto extended=[&] {
                 const RadialPairArithmetic<long double> precise(lo_,hi_,e_.complex(),a_,m_,q_,rho_,X_,Y_);
-                return precise.template integrate_rule<Gradient,FirstMoment>(motion,tol);
+                return precise.template integrate_rule<Gradient,Order>(motion,tol);
             };
             // Forming the small lens-source offset in a narrow image loses
             // absolute precision before division by rho. With a tighter
@@ -226,26 +230,30 @@ public:
                 if(tol*rho_*rho_<=roundoff && width_<=.01*lo_ &&
                    width_*width_<=1.e-4*std::norm(lo_-pole_.complex())) {
                     const RadialPairArithmetic<double,true> centered(lo_,hi_,e_.complex(),a_,m_,q_,rho_,X_,Y_);
-                    return centered.template integrate_rule<Gradient,FirstMoment>(motion,tol);
+                    return centered.template integrate_rule<Gradient,Order>(motion,tol);
                 }
-                return integrate_rule<Gradient,FirstMoment>(motion,tol);
+                return integrate_rule<Gradient,Order>(motion,tol);
             } catch(const std::runtime_error&) {
                 return extended();
             }
-        } else return integrate_rule<Gradient,FirstMoment>(motion,tol);
+        } else return integrate_rule<Gradient,Order>(motion,tol);
     }
 
-    template<bool Gradient, bool FirstMoment=false>
-    std::conditional_t<FirstMoment,PairFirstMoment,PairResult> integrate_rule(const Motion& motion,double tol) const {
+    template<bool Gradient, int Order=0>
+    RadialResult<Order> integrate_rule(const Motion& motion,double tol) const {
         constexpr int fields=Gradient?6:1;
-        constexpr int axes=FirstMoment?2*fields:fields;
+        constexpr int axes=(Order+1)*fields;
         // The radial nodes already carry the area element and its shape
         // derivative. Multiplication by r gives the first moment on the ray.
         // At a moving angle the rotation is applied by the outer rule.
-        using Packet=std::conditional_t<FirstMoment,PairFirstMoment,PairResult>;
+        using Packet=RadialResult<Order>;
         using Sum=decltype(Packet::integral);
         const auto component=[&](const Samples<Gradient>& values,const Nodes& nodes,int k,int j) {
-            if constexpr(FirstMoment)if(k>=fields)
+            if constexpr(Order==2)if(k>=2*fields) {
+                const double r=double(lo_+width_*(1.+nodes.cosine[j]));
+                return r*r*values[k-2*fields][j];
+            }
+            if constexpr(Order>=1)if(k>=fields)
                 return double(lo_+width_*(1.+nodes.cosine[j]))*values[k-fields][j];
             return values[k][j];
         };
@@ -275,7 +283,10 @@ public:
                 Lanes f;
                 for(int j=0;j<8;++j)f[j]=component(out,nodes[b],k,j);
                 if(b==0) {
-                    sum[k]=.5*((k<fields ? left[k] : double(lo_)*left[k-fields])+f[0])+f[4]+(f[2]+f[6]);
+                    double endpoint=left[k%fields];
+                    if(k>=fields)endpoint*=double(lo_);
+                    if(k>=2*fields)endpoint*=double(lo_);
+                    sum[k]=.5*(endpoint+f[0])+f[4]+(f[2]+f[6]);
                     previous[k]=sum[k]*(pi/4);
                     sum[k]+=(f[1]+f[3])+(f[5]+f[7]);
                 } else {
