@@ -124,3 +124,47 @@ def test_automatic_xallarap_warmup_uses_standard_router_until_cleared():
     assert model.options.finite_source_backend == "default"
     model.clear_warmup()
     assert model.options.finite_source_backend == "algebraic_boundary"
+
+
+@pytest.mark.parametrize("reference", [0., 7500.])
+@pytest.mark.parametrize("mode,extra", [MODES[1], MODES[3]])
+def test_source_orbit_projection_tracks_reference_and_changed_grid(mode, extra, reference):
+    p, kw = configuration(mode, extra, "kepler")
+    model = curve({**kw, "t_ref": reference})
+    epochs = TIMES[[2, 1, 3, 1]].copy()
+    local = np.random.default_rng(47).normal(size=(len(epochs), 5))
+
+    def weighted_geometry(params):
+        geo = model.finite_source_geometry(epochs, params)
+        return (local[:, 0]*geo.source_x + local[:, 1]*geo.source_y
+                + local[:, 2]*params["rho"] + local[:, 3]*geo.mass_ratio
+                + local[:, 4]*geo.separation)
+
+    for _ in range(2):
+        epochs[1] += .3
+        p["t0"] += .15
+        names, gradients, valid = model._map_algebraic_trajectory_gradients(
+            epochs, p, dict(local_gradients=local, gradient_valid=np.ones(len(epochs), bool)))
+        assert valid.all()
+        for key in ("t0", "piEN", "piEE", "xi_1", "w2"):
+            param = "inc_xa" if key == "w2" and "inc_xa" in p else key
+            h = 1.e-5 if key == "t0" else 1.e-6
+            plus, minus = [weighted_geometry({**p, param: p[param]+sign*h}) for sign in (1, -1)]
+            np.testing.assert_allclose(gradients[:, names.index(key)], (plus-minus)/(2*h),
+                                       rtol=1.e-5, atol=2.e-7)
+
+
+@pytest.mark.parametrize("index,epochs", [(1, [9, 10]), (2, [11]), (3, [8, 9])])
+def test_static_lens_retries_source_orbit_limb_derivatives(index, epochs):
+    p, kw = configuration(*MODES[index], "static")
+    times = 7500. + np.linspace(-7., 7., 101)
+    result = curve(kw)(times, p, with_gradient=True, with_diagnostics=True)
+    assert result.value_converged.all() and result.gradient_valid.all()
+    reference = curve(kw, 1.e-7)
+    for h in (1.e-6, 5.e-7):
+        plus, minus = [reference(times[epochs], {**p, "rho": p["rho"]+sign*h})
+                       for sign in (1, -1)]
+        assert plus.value_converged.all() and minus.value_converged.all()
+        expected = (plus.magnifications-minus.magnifications)/(2*h)
+        measured = result.gradients[epochs, result.gradient_parameters.index("rho")]
+        np.testing.assert_allclose(measured, expected, rtol=1.e-5, atol=1.e-5)

@@ -5,6 +5,8 @@ struct AlgebraicBoundarySettings {
     double absolute_tolerance = 1.0e-8;
     double relative_tolerance = 1.0e-6;
     bool audit_angular_gradient = true;
+    enum class DiskCheck { pending, clear, inconclusive };
+    DiskCheck disk_check = DiskCheck::pending;
 };
 struct AlgebraicBoundaryDiagnostics {
     int root_solve_count = 0;

@@ -229,7 +229,18 @@ def test_binary_angular_route_depends_on_projected_orbit(orbit):
         methods = set(result.diagnostics["finite_source_method_name"])
         assert "quadrupole" in methods
         assert "algebraic_boundary" in methods
-        assert ("hexadecapole" in methods) == (orbit in ("static", "face_on"))
+        # Large separation steps have a second clearance route in the
+        # derivative audit. The value-only route keeps its original policy.
+        assert ("hexadecapole" in methods) == (gradient or orbit in ("static", "face_on"))
+        if gradient and orbit in ("circular", "kepler"):
+            reference = curve(orbit, limb=.5, tol=1e-7)(
+                times, p, with_gradient=True, with_diagnostics=True)
+            use = np.asarray(result.diagnostics["finite_source_method_name"]) == "hexadecapole"
+            assert result.gradient_valid[use].all()
+            np.testing.assert_allclose(result.magnifications[use], reference.magnifications[use],
+                                       rtol=1.e-5)
+            np.testing.assert_allclose(result.gradients[use], reference.gradients[use],
+                                       rtol=1.e-3, atol=1.e-3)
         assert np.all(result.value_converged)
 
 

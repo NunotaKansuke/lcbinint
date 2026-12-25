@@ -303,3 +303,46 @@ def test_companion_centered_mass_pullback(limb):
         derivative = (hi.magnifications[0] - lo.magnifications[0]) / (2 * step)
         column = result.gradient_parameters.index(name)
         assert result.gradients[0, column] == pytest.approx(derivative, rel=1e-4)
+
+
+def _gradient_case(case):
+    folder = Path(__file__).resolve().parents[2] / "evidence/triple_event_precision_20261029/inputs"
+    row = json.loads((folder / f"{case}.json").read_text())
+
+    def model(tol):
+        return lc.LightCurve(lens="triple", ld_c=row["limb"],
+                             options=lc.Options(coordinates="vbm", tol=tol, reltol=tol))
+
+    return model, np.asarray(row["epochs"]), row["params"]
+
+
+@pytest.mark.parametrize("case", [
+    "0422", "0451", "0452", "0455", "0481", "0482", "0507", "0949", "1508",
+])
+def test_triple_material_gradient_across_tolerances(case):
+    model, times, params = _gradient_case(case)
+    results = []
+    for tol in (1.e-4, 1.e-5, 1.e-7):
+        result = model(tol)(times, params, with_gradient=True, with_diagnostics=True)
+        assert result.value_converged.all() and result.gradient_valid.all()
+        assert result.support_certified[result.support_required].all()
+        results.append(result)
+    for result in results[:-1]:
+        reference = results[-1].gradients
+        assert np.max(abs(result.gradients-reference) / np.maximum(1., abs(reference))) < 1.e-4
+
+
+def test_weak_lens_mass_derivative_against_scalar_values():
+    # A different polar origin can give consistent but biased gradients at
+    # three consecutive tolerances. Resolve the flux change at the scale of q.
+    model, epochs, p = _gradient_case("0452")
+    times = epochs[[0, 4]]
+    result = model(1.e-4)(times, p, with_gradient=True)
+    assert result.gradient_valid.all()
+    reference = model(1.e-10)
+    step = .2*p["q"]
+    plus, minus = [reference(times, {**p, "q": p["q"]+sign*step}) for sign in (1, -1)]
+    assert plus.value_converged.all() and minus.value_converged.all()
+    derivative = (plus.magnifications-minus.magnifications)/(2*step)
+    np.testing.assert_allclose(result.gradients[:, result.gradient_parameters.index("q")],
+                               derivative, atol=1.e-4, rtol=0.)

@@ -476,7 +476,50 @@ inline bool radius(double R,const Geometry& p,const AngularTopology& topology,
         std::optional<AngularChart> retained;
         std::array<double,8> lower_motion{},upper_motion{};for(int j=0;j<8;++j){lower_motion[j]=lo.motion[j]+lo.radial_motion*motion[j];upper_motion[j]=hi.motion[j]+hi.radial_motion*motion[j];}
         if(!concave&&stationary_cache&&!stationary)stationary.emplace(R,p,*stationary_cache);
-        if(!concave)if(const auto pair=critical_arc<8>(ray,R,p,lo.theta,hi.theta,!full,motion,work,coefficients,pair_table,retained,critical_order,paired_transport?&lower_motion:nullptr,paired_transport?&upper_motion:nullptr,stationary?&*stationary:nullptr,&midpoint_core,&scalar_coefficients,value_gate)) {
+        // The fast critical-arc rules carry a fixed relative error floor
+        // of 1e-6. Radial subdivision cannot reduce that contribution.
+        // Resolve the angular integral itself on two orders of one chart.
+        // Also guard ordinary requests when the source spans eight or more
+        // Einstein radii of the smallest mass. The unresolved pole can
+        // perturb a tangent even if the embedded fluxes agree.
+        const bool large_source=p.rho*p.rho>=64*std::min({p.m1,p.m2,1-p.m1-p.m2});
+        if(paired_transport && angular_error && (value_gate<=1e-8 || large_source)) {
+            retained=complex_arc_geometry(ray,R,p,lo.theta,hi.theta,!full,work,32,16,false,
+                stationary?&*stationary:nullptr);
+            // The angular scale of a lens pole on a nearby circle can
+            // be much shorter than that of a stationary point of brightness.
+            for(const auto& lens:p.lenses()) {
+                const double radius=std::abs(lens);
+                if(!(radius>0 && R>0))continue;
+                const double gap=std::abs(R-radius)/std::sqrt(R*radius);
+                if(gap>=(hi.theta-lo.theta)*.15)continue;
+                const double period=2*std::acos(-1.);
+                const double angle=lo.theta+std::remainder(std::arg(lens)-lo.theta,period);
+                for(double center:{angle,angle+period}) {
+                    const double peak=std::clamp(center,lo.theta,hi.theta);
+                    const double scale=std::hypot(center-peak,gap);
+                    if(!(scale>0 && scale<(hi.theta-lo.theta)*.15))continue;
+                    if(!retained)retained.emplace();
+                    retained->minima.push_back({peak,scale});
+                }
+            }
+            if(retained) {
+                auto& minima=retained->minima;
+                std::sort(minima.begin(),minima.end(),[](auto a,auto b){return a.center<b.center;});
+                const int order=value_gate<=1e-8 || p.rho>=.5?32:16;
+                render_angular_chart(*retained,lo.theta,hi.theta,!full,order,order/2);
+                const auto coarse=complex_arc_chart(ray,R,p,lo.theta,hi.theta,!full,motion,work,&retained);
+                render_angular_chart(*retained,lo.theta,hi.theta,!full,2*order,order);
+                const auto fine=complex_arc_chart(ray,R,p,lo.theta,hi.theta,!full,motion,work,&retained);
+                if(!coarse || !coarse->valid || !fine || !fine->valid) {
+                    work.reason="gradient_replay_angular_chart";return false;
+                }
+                *angular_error+=std::abs(fine->flux-coarse->flux);
+                out.fh+=fine->flux;
+                for(int j=0;j<8;++j)out.limb[j]+=fine->gradient[j];
+                continue;
+            }
+        } else if(!concave)if(const auto pair=critical_arc<8>(ray,R,p,lo.theta,hi.theta,!full,motion,work,coefficients,pair_table,retained,critical_order,paired_transport?&lower_motion:nullptr,paired_transport?&upper_motion:nullptr,stationary?&*stationary:nullptr,&midpoint_core,&scalar_coefficients,value_gate)) {
             ++work.paired_arcs;if(angular_error)*angular_error+=pair->error;out.fh+=pair->flux;for(int j=0;j<8;++j)out.limb[j]+=pair->gradient[j];continue;
         }
         ++work.paired_declines;

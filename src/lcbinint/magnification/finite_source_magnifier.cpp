@@ -15,6 +15,7 @@
 #include "lcbinint/magnification/component_certificate.hpp"
 #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
 #include "lcbinint/magnification/binary_caustic_tree.hpp"
+#include "lcbinint/magnification/binary_discriminant.hpp"
 
 #include "lcbinint/magnification/point_source_magnifier.hpp"
 #include "lcbinint/magnification/binary_quadrupole.hpp"
@@ -8141,7 +8142,7 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
         if(!chart) {
             chart.emplace(separation,ratio,source_radius,sign*source.x,sign*source.y);
             chart->limb_c=settings_.limb_darkening_c;
-            chart->retry_limb_gradient=settings_.varying_projected_separation &&
+            chart->retry_limb_gradient=(settings_.varying_projected_separation || settings_.source_orbit) &&
                 algebraic_settings.audit_angular_gradient;
             chart->value_atol=algebraic_settings.absolute_tolerance;
             chart->value_rtol=algebraic_settings.relative_tolerance;
@@ -8260,15 +8261,22 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
             jac.grad_error=*std::max_element(components.begin(),components.end());
             if(algebraic_settings.audit_angular_gradient && result.converged) {
                 const double contact_margin=1.e-3*source_radius;
-                // Certify several nearby orbital separations in one phase cover.
-                // On a miss the narrow disk and limb tests retain their budgets.
-                const bool orbital_disk_clear=settings_.varying_projected_separation &&
-                    detail::angular_orbital_caustic_tree().clearance(
-                        separation,mass_ratio,source,source_radius,
-                        std::min(.002*separation,4.*source_radius))>source_radius;
-                if(orbital_disk_clear || clear_disk() || (accepted!=Pass::exact &&
-                    detail::angular_binary_caustic_trees().exact.clearance(
-                        separation,mass_ratio,source,contact_margin,0.,source_radius)>contact_margin))
+                using Check = AlgebraicBoundarySettings::DiskCheck;
+                const auto disk_clear = [&] {
+                    return (settings_.varying_projected_separation &&
+                        detail::angular_orbital_caustic_tree().clearance(
+                            separation,mass_ratio,source,source_radius,
+                            std::min(.002*separation,4.*source_radius))>source_radius) || clear_disk();
+                };
+                const auto limb_clear = [&] {
+                    return accepted!=Pass::exact && detail::angular_binary_caustic_trees().exact.clearance(
+                        separation,mass_ratio,source,contact_margin,0.,source_radius)>contact_margin;
+                };
+                // A failed exclusion often means the disk crosses a fold.
+                // In that case try the limb first, retaining both fallbacks.
+                if(algebraic_settings.disk_check==Check::clear ||
+                   (algebraic_settings.disk_check==Check::inconclusive
+                    ? limb_clear() || disk_clear() : disk_clear() || limb_clear()))
                     jac.angular_gradient_errors=components;
             }
             jac.jacobian = {-v[1], -v[2], v[3], v[4], v[5]};
@@ -8871,6 +8879,61 @@ template<bool Gradient> auto triple_algebraic_epoch(
         out.value.diagnostic_stop=result.reason;
         if constexpr(Gradient){out.gradient=coordinates.pullback(result.normalized.df0);out.gradient_valid=result.gradient_valid;}
     };
+    if constexpr(Gradient) {
+        // A disk comparable to the Einstein ring can include a weak pole
+        // whose tiny flux hides a large mass derivative. For compact lenses
+        // put that pole on the radial axis. Uniform disks have endpoint
+        // terms only and benefit from centring the dominant ring instead.
+        const auto& mass=geometry.masses;
+        const bool uniform=finite.limb_darkening_c==0.;
+        const auto prefer_local_frame=[&] {
+            if(2*rho<1. || rho*rho<64*std::min({mass[0],mass[1],mass[2]}))return false;
+            const double span=std::max({std::abs(lenses[0]-lenses[1]),std::abs(lenses[0]-lenses[2]),
+                                        std::abs(lenses[1]-lenses[2])});
+            // Keep the shared support planner for distant components and
+            // for unresolved clusters well inside a limb-darkened source.
+            return span<=2*rho+1. && (uniform || 8*span>=rho);
+        };
+        if(prefer_local_frame()) {
+            std::array<int,3> priority{0,1,2};
+            std::stable_sort(priority.begin(),priority.end(),[&](int i,int j) {
+                return uniform ? mass[i]>mass[j] : mass[i]<mass[j];
+            });
+            // Prefer the nearer origin when two fallback masses tie.
+            if(mass[priority[1]]==mass[priority[2]] &&
+               std::abs(lenses[priority[1]]-lenses[priority[0]])>
+               std::abs(lenses[priority[2]]-lenses[priority[0]]))
+                std::swap(priority[1],priority[2]);
+            auto local_options=options;
+            // Preserve the full event budget. Prematurely abandoning the weak
+            // pole can bias its mass derivative even when the flux converges.
+            for(int primary:priority) {
+                std::array<int,3> order{0,1,2};
+                std::swap(order[0],order[primary]);
+                // The local primary is reconstructed by subtraction. Check
+                // the actual cancellation before changing coordinates and
+                // retain at least half the significand in that mass.
+                const double recovered=1.-mass[order[1]]-mass[order[2]];
+                if(primary!=0 && (!(recovered>0.) || std::abs(recovered-mass[primary])>
+                    std::sqrt(std::numeric_limits<double>::epsilon())*mass[primary]))continue;
+                const auto local=kernel::primary_frame<true>(
+                    {lenses[primary],lenses[order[1]],lenses[order[2]]},{source.x,source.y},rho,
+                    mass[order[1]],mass[order[2]]);
+                const auto trial=kernel::integrate_coupled<true,kernel::PattersonPanel>(
+                    local.geometry,finite.limb_darkening_c,local_options);
+                if(complete(trial)) {
+                    assign(trial,local);
+                    out.gradient=kernel::unpermute_physical_gradient(out.gradient,order);
+                    out.value.diagnostic_stop+=":large_source_primary_"+std::to_string(primary);
+                    return out;
+                }
+                // A failed primary forces the narrow feature back into an
+                // angular coordinate. Reserve extra resolution on this retry.
+                local_options.relative_tolerance=std::min(local_options.relative_tolerance,1.e-7);
+                local_options.absolute_tolerance=std::min(local_options.absolute_tolerance,1.e-7);
+            }
+        }
+    }
     // Removing a lens's own pole gives the source coordinate around which
     // its local images form. When the source lies inside that lens's
     // Einstein scale, centre the polar search there first. This estimate
@@ -9912,10 +9975,12 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             center_image_seeds = &deferred_center_images;
         }
     };
+    auto disk_check=AlgebraicBoundarySettings::DiskCheck::pending;
     const auto integrate_boundary = [&] {
         prepare_center_images();
         AlgebraicBoundarySettings algebraic_settings;
         algebraic_settings.audit_angular_gradient = audit_angular_gradient;
+        algebraic_settings.disk_check = disk_check;
         algebraic_settings.absolute_tolerance = effective_algebraic_boundary_atol;
         algebraic_settings.relative_tolerance = effective_algebraic_boundary_rtol;
         auto result = algebraic_boundary_deep_solve(
@@ -9929,11 +9994,21 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
         // Only try a phase cover if several epochs can share its separation
         // interval. The step is a cost heuristic, never a clearance estimate.
         const double width = std::min(.002*separation, 4.*source_radius);
-        if (separation_step > .25*width) return integrate_boundary();
         const double required = std::max(3., settings_.hex_threshold)*source_radius;
-        refined_dist = detail::angular_orbital_caustic_tree().clearance(
-            separation, mass_ratio, source, required, width);
-        if (!(refined_dist > required)) return integrate_boundary();
+        if (separation_step > .25*width) {
+            // The derivative audit also needs a clearance test on the deep
+            // route. Share its proof with the multipole selector.
+            if (!jacobian_out || !audit_angular_gradient) return integrate_boundary();
+            refined_dist = detail::binary_discriminant_clearance(
+                separation,mass_ratio,source.x,source.y,required,source_radius);
+            disk_check = refined_dist >= source_radius ? AlgebraicBoundarySettings::DiskCheck::clear
+                                                       : AlgebraicBoundarySettings::DiskCheck::inconclusive;
+            if (!(refined_dist >= required)) return integrate_boundary();
+        } else {
+            refined_dist = detail::angular_orbital_caustic_tree().clearance(
+                separation, mass_ratio, source, required, width);
+            if (!(refined_dist > required)) return integrate_boundary();
+        }
         topology_certified = true;
     }
 

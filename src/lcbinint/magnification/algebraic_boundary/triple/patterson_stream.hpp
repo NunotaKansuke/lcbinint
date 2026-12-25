@@ -820,9 +820,11 @@ template<bool Gradient=true> IntegrationResult<Gradient> integrate_fejer_first_o
 }
 template<bool Gradient=true> IntegrationResult<Gradient> integrate_patterson(const Geometry& p,double limb,IntegrationOptions options={},const RadialEventPlan* plan=nullptr){
  static_assert(Gradient,"dedicated derivative stream");
- // Tight requests retain the higher-order mixed transport in the same
- // value-controlled frontier, rather than restarting a completed value run.
- if(options.relative_tolerance<1e-4)return integrate_coupled<Gradient>(p,limb,options,plan);
- return integrate_coupled<Gradient,PattersonPanel>(p,limb,options,plan);
+ // Keep the first-order material transport across tolerance changes.
+ // Mixed transport remains a recovery route for refused tight meshes.
+ auto result=integrate_coupled<Gradient,PattersonPanel>(p,limb,options,plan);
+ if(options.relative_tolerance<1e-4 && !(result.gradient_valid && result.support_complete))
+  return integrate_coupled<Gradient>(p,limb,options,plan);
+ return result;
 }
 }

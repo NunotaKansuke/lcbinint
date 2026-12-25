@@ -36,13 +36,17 @@ def contacts():
 def samples(group):
     if group == "contacts":
         yield from contacts()
-    elif group == "triple":
+    elif group in ("triple", "large_source"):
         archive = Path(__file__).resolve().parents[2] / "evidence/triple_event_precision_20261029/inputs"
-        files = sorted(archive.glob("*.json"))[::13]
+        files = sorted(archive.glob("*.json"))
+        if group == "triple":
+            files = files[::13]
         if not files:
             raise FileNotFoundError(archive)
         for path in files:
             row = json.loads(path.read_text())
+            if group == "large_source" and row["params"]["rho"] != 1.:
+                continue
             yield row["params"], np.array(row["epochs"]), row["limb"]
     else:
         for row in cases():
@@ -89,7 +93,7 @@ def check_switches(curve, p, times, result, counts):
         counts["fd_max"] = max(counts["fd_max"], float(error[use].max(initial=0.)))
 
 
-def audit(lc, group):
+def audit(lc, group, reference_tol=1.e-7):
     counts = Counter()
     for p, t, c in samples(group):
         def curve(tol):
@@ -97,10 +101,12 @@ def audit(lc, group):
             return lc.LightCurve(lens="triple" if "q2" in p else "binary", ld_c=c, options=options)
 
         a = curve(1.e-4)(t, p, with_gradient=True, with_diagnostics=True)
-        b = curve(1.e-5 if group == "triple" else 1.e-7)(t, p, with_gradient=True)
+        b = curve(reference_tol)(t, p, with_gradient=True, with_diagnostics=True)
         counts["epochs"] += len(t)
         counts["value_failed"] += int((~a.value_converged).sum())
         counts["missing_support"] += int((a.support_required & ~a.support_certified).sum())
+        counts["reference_value_failed"] += int((~b.value_converged).sum())
+        counts["reference_missing_support"] += int((b.support_required & ~b.support_certified).sum())
         counts["invalid"] += int((~a.gradient_valid).sum())
         counts["reference_invalid"] += int((~b.gradient_valid).sum())
         compare = a.gradient_valid & b.gradient_valid
@@ -112,8 +118,14 @@ def audit(lc, group):
         counts["max_delta"] = max(counts["max_delta"], float(delta[compare].max(initial=0.)))
         if group == "curves":
             check_switches(curve(1.e-8), p, t, a, counts)
-    print(group, json.dumps(counts, sort_keys=True), flush=True)
-    return counts["value_failed"] + counts["missing_support"] + counts["fd_exceeded"]
+    if counts["epochs"] == 0:
+        raise RuntimeError(f"Empty audit sample for {group}")
+    print(group, reference_tol, json.dumps(counts, sort_keys=True), flush=True)
+    failed = counts["value_failed"] + counts["missing_support"] + counts["fd_exceeded"]
+    if group in ("triple", "large_source"):
+        failed += (counts["reference_value_failed"] + counts["reference_missing_support"] +
+                   counts["invalid"] + counts["reference_invalid"] + counts["sensitive"])
+    return failed
 
 
 if __name__ == "__main__":
@@ -121,6 +133,9 @@ if __name__ == "__main__":
     parser.add_argument("--build", type=Path, required=True)
     args = parser.parse_args()
     package = load(args.build)
-    failures = sum(audit(package, group) for group in ("curves", "contacts", "triple"))
+    failures = sum(audit(package, group) for group in ("curves", "contacts"))
+    for group in ("triple", "large_source"):
+        for tol in (1.e-5, 1.e-7):
+            failures += audit(package, group, tol)
     if failures:
         raise SystemExit(f"{failures} failed checks")

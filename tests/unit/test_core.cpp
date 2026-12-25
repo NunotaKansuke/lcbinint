@@ -2,6 +2,7 @@
 #include "lcbinint/magnification/cartesian_run_fill.hpp"
 #include "lcbinint/magnification/binary_caustic_enclosure.hpp"
 #include "lcbinint/magnification/binary_caustic_tree.hpp"
+#include "lcbinint/magnification/binary_discriminant.hpp"
 #include "lcbinint/magnification/binary_local_seeds.hpp"
 #include "lcbinint/magnification/algebraic_boundary/radial_support_plan.hpp"
 #include "lcbinint/magnification/algebraic_boundary/tangent/geometry.hpp"
@@ -988,6 +989,10 @@ int main()
         return 59;
     }
 
+    using lcbinint::magnification::detail::binary_discriminant_clearance;
+    if (binary_discriminant_clearance(.9, 10., -.12, .15, .003, .001) != .003 ||
+        binary_discriminant_clearance(.9, .1, .12, -.15, .003, .001) != .003 ||
+        binary_discriminant_clearance(.9, 0., -.12, .15, .003, .001) != 0.) return 130;
     // Check the radial caustic bound against independently solved phase roots,
     // including close, resonant, wide and reciprocal-mass configurations.
     for (double s : {0.1, 0.7, 1.0, 1.2, 3.0}) {
@@ -1002,6 +1007,13 @@ int main()
                 if (roots.status != lcbinint::math::RootSolverStatus::ok) return 92;
                 for (const auto z : roots.roots) {
                     const auto w = z-m1/(std::conj(z)-a)-m2/std::conj(z)-a*m1;
+                    // Neither a caustic point nor an offset disk containing
+                    // that point may be excluded by the quintic discriminant.
+                    for (double r : {.0009, .0029}) {
+                        const auto center = w + r*phase;
+                        if (binary_discriminant_clearance(s, q_input, center.real(), center.imag(),
+                                                           .003, .001) > r) return 131;
+                    }
                     for (const lcbinint::SourcePosition source : {
                             lcbinint::SourcePosition{20.0, 0.0}, {-30.0, 10.0}, {0.0, 0.0},
                             {-0.8, 0.02}, {0.8, -0.02}, {0.2, 0.1}, {-1.0, 0.05}}) {

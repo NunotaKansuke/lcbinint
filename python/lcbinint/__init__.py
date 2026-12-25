@@ -1239,25 +1239,40 @@ class LightCurve:
         if orbit == "kepler":
             orbital += ("lom_szs", "lom_ar")
             defaults += (0., 1.)
-        circular_parallax = self.parallax and orbit == "circular" and self._native.model.xallarap == "none"
-        if circular_parallax:
+        source_mode = self._native.model.xallarap
+        source_motion = source_mode != "none"
+        use_native = orbit in ("circular", "kepler") and (not self.parallax or orbit == "circular")
+        if source_motion:
+            # Fixed native slots for lens motion, parallax and the source.
+            # The last element-mode slot is unused. Inc_xa is canonicalized to w2.
+            orbital = core + ("g1", "g2", "g3", "lom_szs", "lom_ar", "piEN", "piEE", "xi_1", "xi_2")
+            defaults = (0., 0., 0., 0., 1., 0., 0., 0., 0.)
+            if source_mode in ("circular_elements", "orbital_elements"):
+                orbital += ("period_xa", "w2", "ecc_xa", "peri_xa", None)
+                defaults += (1., 0., 0., 0., 0.)
+            else:
+                orbital += ("w1", "w2", "w3", "xa_szs", "xa_ar")
+                defaults += (0., 0., 0., 0., 1.)
+            use_native = (orbit in ("static", "circular", "kepler")
+                          and self._options.param_type in ("vbm", "vbm_center_of_mass")
+                          and initial[4] > 0.)
+        elif self.parallax:
             orbital += ("piEN", "piEE")
             defaults += (0., 0.)
-        if (not unsupported and self._native.model.xallarap == "none"
-                and (not self.parallax or circular_parallax) and orbit in ("circular", "kepler")
-                and all(k in orbital for k in names)):
+        if use_native and not unsupported and all(k in orbital for k in names):
             packed = initial if names == orbital else np.asarray(
                 (*initial[:len(core)], *(parameters.get(k, default)
                   for k, default in zip(orbital[len(core):], defaults))), dtype=np.float64)
             basis = None
-            if circular_parallax:
+            if self.parallax:
                 projection = getattr(self, "_orbital_parallax_basis", None)
                 if projection is None:
                     from .jax_backend import _higher_order_offsets
 
                     def offsets(t0, epochs):
                         params = {"t0": t0, "piEN": 1., "piEE": 0.}
-                        north, east, _ = _higher_order_offsets(self._native, self._options, epochs, params)
+                        north, east, _ = _higher_order_offsets(
+                            self._native, self._options, epochs, params, include_xallarap=False)
                         return north, east
 
                     @jax.jit
@@ -1266,7 +1281,17 @@ class LightCurve:
                         return jnp.stack((*values, *rates), axis=-1)
 
                     self._orbital_parallax_basis = projection
-                basis = np.asarray(projection(packed[0], epochs))
+                # A fixed observer, sky position and reference date define
+                # a linear parallax basis independent of the fitted parameters.
+                # Own the time grid so in-place edits cannot reuse a stale basis.
+                fixed = self._native.t_ref not in (None, 0.)
+                saved = getattr(self, "_fixed_parallax_basis", None)
+                if fixed and saved is not None and np.array_equal(saved[0], epochs):
+                    basis = saved[1]
+                else:
+                    basis = np.asarray(projection(packed[0], epochs))
+                    if fixed:
+                        self._fixed_parallax_basis = (epochs.copy(), basis)
             native = self._native._orbital_gradient_rows(epochs, packed, local, budget, basis)
             if native is not None:
                 if budget is None:

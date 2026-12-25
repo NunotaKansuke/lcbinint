@@ -279,16 +279,12 @@ py::array_t<double> matrix_to_numpy(
 // Core dispatch: build times vector, release GIL, compute, return numpy array.
 using TimesArray = py::array_t<double, py::array::c_style | py::array::forcecast>;
 
-using OrbitJet = lcbinint::magnification::autodiff::ForwardJet<12>;
-
 // Solve the relative Kepler equation in eccentric-anomaly increment D.
 // b = e cos(E0), c = e sin(E0). Implicit differentiation costs one
 // division per parameter regardless of the number of Newton iterations.
-bool kepler_projection(const OrbitJet& dt, const OrbitJet& motion, const OrbitJet& ar,
-                       const OrbitJet& b, const OrbitJet& c, const OrbitJet& g1,
-                       const OrbitJet& g2, OrbitJet& x, OrbitJet& y)
+template<class Jet>
+bool anomaly_increment(const Jet& mean, const Jet& b, const Jet& c, Jet& delta)
 {
-    const OrbitJet mean = motion * dt;
     const double anomaly = lcbinint::model::kepler_increment(mean.value, b.value, c.value);
     if (!std::isfinite(anomaly)) return false;
     const double sn = std::sin(anomaly), cs = std::cos(anomaly);
@@ -296,52 +292,127 @@ bool kepler_projection(const OrbitJet& dt, const OrbitJet& motion, const OrbitJe
     const double slope = (b.value > .9 ? (1.-b.value) + b.value*one_minus_cos
                                        : 1.-b.value*cs) + c.value*sn;
     if (!(slope > 0.)) return false;
-    OrbitJet delta(anomaly);
+    delta = Jet(anomaly);
     for (size_t j = 0; j < delta.derivative.size(); ++j)
         delta.derivative[j] = (mean.derivative[j] + sn*b.derivative[j]
                               - one_minus_cos*c.derivative[j])/slope;
-    const OrbitJet half_sine = scalar_sin(.5 * delta);
-    const OrbitJet versine = 2.*half_sine*half_sine;
-    const OrbitJet f = 1. - ar*versine;
-    const OrbitJet g = ((1.-b)*scalar_sin(delta) + c*versine)/motion;
-    x = f + g*g1;
-    y = g*g2;
     return true;
 }
 
-py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
+// Both lens and source velocity modes use the same projected reference state.
+template<class Jet>
+struct ProjectedOrbit {
+    bool kepler = false, inclined = false;
+    Jet frequency, ar, b, c, g1, g2;
+
+    bool prepare(const Jet* velocity, bool elliptical) {
+        kepler = elliptical;
+        g1 = velocity[0];
+        g2 = velocity[1];
+        const Jet& g3 = velocity[2];
+        const Jet transverse = g1*g1 + g3*g3;
+        inclined = transverse.value > 1.e-16;
+        if (kepler) {
+            const Jet& sz = velocity[3];
+            const Jet& axis = velocity[4];
+            if (!lcbinint::model::kepler_orbit_is_valid(
+                    g1.value, g2.value, g3.value, sz.value, axis.value)) return false;
+            ar = axis + 1.e-8;
+            const Jet r2 = 1. + sz*sz;
+            frequency = scalar_sqrt((transverse + g2*g2) / ((2.*ar-1.)*r2))/ar;
+            b = 1. - 1./ar;
+            c = (g1 + sz*g3)/(frequency*ar*ar*r2);
+        } else {
+            if (inclined && g3.value <= 1.e-8) return false;
+            frequency = inclined ? g3 * scalar_sqrt(1. + g2*g2/transverse) : g2;
+        }
+        return true;
+    }
+
+    bool project(const Jet& dt, Jet& x, Jet& y) const {
+        const Jet phase = frequency*dt;
+        if (kepler) {
+            Jet delta;
+            if (!anomaly_increment(phase, b, c, delta)) return false;
+            const Jet half_sine = scalar_sin(.5 * delta);
+            const Jet versine = 2.*half_sine*half_sine;
+            const Jet g = ((1.-b)*scalar_sin(delta) + c*versine)/frequency;
+            x = 1. - ar*versine + g*g1;
+            y = g*g2;
+        } else {
+            x = scalar_cos(phase);
+            y = scalar_sin(phase);
+            if (inclined) {
+                const Jet displacement = y / frequency;
+                x = x + g1 * displacement;
+                y = g2 * displacement;
+            }
+        }
+        return true;
+    }
+};
+
+template<class Jet>
+struct SourceElements {
+    Jet e0, b, c, minor, inclination, dx0, dy0;
+    static constexpr double step = 1.e-7;
+
+    bool offset(const Jet& cycles, Jet& x, Jet& y) const {
+        Jet delta;
+        if (!anomaly_increment((2.*std::acos(-1.))*cycles, b, c, delta)) return false;
+        const Jet half = .5*delta, chord = 2.*scalar_sin(half);
+        x = -chord*scalar_sin(e0+half);
+        y = minor*chord*scalar_cos(e0+half);
+        return true;
+    }
+
+    bool prepare(const Jet& inc, const Jet& ecc, const Jet& peri) {
+        if (std::abs(ecc.value)>=1. || !anomaly_increment(peri,ecc,Jet(0.),e0)) return false;
+        b = ecc*scalar_cos(e0);
+        c = ecc*scalar_sin(e0);
+        minor = scalar_sqrt((1.-ecc)*(1.+ecc));
+        inclination = scalar_sin(inc);
+        // Match the forward secant in the primal trajectory.
+        return offset(Jet(step),dx0,dy0);
+    }
+};
+
+template<std::size_t N>
+py::object project_gradient_rows(const lcbinint::lc::LightCurve& curve,
                                  const TimesArray& epochs, const TimesArray& input,
                                  const TimesArray& local, const std::optional<py::dict>& budget,
                                  const std::optional<TimesArray>& parallax_basis)
 {
-    using Jet = OrbitJet;
+    using Jet = lcbinint::magnification::autodiff::ForwardJet<N>;
     const bool kepler = curve.orbital_motion() == LCBI_ORBIT_KEPLER;
-    const int columns = kepler || parallax_basis ? 12 : 10;
-    if (parallax_basis && (kepler || parallax_basis->ndim() != 2 ||
+    const bool moving = curve.orbital_motion() != LCBI_ORBIT_STATIC;
+    constexpr bool source_motion = N == 21;
+    const int columns = source_motion ? 21 : (kepler || parallax_basis ? 12 : 10);
+    if (parallax_basis && ((!source_motion && kepler) || parallax_basis->ndim() != 2 ||
         parallax_basis->shape(0) != epochs.size() || parallax_basis->shape(1) != 4))
-        throw std::invalid_argument("unexpected circular parallax basis shape");
+        throw std::invalid_argument("unexpected orbital parallax basis shape");
     if (input.ndim() != 1 || input.size() != columns || epochs.ndim() != 1 ||
         local.ndim() != 2 || local.shape(0) != epochs.size() || local.shape(1) != 5)
         throw std::invalid_argument("unexpected orbital trajectory gradient shape");
-    std::array<Jet, 12> p{};
+    std::array<Jet, N> p{};
     for (int j = 0; j < columns; ++j)
         p[j] = Jet::variable(input.data()[j], j);
-    const auto& [t0, impact, timescale, angle, radius, q, sep, g1, g2, g3, sz, axis] = p;
-    const Jet transverse = g1*g1 + g3*g3;
-    const bool inclined = transverse.value > 1.e-16;
-    Jet frequency, b, c;
-    const Jet ar = axis + 1.e-8; // same reference-state convention as orbital_motion.cpp
-    if (kepler) {
-        const Jet r2 = 1. + sz*sz;
-        frequency = scalar_sqrt((transverse + g2*g2) / ((2.*ar-1.)*r2))/ar;
-        b = 1. - 1./ar;
-        c = (g1 + sz*g3)/(frequency*ar*ar*r2);
-        if (!lcbinint::model::kepler_orbit_is_valid(
-                g1.value, g2.value, g3.value, sz.value, axis.value)) return py::none();
-    } else {
-        // The clamped inclination convention uses a different initial velocity.
-        if (inclined && g3.value <= 1.e-8) return py::none();
-        frequency = inclined ? g3 * scalar_sqrt(1. + g2*g2/transverse) : g2;
+    const Jet &t0=p[0], &impact=p[1], &timescale=p[2], &angle=p[3],
+              &radius=p[4], &q=p[5], &sep=p[6];
+    ProjectedOrbit<Jet> lens, source;
+    SourceElements<Jet> elements;
+    if (moving && !lens.prepare(p.data()+7,kepler)) return py::none();
+    const auto mode = curve.model().xallarap;
+    const bool by_elements = mode == LCBI_XALLARAP_ORBITAL_ELEMENTS ||
+                             mode == LCBI_XALLARAP_CIRCULAR_ELEMENTS;
+    if constexpr (source_motion) {
+        if (by_elements) {
+            const Jet ecc = mode == LCBI_XALLARAP_CIRCULAR_ELEMENTS ? Jet(0.) : p[18];
+            if (!(p[16].value>0.) || !elements.prepare(p[17],ecc,p[19])) return py::none();
+        } else if ((p[14].value==0. && p[15].value==0.) ||
+                   !source.prepare(p.data()+16,mode==LCBI_XALLARAP_KEPLER_VEL)) {
+            return py::none();
+        }
     }
     const auto reference = curve.t_ref().value_or(0.);
     const Jet epoch0 = reference == 0. ? t0 : Jet(reference);
@@ -373,23 +444,9 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
     }
     for (py::ssize_t i = 0; i < epochs.size(); ++i) {
         const Jet dt = epochs.data()[i] - epoch0;
-        Jet x, y;
-        if (kepler) {
-            if (!kepler_projection(dt, frequency, ar, b, c, g1, g2, x, y))
-                return py::none();
-        } else {
-            // R'' = -frequency^2 R. Initial normalized sky-plane velocity
-            // is (g1,g2) on the inclined branch and (0,g2) face-on.
-            const Jet phase = frequency * dt;
-            x = scalar_cos(phase);
-            y = scalar_sin(phase);
-            if (inclined) {
-                const Jet displacement = y / frequency;
-                x = x + g1 * displacement;
-                y = g2 * displacement;
-            }
-        }
-        const Jet norm = kepler || inclined ? scalar_sqrt(x*x + y*y) : Jet(1.);
+        Jet x(1.), y;
+        if (moving && !lens.project(dt,x,y)) return py::none();
+        const Jet norm = kepler || lens.inclined ? scalar_sqrt(x*x + y*y) : Jet(1.);
         if (!(norm.value > 1.e-8)) return py::none();
         const Jet cosine = (ca*x - sa*y)/norm;
         const Jet sine = (sa*x + ca*y)/norm;
@@ -401,10 +458,27 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
             Jet north(basis[0]), east(basis[1]);
             north.derivative[0] = basis[2];
             east.derivative[0] = basis[3];
-            const Jet& pi_en = p[10];
-            const Jet& pi_ee = p[11];
+            const Jet& pi_en = p[source_motion ? 12 : 10];
+            const Jet& pi_ee = p[source_motion ? 13 : 11];
             tau = tau + pi_en*north + pi_ee*east;
             beta = beta + pi_en*east - pi_ee*north;
+        }
+        if constexpr (source_motion) {
+            const Jet &xi1=p[14], &xi2=p[15];
+            Jet dx,dy;
+            if (by_elements) {
+                const Jet cycles=dt/p[16], scale=cycles/elements.step;
+                if (!elements.offset(cycles,dx,dy)) return py::none();
+                dx = elements.inclination*(dx-scale*elements.dx0);
+                dy = dy-scale*elements.dy0;
+                tau = tau + xi1*dx + xi2*dy;
+                beta = beta + xi2*dx - xi1*dy;
+            } else {
+                if (!source.project(dt,dx,dy) || !(dx.value*dx.value+dy.value*dy.value>1.e-16))
+                    return py::none();
+                tau = tau + xi1*dx - xi2*dy;
+                beta = beta + xi2*dx + xi1*dy;
+            }
         }
         const Jet separation = sep * norm;
         Jet sx = tau*cosine + (vbm ? -beta : beta)*sine;
@@ -433,6 +507,16 @@ py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
     }
     if (propagated) return py::make_tuple(result, *propagated);
     return result;
+}
+
+py::object orbital_gradient_rows(const lcbinint::lc::LightCurve& curve,
+                                 const TimesArray& epochs, const TimesArray& input,
+                                 const TimesArray& local, const std::optional<py::dict>& budget,
+                                 const std::optional<TimesArray>& parallax_basis)
+{
+    if (curve.model().xallarap != LCBI_XALLARAP_NONE)
+        return project_gradient_rows<21>(curve,epochs,input,local,budget,parallax_basis);
+    return project_gradient_rows<12>(curve,epochs,input,local,budget,parallax_basis);
 }
 
 std::vector<double> times_from_array(const TimesArray& times)
@@ -826,6 +910,7 @@ bool same_finite_source_settings(
         lhs.finite_source_tol == rhs.finite_source_tol &&
         lhs.finite_source_reltol == rhs.finite_source_reltol &&
         lhs.varying_projected_separation == rhs.varying_projected_separation &&
+        lhs.source_orbit == rhs.source_orbit &&
         lhs.binary_integration_chart == rhs.binary_integration_chart;
 }
 
@@ -859,6 +944,7 @@ py::dict compute_algebraic_boundary_value_gradient(
     const auto resolved_params = lc.apply_coords(params);
     const auto geometry = lc.finite_source_geometry(tv, params);
     auto settings = finite_source_settings_from(params, lc.options());
+    settings.source_orbit = lc.model().xallarap != LCBI_XALLARAP_NONE;
     settings.varying_projected_separation = lcbinint::model::projected_separation_varies(
         lcbinint::model::from_c_params(resolved_params));
     settings.binary_integration_chart = chart;
