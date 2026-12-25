@@ -71,9 +71,14 @@ def main():
                     result = model(t, params, with_gradient=gradient, with_diagnostics=True)
                     samples.append(perf_counter_ns()-start)
                 times[int(gradient), j] = np.median(samples) * 1.e-6
-        totals.append(times.sum(axis=1))
-        print("round", i+1, "value_ms, gradient_ms", *totals[-1], flush=True)
-    value, gradient = np.median(totals, axis=0)
+        totals.append(times.copy())
+        print("round", i+1, "value_ms, gradient_ms", *times.sum(axis=1), flush=True)
+    totals = np.asarray(totals)
+    for lens in ("static", "circular", "kepler"):
+        selected = [orbit == lens for _, orbit, *_ in curves]
+        value, gradient = np.median(totals[:, :, selected].sum(axis=2), axis=0)
+        print(lens, "median_ms", value, gradient, "overhead", gradient/value-1)
+    value, gradient = np.median(totals.sum(axis=2), axis=0)
     print("median_ms", value, gradient, "overhead", gradient/value-1)
     if not args.timing_only:
         failed = False

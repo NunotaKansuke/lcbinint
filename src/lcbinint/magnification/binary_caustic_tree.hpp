@@ -81,7 +81,9 @@ class BinaryCausticTree {
             const double lower=clearance-pad;
             if(std::isfinite(lower) && lower>required)return lower;
         }
-        if(nodes_[index].depth>=12)return 0.0;
+        // A small source can resolve offsets far below the scale needed
+        // by the disk test. Only the limb proof gets the deeper tree.
+        if(nodes_[index].depth>=(limb_radius>0. ? 30 : 12))return 0.0;
         if(nodes_[index].left<0) {
             if(nodes_.size()+2>8192)return 0.0;
             const auto center=nodes_[index].center,half=nodes_[index].half_width/2.0;
@@ -162,7 +164,7 @@ public:
         const double available=previous-moved-
             padding*(1.+previous+moved+std::abs(source.x)+std::abs(source.y)+limb_radius);
         if(available>required)return available;
-        int budget=limb ? 256 : 128;
+        int budget=limb ? 1024 : 128;
         // Revisit the previously blocking phase first on nearby epochs.
         // Its enclosure and the query disk are checked afresh on every call.
         const int first=last_blocked_phase_;

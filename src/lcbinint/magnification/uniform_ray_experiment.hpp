@@ -53,7 +53,8 @@ struct Solver {
     double a,q,rho,m,X,Y;
     double value_atol=0.,value_rtol=0.;
     bool measure_scalar_roots=false;
-    bool retry_limb_gradient=false;
+    bool retry_gradient=false;
+    double gradient_score=0.;
     int ray_calls=0;
     double limb_c=0.;
     Vec limb_node_error{};
@@ -1569,20 +1570,34 @@ struct Solver {
                 }
             }
             if constexpr (WithGradient) {
-                // A converged flux can hide a poorly resolved limb derivative.
-                // Reuse the witnessed sectors and tighten only the quadrature.
-                const double radius_budget = std::max(value_atol,
-                    value_rtol*std::max(1., std::abs(integral[3])));
-                if (retry_limb_gradient && limb_c != 0. && tolerance > 1.e-9 && radius_budget > 0. &&
-                    integration_error[0] <= allowance && integration_error[3] > radius_budget) {
+                // Reuse the witnessed sectors when one tangent is underresolved.
+                // Check the mass derivative also in reciprocal coordinates.
+                const auto score=[&](const Vec& values) {
+                    double worst=0.;
+                    for(size_t i=1;i<values.size();++i) {
+                        const double scale=i==4 && q>1. ? 1./q/q : 1.;
+                        const double budget=std::max(value_atol*scale,
+                            value_rtol*std::max(scale,std::abs(values[i])));
+                        if(budget>0.)worst=std::max(worst,integration_error[i]/budget);
+                    }
+                    return worst;
+                };
+                // Below the lens-map roundoff scale tightening the outer
+                // rule can force every inner limb evaluation into extended
+                // precision. The final component budgets remain unchanged.
+                const double floor=2048*std::numeric_limits<double>::epsilon()*
+                    (1.+a+std::abs(X)+std::abs(Y))/rho;
+                const double retry_tol=limb_c==0. ? 1.e-9 : std::max(1.e-9,floor);
+                const double previous_score=retry_gradient ? score(integral) : 0.;
+                if (tolerance>retry_tol && integration_error[0]<=allowance && previous_score>1.) {
                     const auto coarse = integration_error;
                     try {
-                        const auto refined = adapt<true>(events, 1.e-9, counts);
+                        const auto refined = adapt<true>(events, retry_tol, counts);
                         for (size_t i = 0; i < refined.size(); ++i)
                             integration_error[i] = std::max(integration_error[i],
                                 std::abs(refined[i]-integral[i]) - coarse[i]);
                         if (refined[0] > 0. && integration_error[0] <= allowance &&
-                            integration_error[3] < coarse[3] &&
+                            score(refined)<previous_score &&
                             std::all_of(refined.begin(), refined.end(), [](double x){ return std::isfinite(x); }))
                             integral = refined;
                         else integration_error = coarse;
@@ -1590,6 +1605,7 @@ struct Solver {
                         integration_error = coarse;
                     }
                 }
+                if(retry_gradient)gradient_score=score(integral);
             }
             if (integral[0]>0 && std::all_of(integral.begin(), integral.end(),
                     [](double x){ return std::isfinite(x); })) {

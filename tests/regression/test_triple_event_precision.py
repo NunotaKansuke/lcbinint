@@ -317,7 +317,7 @@ def _gradient_case(case):
 
 
 @pytest.mark.parametrize("case", [
-    "0422", "0451", "0452", "0455", "0481", "0482", "0507", "0949", "1508",
+    "0422", "0450", "0451", "0452", "0455", "0481", "0482", "0507", "0949", "1508",
 ])
 def test_triple_material_gradient_across_tolerances(case):
     model, times, params = _gradient_case(case)

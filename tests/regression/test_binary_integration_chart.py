@@ -464,3 +464,38 @@ def test_narrow_panel_neighbourhood(narrow_panel, ld):
             reference = strict(epoch, params, with_gradient=True)
             assert value.value_converged[0] and reference.value_converged[0]
             assert value[0] == pytest.approx(reference[0], rel=1.e-5), (key, offset)
+
+
+@pytest.mark.parametrize("ld", [0., .5])
+def test_resolved_fold_neighbor_and_exact_contact(ld):
+    # Offsets from the same fold at critical phase 0.74. The heavier
+    # member is on the positive x axis in the VBM frame.
+    rho = .005
+    near = complex(.06677785586614446, .005265722355440872)
+    normal = 1j * np.exp(-.37j)
+    contact = near + 1.e-5 * rho * normal
+    curve = lc.LightCurve(ld_c=ld, options=options("angular"))
+    p = dict(s=1., q=.1, t0=0., tE=1., u0=near.imag, alpha=0., rho=rho)
+    result = curve([near.real], p, with_gradient=True, with_diagnostics=True)
+    assert result.value_converged[0] and result.gradient_valid[0]
+    assert result.support_certified[0]
+    tangent = curve([contact.real], dict(p, u0=contact.imag), with_gradient=True)
+    assert tangent.value_converged[0] and not tangent.gradient_valid[0]
+    again = curve([near.real], p, with_gradient=True)
+    assert again.gradient_valid[0]
+    np.testing.assert_allclose(again.gradients, result.gradients, rtol=1.e-8, atol=1.e-8)
+
+
+def test_uniform_gradient_retry_matches_scalar_mass_difference():
+    p = dict(s=.95, q=.01, rho=.005, t0=0., tE=10., u0=.03, alpha=.5)
+    times = [-.75, -.7425]
+    result = lc.LightCurve(options=options("angular"))(times, p, with_gradient=True)
+    assert result.value_converged.all() and result.gradient_valid.all()
+    strict = lc.LightCurve(options=options(
+        "angular", finite_source_tol=1.e-9, finite_source_reltol=1.e-9))
+    h = 1.e-7
+    plus, minus = [strict(times, dict(p, q=p["q"]+sign*h)) for sign in (1, -1)]
+    assert plus.value_converged.all() and minus.value_converged.all()
+    derivative = (plus.magnifications - minus.magnifications) / (2*h)
+    np.testing.assert_allclose(result.gradients[:, result.gradient_parameters.index("q")],
+                               derivative, rtol=1.e-4, atol=1.e-4)

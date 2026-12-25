@@ -154,11 +154,68 @@ def block(value):
     return jax.block_until_ready(value)
 
 
-def fisher_whitener(curve, times, truth, names):
+def native_prediction(lens, times, truth):
+    """Benchmark a fixed grid using the native analytic Jacobian on CPU."""
+    model = make_curve(lens, False)
+    strict = make_curve(lens, False, tolerance=1.e-7)
+    if lens == "binary":
+        radial = lcbinint.LightCurve(options=lcbinint.Options(
+            coordinates="center_of_mass", binary_integration_chart="radial",
+            tol=1.e-8, reltol=1.e-8))
+    epochs = np.asarray(times)
+    names = tuple(k for k in truth if k != "limb_darkening_c")
+    spec = jax.ShapeDtypeStruct((len(epochs), len(names) + 1), jnp.float64)
+
+    def evaluate(vector):
+        params = {**truth, **dict(zip(names, map(float, vector)))}
+        result = model(epochs, params, with_gradient=True)
+        invalid = np.flatnonzero(~(result.value_converged & result.gradient_valid))
+        indices = [result.gradient_parameters.index(k) for k in names]
+        packet = np.column_stack((result.magnifications, result.gradients[:, indices]))
+        if invalid.size:
+            # Cancellation after the trajectory transform can defeat a
+            # successful local error check. Recompute both values and
+            # tangents for those epochs and keep the full likelihood grid.
+            retry = strict(epochs[invalid], params, with_gradient=True, with_diagnostics=True)
+            if not (retry.value_converged.all() and retry.gradient_valid.all()):
+                # Only a numerical budget miss admits an independent radial
+                # check. Never override a contact refusal or a failed value.
+                if (lens != "binary" or not retry.value_converged.all()
+                        or any(stop != "angular_gradient_accuracy_limited"
+                               for stop, valid in zip(retry.gradient_stop, retry.gradient_valid)
+                               if not valid)):
+                    raise ArithmeticError(f"Unresolved contact at {invalid.tolist()} for {params}")
+                other = radial(epochs[invalid], params, with_gradient=True)
+                if not (other.value_converged.all() and other.gradient_valid.all()
+                        and np.allclose(other.magnifications, retry.magnifications, rtol=1.e-7, atol=1.e-7)
+                        and np.allclose(other.gradients, retry.gradients, rtol=1.e-5, atol=1.e-5)):
+                    raise ArithmeticError(f"Disagreement at {invalid.tolist()} for {params}")
+                retry = other
+            columns = [retry.gradient_parameters.index(k) for k in names]
+            packet[invalid, 0] = retry.magnifications
+            packet[invalid, 1:] = retry.gradients[:, columns]
+        return packet
+
+    @jax.custom_jvp
+    def magnifications(vector):
+        return jax.pure_callback(evaluate, spec, vector)[:, 0]
+
+    @magnifications.defjvp
+    def propagate(primals, tangents):
+        packet = jax.pure_callback(evaluate, spec, primals[0])
+        return packet[:, 0], packet[:, 1:] @ tangents[0]
+
+    def predict(params):
+        return magnifications(jnp.stack([params[k] for k in names]))
+
+    return predict
+
+
+def fisher_whitener(curve, truth, names):
     truth_vector = encode(truth, names)
 
     def evaluate(transformed):
-        return curve(times, decode(transformed, truth, names))
+        return curve(decode(transformed, truth, names))
 
     jacobian = block(jax.jit(jax.jacrev(evaluate))(truth_vector))
     scaled = np.asarray(jacobian) / NOISE_SIGMA
@@ -182,18 +239,25 @@ def fisher_whitener(curve, times, truth, names):
     }
 
 
-def make_problem(lens, configuration, seed, parameter_set="all"):
+def make_problem(lens, configuration, seed, parameter_set="all", native_jacobian=False):
     names = transformed_names(lens, parameter_set)
-    curve = make_curve(lens, True)
     times = configuration["times"]
     truth = configuration["truth"]
+    if native_jacobian:
+        curve = native_prediction(lens, times, truth)
+    else:
+        model = make_curve(lens, True)
+
+        def curve(params):
+            return model(times, params).magnifications
+
     truth_vector, whitener, fisher = fisher_whitener(
-        curve, times, truth, names
+        curve, truth, names
     )
 
     def predict(standardized):
         transformed = truth_vector + whitener @ standardized
-        return curve(times, decode(transformed, truth, names))
+        return curve(decode(transformed, truth, names))
 
     exact = block(predict(jnp.zeros(len(names))))
     observed = exact + NOISE_SIGMA * jax.random.normal(
@@ -275,7 +339,7 @@ def gradient_audit(log_density, dimension):
 
 
 def native_gradient_audit(problem, lens):
-    native = make_curve(lens, False, tolerance=1.0e-6)
+    native = make_curve(lens, False, tolerance=1.0e-8)
     names = problem["names"]
     truth_vector = np.asarray(problem["truth_vector"])
 
@@ -290,37 +354,29 @@ def native_gradient_audit(problem, lens):
 
     jax_gradient = np.asarray(
         jax.grad(lambda active: jnp.sum(
-            problem["curve"](
-                problem["times"],
-                decode(active, problem["truth"], names),
-            )
+            problem["curve"](decode(active, problem["truth"], names))
         ))(problem["truth_vector"])
     )
     native_gradient = []
+    step_spread = []
     for index, name in enumerate(names):
-        if name in ("t0", "u0"):
-            step = 1.0e-4
-        elif name == "log_s":
-            step = 3.0e-4
-        elif name == "log_rho":
-            step = 3.0e-3
-        else:
-            step = 1.0e-3
-        direction = np.zeros(len(names))
-        direction[index] = step
-        plus = np.sum(
-            native(
-                np.asarray(problem["times"]),
-                host_parameters(truth_vector + direction),
-            )
-        )
-        minus = np.sum(
-            native(
-                np.asarray(problem["times"]),
-                host_parameters(truth_vector - direction),
-            )
-        )
-        native_gradient.append((plus - minus) / (2.0 * step))
+        step = 2.5e-5 if name in ("t0", "u0", "log_s") else 2.5e-4
+        slopes = []
+        for h in (step, step / 2, step / 4):
+            direction = np.zeros(len(names))
+            direction[index] = h
+            plus, minus = [
+                native(np.asarray(problem["times"]),
+                       host_parameters(truth_vector + sign * direction))
+                for sign in (1, -1)
+            ]
+            if not (plus.value_converged.all() and minus.value_converged.all()):
+                raise ArithmeticError(f"Unresolved value in scalar difference for {name}")
+            slopes.append(np.sum(plus.magnifications - minus.magnifications) / (2 * h))
+        coarse, medium, fine = slopes
+        reference = (4 * fine - medium) / 3
+        native_gradient.append(reference)
+        step_spread.append(abs(reference - (4 * medium - coarse) / 3) / max(1., abs(reference)))
     native_gradient = np.asarray(native_gradient)
     relative = np.abs(jax_gradient - native_gradient) / np.maximum(
         np.abs(native_gradient), 1.0
@@ -328,6 +384,7 @@ def native_gradient_audit(problem, lens):
     return {
         "jax_gradient": jax_gradient.tolist(),
         "native_finite_difference": native_gradient.tolist(),
+        "relative_step_spread": step_spread,
         "relative_error": relative.tolist(),
         "maximum_relative_error": float(np.max(relative)),
     }
@@ -457,6 +514,9 @@ def run_nuts(problem, args):
         "mean_accept_probability": float(np.mean(extra["accept_prob"])),
         "median_leapfrog_steps": float(np.median(extra["num_steps"])),
         "maximum_leapfrog_steps": int(np.max(extra["num_steps"])),
+        "tree_depth_limit_hits": int(np.count_nonzero(
+            extra["num_steps"] >= (1 << args.max_tree_depth) - 1
+        )),
     }
     if args.chains >= 2:
         result["split_rhat"] = np.asarray(
@@ -483,6 +543,8 @@ def main():
     parser.add_argument("--target-accept", type=float, default=0.9)
     parser.add_argument("--max-tree-depth", type=int, default=8)
     parser.add_argument("--dense-mass", action="store_true")
+    parser.add_argument("--native-jacobian", action="store_true",
+                        help="Use native values and gradients via a CPU callback on the fixed grid")
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--seed", type=int, default=731)
     parser.add_argument("--skip-nuts", action="store_true")
@@ -491,7 +553,7 @@ def main():
 
     configuration = configurations(args.epochs)[(args.lens, args.case)]
     problem = make_problem(
-        args.lens, configuration, args.seed, args.parameter_set
+        args.lens, configuration, args.seed, args.parameter_set, args.native_jacobian
     )
     zero = jnp.zeros(len(problem["names"]))
     _, forward = timed_jax(

@@ -13,8 +13,9 @@ import numpy as np
 from curves import cases, epochs, load
 
 
-def contacts():
-    # VBM with alpha=0 maps the source centre to (-time, -u0).
+def contacts(factors=(.95, .998, .99999, 1.00001, 1.002, 1.05)):
+    # With VBM coordinates the larger mass is at +s*q/(1+q).
+    # For alpha=0, t0=0, tE=1 the source is (time, u0) in this frame.
     # At phase phi the complex shear is exp(-i phi). The nonzero
     # eigenvector of the lens mapping points along exp(-i phi/2).
     for s, q, rho in [(1., .1, .005), (.5, .001, .001), (2.5, .01, .001),
@@ -26,11 +27,28 @@ def contacts():
                 w = z-s*m-m/(z-s).conjugate()-(1.-m)/z.conjugate()
                 normal = 1j*np.exp(-.5j*phase)
                 for sign in (1, -1):
-                    for factor in (.95, .998, .99999, 1.00001, 1.002, 1.05):
+                    for factor in factors:
                         pos = w+factor*sign*rho*normal
-                        p = dict(s=s, q=q, rho=rho, u0=-pos.imag, t0=0., tE=1., alpha=0.)
+                        p = dict(s=s, q=q, rho=rho, u0=pos.imag, t0=0., tE=1., alpha=0.)
                         for c in (0., .5, .9):
-                            yield p, np.array([-pos.real]), c
+                            yield p, np.array([pos.real]), c
+
+
+def audit_tangencies(lc):
+    """The critical point itself witnesses a singular limb preimage."""
+    counts = Counter()
+    for p, t, c in contacts((1.,)):
+        model = lc.LightCurve(ld_c=c, options=lc.Options(
+            coordinates="vbm", tol=1.e-4, reltol=1.e-4))
+        a = model(t, p, with_gradient=True, with_diagnostics=True)
+        counts["epochs"] += 1
+        counts["value_failed"] += int(not a.value_converged[0])
+        counts["missing_support"] += int(not a.support_certified[0])
+        counts["released"] += int(a.gradient_valid[0])
+    print("tangencies", json.dumps(counts, sort_keys=True), flush=True)
+    if not counts["epochs"]:
+        raise RuntimeError("Empty tangency sample")
+    return counts["value_failed"] + counts["missing_support"] + counts["released"]
 
 
 def samples(group):
@@ -109,6 +127,10 @@ def audit(lc, group, reference_tol=1.e-7):
         counts["reference_missing_support"] += int((b.support_required & ~b.support_certified).sum())
         counts["invalid"] += int((~a.gradient_valid).sum())
         counts["reference_invalid"] += int((~b.gradient_valid).sum())
+        if group in ("curves", "contacts"):
+            for reason, valid in zip(a.gradient_stop, a.gradient_valid):
+                if not valid:
+                    counts[reason] += 1
         compare = a.gradient_valid & b.gradient_valid
         if not np.isfinite(a.gradients[a.gradient_valid]).all() or not np.isfinite(b.gradients[b.gradient_valid]).all():
             raise ArithmeticError(f"Nonfinite valid gradient for {p}")
@@ -121,10 +143,10 @@ def audit(lc, group, reference_tol=1.e-7):
     if counts["epochs"] == 0:
         raise RuntimeError(f"Empty audit sample for {group}")
     print(group, reference_tol, json.dumps(counts, sort_keys=True), flush=True)
-    failed = counts["value_failed"] + counts["missing_support"] + counts["fd_exceeded"]
+    failed = counts["value_failed"] + counts["missing_support"] + counts["fd_exceeded"] + counts["sensitive"]
     if group in ("triple", "large_source"):
         failed += (counts["reference_value_failed"] + counts["reference_missing_support"] +
-                   counts["invalid"] + counts["reference_invalid"] + counts["sensitive"])
+                   counts["invalid"] + counts["reference_invalid"])
     return failed
 
 
@@ -133,7 +155,8 @@ if __name__ == "__main__":
     parser.add_argument("--build", type=Path, required=True)
     args = parser.parse_args()
     package = load(args.build)
-    failures = sum(audit(package, group) for group in ("curves", "contacts"))
+    failures = audit_tangencies(package)
+    failures += sum(audit(package, group) for group in ("curves", "contacts"))
     for group in ("triple", "large_source"):
         for tol in (1.e-5, 1.e-7):
             failures += audit(package, group, tol)

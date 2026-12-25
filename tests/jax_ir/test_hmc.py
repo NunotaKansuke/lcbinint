@@ -251,3 +251,57 @@ def test_public_triple_likelihood_runs_as_ten_parameter_numpyro_nuts():
     samples = sampler.get_samples()["standardized"]
     assert samples.shape == (3, 10)
     assert jnp.all(jnp.isfinite(samples))
+
+
+def _multidim_benchmark():
+    from pathlib import Path
+    import runpy
+
+    return runpy.run_path(str(Path(__file__).resolve().parents[1] /
+                              "diagnostics/jax_ir/benchmark_hmc_multidim.py"))
+
+
+def test_native_triple_callback_matches_eager_caustic_jacobian():
+    """CPU callbacks can inherit flush-to-zero from the JAX runtime."""
+    benchmark = _multidim_benchmark()
+    case = benchmark["configurations"](12)["triple", "caustic"]
+    times, truth = case["times"], case["truth"]
+    predict = benchmark["native_prediction"]("triple", times, truth)
+    names = tuple(k for k in truth if k != "limb_darkening_c")
+
+    def evaluate(vector):
+        return predict(dict(zip(names, vector)))
+
+    vector = jnp.array([truth[k] for k in names])
+    values, backward = jax.vjp(jax.jit(evaluate), vector)
+    weights = jnp.linspace(-.5, .8, len(times))
+    (actual,) = backward(weights)
+    native = benchmark["make_curve"]("triple", False)
+    reference = native(np.asarray(times), truth, with_gradient=True)
+    assert reference.value_converged.all() and reference.gradient_valid.all()
+    indices = [reference.gradient_parameters.index(k) for k in names]
+    np.testing.assert_allclose(values, reference.magnifications, rtol=1.e-10)
+    np.testing.assert_allclose(actual, weights @ reference.gradients[:, indices],
+                               rtol=1.e-9, atol=1.e-8)
+
+
+@pytest.mark.parametrize("t0, tE, u0, alpha, index", [
+    (.16113425500579212, .9998247257626575, -.0491741469597988, 2.2693166077597935, 5),
+    (.15752838567446303, 1.0009813818215183, -.06333715298952558, 2.344751789884802, 8),
+])
+def test_native_binary_callback_keeps_epochs_after_cancellation(t0, tE, u0, alpha, index):
+    # Two warmup proposals where the projected u0 derivative nearly cancels.
+    benchmark = _multidim_benchmark()
+    case = benchmark["configurations"](12)["binary", "caustic"]
+    times = case["times"]
+    params = dict(case["truth"], t0=t0, tE=tE, u0=u0, alpha=alpha)
+    predict = benchmark["native_prediction"]("binary", times, params)
+    values, tangent = jax.jvp(lambda u: predict(dict(params, u0=u)), (u0,), (1.,))
+    assert values.shape == tangent.shape == times.shape
+    reference = lcbinint.LightCurve(options=lcbinint.Options(
+        coordinates="center_of_mass", binary_integration_chart="radial",
+        tol=1.e-8, reltol=1.e-8))
+    result = reference(np.asarray(times)[[index]], params, with_gradient=True)
+    assert result.gradient_valid[0]
+    np.testing.assert_allclose(tangent[index], result.gradients[0, result.gradient_parameters.index("u0")],
+                               rtol=1.e-5, atol=1.e-5)

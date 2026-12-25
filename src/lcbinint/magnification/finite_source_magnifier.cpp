@@ -1,4 +1,5 @@
 #include "far_field_gradient.hpp"
+#include "algebraic_boundary/fp_env.hpp"
 #include "algebraic_boundary/uniform_limb_moments.hpp"
 #include "lcbinint/magnification/finite_source_magnifier.hpp"
 #include "uniform_ray_experiment.hpp"
@@ -1941,6 +1942,70 @@ struct HexResult {
     double quadratic_correction = 0.;
 };
 
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+// Continue the centre images over a disk already proved clear of
+// caustics. Work on eight source positions at a time in the same frame
+// as binary_mag0_batch. No intermediate step can establish completeness.
+template<std::size_t N>
+__attribute__((target("avx512f,avx512dq,fma")))
+bool continue_hex_check_images(double separation, double q, const std::vector<BinaryImage>& center,
+                               const std::array<SourcePosition,N>& samples,
+                               std::vector<BinaryImage>* images,
+                               std::array<double,N>& values)
+{
+    using V=__m512d;
+    const double a=q<1. ? -std::abs(separation) : std::abs(separation);
+    const double ratio=q<1. ? q : 1./q, m=1./(1.+ratio), n=ratio*m;
+    for(std::size_t first=0;first<samples.size();first+=8) {
+        V u{},v{};
+        const int active=static_cast<int>(std::min<std::size_t>(8,N-first));
+        for(int j=0;j<8;++j) {
+            const auto& sample=samples[first+(j<active ? j : 0)];
+            u[j]=sample.x+a*m;
+            v[j]=sample.y;
+            if(j>=active)continue;
+            images[first+j].resize(center.size());
+            values[first+j]=0.;
+        }
+        for(int k=0;k<static_cast<int>(center.size());++k) {
+            V x=_mm512_set1_pd(center[k].position.x), y=_mm512_set1_pd(center[k].position.y);
+            // Invert the real two-dimensional lens Jacobian. Require both
+            // a small residual and a small Newton correction at the same root.
+            for(int step=0;;++step) {
+                const V xa=x-a, yy=y*y;
+                const V ia=1./(xa*xa+yy), ib=1./(x*x+yy);
+                const V ma=m*ia, nb=n*ib;
+                const V rx=(u-x)+ma*xa+nb*x, ry=(v-y)+(ma+nb)*y;
+                const V kr=(ma*ia)*(xa*xa-yy)+(nb*ib)*(x*x-yy);
+                const V ki=(2.*y)*(ma*ia*xa+nb*ib*x);
+                const V det=1.-(kr*kr+ki*ki);
+                const V dx=((1.-kr)*rx-ki*ry)/det, dy=((1.+kr)*ry-ki*rx)/det;
+                if(step>=2 && _mm512_cmp_pd_mask(dx*dx+dy*dy,_mm512_set1_pd(1.e-24),_CMP_LE_OQ)==255 &&
+                   _mm512_cmp_pd_mask(rx*rx+ry*ry,_mm512_set1_pd(1.e-26),_CMP_LE_OQ)==255) {
+                    // Preserve image parity and reject near-critical or
+                    // duplicate roots before using the certified image count.
+                    for(int j=0;j<active;++j) {
+                        if(!(std::abs(det[j])>1.e-4) ||
+                           (det[j]>0.)!=(center[k].jacobian_determinant>0.))return false;
+                        auto& group=images[first+j];
+                        for(int i=0;i<k;++i) {
+                            const double sx=x[j]-group[i].position.x,sy=y[j]-group[i].position.y;
+                            if(!(sx*sx+sy*sy>1.e-12))return false;
+                        }
+                        group[k]={{x[j],y[j]},det[j]};
+                        values[first+j]+=1./std::abs(det[j]);
+                    }
+                    break;
+                }
+                if(step==9)return false;
+                x+=dx;y+=dy;
+            }
+        }
+    }
+    return true;
+}
+#endif
+
 HexResult hexadecapole_binary(
     const PointSourceMagnifier& point_magnifier,
     double separation,
@@ -1949,7 +2014,9 @@ HexResult hexadecapole_binary(
     double source_radius,
     const FiniteSourceSettings& settings,
     const double* known_point_magnification = nullptr,
-    std::array<std::vector<BinaryImage>, 13>* image_stencil = nullptr)
+    std::array<std::vector<BinaryImage>, 13>* image_stencil = nullptr,
+    bool disk_certified = false,
+    double relative_tolerance = 0.)
 {
     const double sineta[8] = {0.0, 1.0, 0.0, -1.0, kSqrtHalf, kSqrtHalf, -kSqrtHalf, -kSqrtHalf};
     const double coseta[8] = {1.0, 0.0, -1.0, 0.0, kSqrtHalf, -kSqrtHalf, -kSqrtHalf, kSqrtHalf};
@@ -1973,7 +2040,18 @@ HexResult hexadecapole_binary(
     }
     if (image_stencil)
         (*image_stencil)[0] = point_magnifier.binary_images(separation, mass_ratio, source);
-    point_magnifier.binary_mag0_batch(
+    bool continued=false;
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
+    if (image_stencil && settings.binary_integration_chart==BinaryIntegrationChart::angular &&
+        relative_tolerance >= 1.e-5 &&
+        ((*image_stencil)[0].size()==3 || (*image_stencil)[0].size()==5) &&
+        ray_experiment::projection::fast_vector_filter_available() &&
+        (disk_certified || detail::angular_binary_caustic_trees().exact.clearance(
+            separation,mass_ratio,source,source_radius,0.) > source_radius))
+        continued=continue_hex_check_images(separation,mass_ratio,(*image_stencil)[0],
+            sample_sources,image_stencil->data()+1,sample_magnifications);
+#endif
+    if (!continued) point_magnifier.binary_mag0_batch(
         separation, mass_ratio, sample_sources.data(), sample_magnifications.data(),
         sample_sources.size(), image_stencil ? image_stencil->data() + 1 : nullptr, &source);
 
@@ -2003,66 +2081,6 @@ HexResult hexadecapole_binary(
         std::abs(a1_plus - 4.0 * a2_plus) / 3.0);
     return {magnification, rel_err, fourth_order_scale, quad_corr};
 }
-
-#if defined(__x86_64__) && defined(__GNUC__) && !defined(__clang__)
-// Continue the three centre images over a disk already proved clear of
-// caustics. Work on eight source positions at a time in the same frame
-// as binary_mag0_batch. No intermediate step can establish completeness.
-__attribute__((target("avx512f,avx512dq,fma")))
-bool continue_hex_check_images(double separation, double q, const std::vector<BinaryImage>& center,
-                               const std::array<SourcePosition,24>& samples,
-                               std::array<std::vector<BinaryImage>,24>& images,
-                               std::array<double,24>& values)
-{
-    using V=__m512d;
-    const double a=q<1. ? -std::abs(separation) : std::abs(separation);
-    const double ratio=q<1. ? q : 1./q, m=1./(1.+ratio), n=ratio*m;
-    for(std::size_t first=0;first<samples.size();first+=8) {
-        V u{},v{};
-        for(int j=0;j<8;++j) {
-            u[j]=samples[first+j].x+a*m;
-            v[j]=samples[first+j].y;
-            images[first+j].resize(3);
-            values[first+j]=0.;
-        }
-        for(int k=0;k<3;++k) {
-            V x=_mm512_set1_pd(center[k].position.x), y=_mm512_set1_pd(center[k].position.y);
-            // Invert the real two-dimensional lens Jacobian. Require both
-            // a small residual and a small Newton correction at the same root.
-            for(int step=0;;++step) {
-                const V xa=x-a, yy=y*y;
-                const V ia=1./(xa*xa+yy), ib=1./(x*x+yy);
-                const V ma=m*ia, nb=n*ib;
-                const V rx=(u-x)+ma*xa+nb*x, ry=(v-y)+(ma+nb)*y;
-                const V kr=(ma*ia)*(xa*xa-yy)+(nb*ib)*(x*x-yy);
-                const V ki=(2.*y)*(ma*ia*xa+nb*ib*x);
-                const V det=1.-(kr*kr+ki*ki);
-                const V dx=((1.-kr)*rx-ki*ry)/det, dy=((1.+kr)*ry-ki*rx)/det;
-                if(step>=2 && _mm512_cmp_pd_mask(dx*dx+dy*dy,_mm512_set1_pd(1.e-24),_CMP_LE_OQ)==255 &&
-                   _mm512_cmp_pd_mask(rx*rx+ry*ry,_mm512_set1_pd(1.e-26),_CMP_LE_OQ)==255) {
-                    // Preserve image parity and reject near-critical or
-                    // duplicate roots before using the three-image count.
-                    for(int j=0;j<8;++j) {
-                        if(!(std::abs(det[j])>1.e-4) ||
-                           (det[j]>0.)!=(center[k].jacobian_determinant>0.))return false;
-                        auto& group=images[first+j];
-                        for(int i=0;i<k;++i) {
-                            const double sx=x[j]-group[i].position.x,sy=y[j]-group[i].position.y;
-                            if(!(sx*sx+sy*sy>1.e-12))return false;
-                        }
-                        group[k]={{x[j],y[j]},det[j]};
-                        values[first+j]+=1./std::abs(det[j]);
-                    }
-                    break;
-                }
-                if(step==9)return false;
-                x+=dx;y+=dy;
-            }
-        }
-    }
-    return true;
-}
-#endif
 
 // Compare the five native partials against a positive disk rule whose nodes
 // are independent of the hex stencil. Two Gaussian radii in u=(r/rho)^2
@@ -2118,7 +2136,7 @@ bool check_hex_gradient(const PointSourceMagnifier& point, double separation, do
         ray_experiment::projection::fast_vector_filter_available() &&
         (disk_certified ||
          detail::angular_binary_caustic_trees().exact.clearance(separation,q,source,rho,0.) > rho))
-        continued = continue_hex_check_images(separation, q, stencil[0], samples, images, values);
+        continued = continue_hex_check_images(separation, q, stencil[0], samples, images.data(), values);
 #endif
     for (;;) {
         std::array<double,5> integral{};
@@ -8142,8 +8160,7 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
         if(!chart) {
             chart.emplace(separation,ratio,source_radius,sign*source.x,sign*source.y);
             chart->limb_c=settings_.limb_darkening_c;
-            chart->retry_limb_gradient=(settings_.varying_projected_separation || settings_.source_orbit) &&
-                algebraic_settings.audit_angular_gradient;
+            chart->retry_gradient=algebraic_settings.audit_angular_gradient;
             chart->value_atol=algebraic_settings.absolute_tolerance;
             chart->value_rtol=algebraic_settings.relative_tolerance;
             for (const auto& image : center_image_seeds) {
@@ -8183,7 +8200,14 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
         if(force_exact && pass!=Pass::exact)continue;
         // In a hierarchical lens the lighter origin keeps the small
         // mass directly representable for the extended projection.
-        const bool first=nearby?history.reflected:(pass==Pass::extended && mass_ratio>1.);
+        // For small disks in source orbits, integrating about the heavier
+        // pole often separates the images into isolated angular sectors.
+        // Keep the extended-precision choice for hierarchical lenses.
+        const bool heavy_pole=jacobian_out && settings_.source_orbit &&
+            source_radius*source_radius < std::min(mass_ratio,1./mass_ratio) &&
+            mass_ratio<1. && mass_ratio>=1.e-3;
+        const bool first=nearby ? history.reflected :
+            (pass==Pass::fast ? heavy_pole : pass==Pass::extended && mass_ratio>1.);
         for(bool origin : {first,!first}) {
             candidate=integrate(origin,pass);
             if(candidate){reflected=origin;accepted=pass;break;}
@@ -8278,6 +8302,33 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
                    (algebraic_settings.disk_check==Check::inconclusive
                     ? limb_clear() || disk_clear() : disk_clear() || limb_clear()))
                     jac.angular_gradient_errors=components;
+                else if(accepted!=Pass::exact && solved.gradient_score<=1.) {
+                    // Inside the ordinary guard band require a second proof:
+                    // resolve a positive gap on the continuous offset curves,
+                    // then integrate from the opposite pole. Neither chart
+                    // alone may release a near-contact derivative.
+                    const double gap=std::max(1.e-6*source_radius,
+                        4096*std::numeric_limits<double>::epsilon()*
+                        (1.+separation+std::abs(source.x)+std::abs(source.y)));
+                    const auto clearance=detail::angular_binary_caustic_trees().exact.clearance(
+                        separation,mass_ratio,source,gap,0.,source_radius);
+                    if(clearance>gap) {
+                        const auto other=integrate(!reflected,accepted);
+                        result.decision.estimated_evaluations=evaluations;
+                        if(other && charts[!reflected]->support_complete &&
+                           charts[!reflected]->gradient_score<=1. &&
+                           std::abs((*other)[0]-v[0])+charts[!reflected]->integration_error[0]<=allowance) {
+                            const auto& alternate=*charts[!reflected];
+                            for(size_t i=1;i<v.size();++i) {
+                                double e=alternate.integration_error[i];
+                                if(!reflected && i==4)e=(e*alternate.q)*alternate.q;
+                                components[i-1]=std::max(components[i-1],e+std::abs((*other)[i]-v[i]));
+                            }
+                            jac.grad_error=*std::max_element(components.begin(),components.end());
+                            jac.angular_gradient_errors=components;
+                        }
+                    }
+                }
             }
             jac.jacobian = {-v[1], -v[2], v[3], v[4], v[5]};
             jac.success = true;
@@ -8675,6 +8726,9 @@ template<bool Gradient> auto triple_algebraic_epoch(
         const FiniteSourceSettings& finite,const AlgebraicBoundarySettings& accuracy,
         const PointSourceMagnifier& point,double known_point=std::numeric_limits<double>::quiet_NaN()) {
     namespace kernel=algebraic_boundary::triple;
+    // CPU callback threads may flush subnormals, invalidating outward
+    // rounding in the support planner. Restore the caller's mode on exit.
+    const algebraic_boundary::ScopedNoFlushDenormals gradual_underflow;
     using Result=std::conditional_t<Gradient,TripleAlgebraicGradientResult,TripleRoutedValue>;
     Result out;
     if(finite.limb_darkening_d!=0||!std::isfinite(finite.limb_darkening_c)||finite.limb_darkening_c<0||finite.limb_darkening_c>1)throw std::invalid_argument("triple supports uniform and linear limb darkening only");
@@ -8886,13 +8940,24 @@ template<bool Gradient> auto triple_algebraic_epoch(
         // terms only and benefit from centring the dominant ring instead.
         const auto& mass=geometry.masses;
         const bool uniform=finite.limb_darkening_c==0.;
+        int cluster_primary=-1;
         const auto prefer_local_frame=[&] {
             if(2*rho<1. || rho*rho<64*std::min({mass[0],mass[1],mass[2]}))return false;
-            const double span=std::max({std::abs(lenses[0]-lenses[1]),std::abs(lenses[0]-lenses[2]),
-                                        std::abs(lenses[1]-lenses[2])});
-            // Keep the shared support planner for distant components and
-            // for unresolved clusters well inside a limb-darkened source.
-            return span<=2*rho+1. && (uniform || 8*span>=rho);
+            const double d01=std::abs(lenses[0]-lenses[1]),d02=std::abs(lenses[0]-lenses[2]),
+                         d12=std::abs(lenses[1]-lenses[2]);
+            const double span=std::max({d01,d02,d12});
+            if(span>2*rho+1.)return false;
+            if(uniform || 8*span>=rho)return true;
+            // For two comparable primaries in a tight cluster the weak
+            // pole is poorly conditioned as an origin. Centre the more
+            // isolated primary so the other two poles lie off the axis.
+            const std::array<double,3> gap{std::min(d01,d02),std::min(d01,d12),std::min(d02,d12)};
+            int best=0;
+            for(int i=1;i<3;++i)
+                if(mass[i]>=.25 && mass[0]>=.25 && gap[i]>gap[best])best=i;
+            if(best==0)return false;
+            cluster_primary=best;
+            return true;
         };
         if(prefer_local_frame()) {
             std::array<int,3> priority{0,1,2};
@@ -8908,6 +8973,7 @@ template<bool Gradient> auto triple_algebraic_epoch(
             // Preserve the full event budget. Prematurely abandoning the weak
             // pole can bias its mass derivative even when the flux converges.
             for(int primary:priority) {
+                if(cluster_primary>=0 && primary!=cluster_primary)continue;
                 std::array<int,3> order{0,1,2};
                 std::swap(order[0],order[primary]);
                 // The local primary is reconstructed by subtraction. Check
@@ -10208,7 +10274,8 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
             nullptr;
         const auto hex = hexadecapole_binary(
             point_magnifier, separation, mass_ratio, source, source_radius, settings_,
-            known_point, image_stencil);
+            known_point, image_stencil, moving_angular && topology_certified,
+            effective_algebraic_boundary_rtol);
         double hex_threshold = settings_.adaptive_hex_threshold;
         if (settings_.finite_source_tol > 0.0 || settings_.finite_source_reltol > 0.0) {
             requested_relative =

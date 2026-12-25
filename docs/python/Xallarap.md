@@ -7,6 +7,26 @@ example for each circular parameterization. Their parameters are the source-1
 parameters used by the corresponding examples in
 [Binary source + xallarap](BinarySourceXallarap.md).
 
+## Binary magnifications and gradients
+
+For a supported single-source binary model, use the same `LightCurve` instance for
+values and derivatives. Supply the data times and the complete parameter dictionary.
+
+```python
+result = curve(times, params, with_gradient=True, with_diagnostics=True)
+usable = result.value_converged & result.gradient_valid
+for i, ok in enumerate(usable):
+    if not ok:
+        print(times[i], result.stop[i], result.gradient_stop[i])
+columns = dict(zip(result.gradient_parameters, result.gradients.T))
+```
+
+The inclination alias `inc_xa` appears as `w2` in the returned columns.
+The validity mask covers the requested parameter derivatives, including the
+source trajectory. Check every epoch used by a likelihood. Silently dropping
+failed epochs would change the data as the parameters change.
+See [angular gradient diagnostics](../../experiments/binary-boundary-gradient/README.md).
+
 ## Circular velocity
 
 `circular_velocity` uses the sky-plane position `xi_1`, `xi_2` at `t_ref` and

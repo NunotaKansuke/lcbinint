@@ -22,7 +22,18 @@ When an explicitly angular finite disk passes the point-source checks, the solve
 
 At a grazing caustic a root may cease to be simple. Uniform and linear unnormalized flux increase with source radius, so two nearby concentric source disks can enclose the central flux. The diagnostic stop records `concentric_flux_enclosure` when this check supplies the value. The reported error includes the numerical integration estimates for the two disks. A grazing derivative can jump or diverge. If the central derivative is unresolved, a derivative at the inner radius may be returned with `gradient_valid=False`; the gradient stop identifies it. A finite row alone does not establish differentiability.
 
-For deep angular integrations, `value_converged` requires complete angular support and an estimated error within the public flux budget. For the native static seven-parameter derivative, `gradient_valid` also requires positive caustic clearance for the disk and acceptable propagated errors in all seven output components. Crossing and dynamic deep derivatives remain candidates for independent checking. Request diagnostics to inspect the integration method, error, support and gradient stop. Both polar origins, higher precision and the concentric flux enclosure use the angular algorithm. A call can still report unresolved geometry at extreme mass ratios, small radii or unattainable tolerances.
+For deep angular integrations, `value_converged` requires complete angular support and an estimated error within the public flux budget. A disk crossing a fold can have a smooth derivative if its rim intersects the fold transversely. The native gradient check first seeks clearance for the disk or a positive gap from both critical-curve offsets by the source radius. The latter excludes a tangency even when the disk contains a caustic. Within the ordinary guard band the solver requires a resolved gap and a second integration from the other lens. The discrepancy enters the gradient error estimate.
+
+The native solver can refine witnessed sectors when a derivative misses its budget. It propagates local errors through the trajectory Jacobian before testing all requested parameter components. This includes supported source motion, lens motion and parallax. Check `gradient_valid` even if all values converge. Request `with_diagnostics=True` to inspect `gradient_stop`.
+
+| Stop | Meaning |
+| --- | --- |
+| `angular_gradient_within_budget` | The geometric and propagated numerical checks passed. |
+| `angular_gradient_accuracy_limited` | At least one propagated component missed the numerical budget. |
+| `angular_caustic_gradient_unverified` | The solver could not establish enough clearance or verify a near-contact result. |
+| `inner_radius_gradient_at_unresolved_limb_contact` | The returned candidate belongs to a smaller disk. |
+
+These estimates do not prove differentiability. The support flag concerns the image integral and does not establish derivative accuracy.
 
 The clearance check encloses the critical curve over intervals of its phase. Inside each proved image disk, it maps the linear phase displacement with its direction and bounds the nonlinear remainder. This can give a much smaller source-plane enclosure near a cusp. A previously proved lower distance bound for an interval can be reused at a nearby source after subtracting its displacement and a roundoff allowance.
 

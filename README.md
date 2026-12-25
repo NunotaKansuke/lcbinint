@@ -143,7 +143,10 @@ Native single-source binary models in VBM or center-of-mass coordinates
 default to fixed-angle integration for both values and gradients. Set
 `binary_integration_chart="radial"` in `Options` to select the radial solver.
 For caustic contacts inspect `value_converged` and `gradient_valid` separately.
-The native angular gradient checks run with or without `with_diagnostics=True`.
+The native angular gradient checks run on both ordinary and diagnostic calls.
+Use `with_diagnostics=True` to inspect `gradient_stop` for any rejected row.
+A transverse fold crossing can pass even when the disk contains a caustic.
+A finite gradient at an unresolved tangency is only a candidate.
 [Angular integration and diagnostics](experiments/binary-boundary-gradient/README.md)
 
 Request values and gradients through the same call. The result always carries
