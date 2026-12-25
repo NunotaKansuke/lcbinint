@@ -2069,7 +2069,7 @@ bool continue_hex_check_images(double separation, double q, const std::vector<Bi
 bool check_hex_gradient(const PointSourceMagnifier& point, double separation, double q,
     SourcePosition source, double rho, double c, double mu,
     const std::array<std::vector<BinaryImage>,13>& stencil, double atol, double rtol,
-    autodiff::AlgebraicBoundaryJacobian& accepted)
+    autodiff::AlgebraicBoundaryJacobian& accepted, bool disk_certified)
 {
     const double norm = 1.0 - c/3.0;
     const double m1 = ((1.0-c)/2.0 + c*4.0/15.0)/norm;
@@ -2115,7 +2115,8 @@ bool check_hex_gradient(const PointSourceMagnifier& point, double separation, do
     // continuous phase cover must clear the entire disk before continuation.
     if (rtol >= 1.e-5 && stencil[0].size() == 3 &&
         ray_experiment::projection::fast_vector_filter_available() &&
-        detail::angular_binary_caustic_trees().exact.clearance(separation,q,source,rho,0.) > rho)
+        (disk_certified ||
+         detail::angular_binary_caustic_trees().exact.clearance(separation,q,source,rho,0.) > rho))
         continued = continue_hex_check_images(separation, q, stencil[0], samples, images, values);
 #endif
     for (;;) {
@@ -8140,6 +8141,8 @@ FiniteSourceResult FiniteSourceMagnifier::angular_binary_deep_solve(
         if(!chart) {
             chart.emplace(separation,ratio,source_radius,sign*source.x,sign*source.y);
             chart->limb_c=settings_.limb_darkening_c;
+            chart->retry_limb_gradient=settings_.varying_projected_separation &&
+                algebraic_settings.audit_angular_gradient;
             chart->value_atol=algebraic_settings.absolute_tolerance;
             chart->value_rtol=algebraic_settings.relative_tolerance;
             for (const auto& image : center_image_seeds) {
@@ -10180,7 +10183,7 @@ FiniteSourceResult FiniteSourceMagnifier::binary_mag_in_frame(
                 gradient_budget_met = check_hex_gradient(point_magnifier, separation, mass_ratio,
                     source, source_radius, settings_.limb_darkening_c, hex.magnification,
                     *image_stencil, effective_algebraic_boundary_atol, effective_algebraic_boundary_rtol,
-                    *jacobian_out);
+                    *jacobian_out, moving_angular && topology_certified);
             }
         }
         if (hex.relative_error <= hex_threshold && gradient_budget_met) {

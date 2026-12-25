@@ -53,6 +53,7 @@ struct Solver {
     double a,q,rho,m,X,Y;
     double value_atol=0.,value_rtol=0.;
     bool measure_scalar_roots=false;
+    bool retry_limb_gradient=false;
     int ray_calls=0;
     double limb_c=0.;
     Vec limb_node_error{};
@@ -1565,6 +1566,29 @@ struct Solver {
                     else integration_error=coarse_error;
                 } catch(const std::runtime_error&) {
                     integration_error=coarse_error;
+                }
+            }
+            if constexpr (WithGradient) {
+                // A converged flux can hide a poorly resolved limb derivative.
+                // Reuse the witnessed sectors and tighten only the quadrature.
+                const double radius_budget = std::max(value_atol,
+                    value_rtol*std::max(1., std::abs(integral[3])));
+                if (retry_limb_gradient && limb_c != 0. && tolerance > 1.e-9 && radius_budget > 0. &&
+                    integration_error[0] <= allowance && integration_error[3] > radius_budget) {
+                    const auto coarse = integration_error;
+                    try {
+                        const auto refined = adapt<true>(events, 1.e-9, counts);
+                        for (size_t i = 0; i < refined.size(); ++i)
+                            integration_error[i] = std::max(integration_error[i],
+                                std::abs(refined[i]-integral[i]) - coarse[i]);
+                        if (refined[0] > 0. && integration_error[0] <= allowance &&
+                            integration_error[3] < coarse[3] &&
+                            std::all_of(refined.begin(), refined.end(), [](double x){ return std::isfinite(x); }))
+                            integral = refined;
+                        else integration_error = coarse;
+                    } catch (const std::runtime_error&) {
+                        integration_error = coarse;
+                    }
                 }
             }
             if (integral[0]>0 && std::all_of(integral.begin(), integral.end(),

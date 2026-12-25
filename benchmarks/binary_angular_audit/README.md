@@ -1,5 +1,8 @@
 # Binary angular audit
 
+See [point image recovery and gradient timings](IMAGE_RECOVERY.md) for the
+independent image audit and paired benchmark results.
+
 Run `python moving.py --build BUILD_DIR --repeats 7` from this directory
 against each native build to compare circular and Keplerian binary orbits.
 The CSV reports median times for a public light-curve call with diagnostics

@@ -341,3 +341,26 @@ def test_moving_planet_checks_omitted_terms_without_requesting_derivatives():
     assert np.count_nonzero(valid) > .99 * len(times)
     np.testing.assert_allclose(fused.gradients[valid, j], reference.gradients[valid, j],
                                atol=1.e-3, rtol=1.e-3)
+
+
+@pytest.mark.parametrize("orbit", ["circular", "kepler"])
+def test_moving_limb_derivative_retry(orbit):
+    # The flux already met tolerance. The original limb rule left errors
+    # around 0.015 in the local y and radius partials at this epoch.
+    p = dict(t0=0., u0=.01, tE=1., alpha=-.08, rho=.001, q=.0001,
+             s=.95, g1=.03, g2=.03, g3=.04)
+    if orbit == "kepler":
+        p.update(lom_szs=.7, lom_ar=1.3)
+    t = np.linspace(-.35, .65, 1001)[463:464]
+    result = curve(orbit, limb=.5, tol=1.e-3)(
+        t, p, with_gradient=True, with_diagnostics=True)
+    assert result.value_converged[0] and result.gradient_valid[0]
+    assert result.support_required[0] and result.support_certified[0]
+    reference = curve(orbit, limb=.5, tol=1.e-7)
+    for i, name in enumerate(result.gradient_parameters):
+        h = 1.e-8 if name in ("rho", "q") else 1.e-6
+        for step in (h, h/2):
+            plus = reference(t, {**p, name: p[name]+step}).magnifications
+            minus = reference(t, {**p, name: p[name]-step}).magnifications
+            np.testing.assert_allclose(result.gradients[:, i], (plus-minus)/(2*step),
+                                       atol=1.e-4, rtol=1.e-4, err_msg=name)
