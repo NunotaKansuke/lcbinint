@@ -1,6 +1,7 @@
 #include "lcbinint/magnification/point_source_magnifier.hpp"
 
 #include "SkowronGould.h"
+#include "point_image_recovery.hpp"
 #include "lcbinint/math/polynomial_roots.hpp"
 
 #include <algorithm>
@@ -284,6 +285,70 @@ PhysicalRootSelection select_physical_roots(
         }
     }
     return selection;
+}
+
+// Source residuals can be small while the inverse Jacobian is large.
+bool needs_binary_recovery(const FastBinaryGeometry& g, SourcePosition source,
+                           const PhysicalRootSelection& selection, const std::array<::complex,5>& roots)
+{
+    if (!(selection.max_residual_squared <= 1.e-18)) return true;
+    if (std::abs(source.x)+std::abs(source.y) < 1.e-5 &&
+        (g.m2 < 1.e-4 || selection.max_residual_squared > 1.e-24)) return true;
+    if (selection.max_residual_squared > 1.e-26) {
+        // Near a fold the two least accurate polynomial roots can both
+        // be real images. Inspect the discarded pair as well.
+        for (std::size_t i = 0; i < roots.size(); ++i) {
+            const double det = jacobian_determinant(g, roots[i]);
+            // The position correction and relative flux sensitivity each
+            // contribute an inverse determinant close to a critical curve.
+            if (selection.physical[i]) {
+                const double limit = 4.e-6*det*det;
+                if (selection.max_residual_squared <= limit*limit) continue;
+                // The largest residual may belong to a different image,
+                // or lie along the well-conditioned axis. Test the flux
+                // change from one inverse-Jacobian correction before retrying.
+                if (!(std::abs(det) > 1.e-5)) return true;
+                const Complex z(roots[i].re, roots[i].im);
+                const Complex a = 1./std::conj(z-g.a), b = 1./std::conj(z);
+                const Complex f = z-Complex(g.y.re,g.y.im)-g.m1*a-g.m2*b;
+                const Complex k = g.m1*a*a+g.m2*b*b;
+                const Complex corrected = z-(f-k*std::conj(f))/det;
+                const double next = jacobian_determinant(g, {corrected.real(), corrected.imag()});
+                if (!(std::abs(next-det) <= 1.e-7*std::abs(det))) return true;
+            } else if (std::abs(det) < 1.e-4) return true;
+        }
+    }
+    return false;
+}
+
+// Reconstruct the shifted source from its unshifted input. Rounding it to
+// double first can lose the entire impact parameter of a highly aligned event.
+[[gnu::cold]] PointSourceResult recover_binary(double separation, double ratio,
+    SourcePosition source, std::vector<BinaryImageCandidate>* candidates = nullptr,
+    std::vector<BinaryImage>* images = nullptr)
+{
+    using recovery::Real;
+    using recovery::Z;
+    const Real q = ratio < 1. ? Real(ratio) : Real(1)/ratio;
+    const Real m = 1/(1+q);
+    const Real a = ratio < 1. ? -std::abs(separation) : std::abs(separation);
+    const recovery::Lens<2> lens{{Z(a), Z(0)}, {m, q*m}, Z(source.x+a*m, source.y)};
+    const auto roots = lens.solve();
+    PointSourceResult result{};
+    if (roots.empty()) return result;
+    result.root_candidate_count = 5;
+    result.root_used_high_precision = result.root_needs_high_precision = 1;
+    if (images) images->clear();
+    if (candidates) candidates->clear();
+    for (const auto& root : roots) {
+        result.magnification += 1./std::abs(root.jacobian_determinant);
+        ++result.image_count;
+        result.root_max_residual = std::max(result.root_max_residual, root.residual);
+        if (images) images->push_back({root.position, root.jacobian_determinant});
+        if (candidates) candidates->push_back({root.position, root.jacobian_determinant,
+                                               root.residual, true});
+    }
+    return result;
 }
 
 PointSourceResult point_source_result_from_roots(
@@ -1339,6 +1404,11 @@ PointSourceDerivativeResult PointSourceMagnifier::binary_mag0_with_derivatives(
     binary_polynomial_coefficients(geometry, coefficients);
     cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
     const auto selection = select_physical_roots(geometry, roots);
+    if (needs_binary_recovery(geometry, source, selection, roots)) {
+        const auto result = recover_binary(separation, mass_ratio, source);
+        if (result.image_count) return {result.magnification, result.image_count,
+                                        std::numeric_limits<double>::infinity()};
+    }
     double magnification = 0.0;
     int image_count = 0;
     for (std::size_t i = 0; i < roots.size(); ++i) {
@@ -1378,6 +1448,11 @@ PointSourceDerivativeResult PointSourceMagnifier::binary_mag0_with_derivatives_c
         roots[i] = {root_cache_roots_[i].x, root_cache_roots_[i].y};
     }
     const auto selection = select_physical_roots(geometry, roots);
+    if (needs_binary_recovery(geometry, source, selection, roots)) {
+        const auto result = recover_binary(separation, mass_ratio, source);
+        if (result.image_count) return {result.magnification, result.image_count,
+                                        std::numeric_limits<double>::infinity()};
+    }
     double magnification = 0.0;
     int image_count = 0;
     for (std::size_t i = 0; i < roots.size(); ++i) {
@@ -1412,7 +1487,12 @@ PointSourceSafetyDiagnostic PointSourceMagnifier::binary_safety_diagnostic_cache
         // The safety pass also computes magnification and physical-image
         // count. Do not traverse/classify the same roots first for a scalar
         // result that this caller would immediately discard.
-        (void)binary_mag0_impl(separation, mass_ratio, source, true, false);
+        const auto result = binary_mag0_impl(separation, mass_ratio, source, true, false);
+        // Recovered roots have no trustworthy ghost pair for a local Taylor
+        // test. Keep their flux but route the source through the full solver.
+        if (result.root_used_high_precision)
+            return {result.magnification, result.image_count,
+                    std::numeric_limits<double>::infinity()};
     } else if (root_cache_safety_valid_ && !quadrupole) {
         return root_cache_safety_;
     }
@@ -1484,6 +1564,13 @@ PointSourceResult PointSourceMagnifier::binary_mag0_impl(
         cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
     }
     if (!selection_valid) selection = select_physical_roots(geometry, roots);
+    if (needs_binary_recovery(geometry, source, selection, roots)) {
+        const auto result = recover_binary(separation, mass_ratio, source);
+        if (result.image_count) {
+            if (use_root_cache) root_cache_valid_ = false;
+            return result;
+        }
+    }
     if (use_root_cache) {
         root_cache_safety_valid_ = false;
         root_cache_selection_valid_ = true;
@@ -1568,6 +1655,15 @@ void PointSourceMagnifier::binary_mag0_batch(
             cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
             selected = select_physical_roots(geometry, roots);
         }
+        if (needs_binary_recovery(geometry, sources[i], selected, roots)) {
+            const auto result = recover_binary(separation, mass_ratio, sources[i],
+                                               nullptr, images ? images+i : nullptr);
+            if (result.image_count) {
+                magnifications[i] = result.magnification;
+                warm = false;
+                continue;
+            }
+        }
         warm = true;
         if (images) {
             auto& physical = images[i];
@@ -1594,6 +1690,7 @@ std::vector<BinaryImage> PointSourceMagnifier::binary_safety_images(
     const auto diagnostic = binary_safety_diagnostic_cached(separation, mass_ratio, source);
     std::vector<BinaryImage> images;
     if (!diagnostic.image_count) return images;
+    if (!root_cache_valid_) return binary_images(separation, mass_ratio, source);
     images.reserve(diagnostic.image_count);
     for (std::size_t i=0; i<root_cache_roots_.size(); ++i) {
         if (!root_cache_physical_[i]) continue;
@@ -1672,6 +1769,15 @@ std::vector<BinaryImageCandidate> PointSourceMagnifier::binary_image_candidates(
         binary_polynomial_coefficients(geometry, coefficients);
         cmplx_roots_gen(roots.data(), coefficients.data(), 5, true, false);
     }
+    const bool reuse = same_cached_source && root_cache_selection_valid_;
+    const auto selection = reuse ? PhysicalRootSelection{root_cache_physical_}
+                                 : select_physical_roots(geometry, roots);
+    std::vector<BinaryImageCandidate> images;
+    if (!reuse && needs_binary_recovery(geometry, source, selection, roots) &&
+        recover_binary(separation, mass_ratio, source, &images).image_count) {
+        root_cache_valid_ = false;
+        return images;
+    }
     if (!same_cached_source) {
         root_cache_safety_valid_ = false;
         root_cache_selection_valid_ = false;
@@ -1684,29 +1790,15 @@ std::vector<BinaryImageCandidate> PointSourceMagnifier::binary_image_candidates(
         root_cache_roots_[i] = {roots[i].re, roots[i].im};
     }
 
-    std::vector<BinaryImageCandidate> images;
     images.reserve(roots.size());
-    for (const auto& root : roots) {
-        images.push_back({{root.re, root.im},
-            jacobian_determinant(geometry, root),
-            std::sqrt(residual_squared(geometry, root)),
-            false});
+    for (std::size_t i = 0; i < roots.size(); ++i) {
+        const auto root = roots[i];
+        images.push_back({{root.re, root.im}, jacobian_determinant(geometry, root),
+                          std::sqrt(residual_squared(geometry, root)), selection.physical[i]});
     }
     std::sort(images.begin(), images.end(), [](const auto& lhs, const auto& rhs) {
         return lhs.residual < rhs.residual;
     });
-
-    int physical_count = static_cast<int>(images.size());
-    if (images.size() >= 5) {
-        constexpr double min_ratio = 1.0e-4;
-        constexpr double absolute_gap = 1.0e-12;
-        if (images[3].residual * min_ratio > images[2].residual + absolute_gap) {
-            physical_count = 3;
-        }
-    }
-    for (std::size_t i = 0; i < images.size(); ++i) {
-        images[i].physical = static_cast<int>(i) < physical_count;
-    }
     return images;
 }
 
@@ -2297,6 +2389,41 @@ std::vector<TripleImageCandidate> PointSourceMagnifier::triple_image_candidates(
     }
     for (std::size_t i = 0; i < images.size(); ++i) {
         images[i].physical = static_cast<int>(i) < physical_count;
+    }
+    if (distinct_positive_lenses) {
+        // A missing bright image and a missing faint image can cancel in
+        // the parity sum. Check for an unrepresented weak lens separately.
+        int index = 0;
+        bool critical = false;
+        for (int i = 0; i < physical_count; ++i) {
+            const double det = images[i].jacobian_determinant;
+            index += det > 0. ? 1 : -1;
+            critical |= std::abs(det) < 1.e-4;
+        }
+        bool retry = index != -2 || physical_count < 4 ||
+                     (expected_images >= 4 && physical_count != expected_images);
+        for (int k = 0; k < 3 && !retry; ++k) {
+            const double mass = geometry.masses[k];
+            if (mass >= 1.e-4) continue;
+            bool represented = false;
+            for (int i = 0; i < physical_count; ++i)
+                represented |= std::norm(triple_image_separation(geometry, images[i], k)) <= mass;
+            retry = !represented || (critical && physical_count == 4 && mass < 1.e-7);
+        }
+        if (retry) {
+            recovery::Lens<3> lens;
+            lens.source = {source.x, source.y};
+            for (int k = 0; k < 3; ++k) {
+                const auto z = geometry.lens_positions[k];
+                lens.pole[k] = {z.x, z.y};
+                lens.mass[k] = geometry.masses[k];
+            }
+            auto recovered = lens.solve();
+            if (!recovered.empty() && (!expected_images || int(recovered.size()) == expected_images)) {
+                images = std::move(recovered);
+                diagnostics.root_used_high_precision = diagnostics.root_needs_high_precision = 1;
+            }
+        }
     }
     auto final_diagnostics = triple_diagnostics_from_candidates(images);
     final_diagnostics.root_duplicate_count = diagnostics.root_duplicate_count;
