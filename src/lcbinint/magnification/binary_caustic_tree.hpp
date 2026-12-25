@@ -107,6 +107,14 @@ class BinaryCausticTree {
 public:
     explicit BinaryCausticTree(bool phase_tangent=false): phase_tangent_(phase_tangent) {}
 
+    // A successful clearance query covers the whole stored interval.
+    // Check a second endpoint before continuing images along a moving binary.
+    bool covers_separation(double separation) const {
+        const double pad=512.*std::numeric_limits<double>::epsilon()*
+            (1.+separation+separation_);
+        return !nodes_.empty() && std::abs(separation-separation_)+pad<=width_;
+    }
+
     bool enclosure_at(double separation,double q,double phase,double half,
         std::vector<CausticEnclosureDisk>& disks,std::vector<Complex>& roots,
         std::vector<double>& radii) const {
@@ -205,7 +213,14 @@ inline BinaryCausticTree& angular_orbital_caustic_tree() {
     static thread_local BinaryCausticTree tree(true);
     return tree;
 }
+// Keep the wider astrometric continuation intervals separate from the
+// narrow enclosures used by the photometric gradient contact check.
+inline BinaryCausticTree& astrometric_orbital_caustic_tree() {
+    static thread_local BinaryCausticTree tree(true);
+    return tree;
+}
 inline void clear_binary_caustic_tree_cache() {
+    astrometric_orbital_caustic_tree().clear();
     angular_orbital_caustic_tree().clear();
     auto& cache=binary_caustic_trees();cache.moving.clear();cache.exact.clear();
     auto& angular=angular_binary_caustic_trees();angular.moving.clear();angular.exact.clear();

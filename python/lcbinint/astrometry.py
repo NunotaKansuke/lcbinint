@@ -123,12 +123,39 @@ def _static_jacobian(curve, t, p, frame, vbm, triple):
 
 
 @lru_cache(32)
+def _trajectory(curve, names, vbm, triple, gradient):
+    """Compile the higher-order trajectory once for repeated NumPy calls."""
+    import jax
+    import jax.numpy as jnp
+
+    def frame(vector, t):
+        params = dict(zip(names, vector))
+        if "w2" in params:
+            params["inc_xa"] = params["w2"]
+        result = _frame(jnp, curve, t, params, True, vbm, triple)
+        return (result, result) if gradient else result
+
+    return jax.jit(jax.jacfwd(frame, has_aux=True) if gradient else frame)
+
+
+@lru_cache(None)
+def _register_ffi():
+    import jax
+    target = "lcbinint_astrometry_cpu"
+    jax.ffi.register_ffi_target(target, _native._astrometry_ffi(), platform="cpu")
+    return target
+
+
+@lru_cache(32)
 def _jax_kernel(limb, tol, exact, explicit, moment_order):
     import jax
     import jax.numpy as jnp
 
     width = 6 if moment_order == 2 else 3
     full_error = moment_order == 2 and explicit
+
+    use_ffi = (hasattr(_native, "_astrometry_ffi") and hasattr(jax, "ffi")
+               and jax.default_backend() == "cpu")
 
     def callback(x, grad):
         data, errors, info = _native._astrometry(x, limb, tol, grad, exact, moment_order)
@@ -137,6 +164,14 @@ def _jax_kernel(limb, tol, exact, explicit, moment_order):
     def run(x, grad):
         n, k = x.shape
         shape = (n, 1 + k * grad, width)
+        if use_ffi:
+            outputs = (jax.ShapeDtypeStruct(shape, jnp.float64),
+                       jax.ShapeDtypeStruct(shape if full_error else (n, 1, width), jnp.float64),
+                       jax.ShapeDtypeStruct((n, 4), jnp.int32))
+            call = jax.ffi.ffi_call(_register_ffi(), outputs, vmap_method="sequential")
+            data, error, info = call(x, limb=np.float64(limb), tol=np.float64(tol),
+                                     exact=np.bool_(exact))
+            return data, error if full_error else error[:, 0], info
         signature = (jax.ShapeDtypeStruct(shape, jnp.float64),
                      jax.ShapeDtypeStruct(shape if full_error else (n, width), jnp.float64),
                      jax.ShapeDtypeStruct((n, 4), jnp.int32))
@@ -221,9 +256,19 @@ def astrometry(curve, times, params, with_gradient, tol, exact, moment_order=1):
     t = xp.atleast_1d(xp.asarray(times, dtype=xp.float64))
     if t.ndim != 1:
         raise ValueError("astrometry expects scalar or one-dimensional times")
-    if with_gradient and xp is not np:
+    if dynamic and not options.jax:
+        compute = _trajectory(curve, names, vbm, triple, with_gradient)
+        result = compute(np.asarray([p[k] for k in names], dtype=float), t)
+        if with_gradient:
+            jac, frame = result
+        else:
+            frame = result
+    elif with_gradient and xp is not np:
         def mapped(vector):
-            result = _frame(xp, curve, t, {**p, **dict(zip(names, vector))}, dynamic, vbm, triple)
+            params = {**p, **dict(zip(names, vector))}
+            if "w2" in params:
+                params["inc_xa"] = params["w2"]
+            result = _frame(xp, curve, t, params, dynamic, vbm, triple)
             return result, result
         jac, frame = jax.jacfwd(mapped, has_aux=True)(xp.array([p[k] for k in names], dtype=float))
     else:
@@ -274,7 +319,7 @@ def astrometry(curve, times, params, with_gradient, tol, exact, moment_order=1):
     extra = {}
     if with_gradient:
         transform, dw, do, drot = map(xp.asarray, jac)
-        values = xp.einsum("nki,nkp->nip", data[:, 1:], transform)
+        values = data[:, 1:].swapaxes(1, 2) @ transform
         dc = do + drot * local[:, None] + rotation * (values[:, 1] + 1j * values[:, 2])
         grads = xy(dc).swapaxes(1, 2)
         ok = (info[:, 1] != 0) & mask & xp.all(xp.isfinite(values), axis=(1, 2))
@@ -294,7 +339,7 @@ def astrometry(curve, times, params, with_gradient, tol, exact, moment_order=1):
             # Propagate the local absolute errors through the same Jacobian.
             usable = xp.isfinite(errors[:, 1:, 3:])
             local_errors = xp.where(usable, errors[:, 1:, 3:], 0.)
-            grad_error = xp.einsum("nki,nkp->nip", local_errors, xp.abs(transform))
+            grad_error = local_errors.swapaxes(1, 2) @ xp.abs(transform)
             grad_error = xp.where((ok & xp.all(usable, axis=(1, 2)))[:, None, None],
                                   grad_error, xp.inf)
             extra.update(covariance_gradients=_symmetric(xp, values[:, 3:]),

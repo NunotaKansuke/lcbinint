@@ -1,4 +1,5 @@
 #include "astrometry.hpp"
+#include "astrometry_vector.hpp"
 #include "binary_caustic_tree.hpp"
 #include "uniform_ray_experiment.hpp"
 
@@ -28,19 +29,80 @@ double checked_area_error(const Solver& solver,const Solver::Anchor& anchor,doub
     return double(error);
 }
 
+inline double limb_defect_factor(int n) {
+    // Match the embedded uniform rule's degree n-3. At the
+    // n/2 grid, U_(n-2) aliases to -U_0. Its sine transform
+    // coefficient is 2/n times the odd minus even limb sum.
+    // For k even, integral (1-x^2) U_k dx = 4/(h*(4-h^2)),
+    // h=k+1. Keep the defect signed until both terms combine.
+    const int h=n-1;
+    return (2./n)*(4./3+4./(h*(4.-h*h)));
+}
+
+#ifdef LCBININT_ASTRO_VECTOR
+// Each lane compares one field of the nested angular estimates. Keep
+// the root solver and exception paths outside the target-specific code.
+template<int D>
+__attribute__((target("avx512f,prefer-vector-width=512"),optimize("fp-contract=off")))
+bool packed_refine(Packet<5,D>& value,const Packet<5,D>& sum,Packet<5,D>& previous,
+                   const linear_limb::IsolatedRule<48,true,D*6,3>& weighted,
+                   const double* limb_sum,const double* even,double* last,
+                   int n,double tol,bool limb) {
+    using V=__m512d;
+    constexpr int axes=D*6;
+    const double scale=pi/n;
+    const double factor=n>=6?limb_defect_factor(n):0.;
+    using Rule=linear_limb::IsolatedRule<48,true,axes,3>;
+    const auto node=limb?weighted.sum(n):typename Rule::Node{};
+    unsigned failed=0;
+    for(int j=0;j<axes;j+=8) {
+        const int mask=(1<<std::min(8,axes-j))-1;
+        V check=_mm512_maskz_loadu_pd(mask,&previous.v[j]);
+        const V raw=scale*_mm512_maskz_loadu_pd(mask,&sum.v[j]);
+        V fine=raw,error=scale*_mm512_maskz_loadu_pd(mask,&sum.error[j]);
+        if(limb) {
+            const V intensity=scale*_mm512_maskz_loadu_pd(mask,&node.integral[j]);
+            fine+=intensity;
+            error+=scale*_mm512_maskz_loadu_pd(mask,&node.error[j]);
+            if(n>=6) {
+                const V total=_mm512_maskz_loadu_pd(mask,limb_sum+j);
+                const V old=_mm512_maskz_loadu_pd(mask,even+j);
+                check=check-factor*(total-2.*old)+intensity;
+            }
+        }
+        const V defect=_mm512_abs_pd(fine-check);
+        const V before=_mm512_maskz_loadu_pd(mask,last+j);
+        const V budget=tol*((.001+pi/2)+_mm512_abs_pd(fine));
+        failed|=_mm512_mask_cmp_pd_mask(mask,defect,budget,_CMP_NLE_UQ) |
+                (_mm512_mask_cmp_pd_mask(mask,before,budget,_CMP_NLE_UQ) &
+                 _mm512_mask_cmp_pd_mask(mask,defect,.25*before,_CMP_NLE_UQ));
+        _mm512_mask_storeu_pd(last+j,mask,defect);
+        _mm512_mask_storeu_pd(&previous.v[j],mask,raw);
+        _mm512_mask_storeu_pd(&value.v[j],mask,fine);
+        _mm512_mask_storeu_pd(&value.error[j],mask,error+4.*defect);
+    }
+    return n>=6 && !failed;
+}
+#endif
+
 template<int N,int D>
 Packet<N,D> sector(Solver& solver,double begin,double end,Motion left,Motion right,
                  double limb,double tol,Work& work,bool isolated) {
     constexpr int order=D==6?2:1;
     const double width=end-begin,rho=solver.rho;
     const double scale=.5*width/(pi*rho*rho*(1.-limb/3.));
+    Motion stretch_rate{},sweep{};
+    for(int j=0;j<N;++j) {
+        sweep[j]=right[j]-left[j];
+        stretch_rate[j]=sweep[j]/width-(j==2?2/rho:0.);
+    }
     // An isolated pair has two different endpoint weights. Its limb
     // contribution is projected separately before angular integration.
     auto sample=[&](double f,double sine,Packet<N,D>* separate) {
         const double theta=begin+width*f;
         const Z direction=std::polar(1.,theta);
         Motion motion{};
-        if constexpr(N)for(int j=0;j<N;++j)motion[j]=left[j]+f*(right[j]-left[j]);
+        if constexpr(N)for(int j=0;j<N;++j)motion[j]=left[j]+f*sweep[j];
         std::array<Solver::RadialPoint,6> points;
         auto& anchor=solver.intersections<(N!=0)>(theta,direction,points);
         Vec first{},second{};
@@ -51,18 +113,21 @@ Packet<N,D> sector(Solver& solver,double begin,double end,Motion left,Motion rig
         // Transport the moving sector and rotate its first moment.
         auto project=[&](Packet<N,D>& packet,const double* flux,const double* first,
                          const double* second,double factor) {
-            packet.set(0,factor*flux[0],factor*direction*first[0]);
+            const double x=direction.real(),y=direction.imag();
+            const double xx=x*x,xy=x*y,yy=y*y;
+            const double wx=factor*x,wy=factor*y;
+            packet.set(0,factor*flux[0],{wx*first[0],wy*first[0]});
             // A radial second moment contributes R e e^T. The angular
             // transport differentiates both factors of the unit direction.
             auto tensor=[&](int j,double radial,double angular) {
-                const double x=direction.real(),y=direction.imag();
-                packet[D*j+3]=factor*(radial*x*x-2*angular*x*y);
-                packet[D*j+4]=factor*(radial*x*y+angular*(x*x-y*y));
-                packet[D*j+5]=factor*(radial*y*y+2*angular*x*y);
+                const double cross=2*angular*xy;
+                packet[D*j+3]=factor*(radial*xx-cross);
+                packet[D*j+4]=factor*(radial*xy+angular*(xx-yy));
+                packet[D*j+5]=factor*(radial*yy+cross);
             };
             if constexpr(D==6)tensor(0,second[0],0.);
             for(int j=1;j<=N;++j) {
-                const double stretch=(right[j-1]-left[j-1])/width-(j==3?2/rho:0.);
+                const double stretch=stretch_rate[j-1];
                 packet.error[D*j]+=std::abs(stretch)*packet.error[0];
                 packet.error[D*j+1]+=(std::abs(stretch)+std::abs(motion[j-1]))*packet.error[1];
                 packet.error[D*j+2]=packet.error[D*j+1];
@@ -71,8 +136,9 @@ Packet<N,D> sector(Solver& solver,double begin,double end,Motion left,Motion rig
                     const double e=(std::abs(stretch)+2*std::abs(motion[j-1]))*packet.error[3];
                     for(int k=3;k<6;++k)packet.error[D*j+k]+=e;
                 }
+                const double radial=first[j]+stretch*first[0],angular=motion[j-1]*first[0];
                 packet.set(j,factor*(flux[j]+stretch*flux[0]),
-                           factor*direction*(first[j]+Z(stretch,motion[j-1])*first[0]));
+                           {wx*radial-wy*angular,wy*radial+wx*angular});
             }
         };
         if(tol<=.01*1.e-5)solver.radial_area_error=checked_area_error(solver,anchor,theta);
@@ -110,10 +176,11 @@ Packet<N,D> sector(Solver& solver,double begin,double end,Motion left,Motion rig
         return p;
     };
     if(isolated) {
-        // At each physical fold the uniform chord vanishes like sin(t)
-        // and the limb term like sin(t)^2. Reuse the same interior rays
-        // as the photometric rule, with all first moments and tangents.
-        constexpr int limit=32;
+        // At each fold the uniform chord vanishes like sin(t), the
+        // limb term like sin(t)^2. The derivative grid starts with both
+        // interior nodes at order three and doubles up to 47 rays.
+        // Keep the existing 2,4,...,32 sequence for values alone.
+        constexpr int start=N?3:2,limit=16*start;
         struct Node { double fraction,sine; };
         static const auto nodes=[] {
             std::array<Node,limit> table{};
@@ -123,25 +190,45 @@ Packet<N,D> sector(Solver& solver,double begin,double end,Motion left,Motion rig
             }
             return table;
         }();
-        linear_limb::IsolatedRule<limit,(N!=0),D*(N+1)> weighted;
+        linear_limb::IsolatedRule<limit,(N!=0),D*(N+1),start> weighted;
         Packet<N,D> sum,previous;
+        std::array<double,D*(N+1)> limb_sum{};
         std::array<double,D*(N+1)> last{};
         const auto seed=solver.anchors[0];
-        for(int n=2;n<=limit;n*=2) {
-            for(int i=1;i<n;i+=2) {
+        for(int n=start;n<=limit;n*=2) {
+            const auto even=limb_sum;
+            for(int i=1;i<n;i+=(n==start?1:2)) {
                 work.count();
                 Packet<N,D> part;
                 const int index=i*(limit/n);
                 sum.add(sample(nodes[index].fraction,nodes[index].sine,&part));
-                if(limb)weighted.nodes[index]={part.v,part.error};
+                if(limb) {
+                    weighted.nodes[index]={part.v,part.error};
+                    if constexpr(N)for(size_t j=0;j<limb_sum.size();++j)limb_sum[j]+=part[j];
+                }
             }
             Packet<N,D> value;
+#ifdef LCBININT_ASTRO_VECTOR
+            if constexpr(N==5)if(packed::available()) {
+                if(packed_refine(value,sum,previous,weighted,limb_sum.data(),even.data(),last.data(),n,tol,limb))
+                    return value;
+                continue;
+            }
+#endif
             value.add(sum,pi/n);
+            if constexpr(N)if(limb && n>=6) {
+                const double factor=limb_defect_factor(n);
+                for(size_t j=0;j<limb_sum.size();++j)
+                    previous[j]-=factor*(limb_sum[j]-2*even[j]);
+            }
+            const auto raw=value.v;
             if(limb) {
                 auto node=weighted.sum(n);
                 value.add(Packet<N,D>{node.integral,node.error},pi/n);
+                if constexpr(N)if(n>=6)
+                    for(size_t j=0;j<limb_sum.size();++j)previous[j]+=node.integral[j]*(pi/n);
             }
-            bool done=n>=8;
+            bool done=n>=(N?6:8);
             for(size_t j=0;j<value.v.size();++j) {
                 const double defect=std::abs(value[j]-previous[j]);
                 const double budget=tol*(.001+pi/2+std::abs(value[j]));
@@ -150,7 +237,7 @@ Packet<N,D> sector(Solver& solver,double begin,double end,Motion left,Motion rig
                 value.error[j]+=4*defect;
             }
             if(done)return value;
-            previous=value;
+            previous.v=(N && limb)?raw:value.v;
         }
         // Retry difficult sectors with the general adaptive rule.
         solver.anchors[0]=seed;

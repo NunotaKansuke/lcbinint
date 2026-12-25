@@ -1,4 +1,5 @@
 #pragma once
+#include "astrometry_transpose.hpp"
 #include <algorithm>
 #include <array>
 #include <boost/math/quadrature/gauss_kronrod.hpp>
@@ -180,6 +181,59 @@ template<class Real,bool Centered=false> class RadialPairArithmetic {
         }
     }
 
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && !defined(LCBININT_ASTROMETRY_SCALAR)
+    // Fit both endpoints and all interior samples for the three- and
+    // six-panel rules into one pack. One further pack adds the six odd
+    // nodes of the twelve-panel rule. Pad with valid duplicate samples
+    // and exclude the extra lanes from every reduction.
+    template<int Order>
+    __attribute__((target("avx512f"),optimize("fp-contract=off")))
+    bool packed_moments(const Motion& motion,double tol,PairMoments<Order>& result) const {
+        using V=__m512d;
+        constexpr double pi=3.14159265358979323846;
+        static const auto nodes=[] {
+            std::array<Nodes,2> table{};
+            for(int b=0;b<2;++b)for(int j=0;j<8;++j) {
+                const int i=b==0?2*std::min(j,6):2*std::min(j,5)+1;
+                const double t=pi*i/12,sine=std::sin(t);
+                table[b].cosine[j]=i==12?-1.:std::cos(t);
+                table[b].sine2[j]=i==12?0.:sine*sine;
+            }
+            return table;
+        }();
+        V previous[Order+1]{},sum[Order+1]{};
+        for(int b=0;b<2;++b) {
+            Samples<true> f;
+            if(!packed_samples<true>(nodes[b],motion,f))return false;
+            V rows[6],columns[8];
+            for(int j=0;j<6;++j)rows[j]=_mm512_loadu_pd(f[j].data());
+            astrometry::packed::transpose<6>(rows,columns);
+            const int n=b==0?6:12;
+            bool done=true;
+            for(int k=0;k<=Order;++k) {
+                V v[7];
+                for(int j=0;j<7;++j) {
+                    const double r=lo_+width_*(1.+nodes[b].cosine[j]);
+                    v[j]=k==0?columns[j]:columns[j]*(k==1?r:r*r);
+                }
+                if(!b) {
+                    sum[k]=.5*(v[0]+v[6])+v[2]+v[4];
+                    previous[k]=sum[k]*(pi/3);
+                    sum[k]+=v[1]+v[3]+v[5];
+                } else sum[k]+=((v[0]+v[1])+(v[2]+v[3]))+(v[4]+v[5]);
+                const V h=sum[k]*(pi/n);
+                const V err=2.*_mm512_abs_pd(h-previous[k])+32*std::numeric_limits<double>::epsilon()*_mm512_abs_pd(h);
+                _mm512_mask_storeu_pd(&result.integral[6*k],63,h);
+                _mm512_mask_storeu_pd(&result.error[6*k],63,err);
+                if(_mm512_mask_cmp_pd_mask(63,err,tol*(_mm512_abs_pd(h)+rho_*rho_*.01),_CMP_NLE_UQ))done=false;
+                previous[k]=h;
+            }
+            if(done)return true;
+        }
+        return false;
+    }
+#endif
+
 public:
     RadialPairArithmetic(double lo,double hi,Complex e,double a,double m,double q,double rho,
                double X,double Y):
@@ -273,6 +327,14 @@ public:
         }();
         Packet result;
         Sum sum{},previous{};
+#if defined(__GNUC__) && !defined(__clang__) && defined(__x86_64__) && !defined(LCBININT_ASTROMETRY_SCALAR)
+        if constexpr(Gradient && Order>0 && std::is_same_v<Real,double>) {
+            // Exceptional pole distances and unresolved intervals retain
+            // the scalar checks and adaptive radial fallback below.
+            if(__builtin_cpu_supports("avx512f") &&
+               packed_moments<Order>(motion,tol,result))return result;
+        }
+#endif
         const auto left=at<Gradient>(-1.,0.,motion);
         for(int b=0;b<4;++b) {
             Samples<Gradient> out;
@@ -371,10 +433,12 @@ using RadialPair=RadialPairArithmetic<double>;
 // vanish like sin(t) at the angular endpoints. Interpolate after dividing by
 // sin^2(t), then integrate the Chebyshev polynomials U_k against 1-x^2.
 // This uses the same nested nodes as the uniform-area rule.
-template<int Limit,bool Gradient,int Axes=(Gradient?6:1)>
+template<int Limit,bool Gradient,int Axes=(Gradient?6:1),int First=2>
 struct IsolatedRule {
     // Each refinement fills the odd nodes before summing. The even nodes
-    // are exactly those written at the preceding order, starting at n=2.
+    // are exactly those written at the preceding order. The first grid
+    // must supply every interior node, including even ones.
+    static_assert(First>=2 && Limit%First==0 && ((Limit/First)&(Limit/First-1))==0);
     static constexpr int axes=Axes;
     struct Node { std::array<double,axes> integral,error; };
     std::array<Node,Limit> nodes;
@@ -388,7 +452,7 @@ struct IsolatedRule {
         constexpr double pi=3.14159265358979323846;
         static const auto weights=[] {
             std::array<std::array<double,Limit>,Limit+1> table{};
-            for(int order=2;order<=Limit;order*=2)for(int j=1;j<order;++j) {
+            for(int order=First;order<=Limit;order*=2)for(int j=1;j<order;++j) {
                 const double t=pi*j/order;
                 double w=0.;
                 for(int k=1;k<order;k+=2)

@@ -304,3 +304,68 @@ def test_distant_small_binary_at_strict_tolerance():
     arc, _, checked = evaluate(x, .12, 1e-5, True, True)
     assert status[0, 1] and checked[0, 1]
     np.testing.assert_allclose(arc, disk, atol=1e-6, rtol=1e-6)
+
+
+@pytest.mark.parametrize("order", [1, 2])
+def test_binary_false_agreement_of_disk_rules(order):
+    # Two successive disk rules agree to 3e-6 relative here while both
+    # miss the flux by 1.5e-4. Independently sum the point images on a
+    # Gaussian grid in mu and 48 azimuths to check the accepted flux.
+    geometry = np.array([[.041326424759289604, -.00041939187895356013,
+                          .0012073605136147213, .00041466354956634177, .8971814803573614]])
+    evaluate = lc._native._astrometry
+    y, _, status = evaluate(geometry, .45, 1e-4, False, False, order)
+    ref, _, check = evaluate(geometry, .45, 1e-5, True, True, order)
+    assert status[0, 0] and check[0, 1]
+    np.testing.assert_allclose(y[0, 0], ref[0, 0], rtol=1e-4, atol=1e-4)
+    x, y0, rho, q, s = geometry[0]
+    nodes, weights = np.polynomial.legendre.leggauss(24)
+    flux = 0.
+    for mu, weight in zip(.5*(1+nodes), weights):
+        for k in range(48):
+            w = rho * np.sqrt(1-mu*mu) * np.exp(2j*np.pi*k/48)
+            image = lc.ImagePlane(q=q, s=s, x=x+w.real, y=y0+w.imag,
+                                  coordinates="center_of_mass").image_table()
+            flux += weight * mu * (.55 + .45*mu) * image["magnification"].sum()
+    np.testing.assert_allclose(ref[0, 0, 0], flux / (48 * (1-.45/3)), rtol=1e-9)
+
+
+def triple_track(times, u0, rho):
+    z = -(times + 1j*u0) * np.exp(.56j)
+    return np.array([[w.real+.1, w.imag, rho, .1/1.12, .02/1.12, 1.1,
+                      .67*np.cos(1.3), .67*np.sin(1.3)] for w in z])
+
+
+@pytest.mark.parametrize("partials", [False, True])
+def test_triple_continuation_and_geometry_changes(partials):
+    # Include smooth paths in both directions, a caustic crossing and
+    # changes of each mass and pole coordinate within a single batch.
+    smooth = triple_track(np.linspace(-.5, .5, 51), .45, .002)
+    cross = triple_track(np.linspace(-.27, .27, 41), .045, .01)
+    changes = smooth[:10].copy()
+    for j in range(5):
+        changes[2*j:2*j+2, j+3] += .0001
+    x = np.concatenate([smooth, cross, smooth[::-1], changes, changes[::-1]])
+    evaluate = lc._native._astrometry
+    y, _, info = evaluate(x, .45, 1e-4, partials, False)
+    assert info[:, int(partials)].all()
+    assert set(info[:, 2]) == {1, 2}
+    fresh = [evaluate(row[None], .45, 1e-4, partials, False) for row in x]
+    assert all(s[0, int(partials)] for _, _, s in fresh)
+    np.testing.assert_allclose(y, np.concatenate([r for r, _, _ in fresh]),
+                               atol=1e-7, rtol=1e-7)
+
+
+@pytest.mark.parametrize("limb", [.45, 1.])
+def test_triple_angular_limb_partials(limb):
+    x = triple_track(np.linspace(-.27, .27, 41)[[21, 26, 30]], .045, .01)
+    evaluate = lc._native._astrometry
+    y, _, info = evaluate(x, limb, 1e-4, True, True)
+    assert info[:, 1].all()
+    h = 1e-7
+    for j, delta in enumerate(h * np.eye(8)):
+        plus, _, sp = evaluate(x + delta, limb, 1e-6, False, True)
+        minus, _, sm = evaluate(x - delta, limb, 1e-6, False, True)
+        assert sp[:, 0].all() and sm[:, 0].all()
+        fd = (plus[:, 0] - minus[:, 0]) / (2*h)
+        np.testing.assert_allclose(y[:, j+1], fd, atol=1e-4, rtol=1e-4, err_msg=str(j))

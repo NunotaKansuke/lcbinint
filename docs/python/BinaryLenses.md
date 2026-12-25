@@ -129,9 +129,12 @@ Photometry-only calls skip the first moments entirely.
   precision certification. Use `exact=True` to skip smooth approximations
   and check convergence by tightening `tol`. Angular integration is numerical.
 
-For JAX x64, construct the curve with `Options(jax=True)`. The batched CPU
-callback supplies analytic first derivatives to `jax.jacfwd` and
-`jax.jacrev`. Keep the limb coefficients and integration settings static.
+For JAX x64, construct the curve with `Options(jax=True)`. The CPU build
+uses JAX FFI when available and falls back to a Python callback otherwise.
+Both supply analytic first derivatives to `jax.jacfwd` and `jax.jacrev`.
+Keep the limb coefficients and integration settings static. NumPy calls
+with higher-order motion also compile the trajectory with JAX. Reuse the
+same curve, epoch count and parameter names to amortize compilation.
 A rejected local tangent yields NaNs under automatic differentiation.
 Second derivatives are unsupported.
 
@@ -212,29 +215,48 @@ shares the quadrature samples. Moving boundaries and the final quotient are
 differentiated before transforming back to the trajectory frame.
 
 Away from caustics, the solver continues centre images to disk nodes.
-With five source radii of clearance it starts with a centre and hexagon
-rule. With only 1.6 radii of clearance it requires agreement between
-higher-order disk rules, using rotated rings to check angular sampling.
-The final Gauss–Radau rule reuses the centre and adds three rings of
-24 directions each. If the clearance, image or error checks fail, the solver
-integrates the occupied angular regions directly. Value and gradient
-requests can select different rules.
+With five source radii of clearance it usually starts with a centre and
+hexagon. For binary and triple partials on AVX-512, larger disks can start
+with two pairs of concentric squares. This evaluates a degree-seven rule
+and a degree-five check on the same 17 source positions.
+
+With only 1.6 radii of clearance the solver requires agreement between
+higher-order disk rules. For partials the first Gauss–Radau rule uses
+eight inner and sixteen outer directions. The relative rotation cancels
+the eighth angular harmonic. If needed, a second Gauss–Radau rule adds
+rings with 16, 16 and 24 directions from the inside out. Value-only
+requests use 24 directions on each final ring. A large discrepancy between
+the hexagon and the next rule triggers a further check even when two
+higher-order estimates agree. If the clearance, image or error checks
+fail, the solver integrates the occupied angular regions directly.
 
 For an isolated binary image bounded by two folds, the solver refines
 a shared set of rays for the uniform and limb terms. It uses distinct
-weights for their different behaviour at the folds. Difficult sectors
-fall back to adaptive angular integration. Near a triple-lens tangency,
+weights for their different behaviour at the folds. For derivatives the
+nested angular grids use 2, 5, 11, 23 and 47 interior rays before falling
+back to adaptive integration. The first two estimates must agree before
+the solver can stop at five rays. A triple-lens limb arc can reuse three
+of its first seven directions for an embedded estimate. Near a tangency,
 the solver can refine the arc endpoint and its motion in higher precision.
 
-A binary finite-source batch can use the previous centre images to predict
-the next set at fixed mass ratio and separation. The step must fit inside
-a region certified free of caustics. Failure of the convergence, parity or
-separation checks triggers a fresh solve. The seeds are local to the call.
-Roundoff and the adaptive integration path can vary with epoch order.
+Within a finite-source batch, centre images can predict the next set.
+For a moving binary at fixed mass ratio, the solver first checks that one
+continuous caustic enclosure covers both separations. For triples, the
+masses and lens positions must stay fixed and a separate image count must
+agree. In both cases the source step must fit inside a region certified
+free of caustics. Failure of the convergence, parity or separation checks
+triggers a fresh solve. The seeds are local to the call. Roundoff and the
+adaptive integration path can vary with epoch order.
 
-On supported x86-64 CPUs, GCC builds can evaluate disk nodes and narrow
-triple-lens limb arcs with AVX-512 within one thread. Runtime dispatch
-keeps a scalar path for other CPUs. Define `LCBININT_ASTROMETRY_SCALAR`
+If a binary angular derivative fails numerically, the solver can retry
+the values alone within the same integration budget. These epochs can have
+`value_converged=True` and `gradient_valid=False`. In particular, a very small
+source near a fold or cusp can have usable covariance and unresolved tangents.
+
+On supported x86-64 CPUs, GCC builds can evaluate disk nodes, binary
+radial moments and narrow triple-lens limb arcs with AVX-512 within one
+thread. Runtime dispatch keeps a scalar path for other CPUs. Define
+`LCBININT_ASTROMETRY_SCALAR`
 when compiling to disable this astrometric vectorization for comparison.
 
 [Documentation home](readme.md) · [Next: Light curve functions](LightCurves.md)

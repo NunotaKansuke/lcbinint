@@ -35,21 +35,21 @@ template<int N,int D=3> struct Packet {
 
 enum class Method { point, disk, angular };
 
-// A batch owns its seeds. Only a verified centre can seed a neighbouring
-// finite-source solve with the same binary geometry.
-struct BinarySeeds {
+// Owned by one batch. Retain only centre images and their inverse maps.
+// Never reuse a magnification, moment or partial from a previous epoch.
+struct ImageSeeds {
     int count=0;
-    double q=0.,s=0.;
+    std::array<double,5> lens{};
     Z source{};
-    Z image[5],shear[5];
-    double inverse_det[5];
+    Z image[10],shear[10];
+    double inverse_det[10];
 };
 
 struct Work {
     int nodes=0;
     bool regular=true;
     Method method=Method::point;
-    BinarySeeds* seeds=nullptr;
+    ImageSeeds* seeds=nullptr;
     void count(int n=1) {
         if((nodes+=n)>500000)throw std::runtime_error("astrometric quadrature budget exhausted");
     }

@@ -172,3 +172,147 @@ def test_batch_continuation_matches_independent_solves(order):
     assert all(check[0, 1] for _, _, check in independent)
     reference = np.concatenate([y for y, _, _ in independent])
     np.testing.assert_allclose(batched, reference, rtol=1e-7, atol=1e-7)
+
+
+@pytest.mark.parametrize("order", [1, 2])
+@pytest.mark.parametrize("limb, geometry", [
+    (.12, [.3276710168276279, .052806471272276244, .03322426844309007,
+           .052989036908619905, 1.575390410941716]),
+    (.6, [-.026509279221354962, -.2761465053000034, .029283791416459294,
+          1.1134357724600386, 1.2582694411726236]),
+])
+def test_disk_partial_angular_cancellation(order, limb, geometry):
+    # The leading radial and angular errors can cancel in a comparison
+    # of two disk rules near a caustic. Check every partial on both sides
+    # of q=1 against the angular solver with a tighter tolerance.
+    x = np.array([geometry])
+    evaluate = lc._native._astrometry
+    y, _, status = evaluate(x, limb, 1e-4, True, False, order)
+    ref, _, check = evaluate(x, limb, 1e-5, True, True, order)
+    assert status[0, 1] and check[0, 1]
+    np.testing.assert_allclose(y, ref, atol=1e-4, rtol=1e-4)
+
+
+@pytest.mark.parametrize("limb", [0., .45, 1.])
+def test_disk_and_fold_covariance_partials(limb):
+    # Cover small and large disk corrections, folds and isolated pairs.
+    # Use a separate value-only angular integration for the differences.
+    t = np.linspace(-.27, .27, 129)[[0, 33, 63, 84, 99, 128]]
+    z = -(t + .045j) * np.exp(.56j)
+    x = np.array([[w.real, w.imag, .01, .1, 1.1] for w in z])
+    evaluate = lc._native._astrometry
+    y, _, status = evaluate(x, limb, 1e-4, True, False, 2)
+    assert status[:, 1].all()
+    assert set(status[:, 2]) == {1, 2}
+    for j in range(5):
+        h = 1e-7
+        delta = np.zeros_like(x)
+        delta[:, j] = h
+        plus, _, sp = evaluate(x + delta, limb, 1e-6, False, True, 2)
+        minus, _, sm = evaluate(x - delta, limb, 1e-6, False, True, 2)
+        assert sp[:, 0].all() and sm[:, 0].all()
+        fd = (plus[:, 0] - minus[:, 0]) / (2*h)
+        np.testing.assert_allclose(y[:, j+1], fd, atol=1e-4, rtol=1e-4)
+
+
+def test_tiny_source_tangent_failure_preserves_values():
+    # Very narrow limb interval near the planetary cusp. A tangent failure
+    # must not invalidate the primal, even with the angular rule forced.
+    x = np.array([[.6871753586440326, -3.047344038889349e-25, 1e-5, 1e-6, 1.4]])
+    f = lc._native._astrometry
+    y, _, status = f(x, .45, 1e-5, True, True, 2)
+    ref, _, check = f(x, .45, 1e-5, False, True, 2)
+    assert status[0, 0] and check[0, 0]
+    np.testing.assert_allclose(y[0, 0], ref[0, 0], atol=1e-5, rtol=1e-5)
+    if not np.isfinite(y[0, 1:]).all():
+        assert not status[0, 1]
+
+
+@pytest.mark.parametrize("q", [.001, .1, 4.])
+def test_moving_separation_and_reversal(q):
+    t = np.linspace(-.27, .27, 129)
+    z = -(t + .045j) * np.exp(.56j)
+    x = np.column_stack((z.real, z.imag, np.full_like(t, .01),
+                         np.full_like(t, q), 1.1 + .08*t))
+    f = lc._native._astrometry
+
+    def evaluate(points):
+        return f(points, .45, 1e-4, True, False, 2)
+
+    rows = [evaluate(row[None]) for row in x]
+    ref = np.concatenate([r[0] for r in rows])
+    flags = np.concatenate([r[2][:, :2] for r in rows])
+    assert flags.all()
+    for step in (1, -1):
+        y, _, status = evaluate(x[::step])
+        np.testing.assert_array_equal(status[:, :2], flags[::step])
+        np.testing.assert_allclose(y, ref[::step], rtol=1e-7, atol=1e-7)
+
+
+def test_parallax_orbit_numpy_and_jit():
+    jax = pytest.importorskip("jax")
+    jax.config.update("jax_enable_x64", True)
+    event = dict(orbital_motion="circular", parallax=True, t_ref=10063.7,
+                 sky=lc.obs.SkyCoord(269.4084583, -28.6412583))
+    p = dict(PARAMS, t0=10063.8, tE=18., piEN=.018, piEE=.042,
+             g1=.011, g2=-.005, g3=.009, u0=.45, rho=.002)
+    t = np.linspace(10061., 10066., 65)
+    curve = lc.LightCurve(options=lc.Options(coordinates="vbm"), **event)
+    traced = lc.LightCurve(options=lc.Options(coordinates="vbm", jax=True), **event)
+    call = jax.jit(lambda times, q: traced.astrometry(
+        times, p, q=q, moment_order=2, with_gradient=True))
+    for q, times in ((.12, t), (.14, t[::-1])):
+        r = curve.astrometry(times, p, q=q, moment_order=2, with_gradient=True)
+        other = call(times, q)
+        assert r.gradient_valid.all() and other.gradient_valid.all()
+        for field in ("covariance", "covariance_gradients", "covariance_error",
+                      "covariance_gradient_error", "centroid_gradients"):
+            np.testing.assert_allclose(getattr(r, field), getattr(other, field),
+                                       atol=1e-8, rtol=1e-8)
+        for key in ("piEN", "g1"):
+            j = r.gradient_parameters.index(key)
+            # The orbit is sharply curved here. Use a shorter g1 step and
+            # hold the integral on the angular route on both sides.
+            h = 1.e-7 if key == "g1" else 1.e-6
+            plus, minus = (curve.astrometry(times, p, q=q, moment_order=2, exact=True,
+                                            tol=1e-5, **{key: p[key]+d}) for d in (h, -h))
+            assert plus.value_converged.all() and minus.value_converged.all()
+            fd = (plus.covariance - minus.covariance)/(2*h)
+            np.testing.assert_allclose(r.covariance_gradients[..., j], fd,
+                                       atol=2e-6, rtol=2e-6)
+
+
+def test_xallarap_inclination_alias_gradient():
+    jax = pytest.importorskip("jax")
+    jax.config.update("jax_enable_x64", True)
+    p = dict(PARAMS, period_xa=12., inc_xa=.6, xi_1=.006, xi_2=-.003, tE=30.)
+    t = np.array([-6.3, -3.2, 2.6, 6.8])
+    for traced in (False, True):
+        curve = lc.LightCurve(options=lc.Options(coordinates="vbm", jax=traced),
+                              xallarap="circular_elements", t_ref=.5)
+        r = curve.astrometry(t, p, moment_order=2, with_gradient=True)
+        assert r.gradient_valid.all()
+        h = 1.e-6
+        plus, minus = (curve.astrometry(t, p, moment_order=2, inc_xa=p["inc_xa"]+d)
+                       for d in (h, -h))
+        fd = (plus.covariance - minus.covariance)/(2*h)
+        assert np.max(np.abs(fd)) > 1e-6
+        np.testing.assert_allclose(r.covariance_gradients[..., r.gradient_parameters.index("w2")],
+                                   fd, atol=2e-5, rtol=2e-5)
+
+
+def test_jit_empty_and_invalid_batch_rows():
+    jax = pytest.importorskip("jax")
+    jax.config.update("jax_enable_x64", True)
+    curve = lc.LightCurve(options=lc.Options(jax=True))
+
+    def call(q, t):
+        return curve.astrometry(t, PARAMS, q=q, moment_order=2, with_gradient=True)
+
+    assert jax.jit(call)(.1, np.empty(0)).covariance.shape == (0, 2, 2)
+    t = np.array([-.3, .002, .3])
+    result = jax.jit(jax.vmap(call, (0, None)))(np.array([.1, -.1, .2]), t)
+    assert result.gradient_valid[0].all() and result.gradient_valid[2].all()
+    assert not result.gradient_valid[1].any()
+    assert np.isnan(result.covariance[1]).all()
+    assert np.isinf(result.covariance_gradient_error[1]).all()

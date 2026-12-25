@@ -56,7 +56,7 @@ void measure(const Case& event, bool dump) {
     std::array<std::array<double,D*(N+1)>,n> output;
     auto run = [&] {
 #ifndef BENCH_VBM
-        lcbinint::astrometry::BinarySeeds seeds;
+        lcbinint::astrometry::ImageSeeds seeds;
 #endif
         for (int j = 0; j < n; ++j) {
             const auto& x = geometry[j];
@@ -66,7 +66,7 @@ void measure(const Case& event, bool dump) {
             output[j] = {mag,vbm.astrox1,vbm.astrox2};
 #else
             lcbinint::astrometry::Work work;
-            if constexpr(L==2)work.seeds=&seeds;
+            work.seeds=&seeds;
             const auto r = lcbinint::astrometry::evaluate<N,L,D>(x.data(),event.limb,tol,work,false);
             output[j] = r.v;
 #endif
@@ -97,6 +97,8 @@ void measure(const Case& event, bool dump) {
 int main(int argc, char** argv) {
     const bool dump = argc > 1 && std::strcmp(argv[1],"--values")==0;
 #ifndef BENCH_VBM
+    const bool binary = argc > 1 && std::strcmp(argv[1],"--binary")==0;
+    const bool triple = argc > 1 && std::strcmp(argv[1],"--triple")==0;
     const bool covariance = argc > 1 && std::strcmp(argv[1],"--covariance")==0;
 #endif
     std::puts(dump ? "lenses,case,partials,epoch,flux,x,y" : "lenses,case,partials,epochs,us_per_epoch");
@@ -104,6 +106,16 @@ int main(int argc, char** argv) {
                               Case{"peak",.045,.01,.27,0.},
                               Case{"limb",.045,.01,.27,.45}}) {
 #ifndef BENCH_VBM
+        if (binary || triple) {
+            if (binary) {
+                measure<2,0>(event,false);
+                measure<2,5>(event,false);
+            } else {
+                measure<3,0>(event,false);
+                measure<3,8>(event,false);
+            }
+            continue;
+        }
         if (covariance) {
             measure<2,0,6>(event,false);
             measure<2,5,6>(event,false);

@@ -1,4 +1,5 @@
 #include "astrometry.hpp"
+#include <utility>
 #include "algebraic_boundary/triple/local_precision.hpp"
 #include "astrometry_vector.hpp"
 #include "algebraic_boundary/triple/radial_events.hpp"
@@ -7,6 +8,36 @@
 namespace lcbinint::astrometry {
 namespace {
 namespace tr=algebraic_boundary::triple;
+// Use extended precision only to propose a smaller event box. Require
+// a fresh interval proof for both coordinates inside the original box.
+bool refine_cut(tr::RadialEvent& e,const tr::Geometry& p) {
+    if constexpr(std::numeric_limits<long double>::digits==64) {
+        using namespace tr::event_detail;
+        long double r=e.radius,t=e.coordinate;
+        for(int i=0;i<5;++i) {
+            const auto f=physical(r,t,p,e.reciprocal);
+            if(!f)break;
+            const auto det=f->r*f->tt-f->t*f->rt;
+            if(!std::isfinite(det) || det==0)break;
+            const auto dr=(-f->v*f->tt+f->t*f->t)/det,dt=(-f->r*f->t+f->rt*f->v)/det;
+            r+=dr;t+=dt;
+            if(!(r>=e.radius_lo && r<=e.radius_hi && t>=e.coordinate_lo && t<=e.coordinate_hi))break;
+            if(std::abs(dr)+std::abs(dt)>2e-18L*(1+std::abs(r)+std::abs(t)))continue;
+            constexpr double eps=32*std::numeric_limits<double>::epsilon();
+            const double rd=double(r),td=double(t);
+            const double rw=eps*(1+std::abs(rd)),tw=eps*(1+std::abs(td));
+            const Box box{std::max(e.radius_lo,rd-rw),std::min(e.radius_hi,rd+rw),
+                          std::max(e.coordinate_lo,td-tw),std::min(e.coordinate_hi,td+tw),e.reciprocal};
+            const auto proof=prove_wide_center(box,p);
+            if(proof.kind!=2)break;
+            e={std::clamp(rd,proof.r.lo,proof.r.hi),std::clamp(td,proof.t.lo,proof.t.hi),
+               proof.r.lo,proof.r.hi,e.reciprocal,proof.t.lo,proof.t.hi};
+            return true;
+        }
+    }
+    return tr::refine_event_center(e,p,true);
+}
+
 struct Boundary {
     double coordinate;
     std::array<double,8> motion{};
@@ -61,7 +92,7 @@ Boundary endpoint(const tr::Geometry& p,const Boundary& r,double angle,bool full
 // tangent as the scalar rule. At order eight the last lane has zero weight.
 template<int N>
 bool limb_group(const tr::Geometry& p,const Boundary& r,const Boundary& a,
-                const Boundary& b,int n,Z middle,Packet<N>& sum) {
+                const Boundary& b,int n,Z middle,Packet<N>& sum,Packet<N>& coarse) {
     using namespace packed;
     struct Node {double x,y;};
     static const auto table=[] {
@@ -96,9 +127,15 @@ bool limb_group(const tr::Geometry& p,const Boundary& r,const Boundary& a,
         const V g2=norm(g)*ir2,phi=1.-g2;
         if(!positive(phi))return false;
         const V w=width*sine*_mm512_sqrt_pd(phi);
-        sum[0]+=_mm512_reduce_add_pd(w);
-        sum[1]+=_mm512_reduce_add_pd(w*z.x);
-        sum[2]+=_mm512_reduce_add_pd(w*z.y);
+        // At n=8 lanes 1,3,5 are the interior nodes of the four-panel
+        // rule. Both endpoints vanish after the cosine substitution.
+        auto add=[&](int j,V term) __attribute__((always_inline,target("avx512f"))) {
+            sum[j]+=_mm512_reduce_add_pd(term);
+            if(n==8)coarse[j]=_mm512_mask_reduce_add_pd(0x2a,term)*(pi/4);
+        };
+        add(0,w);
+        add(1,w*z.x);
+        add(2,w*z.y);
         if constexpr(N) {
             const C shear=square[0]+square[1]+square[2];
             const V dt=-dot(g,times_i(z-conj(z)*shear))*ir2;
@@ -110,11 +147,12 @@ bool limb_group(const tr::Geometry& p,const Boundary& r,const Boundary& a,
             for(int j=0;j<N;++j) {
                 const double dw=b.motion[j]-a.motion[j];
                 const V angle=a.motion[j]+(.5+u)*dw;
-                const V d=w*(dw/width)+factor*(dp[j]+dr*r.motion[j]+dt*angle);
+                const V d=_mm512_fmadd_pd(factor,_mm512_fmadd_pd(dt,angle,
+                    _mm512_fmadd_pd(dr,_mm512_set1_pd(r.motion[j]),dp[j])),w*(dw/width));
                 const C dm=z*C(d+w*(r.motion[j]/R),w*angle);
-                sum[3*j+3]+=_mm512_reduce_add_pd(d);
-                sum[3*j+4]+=_mm512_reduce_add_pd(dm.x);
-                sum[3*j+5]+=_mm512_reduce_add_pd(dm.y);
+                add(3*j+3,d);
+                add(3*j+4,dm.x);
+                add(3*j+5,dm.y);
             }
         }
     }
@@ -212,28 +250,28 @@ Packet<N> arc_integral(const tr::Geometry& p,const Boundary& r,Boundary a,Bounda
 #ifdef LCBININT_ASTRO_VECTOR
             if(width<=1. && packed::available()) {
                 work.count(n==8?7:n/2);
-                if(!limb_group(p,r,a,b,n,middle,sum))break;
+                if(!limb_group(p,r,a,b,n,middle,sum,previous))break;
             } else
 #endif
             {
                 bool unresolved=false;
                 for(int k=1;k<n && !unresolved;k+=(n==8?1:2)) {
                     work.count();
-                    sum.add(sample(k*step,&unresolved));
+                    const auto term=sample(k*step,&unresolved);
+                    sum.add(term);
+                    if(n==8 && k%2==0)previous.add(term,pi/4);
                 }
                 if(unresolved)break;
             }
             Packet<N> value;
             value.add(sum,step);
-            if(n>8) {
-                bool done=true;
-                for(size_t j=0;j<value.v.size();++j) {
-                    const double diff=std::abs(value[j]-previous[j]);
-                    if(!(diff<=tol*(width+std::abs(value[j]))))done=false;
-                    value.error[j]=2*diff;
-                }
-                if(done){arc.add(value,limb);return arc;}
+            bool done=true;
+            for(size_t j=0;j<value.v.size();++j) {
+                const double diff=std::abs(value[j]-previous[j]);
+                if(!(diff<=tol*(width+std::abs(value[j]))))done=false;
+                value.error[j]=2*diff;
             }
+            if(done){arc.add(value,limb);return arc;}
             previous=value;
         }
     }
@@ -260,7 +298,7 @@ template<int N> Packet<N> triple_disk(const double* x,double limb,double tol,Wor
         throw std::runtime_error(plan.reason);
     std::vector<Boundary> cuts;
     for(auto e:plan.events) {
-        if(!tr::refine_event_center(e,p,true))throw std::runtime_error("radial event precision");
+        if(!refine_cut(e,p))throw std::runtime_error("radial event precision");
         Boundary b{e.radius};
         if constexpr(N) {
             const double theta=(e.reciprocal?pi:0.)+2*std::atan(e.coordinate);
@@ -295,13 +333,14 @@ template<int N> Packet<N> triple_disk(const double* x,double limb,double tol,Wor
             if(!arcs.completed)arcs=tr::angular_topology(R,p,opts,&cache);
             if(!arcs.completed || arcs.roots.size()!=seed.roots.size())
                 throw std::runtime_error("unresolved triple angular topology");
-            seed=arcs;
+
             Packet<N> result;
             for(auto arc:arcs.arcs) {
                 const auto lo=endpoint<N>(p,r,arc.lo,arcs.roots.empty());
                 const auto hi=endpoint<N>(p,r,arc.hi,arcs.roots.empty());
                 result.add(arc_integral<N>(p,r,lo,hi,limb,tol,work));
             }
+            seed=std::move(arcs);
             for(int j=0;j<N;++j) {
                 const double stretch=(b.motion[j]-a.motion[j])/width+r.motion[j]/R
                     -(j==2?2/p.rho:0.);
