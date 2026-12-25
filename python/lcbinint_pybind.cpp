@@ -8,12 +8,14 @@
 #include <pybind11/pybind11.h>
 
 namespace py = pybind11;
+void register_astrometry(py::module_&);
 
 PYBIND11_MODULE(_lcbinint, m)
 {
     m.doc() = "Python bindings for the lcbinint C++ core";
 
     register_lc_submodule(m);
+    register_astrometry(m);
     register_triple_algebraic(m);
     register_obs_submodule(m);
     register_jax_ir_submodule(m);

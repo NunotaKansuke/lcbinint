@@ -74,6 +74,9 @@ add_library(lcbinint_magnification
     src/lcbinint/magnification/point_source_magnifier.cpp
     src/lcbinint/magnification/probe_diagnostics.cpp
     src/lcbinint/math/polynomial_roots.cpp
+    src/lcbinint/magnification/astrometry.cpp
+    src/lcbinint/magnification/astrometry_triple.cpp
+    src/lcbinint/magnification/astrometry_binary.cpp
     third_party/skowron_gould/SkowronGould.cpp)
 target_include_directories(lcbinint_magnification
     PUBLIC
@@ -165,7 +168,8 @@ if(LCBININT_BUILD_PYTHON)
         python/bind_lc.cpp
         python/bind_triple_algebraic.cpp
         python/bind_obs.cpp
-        python/bind_jax_ir.cpp)
+        python/bind_jax_ir.cpp
+        python/bind_astrometry.cpp)
     target_link_libraries(lcbinint_python PRIVATE lcbinint_lightcurve)
     if(LCBININT_BUILD_TESTS)
         add_test(NAME triple_public_api COMMAND ${Python3_EXECUTABLE}

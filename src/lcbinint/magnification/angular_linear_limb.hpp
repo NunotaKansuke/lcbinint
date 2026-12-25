@@ -19,6 +19,7 @@ using Moments = std::array<double,6>;
 using Motion = std::array<double,5>;
 
 struct PairResult { Moments integral{},error{}; };
+struct PairFirstMoment { std::array<double,12> integral{},error{}; };
 
 // Precompute everything shared by the radial samples of one occupied interval.
 // In ray coordinates the source offset is g(r)=r-m/r-(1-m)/(r-a*e)-Z/e.
@@ -204,13 +205,13 @@ public:
         both_poles_=Components(lo_pole_.complex()*inv_hi);
     }
 
-    template<bool Gradient>
-    PairResult integrate(const Motion& motion,double tol) const {
+    template<bool Gradient, bool FirstMoment=false>
+    std::conditional_t<FirstMoment,PairFirstMoment,PairResult> integrate(const Motion& motion,double tol) const {
         if constexpr(Gradient && std::is_same_v<Real,double> &&
                      std::numeric_limits<long double>::digits>std::numeric_limits<double>::digits) {
             const auto extended=[&] {
                 const RadialPairArithmetic<long double> precise(lo_,hi_,e_.complex(),a_,m_,q_,rho_,X_,Y_);
-                return precise.template integrate_rule<Gradient>(motion,tol);
+                return precise.template integrate_rule<Gradient,FirstMoment>(motion,tol);
             };
             // Forming the small lens-source offset in a narrow image loses
             // absolute precision before division by rho. With a tighter
@@ -225,18 +226,29 @@ public:
                 if(tol*rho_*rho_<=roundoff && width_<=.01*lo_ &&
                    width_*width_<=1.e-4*std::norm(lo_-pole_.complex())) {
                     const RadialPairArithmetic<double,true> centered(lo_,hi_,e_.complex(),a_,m_,q_,rho_,X_,Y_);
-                    return centered.template integrate_rule<Gradient>(motion,tol);
+                    return centered.template integrate_rule<Gradient,FirstMoment>(motion,tol);
                 }
-                return integrate_rule<Gradient>(motion,tol);
+                return integrate_rule<Gradient,FirstMoment>(motion,tol);
             } catch(const std::runtime_error&) {
                 return extended();
             }
-        } else return integrate_rule<Gradient>(motion,tol);
+        } else return integrate_rule<Gradient,FirstMoment>(motion,tol);
     }
 
-    template<bool Gradient>
-    PairResult integrate_rule(const Motion& motion,double tol) const {
-        constexpr int axes=Gradient?6:1;
+    template<bool Gradient, bool FirstMoment=false>
+    std::conditional_t<FirstMoment,PairFirstMoment,PairResult> integrate_rule(const Motion& motion,double tol) const {
+        constexpr int fields=Gradient?6:1;
+        constexpr int axes=FirstMoment?2*fields:fields;
+        // The radial nodes already carry the area element and its shape
+        // derivative. Multiplication by r gives the first moment on the ray.
+        // At a moving angle the rotation is applied by the outer rule.
+        using Packet=std::conditional_t<FirstMoment,PairFirstMoment,PairResult>;
+        using Sum=decltype(Packet::integral);
+        const auto component=[&](const Samples<Gradient>& values,const Nodes& nodes,int k,int j) {
+            if constexpr(FirstMoment)if(k>=fields)
+                return double(lo_+width_*(1.+nodes.cosine[j]))*values[k-fields][j];
+            return values[k][j];
+        };
         constexpr double pi=3.14159265358979323846;
         // The first pack includes the upper endpoint and every interior
         // sample for the order-eight rule. Subsequent packs only add nodes.
@@ -251,8 +263,8 @@ public:
             }
             return table;
         }();
-        PairResult result;
-        Moments sum{},previous{};
+        Packet result;
+        Sum sum{},previous{};
         const auto left=at<Gradient>(-1.,0.,motion);
         for(int b=0;b<4;++b) {
             Samples<Gradient> out;
@@ -260,9 +272,10 @@ public:
             const int n=b==0?8:b==1?16:32;
             bool done=true;
             for(int k=0;k<axes;++k) {
-                const auto& f=out[k];
+                Lanes f;
+                for(int j=0;j<8;++j)f[j]=component(out,nodes[b],k,j);
                 if(b==0) {
-                    sum[k]=.5*(left[k]+f[0])+f[4]+(f[2]+f[6]);
+                    sum[k]=.5*((k<fields ? left[k] : double(lo_)*left[k-fields])+f[0])+f[4]+(f[2]+f[6]);
                     previous[k]=sum[k]*(pi/4);
                     sum[k]+=(f[1]+f[3])+(f[5]+f[7]);
                 } else {
@@ -311,11 +324,11 @@ public:
             Samples<Gradient> upper,lower;
             samples<Gradient>(plus,motion,upper);
             samples<Gradient>(minus,motion,lower);
-            Moments high{},low{},abs_sum{},error{};
+            Sum high{},low{},abs_sum{},error{};
             for(int axis=0;axis<axes;++axis) {
                 for(int j=0;j<8;++j) {
-                    const double pair=j==0?upper[axis][0]:upper[axis][j]+lower[axis][j];
-                    const double magnitude=j==0?std::abs(upper[axis][0]):std::abs(upper[axis][j])+std::abs(lower[axis][j]);
+                    const double pair=j==0?component(upper,plus,axis,0):component(upper,plus,axis,j)+component(lower,minus,axis,j);
+                    const double magnitude=j==0?std::abs(component(upper,plus,axis,0)):std::abs(component(upper,plus,axis,j))+std::abs(component(lower,minus,axis,j));
                     high[axis]+=K::weights()[j]*pair;
                     abs_sum[axis]+=K::weights()[j]*magnitude;
                     if(j%2==0)low[axis]+=G::weights()[j/2]*pair;
@@ -347,17 +360,17 @@ using RadialPair=RadialPairArithmetic<double>;
 // vanish like sin(t) at the angular endpoints. Interpolate after dividing by
 // sin^2(t), then integrate the Chebyshev polynomials U_k against 1-x^2.
 // This uses the same nested nodes as the uniform-area rule.
-template<int Limit,bool Gradient>
+template<int Limit,bool Gradient,int Axes=(Gradient?6:1)>
 struct IsolatedRule {
     // Each refinement fills the odd nodes before summing. The even nodes
     // are exactly those written at the preceding order, starting at n=2.
-    static constexpr int axes=Gradient?6:1;
+    static constexpr int axes=Axes;
     struct Node { std::array<double,axes> integral,error; };
     std::array<Node,Limit> nodes;
 
     void set(int i,const RadialPair& pair,double tolerance) {
         const auto v=pair.integrate<false>({},tolerance);
-        static_assert(!Gradient);
+        static_assert(!Gradient && Axes==1);
         nodes[i]={{v.integral[0]},{v.error[0]}};
     }
     Node sum(int n) const {

@@ -133,6 +133,18 @@ result = lc(times, params)
 mag = result.magnifications
 ```
 
+For a single source behind a binary or triple lens,
+[`lc.astrometry`](docs/python/BinaryLenses.md#astrometric-microlensing)
+returns magnification, the unresolved image centroid, and its shift from the
+unlensed source in Einstein-radius units. Use `with_gradient=True` to
+differentiate all three quantities in the same call.
+
+```python
+astro = lc.astrometry(times, params, with_gradient=True)
+shift = astro.shift[astro.value_converged]
+d_shift = astro.shift_gradients[astro.gradient_valid]
+```
+
 A single-source binary `LightCurve` uses the
 algebraic-boundary backend by default, with or without gradients. Models
 outside that backend's supported scope keep the standard router. To request

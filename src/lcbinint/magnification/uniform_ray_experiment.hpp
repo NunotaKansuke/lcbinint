@@ -3,6 +3,7 @@
 #include "algebraic_boundary/angular_projection_filter.hpp"
 #include "algebraic_boundary/exact_angular_projection.hpp"
 #include "angular_linear_limb.hpp"
+#include "angular_extension.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,28 +27,6 @@ using Motion = std::array<double,5>;
 using Vec = std::array<double,6>; // Flux and derivatives in x, y, rho, q, s.
 constexpr double pi = 3.14159265358979323846;
 inline double dot(C p,C q) {return std::real(std::conj(p)*q);}
-
-// A nested extension of G7/K15, distinct from the usual G15/K31.
-// The 16 new abscissae are the roots of the monic even polynomial E16
-// for which P15*E16 is orthogonal to degrees 0..15 on [-1,1]. P15 is
-// the node polynomial of K15. Matching the even moments through degree
-// 30 then gives these positive weights and exactness through degree 47.
-// Even indices reuse the original K15 nodes. See test_core for moments.
-struct ExtendedAngularRule {
-    static constexpr double nodes[]{
-        0.0, 0.10452827381078071, 0.20778495500789848, 0.3085792479105878,
-        0.4058451513773972, 0.498636786552832, 0.5860872354676911, 0.6673480981043002,
-        0.7415311855993945, 0.8076889391724376, 0.8648644233597691, 0.9122048827832628,
-        0.9491079123427585, 0.9753835882088934, 0.9914553711208126, 0.9986871096784667};
-    static constexpr double weights[]{
-        0.10474321356480584, 0.10409995547269736, 0.10221418000570275, 0.09919685766743291,
-        0.09517802993183068, 0.0902618021465586, 0.08449876530124302, 0.07787534711524599,
-        0.07033204641040065, 0.061821985645449856, 0.05238437082098269, 0.042193500584546594,
-        0.03157770621704586, 0.021039446258726797, 0.011319468444683435, 0.003634931195049884};
-    // Largest inherited weight ratio is below 0.501. A single upper
-    // bound propagates the nonnegative error sums without storing each one.
-    static constexpr double inherited_bound=.501;
-};
 
 struct Solver {
     double a,q,rho,m,X,Y;
@@ -571,14 +550,15 @@ struct Solver {
         auto& anchor=intersections<WithGradient>(t,e,points);
         return sample_at_roots<WithGradient>(e,motion,tolerance,anchor,points.data());
     }
-    template<bool WithGradient,bool IncludeLimb=true>
+    template<bool WithGradient,bool IncludeLimb=true,bool FirstMoment=false>
     Vec sample_at_roots(C e,const Motion& motion,double tolerance,Anchor& anchor,
-                        const RadialPoint* points) {
+                        const RadialPoint* points, Vec* moment=nullptr) {
         Vec v{};
         radial_area_error=0.;
         for(int i=0;i<anchor.count;i+=2) {
             const double lo=anchor.radii[i],hi=anchor.radii[i+1];
             v[0]+=(hi-lo)*(.5*hi+.5*lo);
+            if constexpr(FirstMoment)(*moment)[0]+=(hi-lo)*(hi*hi+hi*lo+lo*lo)/3.;
             if constexpr(!WithGradient)radial_area_error+=scalar_pair_uncertainty(lo,hi,e);
         }
         if constexpr(WithGradient) {
@@ -606,6 +586,7 @@ struct Solver {
                 const double change=angular_term*motion[j];
                 v[j+1]+=change;
                 v[j+1]+=fixed[j];
+                if constexpr(FirstMoment)(*moment)[j+1]+=r*(fixed[j]+change);
                 tangent_absolute[j]+=std::abs(change)+std::abs(fixed[j]);
             }
           }
@@ -770,7 +751,7 @@ struct Solver {
         return false;
     }
 
-    template<bool WithGradient=true>
+    template<bool WithGradient=true,bool AxisContacts=false>
     std::vector<double> exact_cuts(std::vector<int>* sector_counts=nullptr) {
         std::vector<double> bearings;
         auto gaps=projection::exact_angular_witnesses(a,m,X,Y,rho,&bearings);
@@ -789,6 +770,21 @@ struct Solver {
             const auto next=i+1<bearings.size()?bearings[i+1]:seam+2*pi;
             const auto left=i?bearings[i-1]:seam;
             const int cur=positive_root_count(.5*(bearing+next));
+            if constexpr(AxisContacts) {
+                // When the source limb touches the binary axis, several
+                // physical folds can share one bearing. Split even if the
+                // root count is unchanged. Each shrinking interval has zero
+                // area at the cut, so the shared split may be held fixed.
+                const double axis=std::round(bearing/pi)*pi;
+                if(std::abs(Y)==rho && std::abs(bearing-axis)<1e-14) {
+                    c.push_back(axis);
+                    contact_radii[axis]=0.;
+                    contact_motion[axis]={};
+                    if(sector_counts)sector_counts->push_back(cur);
+                    prev=cur;
+                    continue;
+                }
+            }
             if(cur!=prev) {
                 double t;
                 const double window=std::min(1e-9,.25*std::min(bearing-left,next-bearing));

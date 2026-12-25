@@ -19,6 +19,7 @@ from ._lcbinint import *          # noqa: F401, F403
 from ._lcbinint import obs
 from . import image
 from .image import ImagePlane
+from .astrometry import AstrometryResult
 from .warmup import WarmupReport as WarmupReport
 
 _NativeOptions = _native.Options
@@ -1666,9 +1667,20 @@ class LightCurve:
             ), np.asarray(valid)
         return tuple(names), gradients, valid
 
+    def astrometry(self, times, params=None, *, with_gradient=False, tol=None,
+                   exact=False, **kwargs):
+        """Compute flux, image centroid and centroid minus source in lens coordinates.
+
+        Set exact=True to bypass smooth-disk shortcuts. The integration remains
+        numerical. The limb coefficient is fixed when taking derivatives.
+        """
+        from .astrometry import astrometry
+        return astrometry(self, times, self._merge_params(params, **kwargs),
+                          with_gradient, tol, exact)
+
     def __call__(
         self, times, params=None, *, with_gradient=False,
-        with_diagnostics=False, **kwargs
+        with_diagnostics=False, with_astrometry=False, **kwargs
     ):
         """Return magnifications and status, optionally with parameter gradients.
 
@@ -1684,7 +1696,10 @@ class LightCurve:
         (t0, u0, tE, alpha, rho, q, s) for static curves. Dynamic curves append
         additional supplied parameters; inspect gradient_parameters.
         LD-coefficient derivatives are not certified.
+        With with_astrometry=True, return AstrometryResult instead.
         """
+        if with_astrometry:
+            return self.astrometry(times, params, with_gradient=with_gradient, **kwargs)
         merged = params if isinstance(params, dict) and not kwargs else self._merge_params(params, **kwargs)
         options = self._options
         if (not with_diagnostics and options.finite_source_backend == "algebraic_boundary"
@@ -2035,7 +2050,7 @@ def binary_ray_shooting(
 __all__ = [
     "obs",
     "Options", "Parameters", "LensParams", "LimbDarkening", "LightCurve",
-    "LightCurveInfo", "SourceTrajectory", "BinarySourceComponent",
+    "LightCurveInfo", "AstrometryResult", "SourceTrajectory", "BinarySourceComponent",
     "BinarySourceComponents", "GeometryBranches", "Model",
     "OrbitalMotionMode", "XallarapParamType",
     "binary_ray_shooting",
