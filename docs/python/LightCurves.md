@@ -53,18 +53,12 @@ u0_gradient = result_with_gradient.gradients[
 gradient_valid = result_with_gradient.gradient_valid
 ```
 
-The gradient columns follow `gradient_parameters`. An invalid gradient is
-returned as zero with `gradient_valid=False`; it does not change the value or
-its status. `status` contains integer codes (`0=ok`, `1=unconverged`,
-`2=support_unproven`); `status_names` gives their readable labels.
-`curve.info(...)` remains a compatibility alias for the same result. Supported
-eager static-binary calls use the fused native value/Jacobian kernel; traced
-calls and other models use JAX differentiation. The fused kernel uses seeded
-radial image-plane integration with analytic tangents. Its value and status can differ from a value-only algebraic-boundary
-result because the two kernels have separate quadrature implementations.
-The requested tolerance controls the value only; the fused kernel has no
-derivative error estimate or derivative tolerance. No separate gradient
-function is needed.
+Use `gradient_parameters` to identify columns. Check `value_converged` and
+`gradient_valid` separately. Invalid rows may retain finite derivative
+candidates. For binary lenses, the gradient call can select a finer
+quadrature or a different multipole approximation than a value-only
+call. See [automatic differentiation](AutomaticDifferentiation.md) for
+source orbits, coordinate conventions and the scope of the diagnostics.
 
 Plot only the light curve:
 

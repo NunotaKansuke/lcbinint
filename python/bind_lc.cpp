@@ -602,7 +602,7 @@ BinaryIntegrationChart binary_chart_from(
 {
     if (lc.model().lens != lcbinint::lc::LensKind::binary || params.q2 > 0 ||
         lc.model().source != lcbinint::lc::SourceKind::single ||
-        lc.model().xallarap != LCBI_XALLARAP_NONE ||
+        (lc.model().xallarap != LCBI_XALLARAP_NONE && !lc.options().vbm_compatible) ||
         !(lc.options().vbm_compatible || lc.options().center_of_mass)) {
         if (!chart) return BinaryIntegrationChart::automatic;
         throw std::invalid_argument(
@@ -882,7 +882,8 @@ py::dict compute_algebraic_boundary_value_gradient(
     std::vector<double> gradients, local_gradients, epoch_seconds, source_x, source_y;
     std::vector<std::size_t> angular_error_rows;
     std::vector<double> angular_errors;
-    const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax;
+    const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || lc.model().parallax ||
+        lc.model().xallarap != LCBI_XALLARAP_NONE;
     std::vector<std::string> method_names, stops, gradient_stops;
     const auto count = geometry.size();
     if (!compact) {
@@ -2863,8 +2864,11 @@ LightCurves with a ground Site apply the terrestrial correction.)")
                 const auto& model = lc.model();
                 using lcbinint::lc::LensKind;
                 if ((model.lens != LensKind::binary && model.lens != LensKind::triple) ||
-                    model.source != lcbinint::lc::SourceKind::single || model.xallarap != LCBI_XALLARAP_NONE)
-                    throw std::invalid_argument("algebraic-boundary light curves require a single-source binary or triple lens without xallarap");
+                    model.source != lcbinint::lc::SourceKind::single)
+                    throw std::invalid_argument("algebraic-boundary light curves require a single-source binary or triple lens");
+                if (model.xallarap != LCBI_XALLARAP_NONE &&
+                    (model.lens != LensKind::binary || params.q2 > 0 || !lc.options().vbm_compatible))
+                    throw std::invalid_argument("algebraic-boundary xallarap requires a VBM binary lens");
                 for (double v : {params.t0, params.umin, params.tE, params.theta, params.rho, params.q, params.sep})
                     if (!std::isfinite(v)) throw std::invalid_argument("light-curve parameters must be finite");
                 if (params.tE == 0 || params.rho < 0 || params.q <= 0 || params.sep <= 0)
@@ -2888,7 +2892,8 @@ LightCurves with a ground Site apply the terrestrial correction.)")
                         [](double t) { return std::isfinite(t); }))
                     throw std::invalid_argument("times must be a nonempty finite sequence");
                 const bool triple = params.q2 > 0;
-                const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || model.parallax;
+                const bool dynamic = lc.orbital_motion() != LCBI_ORBIT_STATIC || model.parallax ||
+                    model.xallarap != LCBI_XALLARAP_NONE;
                 if (gradient && triple && dynamic)
                     throw std::invalid_argument("triple algebraic currently requires static geometry without parallax");
                 const int columns = triple ? 10 : dynamic ? 5 : 7;

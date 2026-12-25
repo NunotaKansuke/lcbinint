@@ -16,13 +16,23 @@ execution internally. `with_gradient=True` requests a gradient through the
 same `LightCurve` call. The low-level `binary_ray_shooting()` keeps its own
 JAX selector because it is a separate low-level operation.
 
-On this branch, value-only calls for a static single-source binary use
-algebraic boundary by default. `with_gradient=True` retains that same value
-and status result, then evaluates the algebraic-boundary Jacobian only for
-accepted epochs. Unconverged or unsupported epochs keep their finite value,
-report the same status as value-only mode, and return zero gradients marked
-invalid. Pass `Options(finite_source_backend="default")` to explicitly use the
-standard router for a compatible binary model.
+Single-source binary curves select algebraic boundary for both values and
+gradients. For xallarap the automatic selection requires VBM coordinates,
+a finite-source model and uniform or linear limb darkening. All four source
+orbit modes can be combined with annual and satellite parallax and with
+static, circular or Keplerian lens geometry. The native path differentiates
+the integral with respect to the local source and lens coordinates and
+maps these derivatives through the trajectory Jacobian. The latter uses
+JAX with 64-bit precision. Element inclination `inc_xa` appears in the
+canonical `w2` column. Consult `gradient_parameters` for column order.
+
+For automatic xallarap selection, parameter batches and fused batch
+likelihoods retain their existing standard router. A successful explicit
+`warmup()` selects this router for the lifetime of that plan.
+`clear_warmup()` restores automatic single-curve integration. Set
+`Options(finite_source_backend="default")` to use the standard router for
+both single-curve and batch calls. Explicit algebraic-boundary selection
+does not support calibrated warmup or batch likelihoods.
 
 The public package is always `lcbinint`; `lcbinint_jax` contains implementation
 and research kernels and is not a second user-facing model API.
@@ -30,8 +40,9 @@ and research kernels and is not a second user-facing model API.
 The returned `LightCurveInfo` has the same fields in value-only and gradient
 modes. `magnifications` contains the best finite estimate; `status_names`
 contains `ok`, `unconverged`, or `support_unproven`. `gradients` has one column
-per name in `gradient_parameters`. An unusable gradient is zeroed and marked
-`gradient_valid=False` without changing the value status.
+per name in `gradient_parameters`. A finite gradient candidate can be present when
+`gradient_valid=False`. Check the flag before using the derivative. A valid
+flag alone does not certify the numerical accuracy of every component.
 
 For a triple lens, `q2` must remain positive. Concrete invalid values raise
 the same validation error as the native path. A dynamically invalid `q2`

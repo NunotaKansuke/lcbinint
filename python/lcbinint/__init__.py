@@ -70,7 +70,10 @@ def _default_finite_source_backend(native_curve, *, jax=False):
         and (model.lens != "triple" or (not jax and not model.parallax
              and native_curve.orbital_motion == "static" and native_curve.ld_d == 0.0))
         and model.source == "single"
-        and model.xallarap == "none"
+        and (model.xallarap == "none" or (
+            model.lens == "binary" and model.finite_source and native_curve.ld_d == 0.
+            and native_curve.options.param_type in ("vbm", "vbm_center_of_mass")
+        ))
     ):
         return "algebraic_boundary"
     return "default"
@@ -556,6 +559,12 @@ class LightCurve:
                     kwargs["site"] = limited_site
         self._native = _NativeLightCurve(*positional, **kwargs)
         self._compact_algebraic = self._native._compact_algebraic_boundary
+        # Existing xallarap batch and fused-likelihood calls still use the
+        # standard router. Only the single-curve solver has a fused Jacobian.
+        self._implicit_xallarap = (
+            finite_source_backend is None and binary_integration_chart is None
+            and self._native.model.xallarap != "none"
+        )
         if finite_source_backend is None:
             finite_source_backend = _default_finite_source_backend(self._native, jax=jax)
         self.limb_darkening = LimbDarkening(self._native.ld_c, self._native.ld_d)
@@ -567,10 +576,8 @@ class LightCurve:
             binary_integration_chart=binary_integration_chart,
         )
         self._validate_backend_combination()
-        self._warmup_profile = None
-        self._warmup_methods = None
-        self._warmup_jax_function = None
-        self._warmup_drift_warned = False
+        self._warmup_uses_standard_router = False
+        self.clear_warmup()
         self.lens = self._native.lens
         if jax and self._native.model.parallax:
             # Materialize the ephemeris outside any later JAX trace.
@@ -668,6 +675,9 @@ class LightCurve:
         return self._warmup_profile
 
     def clear_warmup(self):
+        if self._warmup_uses_standard_router:
+            self._options.finite_source_backend = "algebraic_boundary"
+            self._warmup_uses_standard_router = False
         self._warmup_profile = None
         self._warmup_methods = None
         self._warmup_jax_function = None
@@ -687,10 +697,26 @@ class LightCurve:
         discretisations do not yet agree.
         """
         self._validate_backend_combination()
-        if self._options.finite_source_backend == "algebraic_boundary":
+        if self._warmup_uses_standard_router:
+            self.clear_warmup()
+        if self._options.finite_source_backend != "algebraic_boundary":
+            return self._prepare_warmup(times, params, **kwargs)
+        if not self._implicit_xallarap:
             raise NotImplementedError(
                 "warmup is not implemented for finite_source_backend='algebraic_boundary'"
             )
+        # A calibration request explicitly needs the standard router. Keep
+        # the plan and all subsequent evaluations on that same backend.
+        self._options.finite_source_backend = "default"
+        try:
+            report = self._prepare_warmup(times, params, **kwargs)
+        except Exception:
+            self._options.finite_source_backend = "algebraic_boundary"
+            raise
+        self._warmup_uses_standard_router = True
+        return report
+
+    def _prepare_warmup(self, times, params, **kwargs):
         grid_timing_repeats = kwargs.pop("grid_timing_repeats", 1)
         self._validate_time_limit(times)
         merged = self._merge_params(params, **kwargs)
@@ -789,7 +815,7 @@ class LightCurve:
         if self._options.binary_integration_chart is not None:
             model = self._native.model
             if (self._options.jax or self._options.finite_source_backend != "algebraic_boundary"
-                    or model.lens != "binary" or model.source != "single" or model.xallarap != "none"
+                    or model.lens != "binary" or model.source != "single"
                     or self._options.coordinates not in ("vbm", "center_of_mass", "vbm_center_of_mass")):
                 raise ValueError("binary_integration_chart requires the native algebraic_boundary backend "
                                  "with a single-source binary lens in COM/VBM coordinates")
@@ -800,9 +826,11 @@ class LightCurve:
             raise ValueError(
                 "finite_source_backend='algebraic_boundary' requires a single-source binary or triple lens"
             )
-        if model.xallarap != "none":
+        if model.xallarap != "none" and (
+            model.lens != "binary" or self._options.param_type not in ("vbm", "vbm_center_of_mass")
+        ):
             raise ValueError(
-                "finite_source_backend='algebraic_boundary' does not support xallarap"
+                "algebraic-boundary xallarap requires a VBM binary lens"
             )
 
     def _evaluate_values(
@@ -1183,7 +1211,7 @@ class LightCurve:
         import jax
         import jax.numpy as jnp
         import numpy as np
-        from .jax_backend import _PARAMETER_ALIASES, _lens_frame_geometry, _value
+        from .jax_backend import _PARAMETER_ALIASES, _lens_frame_geometry, _normalize_parameters, _value
         from lcbinint_jax._config import require_x64
 
         require_x64()
@@ -1215,7 +1243,8 @@ class LightCurve:
         if circular_parallax:
             orbital += ("piEN", "piEE")
             defaults += (0., 0.)
-        if (not unsupported and (not self.parallax or circular_parallax) and orbit in ("circular", "kepler")
+        if (not unsupported and self._native.model.xallarap == "none"
+                and (not self.parallax or circular_parallax) and orbit in ("circular", "kepler")
                 and all(k in orbital for k in names)):
             packed = initial if names == orbital else np.asarray(
                 (*initial[:len(core)], *(parameters.get(k, default)
@@ -1253,6 +1282,9 @@ class LightCurve:
         if mapped is None:
             def geometry(vector, epochs):
                 p = dict(parameters, **dict(zip(active, vector)))
+                # Restore element-mode inc_xa after differentiating its canonical w2 slot.
+                if self._native.model.xallarap != "none":
+                    p = _normalize_parameters(p)
                 x, y, separation = _lens_frame_geometry(self._native, epochs, p, self._options)
                 q = _value(p, "q")
                 if self._options.param_type in ("vbm", "vbm_center_of_mass"):
@@ -1590,6 +1622,8 @@ class LightCurve:
         )
         active_indices = jnp.arange(epoch_count)
         valid = active_valid
+        if eligible is not None:
+            valid = valid & (jnp.asarray(eligible).reshape(-1) == LightCurveInfo.OK)
         for index, name in enumerate(names):
             if name in active_names:
                 gradients = gradients.at[active_indices, index].set(
@@ -1658,7 +1692,8 @@ class LightCurve:
                 return None
             return result.diagnostics
 
-        if (native_algebraic_gradient and (self._native.orbital_motion != "static" or self.parallax)
+        if (native_algebraic_gradient and (self._native.orbital_motion != "static" or self.parallax
+                                           or self._native.model.xallarap != "none")
                 and isinstance(result.diagnostics, dict)
                 and "local_gradients" in result.diagnostics):
             names, gradients, valid = self._map_algebraic_trajectory_gradients(
@@ -1734,7 +1769,7 @@ class LightCurve:
         callable for each statically supplied parameter mapping.
         """
         self._validate_backend_combination()
-        if self._options.finite_source_backend == "algebraic_boundary":
+        if not self.supports_fused_light_curve_likelihood:
             raise NotImplementedError(
                 "magnification_batch is not implemented for finite_source_backend='algebraic_boundary'"
             )
@@ -1750,7 +1785,7 @@ class LightCurve:
 
     @property
     def supports_fused_light_curve_likelihood(self):
-        return self._options.finite_source_backend == "default"
+        return self._options.finite_source_backend == "default" or self._implicit_xallarap
 
     def light_curve_log_likelihood_batch(
         self,
@@ -1766,7 +1801,7 @@ class LightCurve:
     ):
         """Evaluate the selected backend's fused/batched likelihood path."""
         self._validate_backend_combination()
-        if self._options.finite_source_backend == "algebraic_boundary":
+        if not self.supports_fused_light_curve_likelihood:
             raise NotImplementedError(
                 "batched likelihood is not implemented for finite_source_backend='algebraic_boundary'"
             )

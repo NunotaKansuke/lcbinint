@@ -1006,8 +1006,6 @@ def _algebraic_boundary_result(
         raise ValueError(
             "algebraic-boundary JAX requires a single-source binary lens"
         )
-    if native_curve.model.xallarap != "none":
-        raise ValueError("algebraic-boundary JAX does not support xallarap")
     from lcbinint_jax import binary_algebraic_boundary_batch_ffi
 
     source_x, source_y, separation = _lens_frame_geometry(

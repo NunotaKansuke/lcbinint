@@ -32,8 +32,9 @@ def _validated_value_request(curve, times, params, mu_atol, mu_rtol):
     if tE == 0 or rho < 0 or q <= 0 or separation <= 0:
         raise ValueError("rho must be nonnegative; q and s positive; tE nonzero")
     model = curve._native.model
-    if model.xallarap != "none":
-        raise ValueError("algebraic-boundary light curves do not support xallarap")
+    if model.xallarap != "none" and (model.lens != "binary" or values.get("q2", 0.) > 0
+                                    or curve.options.param_type not in ("vbm", "vbm_center_of_mass")):
+        raise ValueError("algebraic-boundary xallarap requires a VBM binary lens")
     if model.lens not in ("binary", "triple") or model.source != "single":
         raise ValueError("algebraic-boundary light curves require a binary or triple lens")
     if model.lens == "triple":
